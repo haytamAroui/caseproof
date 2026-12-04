@@ -105,6 +105,22 @@ used 18 EU Requesty calls, no retries or client files. [Sanitized v3 receipt](LE
   text. The 12 cases are unchanged; this is a targeted rerun, not independent
   validation or a guarantee of better real-world accuracy.
 
+## 4 December 2026: v4 source selection, 12/12 on the fixed challenge
+
+At `ce0268e2` the second evidence question explicitly treats a faithful
+paraphrase as something a paragraph can confirm and rules out distractors
+about different transactions. The finding categories and exact paragraph
+agreement requirement are unchanged. The mode still withholds advice on
+disagreement. [Sanitized v4 receipt](LEGAL_REVIEW_CHALLENGE_V1_V4_2026-12-04.json).
+
+- **12/12 exact** on this run, versus 10/12 on v3. Both previously withheld
+  cases recovered, with no regressions in the ten other cases on this run.
+- Six expected warnings and three faithful controls matched both label and
+  required anchors. The three explicitly missing sources still abstained
+  locally. The run used 18 EU Requesty calls, no retries and no client files.
+- This is calibration on the same fixtures, not a held-out score, a
+  repeatability guarantee, or practitioner accuracy evidence.
+
 ## Separate FR/NL challenge suite
 
 The original six-case run remains the default smoke check. The fixed, synthetic

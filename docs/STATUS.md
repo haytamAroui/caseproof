@@ -1,5 +1,16 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Verifier v4 source selection (local feature branch)
+
+At `ce0268e2`, the evidence question now explicitly includes confirmation
+of faithful paraphrases and rejects unrelated transactions. The guard still
+requires both source selections to agree. The fixed synthetic challenge
+[matched 12/12](LEGAL_REVIEW_BENCHMARK.md) on one live run (prior v3: 10/12);
+three missing sources still abstained locally. 18 EU provider calls, no
+retries or client files. 352 selected Windows-compatible regressions and
+affected Ruff passed. Not an independent or repeated accuracy measurement.
+No push or deployment.
+
 ## 4 December 2026 - Verifier v3 calibration (local feature branch)
 
 At `bc373ae7`, Decision-1 now distinguishes normative scope from the scope of
