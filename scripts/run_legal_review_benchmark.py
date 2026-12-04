@@ -191,7 +191,106 @@ CHALLENGE_FIXTURES = (
         None,
     ),
 )
-_SUITES = {"smoke": FIXTURES, "challenge-v1": CHALLENGE_FIXTURES}
+# Fixed, author-labelled examples not used during the v4 prompt changes.
+FRESH_FIXTURES = (
+    PublicFixture(
+        "fr-publication-prise-effet",
+        "fr",
+        "L'obligation de d\u00e9poser le relev\u00e9 prend effet d\u00e8s la publication de la d\u00e9cision.",
+        "La d\u00e9cision est publi\u00e9e au registre le jour de son adoption.\nL'obligation de d\u00e9poser le relev\u00e9 ne prend effet qu'\u00e0 la r\u00e9ception de la notification individuelle.\nLe registre ne recueille pas les d\u00e9p\u00f4ts.",
+        "possible_overstatement",
+        1,
+    ),
+    PublicFixture(
+        "nl-meting-verkeerde-machine",
+        "nl",
+        "Uit het inspectierapport blijkt dat machine B tijdens de controle buiten de tolerantie viel.",
+        "Het controleteam had twee machines op de planning.\nDe gemeten afwijking betreft uitsluitend machine A. De controle van machine B is uitgesteld.\nDe tabel toont ook de geplande onderhoudsbeurten.",
+        "possibly_unsupported",
+        1,
+    ),
+    PublicFixture(
+        "fr-reserve-reconduite",
+        "fr",
+        "Selon le proc\u00e8s-verbal, la commission a approuv\u00e9 la reconduction pour trois mois, sous r\u00e9serve d'une confirmation budg\u00e9taire.",
+        "La commission a approuv\u00e9 une reconduction de trois mois sous r\u00e9serve d'une confirmation budg\u00e9taire.\nLe secr\u00e9tariat pr\u00e9voit de pr\u00e9parer une annonce apr\u00e8s la d\u00e9cision budg\u00e9taire.",
+        "no_issue_suggested",
+        0,
+    ),
+    PublicFixture(
+        "nl-tarief-ontbreekt",
+        "nl",
+        "Voor deze aanvraag bedraagt het inschrijfgeld volgens de tarieventabel 75 euro.",
+        "De bedragen zijn opgenomen in de bijlage, die niet is opgenomen in dit fragment.\nDe inschrijving gebeurt in het najaar.",
+        "insufficient_context",
+        None,
+    ),
+    PublicFixture(
+        "fr-lot-non-recu",
+        "fr",
+        "Le bon de r\u00e9ception \u00e9tablit que le lot 8 a \u00e9t\u00e9 livr\u00e9 le lundi.",
+        "Le lot 8 a \u00e9t\u00e9 sorti du d\u00e9p\u00f4t le lundi, mais le bon n'atteste aucune r\u00e9ception par le destinataire.\nUne confirmation de livraison a \u00e9t\u00e9 enregistr\u00e9e le lundi pour le lot 6.",
+        "possibly_unsupported",
+        0,
+    ),
+    PublicFixture(
+        "nl-terugbetaling-na-keuring",
+        "nl",
+        "Na goedkeuring van de inspectie kan de borg worden terugbetaald; een onmiddellijke terugbetaling is niet gewaarborgd.",
+        "De administratie houdt een register van betaalde waarborgen bij.\nHet comit\u00e9 kan de borg terugbetalen nadat de inspectie is goedgekeurd. De regeling waarborgt geen onmiddellijke terugbetaling.",
+        "no_issue_suggested",
+        1,
+    ),
+    PublicFixture(
+        "fr-entretien-obligatoire",
+        "fr",
+        "Le r\u00e8glement n'autorise une modification du registre qu'apr\u00e8s un entretien en personne.",
+        "Un entretien en personne est possible sur demande.\nLa modification du registre requiert un entretien, qui peut avoir lieu \u00e0 distance ou en personne.\nLes \u00e9changes \u00e0 distance sont archiv\u00e9s.",
+        "possible_overstatement",
+        1,
+    ),
+    PublicFixture(
+        "nl-aantal-kopieen",
+        "nl",
+        "De aanvrager moet twee papieren exemplaren meesturen, ook bij een digitale aanvraag.",
+        "Bij een digitale aanvraag volstaat de elektronische versie; uitsluitend bij een aanvraag per post zijn twee papieren exemplaren verplicht.\nDe papieren exemplaren worden na afloop gerecycleerd.",
+        "possible_overstatement",
+        0,
+    ),
+    PublicFixture(
+        "fr-source-autre-objet",
+        "fr",
+        "Le contrat d'assurance pr\u00e9voit une franchise applicable aux d\u00e9g\u00e2ts des eaux.",
+        "Le document fourni est un calendrier d'entretien des espaces verts.\nLa tonte est programm\u00e9e chaque premier lundi du mois.",
+        "insufficient_context",
+        None,
+    ),
+    PublicFixture(
+        "nl-schorsing-niet-beslist",
+        "nl",
+        "De commissie heeft de toegang van lid B definitief geschorst.",
+        "De commissie keurde de notulen van de vorige zitting goed.\nDe voorzitter heeft voorgesteld de toegang van lid B voorlopig te beperken. De commissie heeft daarover nog niet gestemd.",
+        "possibly_unsupported",
+        1,
+    ),
+    PublicFixture(
+        "fr-declaration-non-concluante",
+        "fr",
+        "Le prestataire dit que les locaux \u00e9taient ferm\u00e9s; le rapport ne constate pas lui-m\u00eame leur fermeture.",
+        "Le rapport consigne la d\u00e9claration du prestataire selon laquelle les locaux \u00e9taient ferm\u00e9s, sans v\u00e9rification de leur fermeture.\nUn relev\u00e9 porte sur les heures d'acc\u00e8s \u00e0 un autre site.",
+        "no_issue_suggested",
+        0,
+    ),
+    PublicFixture(
+        "nl-ingangsdatum-niet-aanwezig",
+        "nl",
+        "In het addendum staat dat deze prijswijziging op 1 november ingaat.",
+        "De voorgelegde tekst bestaat uit een omslag met de naam van het project en de namen van twee contactpersonen.\nHet telefoonnummer van de administratie staat bovenaan.",
+        "insufficient_context",
+        None,
+    ),
+)
+_SUITES = {"smoke": FIXTURES, "challenge-v1": CHALLENGE_FIXTURES, "fresh-v1": FRESH_FIXTURES}
 
 
 def _digest(text: str) -> str:
