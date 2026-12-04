@@ -80,6 +80,20 @@ def test_legal_abbreviations_do_not_split_the_claim_mid_entity() -> None:
     assert first.candidates[0].claim_id != changed.candidates[0].claim_id
 
 
+def test_reference_hints_are_passage_local_and_do_not_establish_support() -> None:
+    result = discover_docx_claim_candidates(_docx(
+        "La r\u00e9siliation a pris effet. Art. 8.4 du Code civil est invoqu\u00e9.",
+        "De verwerking was rechtmatig. Volgens Stuk 3 werd de brief verzonden.",
+        "4. Exhibit A is mentioned.",
+    ))
+    assert [row.reference_hint for row in result.candidates] == [
+        "not_detected", "detected", "not_detected", "detected", "detected",
+    ]
+    assert result.candidates[-1].text == "4. Exhibit A is mentioned."
+    assert all(row.semantic_support == "not_assessed" for row in result.candidates)
+    assert all(row.source_link_status == "not_searched" for row in result.candidates)
+
+
 def test_unprocessed_docx_regions_cannot_claim_completeness() -> None:
     result = discover_docx_claim_candidates(_docx("Stuk 1 is relevant.", unknown_story=True))
     assert len(result.candidates) == 1
@@ -180,6 +194,7 @@ def test_frozen_candidate_read_requires_auth_snapshot_and_does_not_write() -> No
     assert response.headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'"
     assert response.json()["snapshot_hash"] == SNAPSHOT
     assert response.json()["candidates"][0]["source_link_status"] == "not_searched"
+    assert response.json()["candidates"][0]["reference_hint"] == "detected"
     assert response.json()["coverage"]["claim_review_coverage_measured"] is False
     assert "verified" not in response.json()["candidates"][0]
     assert store.reads >= 4 and store.writes == 0

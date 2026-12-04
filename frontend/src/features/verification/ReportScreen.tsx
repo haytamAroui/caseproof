@@ -21,6 +21,7 @@ import {
   triageCategoryOf,
   type FilterableFailureBannerKind,
 } from './triageCategory';
+import { ClaimCoverage } from './ClaimCoverage';
 import { DossierLegalCheck } from './DossierLegalCheck';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
@@ -1198,6 +1199,12 @@ function CoverageSummary({
           DOCX text coverage is partial or unknown. Unsupported regions may
           contain additional assertions.
         </Notice>
+      )}
+      {!scope.historical && draft && (
+        <ClaimCoverage
+          api={api}
+          scope={{ ...scope, draftHash: draft.sha256 }}
+        />
       )}
       {Array.isArray(coverage.limits) && (
         <ul>

@@ -1,5 +1,22 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Pleading coverage triage (local feature branch)
+
+The official review screen can now run the existing read-only claim-candidate
+endpoint on demand for the exact current DOCX snapshot. The FR/NL/EN panel
+shows derived passages with no article or exhibit marker detected in that
+passage, counts omitted segments and unscanned parts, and rejects stale or
+mismatched responses. A marker is not a verified citation; a missing marker
+is not an unsupported claim and could be covered by nearby context. The
+conservative segmentation version is v3 (numbered list prefixes stay with
+their passage). No models or report/decision writes are required.
+
+Local Windows evidence: 235 focused Python tests, 145 Vitest tests, six Edge
+regressions, compiled build, changed-file lint and a compiled-browser run
+against the real synthetic loopback demo and DOCX. No push, staging or cloud
+CI. Recall and claim materiality are unmeasured; neighboring-context mapping,
+missing evidence search and full semantic coverage remain open.
+
 ## 4 December 2026 - Optional legal review, local feature branch only
 
 On `caseproof-legal-verification`, explicit gaps in the pinned legal extract

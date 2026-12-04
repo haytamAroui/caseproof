@@ -159,6 +159,22 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalReview: 'Review this legal finding',
     dossierLegalInspected:
       'I inspected the frozen citation and its evidence or stated limitation.',
+    claimCoverageTitle: 'Pleading coverage',
+    claimCoverageScope:
+      'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
+    claimCoverageRun: 'Find passages to review',
+    claimCoverageLoading: 'Scanning the preserved draft.',
+    claimCoverageError:
+      'This draft could not be scanned. Open the latest checked version and try again.',
+    claimCoveragePassages: 'Passages scanned',
+    claimCoverageMissing: 'No reference detected in passage',
+    claimCoveragePartial: 'Scan incomplete. Other passages may require review.',
+    claimCoverageOmitted: 'Passages not returned',
+    claimCoverageUnscanned: 'Unscanned document parts',
+    claimCoverageNoGaps:
+      'No such passages listed. This does not mean every claim was checked.',
+    claimCoveragePrevious: 'Previous passages',
+    claimCoverageNext: 'Next passages',
     modelAdviceTitle: 'Independent model advice',
     modelAdviceDisclosure:
       'Run this check only if you intend to send the selected draft excerpt and pinned legal text to',
@@ -471,6 +487,23 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalReview: 'Examiner ce constat juridique',
     dossierLegalInspected:
       'J’ai examiné la citation figée et sa source ou la limite indiquée.',
+    claimCoverageTitle: 'Couverture des conclusions',
+    claimCoverageScope:
+      'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
+    claimCoverageRun: 'Repérer les passages à relire',
+    claimCoverageLoading: 'Analyse de la version conservée.',
+    claimCoverageError:
+      'Impossible d’analyser cette version. Ouvrez la dernière version contrôlée et réessayez.',
+    claimCoveragePassages: 'Passages analysés',
+    claimCoverageMissing: 'Aucun renvoi détecté dans le passage',
+    claimCoveragePartial:
+      'Analyse incomplète. D’autres passages peuvent nécessiter une relecture.',
+    claimCoverageOmitted: 'Passages non affichés',
+    claimCoverageUnscanned: 'Parties du document non analysées',
+    claimCoverageNoGaps:
+      'Aucun passage de ce type n’est affiché. Cela ne signifie pas que toutes les affirmations ont été contrôlées.',
+    claimCoveragePrevious: 'Passages précédents',
+    claimCoverageNext: 'Passages suivants',
     modelAdviceTitle: 'Avis indépendant du modèle',
     modelAdviceDisclosure:
       'Lancez ce contrôle uniquement si vous souhaitez transmettre l’extrait du projet et le texte juridique figé à',
@@ -790,6 +823,23 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalReview: 'Deze juridische bevinding beoordelen',
     dossierLegalInspected:
       'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
+    claimCoverageTitle: 'Dekking van de conclusies',
+    claimCoverageScope:
+      'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
+    claimCoverageRun: 'Passages voor nazicht zoeken',
+    claimCoverageLoading: 'De bewaarde versie wordt gescand.',
+    claimCoverageError:
+      'Deze versie kon niet worden gescand. Open de laatst gecontroleerde versie en probeer opnieuw.',
+    claimCoveragePassages: 'Gescande passages',
+    claimCoverageMissing: 'Geen verwijzing gevonden in de passage',
+    claimCoveragePartial:
+      'Onvolledige scan. Ook andere passages kunnen nazicht vereisen.',
+    claimCoverageOmitted: 'Niet-getoonde passages',
+    claimCoverageUnscanned: 'Niet-gescande documentonderdelen',
+    claimCoverageNoGaps:
+      'Er staan geen dergelijke passages in de lijst. Dat betekent niet dat alle beweringen zijn gecontroleerd.',
+    claimCoveragePrevious: 'Vorige passages',
+    claimCoverageNext: 'Volgende passages',
     modelAdviceTitle: 'Onafhankelijk modeladvies',
     modelAdviceDisclosure:
       'Start deze controle alleen als u het geselecteerde conceptfragment en de vastgelegde wettekst wilt versturen naar',

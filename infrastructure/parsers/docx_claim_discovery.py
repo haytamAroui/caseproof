@@ -9,13 +9,14 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, Literal
 
 from domains.disputes.reference_detection import detect_exhibit_references
+from domains.disputes.statute_parser import extract_anchored_statute_citations
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
 CLAIM_DISCOVERY_VERSION = "caseproof-claim-candidates-v2"
-SEGMENTATION_VERSION = "nl-fr-conservative-segments-v2"
+SEGMENTATION_VERSION = "nl-fr-conservative-segments-v3"
 MAX_CANDIDATES = 256
 MAX_CANDIDATE_CHARS = 1200
 MAX_RESPONSE_CHARS = 160_000
@@ -23,6 +24,9 @@ MAX_RESPONSE_CHARS = 160_000
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9])")
 _PARAGRAPH = re.compile(r"[^\n]+")
 _NUMBER = re.compile(r"(?<![\w])\d+(?:[.,]\d+)*(?![\w])")
+# A marker can be present without resolving to a valid citation or authority.
+_ARTICLE_MARKER = re.compile(r"(?<!\w)(?:articles?|artikel(?:en)?|art\.?)[ \t]*\d", re.IGNORECASE)
+_EXHIBIT_MARKER = re.compile(r"(?<!\w)(?:pi[\u00e8e]ces?|stuk(?:ken)?|exhibits?)[ \t]+[A-Z0-9](?![A-Za-z])", re.IGNORECASE)
 _DATE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-]\d{4})\b")
 _NAME_CANDIDATE = re.compile(
     r"\b[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+(?:[-'][A-ZÀ-ÖØ-Þ]?[a-zà-öø-ÿ]+)?"
@@ -48,6 +52,7 @@ class ClaimCandidate:
     dates: tuple[str, ...]
     name_candidates: tuple[str, ...]
     exhibit_references: tuple[str, ...]
+    reference_hint: Literal["detected", "not_detected"]
     boundary_quality: str = "heuristic_not_adjudicated"
     claim_classification: str = "not_assessed"
     semantic_support: str = "not_assessed"
@@ -87,6 +92,9 @@ def _sentences(text: str) -> list[tuple[int, int]]:
         line = paragraph.group(0)
         cuts = [0]
         for match in _SENTENCE_BREAK.finditer(line):
+            # Keep leading list numbers with the statement, not as phantom gaps.
+            if re.fullmatch(r"\s*\d{1,4}\.", line[:match.start()]):
+                continue
             if not _abbreviation_before_boundary(line, match.start()):
                 cuts.append(match.end())
         cuts.append(len(line))
@@ -126,6 +134,11 @@ def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
                 f"{CLAIM_DISCOVERY_VERSION}\0{SEGMENTATION_VERSION}\0{original_sha256}"
                 f"\0{region.part}\0{region_sha256}\0{start}\0{end}\0{statement}".encode()
             ).hexdigest()
+            exhibits = tuple(r.raw for r in detect_exhibit_references(statement, region=region.part))
+            has_marker = bool(
+                exhibits or _ARTICLE_MARKER.search(statement) or _EXHIBIT_MARKER.search(statement)
+                or extract_anchored_statute_citations(statement)
+            )
             candidates.append(
                 ClaimCandidate(
                     claim_id="claim-" + identity[:24],
@@ -138,9 +151,8 @@ def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
                     numbers=tuple(m.group(0) for m in _NUMBER.finditer(statement)),
                     dates=tuple(m.group(0) for m in _DATE.finditer(statement)),
                     name_candidates=tuple(m.group(0) for m in _NAME_CANDIDATE.finditer(statement)),
-                    exhibit_references=tuple(
-                        r.raw for r in detect_exhibit_references(statement, region=region.part)
-                    ),
+                    exhibit_references=exhibits,
+                    reference_hint="detected" if has_marker else "not_detected",
                 )
             )
             emitted_chars += len(statement)
