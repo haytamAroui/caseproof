@@ -1,0 +1,145 @@
+"""Contract tests with fake transport, not measured provider accuracy."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from application.litigation.legal_model_pipeline import run_legal_review
+from application.litigation.legal_model_review import LegalReviewInput
+from scripts.run_legal_review_benchmark import (
+    _CHAT,
+    _DECISION,
+    _DECISION_MODEL,
+    FIXTURES,
+    provider_ports,
+    run_fixtures,
+)
+
+
+def context() -> LegalReviewInput:
+    return LegalReviewInput(
+        "case",
+        "brief",
+        "a" * 64,
+        "law-1",
+        "The judge must grant an extension.",
+        "General context.\nThe judge may grant an extension if the condition is met.",
+        "b" * 64,
+        "c" * 64,
+        "test",
+    )
+
+
+def test_decision_is_grounded_in_the_paragraph_it_selects() -> None:
+    def extract(data: dict[str, Any]) -> dict[str, Any]:
+        assert set(data) == {"draft_context"}
+        return {"claim_quote": data["draft_context"]}
+
+    def decide(data: dict[str, Any]) -> dict[str, Any]:
+        assert data["article_text"].startswith("General context.\n")
+        assert "disposition" not in data and "bearer" not in data
+        assert data["source_options"]["p2"].startswith("The judge may")
+        return {"disposition": "possible_overstatement", "source_option": "p2"}
+
+    result = run_legal_review(context(), extract=extract, decide=decide)
+    a = result["advisory"]
+    assert a["source_span"]["start"] == len("General context.\n")
+    assert a["source_span"]["quote"].startswith("The judge may")
+    assert a["legal_support_verified"] is False
+    assert a["release_authorized"] is False
+
+
+def test_bad_extraction_stops_before_decision() -> None:
+    def unreachable(_: dict[str, Any]) -> dict[str, Any]:
+        pytest.fail("No paid verification call without exact anchor")
+
+    out = run_legal_review(context(), extract=lambda _: {"claim_quote": "invented"}, decide=unreachable)
+    assert out == {"state": "not_evaluated", "reason": "invalid_draft_anchor"}
+
+
+@pytest.mark.parametrize(
+    ("response", "reason"),
+    [
+        ({"disposition": "possible_overstatement", "source_option": "p99"}, "invalid_source_anchor"),
+        ({"disposition": "insufficient_context", "source_option": "none"}, "insufficient_context"),
+        ({"disposition": "certified", "source_option": "p2"}, "invalid_verifier_response"),
+        (
+            {"disposition": "no_issue_suggested", "source_option": "p2", "approval": True},
+            "invalid_verifier_response",
+        ),
+    ],
+)
+def test_invalid_or_unanchored_verifier_outputs_are_not_results(
+    response: dict[str, str], reason: str
+) -> None:
+    out = run_legal_review(
+        context(),
+        extract=lambda d: {"claim_quote": d["draft_context"]},
+        decide=lambda _: response,
+    )
+    assert out == {"state": "not_evaluated", "reason": reason}
+
+
+def test_public_benchmark_exercises_both_provider_contracts() -> None:
+    calls: list[str] = []
+
+    def fixture_post(key: str, url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        assert key == "fixture-only"
+        calls.append(url)
+        if url == _CHAT:
+            data = json.loads(payload["messages"][1]["content"])
+            assert set(data) == {"draft_context"}
+            return {"choices": [{"message": {"content": json.dumps({"claim_quote": data["draft_context"]})}}]}
+        assert url == _DECISION and payload["model"] == _DECISION_MODEL
+        state = payload["state"]
+        fixture = next(f for f in FIXTURES if f.draft == state["draft_claim"])
+        expected_paragraph = list(state["source_options"])[-1]
+        return {
+            "answers": {
+                "finding": {"type": "choice", "choice": fixture.expected},
+                "anchor": {"type": "choice", "choice": expected_paragraph},
+            }
+        }
+
+    extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
+    report = run_fixtures(extract, decide)
+    assert calls == [_CHAT, _DECISION] * len(FIXTURES)
+    assert report["match_count"] == len(FIXTURES)
+    assert {row["language"] for row in report["rows"]} == {"fr", "nl"}
+    assert report["release_authorized"] is False
+    assert all(
+        row["draft_anchor_matches_gold"] and row["source_anchor_matches_gold"] for row in report["rows"]
+    )
+
+
+@pytest.mark.parametrize("model", ["", "other/region", "azure/example@eastus", _DECISION_MODEL])
+def test_extractor_configuration_does_not_bypass_model_boundary(model: str) -> None:
+    with pytest.raises(ValueError):
+        provider_ports("fixture-only", model)
+
+
+def test_cli_refuses_to_open_transport_without_all_opt_ins(monkeypatch, capsys) -> None:
+    from scripts import run_legal_review_benchmark as benchmark
+
+    monkeypatch.delenv("CASEPROOF_LIVE_LEGAL_BENCHMARK", raising=False)
+    monkeypatch.delenv("CASEPROOF_BENCH_REQUESTY_KEY", raising=False)
+    monkeypatch.setattr("sys.argv", ["benchmark", "--authorize-billable-calls", "12"])
+
+    def unreachable(*args: object, **kwargs: object) -> None:
+        pytest.fail("No network port should be initialized")
+
+    monkeypatch.setattr(benchmark, "provider_ports", unreachable)
+    for condition, expected_message in (
+        (None, "environment opt-in"),
+        ("YES", "must be configured"),
+    ):
+        if condition is not None:
+            monkeypatch.setenv("CASEPROOF_LIVE_LEGAL_BENCHMARK", condition)
+        with pytest.raises(SystemExit) as exc:
+            benchmark.main()
+        assert exc.value.code == 2
+        message = capsys.readouterr().err
+        assert ("Live benchmark disabled" in message) if condition is None else (expected_message in message)

@@ -32,6 +32,7 @@ from application.litigation.workspace_contract import DraftExcerptView, ReviewLe
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_draft_revisions import DraftRevisionClient, stale_snapshot_conflict
+from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
 from apps.api.litigation_live_journey import HOST, JourneyClient
@@ -969,7 +970,9 @@ def read_dossier_report(
     return report, original
 
 
-def create_dossier_router(store: DossierStore | None) -> APIRouter:
+def create_dossier_router(
+    store: DossierStore | None, *, model_advisor: DossierModelAdvisor | None = None,
+) -> APIRouter:
     router = APIRouter()
     base = "/v2/matters/{case_id}/briefs/{brief_id}/dossier"
 
@@ -977,6 +980,45 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
         if store is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return store, _token(header)
+
+    if model_advisor is not None:
+        advisor = model_advisor
+
+        @router.post(base + "/snapshots/{snapshot_hash}/references/{reference_id}/model-advisory")
+        def legal_model_advisory(
+            case_id: str,
+            brief_id: str,
+            snapshot_hash: str,
+            reference_id: str,
+            authorization: str | None = Header(default=None),
+            if_match: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash) or if_match != "snapshot_id:" + snapshot_hash:
+                raise HTTPException(412, "snapshot precondition required")
+            if not re.fullmatch(r"law-[a-f0-9]{64}", reference_id):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            report, _ = reopen_for_mutation(s, bearer, case_id, brief_id, snapshot_hash)
+            if s.current_draft_version(bearer, case_id) != brief_id:
+                raise HTTPException(412, "draft superseded")
+            if not any(
+                f.get("finding_kind") == "legal" and f.get("reference_id") == reference_id
+                for f in report.get("findings", [])
+            ):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            result = advisor.review(report=report, bearer=bearer, reference_id=reference_id)
+            if s.current_draft_version(bearer, case_id) != brief_id:
+                raise HTTPException(412, "draft superseded during review")
+            return Response(
+                canonical({
+                    "schema": "caseproof-dossier-model-advisory-response-v1",
+                    "snapshot_hash": snapshot_hash,
+                    "reference_id": reference_id,
+                    **result,
+                }),
+                media_type="application/json",
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
 
     @router.get(base + "/claim-candidates")
     def claim_candidates(

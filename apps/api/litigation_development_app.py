@@ -20,6 +20,7 @@ from application.litigation.legal_references import LegalCorpusConfig
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_journey import DossierStore, create_dossier_router
+from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.dossier_viewer import create_dossier_viewer_router
 from apps.api.litigation_check_app import create_litigation_check_app
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
@@ -188,6 +189,7 @@ def create_litigation_development_app(
     rights_gate: SignedRightsGate | None = None,
     workspace_directory: Path | None = None,
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
+    legal_model_advisor: DossierModelAdvisor | None = None,
 ) -> FastAPI:
     app = FastAPI(title="CaseProof loopback development", docs_url=None, redoc_url=None, openapi_url=None)
     # When rights enforcement is active, older optional checker ports lack
@@ -232,7 +234,7 @@ def create_litigation_development_app(
         if publishable_key
         else None
     )
-    app.include_router(create_dossier_router(dossier_store))
+    app.include_router(create_dossier_router(dossier_store, model_advisor=legal_model_advisor))
     workspace_intake = WorkspaceIntake(dossier_store.client, dossier_store) if dossier_store else None
     app.include_router(
         create_signed_workbench_router(
