@@ -248,6 +248,7 @@ def test_missing_source_context_is_returned_without_verifier_or_report_write() -
     ("scenario", "expected_status", "expected_calls", "expected_budget", "expected_state"),
     [
         ("ok", 200, [CHAT_ENDPOINT, DECISION_ENDPOINT], ["extraction", "verification"], "advisory_only"),
+        ("provider_failure", 200, [CHAT_ENDPOINT, DECISION_ENDPOINT], ["extraction", "verification"], "not_evaluated"),
         ("wrong_reference", 404, [], [], None),
         ("unbound_release", 404, [], [], None),
         ("no_consent", 404, [], [], None),
@@ -320,6 +321,8 @@ def test_requesty_dossier_route_requires_reference_consent_and_budget(
         assert payload["model"] == DECISION_MODEL
         assert set(payload["state"]) == {"draft_claim", "draft_context", "article_text", "source_options"}
         assert payload["state"]["article_text"] == _ARTICLE
+        if scenario == "provider_failure":
+            raise TimeoutError("do not expose provider details")
         if scenario == "change_exhibit_after_verify":
             store.active_sources[1]["sha256"] = "f" * 64
         return {"answers": {
@@ -341,6 +344,10 @@ def test_requesty_dossier_route_requires_reference_consent_and_budget(
     assert result.status_code == expected_status
     if expected_state is not None:
         assert result.json()["state"] == expected_state
+    if scenario == "provider_failure":
+        assert result.json()["reason"] == "verifier_unavailable"
+        assert "advisory" not in result.json()
+        assert "do not expose provider details" not in result.text
     assert calls == expected_calls
     assert reservations == expected_budget
     assert store.report["findings"][0]["support"] == "not_assessed"

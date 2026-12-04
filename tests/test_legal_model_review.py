@@ -74,6 +74,7 @@ def test_bound_model_candidate_cannot_be_a_durable_decision() -> None:
         {"approval": True},
         {"draft_span": {"start": 10, "end": 14, "quote": "must"}},
         {"disposition": "supported"},
+        {"disposition": "insufficient_context"},
         {"source_span": {"start": 10, "end": 14, "quote": "must"}},
     ):
         with pytest.raises(ValueError):
@@ -86,6 +87,25 @@ def test_bound_model_candidate_cannot_be_a_durable_decision() -> None:
                     **changes,
                 },
             )
+
+
+@pytest.mark.parametrize("legal", [None, [], {"rows": {}}, {"rows": [None]}])
+def test_malformed_frozen_table_fails_closed(legal) -> None:
+    report, args = fixture()
+    report["legal_check"] = legal
+    with pytest.raises(ValueError, match="invalid frozen legal reference table"):
+        prepare_legal_review_input(**args)
+
+
+@pytest.mark.parametrize("field", ["draft_context", "article_excerpt"])
+def test_whitespace_only_input_is_not_sent(field) -> None:
+    report, args = fixture()
+    row = report["legal_check"]["rows"][0]
+    row[field] = "   "
+    if field == "article_excerpt":
+        row["source_sha256"] = sha256(b"   ").hexdigest()
+    with pytest.raises(ValueError, match="pinned full source"):
+        prepare_legal_review_input(**args)
 
 
 def test_release_is_destination_bound_and_cut_off_source_is_not_sent() -> None:

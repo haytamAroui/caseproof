@@ -1,5 +1,15 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Missing-source handling and legal advisory boundary audit
+
+The fresh-v1 [replay](LEGAL_REVIEW_BENCHMARK.md) matched 12/12 after the
+evidence policy fix, with an unchanged model rubric. The original, untuned
+fresh score remains 9/12. Hardened the frozen-input and advisory boundaries
+against malformed or incomplete responses and tested provider downtime,
+unavailable evidence and genuine disagreement separately. 368 selected
+Windows-compatible backend tests, 145 web unit tests, 12 browser tests, build
+and affected lint passed. No push, staging or deployment.
+
 ## 4 December 2026 - Fresh bilingual verifier benchmark (local feature branch)
 
 The unchanged v4 verifier on 12 newly frozen synthetic excerpts matched

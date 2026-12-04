@@ -207,7 +207,6 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_possibly_unsupported: 'The source may not establish this claim',
     modelAdviceInsufficientSource:
       'No relevant passage was identified in the supplied text. Check that the right source is attached before assessing this claim.',
-    modelAdvice_insufficient_context: 'Not enough context',
     modelAdvice_no_issue_suggested:
       'No issue suggested; not a legal verification',
     dossierLegalScope:
@@ -550,7 +549,6 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'La source n’établit peut-être pas cette affirmation',
     modelAdviceInsufficientSource:
       'Aucun passage pertinent n’a été identifié dans le texte fourni. Vérifiez que la bonne source est jointe avant d’évaluer cette affirmation.',
-    modelAdvice_insufficient_context: 'Contexte insuffisant',
     modelAdvice_no_issue_suggested:
       'Aucun problème signalé ; ce n’est pas une validation juridique',
     dossierLegalScope:
@@ -899,7 +897,6 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'De bron onderbouwt deze bewering mogelijk niet',
     modelAdviceInsufficientSource:
       'In de aangeleverde tekst is geen relevante passage gevonden. Controleer of de juiste bron is toegevoegd voordat u deze bewering beoordeelt.',
-    modelAdvice_insufficient_context: 'Onvoldoende context',
     modelAdvice_no_issue_suggested:
       'Geen probleem gesignaleerd; geen juridische verificatie',
     dossierLegalScope:

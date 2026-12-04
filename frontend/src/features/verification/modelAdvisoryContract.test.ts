@@ -95,6 +95,11 @@ describe('frozen model advisory view', () => {
         article_excerpt_truncated: true,
       }),
     ).toBeNull();
+    const noSourceCompleteness = { ...row };
+    Reflect.deleteProperty(noSourceCompleteness, 'article_excerpt_truncated');
+    expect(
+      parseModelAdvisory(observed, scope, noSourceCompleteness),
+    ).toBeNull();
     const legacy = { ...row };
     delete legacy.draft_context_truncated;
     for (const clipped of [legacy, { ...row, draft_context_truncated: true }]) {
@@ -105,6 +110,7 @@ describe('frozen model advisory view', () => {
       { corpus_pack_sha256: 'bad' },
       { release_authorized: true },
       { legal_support_verified: true },
+      { disposition: 'insufficient_context' },
       { draft_span: { start: 11, end: 15, quote: 'doit' } },
       { draft_span: { start: 10, end: 14, quote: 'doit' } },
       { source_span: { start: 8, end: 12, quote: 'doit' } },

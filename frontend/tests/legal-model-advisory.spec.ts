@@ -60,6 +60,7 @@ for (const scenario of [
   'missing annex',
   'uncertain relevance',
   'no relevant passage',
+  'provider failure',
 ] as const) {
   test(`consented ${scenario} runs once and cannot save a legal decision`, async ({
     page,
@@ -67,6 +68,7 @@ for (const scenario of [
     const missing = scenario === 'missing annex';
     const uncertain = scenario === 'uncertain relevance';
     const noPassage = scenario === 'no relevant passage';
+    const providerFailure = scenario === 'provider failure';
     const gap = "L'annexe B n'est pas reproduite dans cet extrait.";
     const reportForCase = structuredClone(report);
     if (missing) reportForCase.legal_check.rows[0]!.article_excerpt = gap;
@@ -107,7 +109,7 @@ for (const scenario of [
       expect(route.request().headers()['if-match']).toBe(
         'snapshot_id:' + snapshot,
       );
-      if (uncertain || noPassage) {
+      if (uncertain || noPassage || providerFailure) {
         return route.fulfill({
           json: {
             ...scope,
@@ -115,7 +117,9 @@ for (const scenario of [
             state: 'not_evaluated',
             reason: noPassage
               ? 'insufficient_context'
-              : 'uncertain_source_relevance',
+              : providerFailure
+                ? 'verifier_unavailable'
+                : 'uncertain_source_relevance',
           },
         });
       }
@@ -173,7 +177,14 @@ for (const scenario of [
     expect(posts).toBe(0);
     const action = advice.getByRole('button', { name: 'Request model advice' });
     await action.click();
-    if (noPassage) {
+    if (providerFailure) {
+      await expect(
+        advice.getByText('No model advice could be verified.', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await expect(advice.getByText('Possible overstatement')).toHaveCount(0);
+    } else if (noPassage) {
       await expect(
         advice.getByText(
           'No relevant passage was identified in the supplied text.',

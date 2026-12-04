@@ -11,7 +11,6 @@ export type ModelAdvisoryScope = {
 const dispositions = [
   'possible_overstatement',
   'possibly_unsupported',
-  'insufficient_context',
   'no_issue_suggested',
 ] as const;
 type Disposition = (typeof dispositions)[number];
@@ -115,7 +114,7 @@ export function parseModelAdvisory(
       !missingKinds.includes(gap.kind as MissingKind) ||
       !row.source_sha256 ||
       !row.article_excerpt ||
-      row.article_excerpt_truncated ||
+      row.article_excerpt_truncated !== false ||
       row.draft_context_truncated !== false
     )
       return null;
@@ -140,7 +139,7 @@ export function parseModelAdvisory(
     advisory.release_authorized !== false ||
     row.draft_context_truncated !== false ||
     !row.article_excerpt ||
-    row.article_excerpt_truncated ||
+    row.article_excerpt_truncated !== false ||
     !dispositions.includes(advisory.disposition as Disposition)
   )
     return null;

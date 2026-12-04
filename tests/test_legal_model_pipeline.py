@@ -63,6 +63,7 @@ def test_bad_extraction_stops_before_decision() -> None:
     [
         ({"disposition": "possible_overstatement", "source_option": "p99"}, "invalid_source_anchor"),
         ({"disposition": "insufficient_context", "source_option": "none"}, "insufficient_context"),
+        ({"disposition": "insufficient_context", "source_option": "p1"}, "invalid_verifier_response"),
         ({"disposition": "certified", "source_option": "p2"}, "invalid_verifier_response"),
         (
             {"disposition": "no_issue_suggested", "source_option": "p2", "approval": True},

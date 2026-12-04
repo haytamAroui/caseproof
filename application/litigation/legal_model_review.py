@@ -13,9 +13,9 @@ from application.litigation.content_release import ContentRelease
 MAX_DRAFT_CONTEXT = 1000
 
 Verdict = Literal[
-    "possible_overstatement", "possibly_unsupported", "insufficient_context", "no_issue_suggested"
+    "possible_overstatement", "possibly_unsupported", "no_issue_suggested"
 ]
-_VERDICTS = {"possible_overstatement", "possibly_unsupported", "insufficient_context", "no_issue_suggested"}
+_VERDICTS = {"possible_overstatement", "possibly_unsupported", "no_issue_suggested"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,8 +63,11 @@ def prepare_legal_review_input(
         )
     ):
         raise ValueError("model destination release not authorized")
-    legal = report.get("legal_check", {})
-    rows = [r for r in legal.get("rows", []) if r.get("reference_id") == reference_id]
+    legal = report.get("legal_check")
+    entries = legal.get("rows") if isinstance(legal, dict) else None
+    if not isinstance(legal, dict) or not isinstance(entries, list) or not all(isinstance(r, dict) for r in entries):
+        raise ValueError("invalid frozen legal reference table")
+    rows = [r for r in entries if r.get("reference_id") == reference_id]
     if len(rows) != 1:
         raise ValueError("unknown or ambiguous frozen legal reference")
     row = rows[0]
@@ -79,8 +82,10 @@ def prepare_legal_review_input(
     if (
         not isinstance(draft, str)
         or not 1 <= len(draft) <= MAX_DRAFT_CONTEXT
+        or not draft.strip()
         or not isinstance(article, str)
         or not 1 <= len(article) <= 1800
+        or not article.strip()
         or row.get("article_excerpt_truncated") is not False
         or not isinstance(pack, str)
         or re.fullmatch(r"[a-f0-9]{64}", pack) is None

@@ -149,6 +149,31 @@ Run the frozen suite with `--suite fresh-v1 --authorize-billable-calls 24` and
 the usual live benchmark environment. Do not mix this score with the original
 challenge or the whole-document prioritization benchmark.
 
+## 4 December 2026: fresh-v1 replay with missing-evidence policy
+
+At `1ac36942`, the unchanged v4 model rubric plus `legal-evidence-v2`
+matched **12/12** on the now-seen fresh suite (initial untouched result 9/12).
+The Dutch missing annex now abstains locally, before either model request.
+Where both evidence selections say no usable paragraph, the server reports
+insufficient context instead of accepting any nominal warning or "no issue."
+Disagreement between a paragraph and "none," or between different paragraphs,
+still requires manual review. 22 EU requests, no retries, no private text.
+[Sanitized measurement receipt](LEGAL_REVIEW_FRESH_V1_REPLAY_2026-12-04.json).
+
+The follow-up boundary audit also rejects malformed frozen source tables,
+blank source or draft text, and responses that mix insufficient context with
+a substantive anchored advisory. The browser refuses unmarked source
+completeness and distinguishes insufficient context from selection
+disagreement, explicit omission and unavailable advice. A provider timeout
+returns a fixed reason and no advisory, with no error body forwarded and no
+retry or decision write. The release and immutable snapshot checks were not
+relaxed. 368 Windows-compatible Python tests, 145 Vitest tests, 12 loopback
+Edge tests, affected lint and compiled build passed. These later hardening
+checks were local; the live receipt refers to `1ac36942` only.
+
+Agreement by the same model on the same text is not independent confirmation.
+The replay score is not a new held-out measurement or practitioner acceptance.
+
 ## Separate FR/NL challenge suite
 
 The original six-case run remains the default smoke check. The fixed, synthetic
