@@ -16,6 +16,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from application.litigation.legal_references import LegalCorpusConfig
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_journey import DossierStore, create_dossier_router
@@ -186,6 +187,7 @@ def create_litigation_development_app(
     page_worker_secret: str | None = None,
     rights_gate: SignedRightsGate | None = None,
     workspace_directory: Path | None = None,
+    legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="CaseProof loopback development", docs_url=None, redoc_url=None, openapi_url=None)
     # When rights enforcement is active, older optional checker ports lack
@@ -225,6 +227,7 @@ def create_litigation_development_app(
             rights_gate=rights_gate,
             hmac_secret=receipt_hmac_secret,
             previous_hmac_secrets=previous_receipt_hmac_secrets,
+            legal_corpus_for=legal_corpus_for,
         )
         if publishable_key
         else None

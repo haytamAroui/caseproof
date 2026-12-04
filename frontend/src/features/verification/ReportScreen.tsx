@@ -21,6 +21,7 @@ import {
   triageCategoryOf,
   type FilterableFailureBannerKind,
 } from './triageCategory';
+import { DossierLegalCheck } from './DossierLegalCheck';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
@@ -243,6 +244,7 @@ export function ReportScreen({
           ? t('snapshotHistoricalNotice')
           : t('snapshotCurrentNotice')}
       </Notice>
+      <DossierLegalCheck check={report.legal_check} />
       {report.findings.length > 0 && (
         <div
           className="legal-kpi-strip report-triage-strip"

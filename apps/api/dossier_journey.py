@@ -9,6 +9,7 @@ import http.client
 import io
 import json
 import re
+from collections.abc import Callable
 from typing import Any, Literal
 from uuid import UUID
 
@@ -20,6 +21,8 @@ from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
+from application.litigation.dossier_legal_check import build_dossier_legal_check
+from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paraphrase_guard import guard_paraphrase
 from application.litigation.regional_fidelity import select_visual_assessment
 from application.litigation.report_projection import render_dossier_export
@@ -219,12 +222,14 @@ class DossierStore:
         rights_gate: SignedRightsGate | None = None,
         hmac_secret: str | None = None,
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
+        legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     ):
         self.key = key
         self.client = JourneyClient(key, rights_gate=rights_gate)
         self.rights_gate = rights_gate
         self.revisions = DraftRevisionClient(key, receipt_secret)
         self.visual = PDFVisualFidelity()
+        self.legal_corpus_for = legal_corpus_for
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
         # strictly separated from the Supabase admin/service key and rejects
@@ -910,6 +915,10 @@ class DossierStore:
             len(confirmation["payload"].get("exceptions", [])) if confirmation else 0
         )
         add_report_contract(report, discovery.region_manifest, languages)
+        corpus_provider = getattr(self, "legal_corpus_for", None)
+        report["legal_check"] = build_dossier_legal_check(
+            regions, corpus_provider(case) if corpus_provider is not None else None,
+        )
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 1_900_000:

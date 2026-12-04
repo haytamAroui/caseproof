@@ -153,6 +153,19 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'articles, pack',
     legalCorpusDisclaimer:
       'No applicability or currency claim is made about it.',
+    dossierPossibleOverstatement: 'Possible overstatement',
+    dossierOverstatementHelp:
+      'The draft describes an automatic shift in the burden of proof. The cited text gives the judge discretion in exceptional circumstances. A lawyer must assess applicability.',
+    dossierLegalScope:
+      'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
+    dossierLegalUnavailable: 'The configured corpus could not be checked.',
+    dossierLegalPartial:
+      'Legal coverage is partial; some passages or findings were omitted.',
+    dossierLegalNoRows:
+      'No supported legal references detected in the checked text.',
+    dossierLegalVersionUnresolved:
+      'The edition cited in the draft was not verified.',
+    dossierLegalExcerpt: 'Excerpt, not the complete article.',
     legalNoCorpus:
       'No corpus is chosen for this matter. No article can be found, so nothing is marked as found.',
     legalReasonLabelPrefix: 'Reason:',
@@ -427,6 +440,19 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'articles, pack',
     legalCorpusDisclaimer:
       'Aucune garantie d’applicabilité ni de vigueur actuelle n’est émise.',
+    dossierPossibleOverstatement: 'Règle possiblement exagérée',
+    dossierOverstatementHelp:
+      'Le projet présente le déplacement de la charge de la preuve comme automatique. Le texte cité confère un pouvoir au juge dans des circonstances exceptionnelles. L’applicabilité reste à vérifier par un juriste.',
+    dossierLegalScope:
+      'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
+    dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
+    dossierLegalPartial:
+      'La couverture juridique est partielle : certains passages ou constats ont été omis.',
+    dossierLegalNoRows:
+      'Aucune référence juridique prise en charge détectée dans le texte contrôlé.',
+    dossierLegalVersionUnresolved:
+      'La version citée dans le document n’a pas été vérifiée.',
+    dossierLegalExcerpt: 'Extrait, pas l’intégralité de l’article.',
     legalNoCorpus:
       'Aucun corpus n’est sélectionné pour ce dossier. Aucun article ne peut être vérifié.',
     legalReasonLabelPrefix: 'Motif :',
@@ -707,6 +733,20 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'artikelen, pakket',
     legalCorpusDisclaimer:
       'Geen garantie inzake toepasselijkheid of actuele geldigheid.',
+    dossierPossibleOverstatement: 'Mogelijke overdrijving van de regel',
+    dossierOverstatementHelp:
+      'Het ontwerp stelt dat de bewijslast automatisch verschuift. De aangehaalde tekst geeft de rechter een bevoegdheid in uitzonderlijke omstandigheden. Een jurist moet de toepasselijkheid beoordelen.',
+    dossierLegalScope:
+      'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
+    dossierLegalUnavailable:
+      'Het ingestelde corpus kon niet worden gecontroleerd.',
+    dossierLegalPartial:
+      'De juridische dekking is onvolledig: sommige passages of bevindingen ontbreken.',
+    dossierLegalNoRows:
+      'Geen ondersteunde juridische verwijzingen gevonden in de gecontroleerde tekst.',
+    dossierLegalVersionUnresolved:
+      'De in het ontwerp aangehaalde versie is niet geverifieerd.',
+    dossierLegalExcerpt: 'Fragment, niet het volledige artikel.',
     legalNoCorpus:
       'Er is geen corpus gekozen voor dit dossier. Geen enkel artikel kan worden geverifieerd.',
     legalReasonLabelPrefix: 'Reden:',
