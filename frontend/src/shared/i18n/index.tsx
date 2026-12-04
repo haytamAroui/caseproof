@@ -175,6 +175,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'No such passages listed. This does not mean every claim was checked.',
     claimCoveragePrevious: 'Previous passages',
     claimCoverageNext: 'Next passages',
+    claimCoverageNoNearby: 'No nearby reference detected',
+    claimCoverageNearby: 'Nearby reference context',
+    claimCoverageNearbyCaution:
+      'These passages are adjacent in the draft. CaseProof has not established which reference applies or whether it supports the claim.',
+    claimCoverageBefore: 'Previous passage',
+    claimCoverageAfter: 'Following passage',
     modelAdviceTitle: 'Independent model advice',
     modelAdviceDisclosure:
       'Run this check only if you intend to send the selected draft excerpt and pinned legal text to',
@@ -504,6 +510,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Aucun passage de ce type n’est affiché. Cela ne signifie pas que toutes les affirmations ont été contrôlées.',
     claimCoveragePrevious: 'Passages précédents',
     claimCoverageNext: 'Passages suivants',
+    claimCoverageNoNearby: 'Aucun renvoi proche détecté',
+    claimCoverageNearby: 'Renvois dans les passages voisins',
+    claimCoverageNearbyCaution:
+      'Ces passages sont voisins dans le projet. CaseProof n’a pas établi quel renvoi s’applique ni s’il étaye l’affirmation.',
+    claimCoverageBefore: 'Passage précédent',
+    claimCoverageAfter: 'Passage suivant',
     modelAdviceTitle: 'Avis indépendant du modèle',
     modelAdviceDisclosure:
       'Lancez ce contrôle uniquement si vous souhaitez transmettre l’extrait du projet et le texte juridique figé à',
@@ -840,6 +852,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Er staan geen dergelijke passages in de lijst. Dat betekent niet dat alle beweringen zijn gecontroleerd.',
     claimCoveragePrevious: 'Vorige passages',
     claimCoverageNext: 'Volgende passages',
+    claimCoverageNoNearby: 'Geen verwijzing in de directe omgeving gevonden',
+    claimCoverageNearby: 'Verwijzingen in aangrenzende passages',
+    claimCoverageNearbyCaution:
+      'Deze passages grenzen aan elkaar in het ontwerp. CaseProof heeft niet vastgesteld welke verwijzing van toepassing is of de bewering ondersteunt.',
+    claimCoverageBefore: 'Vorige passage',
+    claimCoverageAfter: 'Volgende passage',
     modelAdviceTitle: 'Onafhankelijk modeladvies',
     modelAdviceDisclosure:
       'Start deze controle alleen als u het geselecteerde conceptfragment en de vastgelegde wettekst wilt versturen naar',

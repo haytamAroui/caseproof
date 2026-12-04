@@ -1,5 +1,18 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Nearby citation context (local feature branch)
+
+The pleading coverage panel lists passages without a close reference first.
+For a passage without its own detected marker, the scanner can show the
+immediately previous or next citation-bearing passage in the same derived Word
+paragraph. It never jumps across an omitted passage, paragraph or DOCX part,
+and it shows both candidates instead of silently choosing one. The browser
+checks scope, adjacency, offsets and region identity before rendering context.
+This is navigation to draft text only, not a finding of support, applicability
+or even a validated citation. No model or decision writes. Local Windows:
+237 focused pytest tests, 145 Vitest tests, eight synthetic Edge regressions,
+affected lint and compiled build passed. No push, staging or cloud CI.
+
 ## 4 December 2026 - Pleading coverage triage (local feature branch)
 
 The official review screen can now run the existing read-only claim-candidate

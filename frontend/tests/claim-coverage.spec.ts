@@ -26,6 +26,8 @@ const report = {
 
 for (const scenario of [
   'partial',
+  'nearby',
+  'invalid nearby',
   'wrong draft hash',
   'stale snapshot',
 ] as const) {
@@ -33,6 +35,7 @@ for (const scenario of [
     page,
   }) => {
     let calls = 0;
+    const hasNearby = scenario === 'nearby' || scenario === 'invalid nearby';
     await page.addInitScript(() => {
       window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
     });
@@ -71,8 +74,15 @@ for (const scenario of [
           candidates: [bare, cited].map((text, i) => ({
             claim_id: 'claim-' + String(i).repeat(24),
             text,
-            start: 0,
-            end: text.length,
+            start: i === 0 ? 0 : bare.length + 1,
+            end: i === 0 ? bare.length : bare.length + 1 + text.length,
+            region: 'word/document.xml',
+            region_sha256:
+              i === 1 && scenario === 'invalid nearby'
+                ? 'd'.repeat(64)
+                : 'c'.repeat(64),
+            nearby_reference_ids:
+              i === 0 && hasNearby ? ['claim-' + '1'.repeat(24)] : [],
             reference_hint: i === 0 ? 'not_detected' : 'detected',
             claim_classification: 'not_assessed',
             semantic_support: 'not_assessed',
@@ -92,7 +102,7 @@ for (const scenario of [
     await expect(run).toBeVisible();
     expect(calls).toBe(0);
     await run.click();
-    if (scenario === 'partial') {
+    if (scenario === 'partial' || scenario === 'nearby') {
       await expect(coverage.getByText(bare)).toBeVisible();
       await expect(
         coverage.getByText('Scan incomplete.', { exact: false }),
@@ -100,7 +110,19 @@ for (const scenario of [
       await expect(
         coverage.getByText('Passages not returned: 1'),
       ).toBeVisible();
-      await expect(coverage.getByText(cited)).toHaveCount(0);
+      if (scenario === 'nearby') {
+        await expect(coverage.getByText(cited)).not.toBeVisible();
+        await coverage
+          .getByText('Nearby reference context', { exact: false })
+          .click();
+        await expect(coverage.getByText(cited)).toBeVisible();
+        await expect(coverage.getByText('Following passage')).toBeVisible();
+        await expect(
+          coverage.getByText('CaseProof has not established', { exact: false }),
+        ).toBeVisible();
+      } else {
+        await expect(coverage.getByText(cited)).toHaveCount(0);
+      }
     } else {
       await expect(
         coverage.getByText('This draft could not be scanned.', {

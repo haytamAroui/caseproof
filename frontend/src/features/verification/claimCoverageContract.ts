@@ -5,10 +5,17 @@ export type ClaimCoverageScope = {
   draftHash: string;
 };
 
+type NearbyReference = {
+  id: string;
+  text: string;
+  direction: 'before' | 'after';
+};
+
 type Passage = {
   id: string;
   text: string;
   referenceDetected: boolean;
+  nearby: NearbyReference[];
 };
 
 function record(raw: unknown): Record<string, unknown> | null {
@@ -58,7 +65,16 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
   )
     throw new Error('Unsupported passage coverage counters');
   const seen = new Set<string>();
-  const passages: Passage[] = [];
+  const scoped: {
+    id: string;
+    text: string;
+    referenceDetected: boolean;
+    nearbyIds: string[];
+    region: string;
+    regionHash: string;
+    start: number;
+    end: number;
+  }[] = [];
   for (const candidate of data.candidates) {
     const row = record(candidate);
     if (
@@ -66,6 +82,17 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       typeof row.claim_id !== 'string' ||
       !/^claim-[0-9a-f]{24}$/.test(row.claim_id) ||
       seen.has(row.claim_id) ||
+      typeof row.region !== 'string' ||
+      !row.region ||
+      typeof row.region_sha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(row.region_sha256) ||
+      !Array.isArray(row.nearby_reference_ids) ||
+      row.nearby_reference_ids.length > 2 ||
+      !row.nearby_reference_ids.every(
+        (id: unknown) => typeof id === 'string',
+      ) ||
+      new Set(row.nearby_reference_ids).size !==
+        row.nearby_reference_ids.length ||
       typeof row.text !== 'string' ||
       !row.text.trim() ||
       !isCount(row.start) ||
@@ -80,12 +107,49 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
     )
       throw new Error('Unsupported passage coverage row');
     seen.add(row.claim_id);
-    passages.push({
+    scoped.push({
       id: row.claim_id,
       text: row.text,
       referenceDetected: row.reference_hint === 'detected',
+      nearbyIds: row.nearby_reference_ids,
+      region: row.region,
+      regionHash: row.region_sha256,
+      start: row.start,
+      end: row.end,
     });
   }
+  const passages: Passage[] = scoped.map((row, i) => {
+    const nearby: NearbyReference[] = [];
+    for (const id of row.nearbyIds) {
+      const before = scoped[i - 1];
+      const after = scoped[i + 1];
+      const direction = before?.id === id ? 'before' : 'after';
+      const other = direction === 'before' ? before : after;
+      const gap = other
+        ? direction === 'before'
+          ? row.start - other.end
+          : other.start - row.end
+        : -1;
+      if (
+        row.referenceDetected ||
+        !other ||
+        other.id !== id ||
+        !other.referenceDetected ||
+        other.region !== row.region ||
+        other.regionHash !== row.regionHash ||
+        gap <= 0 ||
+        gap > 64
+      )
+        throw new Error('Unsupported nearby reference context');
+      nearby.push({ id, text: other.text, direction });
+    }
+    return {
+      id: row.id,
+      text: row.text,
+      referenceDetected: row.referenceDetected,
+      nearby,
+    };
+  });
   return {
     passages,
     partial: coverage.status === 'partial',

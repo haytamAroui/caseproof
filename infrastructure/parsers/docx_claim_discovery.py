@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Literal
 
 from domains.disputes.reference_detection import detect_exhibit_references
@@ -20,6 +20,7 @@ SEGMENTATION_VERSION = "nl-fr-conservative-segments-v3"
 MAX_CANDIDATES = 256
 MAX_CANDIDATE_CHARS = 1200
 MAX_RESPONSE_CHARS = 160_000
+MAX_NEIGHBOR_GAP = 64
 
 _SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9])")
 _PARAGRAPH = re.compile(r"[^\n]+")
@@ -53,6 +54,7 @@ class ClaimCandidate:
     name_candidates: tuple[str, ...]
     exhibit_references: tuple[str, ...]
     reference_hint: Literal["detected", "not_detected"]
+    nearby_reference_ids: tuple[str, ...] = ()
     boundary_quality: str = "heuristic_not_adjudicated"
     claim_classification: str = "not_assessed"
     semantic_support: str = "not_assessed"
@@ -123,12 +125,14 @@ def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
     emitted_chars = 0
     for region in extracted.regions:
         region_sha256 = hashlib.sha256(region.text.encode()).hexdigest()
+        previous: ClaimCandidate | None = None
         for start, end in _sentences(region.text):
             statement = region.text[start:end]
             if (len(statement) > MAX_CANDIDATE_CHARS
                     or len(candidates) >= MAX_CANDIDATES
                     or emitted_chars + len(statement) > MAX_RESPONSE_CHARS):
                 omitted += 1
+                previous = None  # An omitted passage breaks adjacency.
                 continue
             identity = hashlib.sha256(
                 f"{CLAIM_DISCOVERY_VERSION}\0{SEGMENTATION_VERSION}\0{original_sha256}"
@@ -139,22 +143,33 @@ def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
                 exhibits or _ARTICLE_MARKER.search(statement) or _EXHIBIT_MARKER.search(statement)
                 or extract_anchored_statute_citations(statement)
             )
-            candidates.append(
-                ClaimCandidate(
-                    claim_id="claim-" + identity[:24],
-                    region=region.part,
-                    region_sha256=region_sha256,
-                    segmentation_version=SEGMENTATION_VERSION,
-                    start=start,
-                    end=end,
-                    text=statement,
-                    numbers=tuple(m.group(0) for m in _NUMBER.finditer(statement)),
-                    dates=tuple(m.group(0) for m in _DATE.finditer(statement)),
-                    name_candidates=tuple(m.group(0) for m in _NAME_CANDIDATE.finditer(statement)),
-                    exhibit_references=exhibits,
-                    reference_hint="detected" if has_marker else "not_detected",
-                )
+            candidate = ClaimCandidate(
+                claim_id="claim-" + identity[:24],
+                region=region.part,
+                region_sha256=region_sha256,
+                segmentation_version=SEGMENTATION_VERSION,
+                start=start,
+                end=end,
+                text=statement,
+                numbers=tuple(m.group(0) for m in _NUMBER.finditer(statement)),
+                dates=tuple(m.group(0) for m in _DATE.finditer(statement)),
+                name_candidates=tuple(m.group(0) for m in _NAME_CANDIDATE.finditer(statement)),
+                exhibit_references=exhibits,
+                reference_hint="detected" if has_marker else "not_detected",
             )
+            if previous is not None and 0 < start - previous.end <= MAX_NEIGHBOR_GAP:
+                gap = region.text[previous.end:start]
+                if gap.isspace() and "\n" not in gap and "\r" not in gap:
+                    # Only adjacent returned passages in the same derived paragraph.
+                    # IDs are context pointers, never a support or source link.
+                    if has_marker and previous.reference_hint == "not_detected":
+                        candidates[-1] = replace(
+                            previous, nearby_reference_ids=(*previous.nearby_reference_ids, candidate.claim_id),
+                        )
+                    elif not has_marker and previous.reference_hint == "detected":
+                        candidate = replace(candidate, nearby_reference_ids=(previous.claim_id,))
+            candidates.append(candidate)
+            previous = candidate
             emitted_chars += len(statement)
     manifest = extracted.manifest
     coverage: dict[str, Any] = {

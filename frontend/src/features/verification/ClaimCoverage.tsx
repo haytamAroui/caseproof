@@ -44,7 +44,10 @@ export function ClaimCoverage({
   });
   const result =
     session.connected && opened && review.isSuccess ? review.data : null;
-  const gaps = result?.passages.filter((p) => !p.referenceDetected) ?? [];
+  const gaps = (
+    result?.passages.filter((p) => !p.referenceDetected) ?? []
+  ).sort((a, b) => Number(a.nearby.length > 0) - Number(b.nearby.length > 0));
+  const noNearby = gaps.filter((passage) => passage.nearby.length === 0).length;
   const visible = gaps.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   return (
     <section aria-label={t('claimCoverageTitle')}>
@@ -68,6 +71,10 @@ export function ClaimCoverage({
               <dt>{t('claimCoverageMissing')}</dt>
               <dd>{gaps.length}</dd>
             </div>
+            <div className="dimension">
+              <dt>{t('claimCoverageNoNearby')}</dt>
+              <dd>{noNearby}</dd>
+            </div>
           </dl>
           {result.partial && (
             <Notice>
@@ -88,6 +95,28 @@ export function ClaimCoverage({
               {visible.map((row) => (
                 <li key={row.id}>
                   <blockquote>{row.text}</blockquote>
+                  {row.nearby.length > 0 && (
+                    <details>
+                      <summary>
+                        {t('claimCoverageNearby')} ({row.nearby.length})
+                      </summary>
+                      <p>{t('claimCoverageNearbyCaution')}</p>
+                      <ul>
+                        {row.nearby.map((neighbor) => (
+                          <li key={neighbor.id}>
+                            <p>
+                              {t(
+                                neighbor.direction === 'before'
+                                  ? 'claimCoverageBefore'
+                                  : 'claimCoverageAfter',
+                              )}
+                            </p>
+                            <blockquote>{neighbor.text}</blockquote>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </li>
               ))}
             </ol>
