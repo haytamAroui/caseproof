@@ -1,7 +1,16 @@
 {
   "name": "CaseProof dev Requesty trilingual extraction smoke",
   "on": {
-    "workflow_dispatch": {}
+    "workflow_dispatch": {
+      "inputs": {
+        "run_legal_benchmark": {
+          "description": "Run the fixed public FR/NL legal benchmark (at most 12 billable calls, feature branch only)",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      }
+    }
   },
   "permissions": {
     "contents": "read"
@@ -44,6 +53,45 @@
           "with": {
             "name": "requesty-dev-smoke-receipt",
             "path": "requesty-smoke-result.json\nrequesty-quality-result.json",
+            "if-no-files-found": "ignore",
+            "retention-days": 7
+          }
+        }
+      ]
+    },
+    "public-legal-benchmark": {
+      "if": "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/caseproof-legal-verification' && github.repository == 'haytamAroui/caseproof' && inputs.run_legal_benchmark == true }}",
+      "environment": "caseproof-dev-model",
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 5,
+      "steps": [
+        {
+          "uses": "actions/checkout@v7.0.1",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Check trusted runner Python",
+          "run": "python3 -c 'import sys; assert sys.version_info >= (3, 11)'"
+        },
+        {
+          "name": "Benchmark QAE and Decision-1 on six fixed public cases",
+          "env": {
+            "CASEPROOF_LIVE_LEGAL_BENCHMARK": "YES",
+            "CASEPROOF_BENCH_REQUESTY_KEY": "${{ secrets.CASEPROOF_REQUESTY_API_KEY }}",
+            "CASEPROOF_BENCH_EXTRACTOR_MODEL": "azure/gpt-6-luna@francecentral"
+          },
+          "run": "python3 -m scripts.run_legal_review_benchmark --authorize-billable-calls 12 > caseproof-public-legal-benchmark.json"
+        },
+        {
+          "name": "Upload public benchmark results",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@v7.0.2",
+          "with": {
+            "name": "caseproof-public-legal-benchmark",
+            "path": "caseproof-public-legal-benchmark.json",
             "if-no-files-found": "ignore",
             "retention-days": 7
           }
