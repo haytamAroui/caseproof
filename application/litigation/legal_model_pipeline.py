@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from application.litigation.legal_model_review import (
+    MAX_DRAFT_CONTEXT,
     LegalReviewInput,
     accept_legal_review_candidate,
 )
@@ -16,11 +17,10 @@ ProviderCall = Callable[[Payload], Payload]
 
 
 def _quote_span(text: str, quote: object) -> Payload:
-    if not isinstance(quote, str) or not 1 <= len(quote) <= 600 or not quote.strip():
-        raise ValueError("bounded exact quotation required")
-    start = text.find(quote)
-    if start < 0 or text.find(quote, start + 1) >= 0:
-        raise ValueError("candidate not uniquely anchored")
+    # A literal substring can still reverse meaning by losing a qualifier.
+    if not isinstance(quote, str) or not quote or len(text) > MAX_DRAFT_CONTEXT or quote != text.strip():
+        raise ValueError("exact complete draft passage required")
+    start = len(text) - len(text.lstrip())
     return {"start": start, "end": start + len(quote), "quote": quote}
 
 

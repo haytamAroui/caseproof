@@ -73,6 +73,7 @@ class DossierLegalRowView(BaseModel):
     end: int = Field(ge=0)
     citation: str
     draft_context: str
+    draft_context_truncated: bool = True
     quote: str | None
     status: Literal["PASS", "FAIL", "UNVERIFIED", "UNDETERMINED"]
     reason: str

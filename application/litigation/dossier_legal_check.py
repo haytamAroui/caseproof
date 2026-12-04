@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from application.litigation.legal_model_review import MAX_DRAFT_CONTEXT
 from application.litigation.legal_references import LegalCorpusConfig, check_legal_references
 from application.litigation.legal_semantic_advisory import burden_modality_advisory
 
@@ -66,8 +67,12 @@ def build_dossier_legal_check(
             start = text.rfind("\n", 0, obs.start) + 1
             end = text.find("\n", obs.end)
             end = len(text) if end < 0 else end
-            lo, hi = max(start, obs.start - 160), min(end, obs.end + 240)
-            context = text[lo:hi]
+            context_truncated = end - start > MAX_DRAFT_CONTEXT
+            if context_truncated:
+                lo, hi = max(start, obs.start - 160), min(end, obs.end + 240)
+                context = text[lo:hi]
+            else:
+                context = text[start:end]
             explicit_version = obs.article is not None and _VERSION.search(text, start, end) is not None
             record = records.get(obs.corpus_key) if obs.corpus_key and not explicit_version else None
             result["rows"].append(
@@ -78,6 +83,7 @@ def build_dossier_legal_check(
                     "end": obs.end,
                     "citation": obs.raw_text,
                     "draft_context": context,
+                    "draft_context_truncated": context_truncated,
                     "quote": obs.quote,
                     "status": "UNDETERMINED" if explicit_version else str(obs.status),
                     "reason": "draft_version_not_resolved" if explicit_version else obs.reason,

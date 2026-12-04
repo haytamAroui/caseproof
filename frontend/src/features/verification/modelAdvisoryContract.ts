@@ -49,6 +49,7 @@ export function parseModelCapability(
     obj.schema !== 'caseproof-dossier-model-capability-v1' ||
     !matchesScope(obj, scope, row) ||
     obj.available !== true ||
+    row.draft_context_truncated !== false ||
     typeof obj.destination !== 'string' ||
     !obj.destination.trim() ||
     obj.destination.length > 128 ||
@@ -108,6 +109,7 @@ export function parseModelAdvisory(
     advisory.article_text_sha256 !== row.source_sha256 ||
     advisory.legal_support_verified !== false ||
     advisory.release_authorized !== false ||
+    row.draft_context_truncated !== false ||
     !row.article_excerpt ||
     row.article_excerpt_truncated ||
     !dispositions.includes(advisory.disposition as Disposition)
@@ -115,7 +117,8 @@ export function parseModelAdvisory(
     return null;
   const draftQuote = exactQuote(advisory.draft_span, row.draft_context);
   const sourceQuote = exactQuote(advisory.source_span, row.article_excerpt);
-  if (!draftQuote || !sourceQuote) return null;
+  if (!draftQuote || draftQuote !== row.draft_context.trim() || !sourceQuote)
+    return null;
   return {
     state: 'advisory_only',
     disposition: advisory.disposition as Disposition,

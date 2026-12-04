@@ -35,6 +35,7 @@ class FixtureStore(DossierStore):
                     {
                         "reference_id": _REF,
                         "draft_context": _DRAFT,
+                        "draft_context_truncated": False,
                         "article_excerpt": _ARTICLE,
                         "article_excerpt_truncated": False,
                         "source_sha256": hashlib.sha256(_ARTICLE.encode()).hexdigest(),
@@ -126,6 +127,18 @@ def test_read_only_api_rechecks_consent_without_writing_the_dossier() -> None:
     assert client.get(_URL, headers=_HEADERS).status_code == 412
     assert client.post(_URL, headers=_HEADERS).status_code == 412
     assert events.count("extract") == 1
+
+    store.current = "brief"
+    row = store.report["legal_check"]["rows"][0]
+    for flag in (True, None):
+        if flag is None:
+            row.pop("draft_context_truncated")
+        else:
+            row["draft_context_truncated"] = flag
+        events.clear()
+        assert client.get(_URL, headers=_HEADERS).json()["available"] is False
+        assert client.post(_URL, headers=_HEADERS).json()["state"] == "not_evaluated"
+        assert events == ["grant", "grant"]
 
 
 def test_consent_revocation_after_extraction_blocks_verifier() -> None:

@@ -143,3 +143,78 @@ def test_cli_refuses_to_open_transport_without_all_opt_ins(monkeypatch, capsys) 
         assert exc.value.code == 2
         message = capsys.readouterr().err
         assert ("Live benchmark disabled" in message) if condition is None else (expected_message in message)
+
+
+@pytest.mark.parametrize(
+    ("draft", "fragment"),
+    [
+        ("It is not true that the judge must grant an extension.", "the judge must grant an extension"),
+        ("Le juge ne prolonge le d\u00e9lai que si la maladie est prouv\u00e9e.", "Le juge ne prolonge le d\u00e9lai"),
+        ("De rechter kan de termijn verlengen, tenzij het verzoek te laat is.", "De rechter kan de termijn verlengen"),
+    ],
+)
+def test_partial_draft_anchor_cannot_drop_qualifications(draft, fragment) -> None:
+    from dataclasses import replace
+
+    review = replace(context(), draft_context=draft)
+
+    def unreachable(_: dict[str, Any]) -> dict[str, Any]:
+        pytest.fail("No paid verification call for a partial draft anchor")
+
+    out = run_legal_review(review, extract=lambda _: {"claim_quote": fragment}, decide=unreachable)
+    assert out == {"state": "not_evaluated", "reason": "invalid_draft_anchor"}
+
+
+def test_full_anchor_preserves_context_and_codepoint_offsets() -> None:
+    from dataclasses import replace
+
+    passage = "The judge may grant an extension only if illness is established."
+    review = replace(context(), draft_context="  " + passage + "\t")
+    out = run_legal_review(
+        review,
+        extract=lambda _: {"claim_quote": passage},
+        decide=lambda _: {"disposition": "no_issue_suggested", "source_option": "p2"},
+    )
+    assert out["advisory"]["draft_span"] == {"start": 2, "end": 2 + len(passage), "quote": passage}
+
+
+@pytest.mark.parametrize("failure_stage", ["extraction", "decision"])
+def test_benchmark_stops_at_first_http_error_without_printing_body(monkeypatch, failure_stage) -> None:
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    from scripts import run_legal_review_benchmark as benchmark
+
+    calls: list[str] = []
+    secret_body = BytesIO(b'{"error":"private test sentinel"}')
+
+    class StubOpener:
+        def open(self, request, timeout):
+            stage = "extraction" if request.full_url == _CHAT else "decision"
+            calls.append(stage)
+            if stage == failure_stage:
+                raise HTTPError(request.full_url, 400, "private reason sentinel", {}, secret_body)
+            data = json.loads(request.data)
+            draft = json.loads(data["messages"][1]["content"])["draft_context"]
+            return BytesIO(json.dumps({
+                "choices": [{"message": {"content": json.dumps({"claim_quote": draft})}}],
+            }).encode())
+
+    monkeypatch.setattr(benchmark, "build_opener", lambda *_: StubOpener())
+    extract, decide = provider_ports("fixture-only", "azure/example@francecentral")
+    result = run_fixtures(extract, decide)
+    assert secret_body.closed
+    assert calls == (["extraction"] if failure_stage == "extraction" else ["extraction", "decision"])
+    assert result["status"] == "blocked"
+    assert result["blocked"] == {
+        "stage": failure_stage,
+        "reason": "provider_unavailable",
+        "http_status": 400,
+        "fixture_id": FIXTURES[0].name,
+    }
+    assert result["evaluated_count"] == 0
+    assert result["match_count"] is None
+    assert result["fixture_count"] == len(FIXTURES)
+    assert result["not_run_count"] == len(FIXTURES) - 1
+    assert result["provider_attempt_count"] == len(calls)
+    assert "private" not in json.dumps(result["blocked"])

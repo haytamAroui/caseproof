@@ -41,6 +41,7 @@ const report = {
         article_excerpt_truncated: false,
         reason: 'fixture',
         draft_context: draft,
+        draft_context_truncated: false,
         corpus_version: 'fixture',
         source_uri: null,
         source_sha256: 'c'.repeat(64),
@@ -105,7 +106,7 @@ test('consented advice runs once on explicit request and cannot save a legal dec
           corpus_pack_sha256: 'b'.repeat(64),
           legal_support_verified: false,
           release_authorized: false,
-          draft_span: { start: 8, end: 12, quote: 'doit' },
+          draft_span: { start: 0, end: Array.from(draft).length, quote: draft },
           source_span: { start: 8, end: 12, quote: 'peut' },
         },
       },
@@ -125,7 +126,7 @@ test('consented advice runs once on explicit request and cannot save a legal dec
   const action = advice.getByRole('button', { name: 'Request model advice' });
   await action.click();
   await expect(advice.getByText('Possible overstatement')).toBeVisible();
-  await expect(advice.getByText('doit', { exact: true })).toBeVisible();
+  await expect(advice.getByText(draft, { exact: true })).toBeVisible();
   await expect(advice.getByText('peut', { exact: true })).toBeVisible();
   await expect(action).toBeDisabled();
   await expect(

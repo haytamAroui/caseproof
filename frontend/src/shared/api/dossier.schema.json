@@ -117,6 +117,11 @@
           "title": "Draft Context",
           "type": "string"
         },
+        "draft_context_truncated": {
+          "default": true,
+          "title": "Draft Context Truncated",
+          "type": "boolean"
+        },
         "end": {
           "minimum": 0,
           "title": "End",

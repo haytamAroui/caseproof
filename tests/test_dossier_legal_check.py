@@ -177,3 +177,18 @@ def test_legal_review_is_recorded_on_old_snapshot_but_not_transferred_to_recheck
     drift = explain_finding_drift(old, new)
     assert drift["review_transfer"] == "never"
     assert any("legal_observation_changed" in row["reasons"] for row in drift["rows"])
+
+
+def test_frozen_draft_context_keeps_earlier_qualifiers_or_marks_truncation(tmp_path: Path) -> None:
+    config = load_corpus_config(corpus(tmp_path))
+    assert not config.failures
+    disclaimer = "The following statement is disputed. "
+    citation = " Article 8.5 du Code civil."
+    complete = disclaimer + "context " * 35 + citation
+    clipped = disclaimer + "context " * 150 + citation
+    result = build_dossier_legal_check({"word/document.xml": complete + "\n" + clipped}, config)
+    first, second = result["rows"]
+    assert first["draft_context"] == complete
+    assert first["draft_context_truncated"] is False
+    assert second["draft_context_truncated"] is True
+    assert second["draft_context"] != clipped

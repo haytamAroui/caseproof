@@ -28,6 +28,7 @@ export type ArticleExcerptTruncated = boolean;
 export type Citation = string;
 export type CorpusVersion = string | null;
 export type DraftContext = string;
+export type DraftContextTruncated = boolean;
 export type End = number;
 export type Quote = string | null;
 export type Reason = string;
@@ -93,6 +94,7 @@ export interface DossierLegalRowView {
   citation: Citation;
   corpus_version: CorpusVersion;
   draft_context: DraftContext;
+  draft_context_truncated?: DraftContextTruncated;
   end: End;
   quote: Quote;
   reason: Reason;

@@ -22,6 +22,7 @@ const row: ModelLegalRow = {
   corpus_version: 'fixture',
   citation: 'Article 8.4',
   draft_context: '📄 Le juge doit décider.',
+  draft_context_truncated: false,
   start: 0,
   end: 10,
   quote: null,
@@ -51,7 +52,11 @@ const observed = {
     legal_support_verified: false,
     release_authorized: false,
     disposition: 'possible_overstatement',
-    draft_span: { start: 10, end: 14, quote: 'doit' },
+    draft_span: {
+      start: 0,
+      end: Array.from(row.draft_context).length,
+      quote: row.draft_context,
+    },
     source_span: { start: 8, end: 12, quote: 'peut' },
   },
 };
@@ -76,7 +81,7 @@ describe('frozen model advisory view', () => {
     expect(parseModelAdvisory(observed, scope, row)).toEqual({
       state: 'advisory_only',
       disposition: 'possible_overstatement',
-      draftQuote: 'doit',
+      draftQuote: row.draft_context,
       sourceQuote: 'peut',
     });
   });
@@ -90,11 +95,18 @@ describe('frozen model advisory view', () => {
         article_excerpt_truncated: true,
       }),
     ).toBeNull();
+    const legacy = { ...row };
+    delete legacy.draft_context_truncated;
+    for (const clipped of [legacy, { ...row, draft_context_truncated: true }]) {
+      expect(parseModelCapability(capability, scope, clipped)).toBeNull();
+      expect(parseModelAdvisory(observed, scope, clipped)).toBeNull();
+    }
     for (const change of [
       { corpus_pack_sha256: 'bad' },
       { release_authorized: true },
       { legal_support_verified: true },
       { draft_span: { start: 11, end: 15, quote: 'doit' } },
+      { draft_span: { start: 10, end: 14, quote: 'doit' } },
       { source_span: { start: 8, end: 12, quote: 'doit' } },
     ]) {
       expect(

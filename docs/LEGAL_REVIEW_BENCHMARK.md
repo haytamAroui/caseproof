@@ -5,9 +5,11 @@ reconstructed from the public Binche case, plus synthetic allegation controls.
 The supplied legal text is an educational paraphrase, not the official
 historical wording. No upload, stored matter, or production API is accepted.
 
-The extraction model receives only the draft context and must return an exact,
-unique quotation. Decision-1 receives the anchored assertion, the context and
-the entire bounded source, then selects the exact source paragraph itself.
+The extraction model receives only the complete bounded draft passage and must
+quote it in full or abstain. Clipped passages and old snapshots without a
+completeness marker require recheck before model advice. Passages that remain
+over the bound stay unavailable to the model. Decision-1 receives the exact
+draft passage and the entire bounded source, then selects the source paragraph.
 Both the labels and the two anchors are graded. The JSON also includes the
 deterministic warning baseline. Model output never becomes a durable finding,
 review decision, or export authorization.
@@ -24,11 +26,13 @@ depends on the account.
 CASEPROOF_LIVE_LEGAL_BENCHMARK=YES uv run --locked python -m scripts.run_legal_review_benchmark --authorize-billable-calls 12
 ```
 
-This authorizes **at most twelve** requests. Calls are not retried. Missing
-credentials, invalid anchors and provider failures cannot be counted as
-successful results. A nonzero exit means at least one test label or gold
-anchor was not recovered. A good score on six fixtures is not validation
-for private matters, law firm deployment or legal applicability.
+This authorizes **at most twelve** requests without retries. A provider failure
+stops the run (exit `3`) and reports the stage and any HTTP status without a
+response body. The report distinguishes unevaluated cases from incorrect
+results and has no match count when none were evaluated. Exit `1` means a label
+or gold anchor was not recovered without a provider failure; exit `2` means
+invalid setup or arguments. Even a perfect run on six fixtures does not validate
+private-matter use, law firm deployment or legal applicability.
 
 ## Dossier review integration
 

@@ -10,6 +10,8 @@ from typing import Any, Literal
 
 from application.litigation.content_release import ContentRelease
 
+MAX_DRAFT_CONTEXT = 1000
+
 Verdict = Literal[
     "possible_overstatement", "possibly_unsupported", "insufficient_context", "no_issue_suggested"
 ]
@@ -68,11 +70,13 @@ def prepare_legal_review_input(
     article = row.get("article_excerpt")
     digest = row.get("source_sha256")
     pack = legal.get("corpus_pack_sha256")
-    # Verification requires the full stored article, not the cut-off UI preview.
-    # A missing edition, incomplete text, or missing hash never reaches a model.
+    # Old reports and clipped previews cannot prove that qualifications were preserved.
+    if row.get("draft_context_truncated") is not False:
+        raise ValueError("complete draft passage not present in bounded report")
+    # Verification also requires the full stored article and its matching hash.
     if (
         not isinstance(draft, str)
-        or not 1 <= len(draft) <= 1000
+        or not 1 <= len(draft) <= MAX_DRAFT_CONTEXT
         or not isinstance(article, str)
         or not 1 <= len(article) <= 1800
         or row.get("article_excerpt_truncated") is not False
@@ -111,6 +115,9 @@ def accept_legal_review_candidate(
     verdict = result["disposition"]
     if not isinstance(verdict, str) or verdict not in _VERDICTS:
         raise ValueError("unknown advisory disposition")
+    draft_span = _anchor(result["draft_span"], context.draft_context)
+    if draft_span["quote"] != context.draft_context.strip():
+        raise ValueError("draft anchor omits preserved context")
     return {
         "schema": "caseproof-legal-model-advisory-v1",
         "snapshot_hash": context.snapshot_hash,
@@ -118,7 +125,7 @@ def accept_legal_review_candidate(
         "article_text_sha256": context.article_text_sha256,
         "corpus_pack_sha256": context.corpus_pack_sha256,
         "disposition": verdict,
-        "draft_span": _anchor(result["draft_span"], context.draft_context),
+        "draft_span": draft_span,
         "source_span": _anchor(result["source_span"], context.article_text),
         "legal_support_verified": False,
         "release_authorized": False,
