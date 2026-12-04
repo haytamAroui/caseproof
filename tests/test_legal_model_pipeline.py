@@ -277,7 +277,7 @@ def test_challenge_scores_gold_paragraphs_and_distinguishes_abstention(wrong_anc
     extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
     report = run_fixtures(extract, decide, suite="challenge-v1")
     assert report["suite"] == "challenge-v1" and report["source"] is None
-    assert report["decision_rubric"] == "legal-finding-v2"
+    assert report["decision_rubric"] == "legal-finding-v3"
     assert report["provider_attempt_count"] == 18
     assert calls == [_CHAT, _DECISION] * 9
     assert report["status"] == "completed" and report["evaluated_count"] == 12
@@ -362,8 +362,8 @@ def test_verifier_disagreement_is_withheld_and_does_not_stop_benchmark() -> None
         assert url == _DECISION
         rules = payload["questions"]
         assert set(rules) == {"finding", "anchor", "direct_evidence"}
-        assert "required condition" in rules["finding"]["criteria"]["possible_overstatement"]
-        assert "different contract" in rules["anchor"]["instructions"]
+        assert "normative rule" in rules["finding"]["criteria"]["possible_overstatement"]
+        assert "missing exception" in rules["anchor"]["instructions"]
         assert rules["anchor"]["criteria"] == rules["direct_evidence"]["criteria"]
         assert set(rules["direct_evidence"]["criteria"]) == {"none", "p1", "p2"}
         return {
