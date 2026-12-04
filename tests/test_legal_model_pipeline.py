@@ -90,6 +90,9 @@ def test_public_benchmark_exercises_both_provider_contracts() -> None:
         assert key == "fixture-only"
         calls.append(url)
         if url == _CHAT:
+            assert payload["response_format"] == {"type": "json_object"}
+            # Azure rejects JSON mode unless a message explicitly mentions JSON.
+            assert "json" in payload["messages"][0]["content"].casefold()
             data = json.loads(payload["messages"][1]["content"])
             assert set(data) == {"draft_context"}
             return {"choices": [{"message": {"content": json.dumps({"claim_quote": data["draft_context"]})}}]}
