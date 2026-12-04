@@ -10,6 +10,14 @@
           "default": false
         }
       }
+    },
+    "push": {
+      "branches": [
+        "caseproof-legal-verification"
+      ],
+      "paths": [
+        ".github/workflows/caseproof-dev-requesty-smoke.yml"
+      ]
     }
   },
   "permissions": {
@@ -60,7 +68,7 @@
       ]
     },
     "public-legal-benchmark": {
-      "if": "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/caseproof-legal-verification' && github.repository == 'haytamAroui/caseproof' && inputs.run_legal_benchmark == true }}",
+      "if": "${{ github.run_attempt == 1 && github.ref == 'refs/heads/caseproof-legal-verification' && github.repository == 'haytamAroui/caseproof' && ((github.event_name == 'workflow_dispatch' && inputs.run_legal_benchmark == true) || (github.event_name == 'push' && github.event.before == '8e499ab74d51d0f6a6a28bfb5d6baa47709dec47' && github.event.head_commit.message == 'ci: run the CaseProof public legal benchmark once')) }}",
       "environment": "caseproof-dev-model",
       "runs-on": "ubuntu-latest",
       "timeout-minutes": 5,
