@@ -94,6 +94,9 @@ export function LegalModelAdvisory({
       {result?.state === 'uncertain_relevance' && (
         <Notice>{t('modelAdviceUncertainRelevance')}</Notice>
       )}
+      {result?.state === 'insufficient_source' && (
+        <Notice>{t('modelAdviceInsufficientSource')}</Notice>
+      )}
       {result?.state === 'missing_context' && (
         <div>
           <Notice>{t(`modelAdviceMissing_${result.kind}`)}</Notice>

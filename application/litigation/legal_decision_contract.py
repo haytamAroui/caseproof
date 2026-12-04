@@ -95,6 +95,13 @@ def parse_legal_decision_answers(result: dict[str, Any], options: dict[str, str]
     allowed_sources = {"none", *options}
     anchor = choice("anchor", allowed_sources)
     direct = choice("direct_evidence", allowed_sources)
-    if anchor != direct or (anchor == "none") != (finding == "insufficient_context"):
-        raise SourceRelevanceUnclear("source choices did not produce an assessable anchor")
+    if anchor != direct:
+        raise SourceRelevanceUnclear("source choices did not identify the same paragraph")
+    if anchor == "none":
+        # Neither answer found a usable paragraph. In particular a nominal
+        # "no issue" without evidence is not a pass and an adverse label is
+        # not justified. This says nothing about documents not supplied.
+        return {"disposition": "insufficient_context", "source_option": "none"}
+    if finding == "insufficient_context":
+        raise SourceRelevanceUnclear("finding and source choice disagree")
     return {"disposition": finding, "source_option": anchor}

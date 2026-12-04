@@ -21,6 +21,7 @@ type MissingKind = (typeof missingKinds)[number];
 export type ModelAdvisory =
   | { state: 'not_evaluated' }
   | { state: 'uncertain_relevance' }
+  | { state: 'insufficient_source' }
   | { state: 'missing_context'; kind: MissingKind; sourceQuote: string }
   | {
       state: 'advisory_only';
@@ -104,6 +105,8 @@ export function parseModelAdvisory(
     if (obj.reason === 'uncertain_source_relevance') {
       return { state: 'uncertain_relevance' };
     }
+    if (obj.reason === 'insufficient_context')
+      return { state: 'insufficient_source' };
     if (obj.reason !== 'missing_source_context')
       return { state: 'not_evaluated' };
     const gap = record(obj.source_gap);

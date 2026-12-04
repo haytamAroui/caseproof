@@ -17,6 +17,7 @@ Payload = dict[str, Any]
 ProviderCall = Callable[[Payload], Payload]
 CallStage = Literal["extraction", "verification"]
 BeforeCall = Callable[[CallStage], None]
+EVIDENCE_POLICY_VERSION = "legal-evidence-v2"
 
 # Only explicit omissions from the supplied extract qualify. A document saying
 # an event did not occur or no signed copy is on file is not a coverage gap.
@@ -24,7 +25,7 @@ _EXTRACT_OMISSION = re.compile(
     r"\b(?:absen[tc]e?s?|manquant(?:e|es|s)?|n['’]est\s+pas\s+(?:reproduite?|incluse?|fournie?)|"
     r"ne\s+sont\s+pas\s+(?:reproduit[es]+|inclus[es]+|fourni[es]+))"
     r"\s+(?:dans|d[eu])\s+(?:(?:cet|ce|cette|le|l['’])\s*)?(?:extrait|passage|fragment)\b|"
-    r"\b(?:ontbreekt|ontbreken|is\s+afwezig|is\s+niet\s+(?:opgenomen|weergegeven|bijgevoegd))"
+    r"\b(?:ontbreekt|ontbreken|is\s+afwezig|(?:is\s+niet|niet\s+is)\s+(?:opgenomen|weergegeven|bijgevoegd))"
     r"\s+(?:in|uit)\s+(?:(?:dit|het|deze)\s+)?(?:fragment|uittreksel|passage)\b",
     re.IGNORECASE,
 )

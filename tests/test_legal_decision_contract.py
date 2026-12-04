@@ -24,7 +24,7 @@ def test_questions_distinguish_rule_scope_from_factual_scope():
     [
         ("possible_overstatement", "p1", "p2"),
         ("possibly_unsupported", "p1", "none"),
-        ("no_issue_suggested", "none", "none"),
+        ("no_issue_suggested", "none", "p1"),
         ("insufficient_context", "p2", "p2"),
     ],
 )
@@ -35,3 +35,15 @@ def test_disagreement_or_missing_required_evidence_still_abstains(finding, ancho
     }}
     with pytest.raises(SourceRelevanceUnclear):
         parse_legal_decision_answers(payload, {"p1": "one", "p2": "two"})
+
+@pytest.mark.parametrize("finding", ["no_issue_suggested", "possibly_unsupported", "possible_overstatement",
+                                     "insufficient_context"])
+def test_two_none_choices_are_not_a_verdict(finding):
+    payload = {"answers": {
+        "finding": {"type": "choice", "choice": finding},
+        "anchor": {"type": "choice", "choice": "none"},
+        "direct_evidence": {"type": "choice", "choice": "none"},
+    }}
+    assert parse_legal_decision_answers(payload, {"p1": "Unrelated source"}) == {
+        "disposition": "insufficient_context", "source_option": "none",
+    }

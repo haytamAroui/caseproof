@@ -310,6 +310,7 @@ def test_challenge_cli_rejects_smoke_call_budget_before_provider_setup(monkeypat
     [
         ("Pour la qualification, l'annexe II n'est pas fournie dans ce passage.", "annex"),
         ("Het ontvangstbewijs ontbreekt in het uittreksel.", "receipt"),
+        ("De bijlage, die niet is opgenomen in dit fragment, vermeldt het bedrag niet.", "annex"),
         ("La d\u00e9finition n'est pas reproduite dans cet extrait.", "definition"),
     ],
 )
@@ -336,6 +337,7 @@ def test_explicit_omission_is_anchored_and_skips_both_providers(text, kind) -> N
         "Le r\u00e9c\u00e9piss\u00e9 figure dans cet extrait. La date n'est pas reproduite dans ce passage.",
         "L'annexe B est mentionn\u00e9e dans le fragment. Aucun exemplaire sign\u00e9 ne figure au dossier.",
         "De bijlage is opgenomen in dit fragment.",
+        "De bijlage die niet is opgenomen in het dossier wordt beschreven in dit fragment.",
         "Het ontvangstbewijs ontbreekt in het dossier.",
     ],
 )

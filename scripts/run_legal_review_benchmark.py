@@ -18,7 +18,12 @@ from application.litigation.legal_decision_contract import (
     RUBRIC_VERSION,
     SourceRelevanceUnclear,
 )
-from application.litigation.legal_model_pipeline import Payload, ProviderCall, run_legal_review
+from application.litigation.legal_model_pipeline import (
+    EVIDENCE_POLICY_VERSION,
+    Payload,
+    ProviderCall,
+    run_legal_review,
+)
 from application.litigation.legal_model_review import prepare_legal_review_input
 from application.litigation.legal_semantic_advisory import burden_modality_advisory
 from apps.api.requesty_legal_review import DECISION_MODEL, ProviderTransportError, provider_ports
@@ -425,6 +430,7 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "s
         "scope": "public_reconstruction_and_synthetic_controls_no_private_files",
         "suite": suite,
         "decision_rubric": RUBRIC_VERSION,
+        "evidence_policy": EVIDENCE_POLICY_VERSION,
         "source": (
             "https://www.terralaboris.be/IMG/pdf/tthb_2024_02_26_23_71_a.pdf" if suite == "smoke" else None
         ),
