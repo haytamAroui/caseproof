@@ -221,3 +221,83 @@ def test_benchmark_stops_at_first_http_error_without_printing_body(monkeypatch, 
     assert result["not_run_count"] == len(FIXTURES) - 1
     assert result["provider_attempt_count"] == len(calls)
     assert "private" not in json.dumps(result["blocked"])
+
+
+def test_challenge_suite_balanced_and_independent() -> None:
+    from collections import Counter
+
+    from scripts.run_legal_review_benchmark import CHALLENGE_FIXTURES
+
+    assert len({f.name for f in (*FIXTURES, *CHALLENGE_FIXTURES)}) == 18
+    assert {f.draft for f in FIXTURES}.isdisjoint(f.draft for f in CHALLENGE_FIXTURES)
+    assert Counter(f.lang for f in CHALLENGE_FIXTURES) == {"fr": 6, "nl": 6}
+    assert Counter(f.expected for f in CHALLENGE_FIXTURES) == {
+        "possible_overstatement": 3,
+        "possibly_unsupported": 3,
+        "no_issue_suggested": 3,
+        "insufficient_context": 3,
+    }
+    for f in CHALLENGE_FIXTURES:
+        if f.source_paragraph is None:
+            assert f.expected == "insufficient_context"
+        else:
+            assert 0 <= f.source_paragraph < len(f.article.splitlines())
+        assert len(f.draft) <= 1000 and len(f.article) <= 1800
+
+
+@pytest.mark.parametrize("wrong_anchor", [False, True])
+def test_challenge_scores_gold_paragraphs_and_distinguishes_abstention(wrong_anchor) -> None:
+    from scripts.run_legal_review_benchmark import CHALLENGE_FIXTURES
+
+    calls = []
+
+    def fixture_post(key, url, payload):
+        calls.append(url)
+        if url == _CHAT:
+            data = json.loads(payload["messages"][1]["content"])
+            assert set(data) == {"draft_context"}
+            return {"choices": [{"message": {"content": json.dumps({"claim_quote": data["draft_context"]})}}]}
+        assert url == _DECISION
+        state = payload["state"]
+        assert set(state) == {"draft_claim", "draft_context", "article_text", "source_options"}
+        row = next(f for f in CHALLENGE_FIXTURES if f.draft == state["draft_claim"])
+        if row.source_paragraph is None:
+            option = "p1" if wrong_anchor else "none"
+        else:
+            assert row.source_paragraph >= 0
+            option = f"p{row.source_paragraph + 1}"
+            if wrong_anchor and row.source_paragraph == 0:
+                option = "p2"
+        return {
+            "answers": {
+                "finding": {"type": "choice", "choice": row.expected},
+                "anchor": {"type": "choice", "choice": option},
+            }
+        }
+
+    extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
+    report = run_fixtures(extract, decide, suite="challenge-v1")
+    assert report["suite"] == "challenge-v1" and report["source"] is None
+    assert report["provider_attempt_count"] == 24
+    assert calls == [_CHAT, _DECISION] * 12
+    assert report["status"] == "completed" and report["evaluated_count"] == 12
+    assert report["release_authorized"] is False
+    assert (report["match_count"] < 12 if wrong_anchor else report["match_count"] == 12)
+    abstentions = [row for row in report["rows"] if row["expected"] == "insufficient_context"]
+    assert all(row["passed"] is not wrong_anchor for row in abstentions)
+
+
+def test_challenge_cli_rejects_smoke_call_budget_before_provider_setup(monkeypatch, capsys) -> None:
+    from scripts import run_legal_review_benchmark as benchmark
+
+    monkeypatch.setenv("CASEPROOF_LIVE_LEGAL_BENCHMARK", "YES")
+    monkeypatch.setattr("sys.argv", ["benchmark", "--suite", "challenge-v1", "--authorize-billable-calls", "12"])
+
+    def unreachable(*args, **kwargs):
+        pytest.fail("A smoke budget must not authorize the 24-call suite")
+
+    monkeypatch.setattr(benchmark, "provider_ports", unreachable)
+    with pytest.raises(SystemExit) as exc:
+        benchmark.main()
+    assert exc.value.code == 2
+    assert "--authorize-billable-calls 24" in capsys.readouterr().err

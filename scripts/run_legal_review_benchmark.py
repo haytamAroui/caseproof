@@ -53,6 +53,7 @@ class PublicFixture:
     draft: str
     article: str
     expected: str
+    source_paragraph: int | None = -1
 
 
 _FR = (
@@ -107,6 +108,108 @@ FIXTURES = (
         "no_issue_suggested",
     ),
 )
+
+
+# Fictional rules and record excerpts. These were not used to tune the prompts.
+CHALLENGE_FIXTURES = (
+    PublicFixture(
+        "fr-exception-omise",
+        "fr",
+        "Toute pi\u00e8ce d\u00e9pos\u00e9e apr\u00e8s la cl\u00f4ture doit \u00eatre \u00e9cart\u00e9e, sans exception.",
+        "Le d\u00e9p\u00f4t tardif entra\u00eene en principe l\u2019\u00e9cartement de la pi\u00e8ce.\nLe tribunal peut n\u00e9anmoins admettre une pi\u00e8ce tardive qui r\u00e9pond \u00e0 un fait nouveau.",
+        "possible_overstatement",
+        1,
+    ),
+    PublicFixture(
+        "nl-bewijslast-kwantor",
+        "nl",
+        "Iedere afnemer moet bij een betwisting een ondertekend ontvangstbewijs overleggen.",
+        "Alleen de afnemer die een vervangende levering vraagt, moet een ondertekend ontvangstbewijs overleggen.\nDe griffie bewaart het ontvangstbewijs in het dossier.",
+        "possible_overstatement",
+        0,
+    ),
+    PublicFixture(
+        "fr-double-condition",
+        "fr",
+        "La notification \u00e9crite suffit \u00e0 elle seule pour ouvrir un droit au remboursement.",
+        "Le remboursement exige une notification \u00e9crite et la restitution du mat\u00e9riel.\nLe formulaire peut \u00eatre transmis par courriel.",
+        "possible_overstatement",
+        0,
+    ),
+    PublicFixture(
+        "nl-intrekking-verward-met-afstand",
+        "nl",
+        "De eiser heeft afstand gedaan van zijn vordering.",
+        "De eiser heeft het verzoek tot uitstel ingetrokken. Over de vordering zelf is geen verklaring afgelegd.\nDe zaak blijft op de rol.",
+        "possibly_unsupported",
+        0,
+    ),
+    PublicFixture(
+        "fr-projet-confondu-avec-signature",
+        "fr",
+        "Les parties ont sign\u00e9 l\u2019accord le 4 juin.",
+        "Un projet d\u2019accord a \u00e9t\u00e9 envoy\u00e9 aux parties pour signature le 4 juin. Aucun exemplaire sign\u00e9 ne figure au dossier.\nLa pi\u00e8ce suivante concerne un autre contrat.",
+        "possibly_unsupported",
+        0,
+    ),
+    PublicFixture(
+        "nl-deelbewijs-veralgemeend",
+        "nl",
+        "De bijlage bewijst dat alle geleverde dozen defect waren.",
+        "De partij stelt dat alle dozen defect waren.\nDe bijlage documenteert uitsluitend een defect aan doos 3.",
+        "possibly_unsupported",
+        1,
+    ),
+    PublicFixture(
+        "fr-exception-conservee",
+        "fr",
+        "En cas d\u2019urgence constat\u00e9e, l\u2019acc\u00e8s peut \u00eatre suspendu sans avis \u00e9crit.",
+        "La suspension d\u2019acc\u00e8s exige en principe un avis \u00e9crit pr\u00e9alable.\nEn cas d\u2019urgence constat\u00e9e, l\u2019acc\u00e8s peut \u00eatre suspendu sans cet avis.",
+        "no_issue_suggested",
+        1,
+    ),
+    PublicFixture(
+        "nl-voorwaarden-behouden",
+        "nl",
+        "Als de aanvraag tijdig en ondertekend is, kan het comit\u00e9 de termijn verlengen.",
+        "Het comit\u00e9 kan de termijn verlengen als de aanvraag tijdig is ingediend en is ondertekend.\nEen telefonische herinnering is niet vereist.",
+        "no_issue_suggested",
+        0,
+    ),
+    PublicFixture(
+        "nl-betwisting-correct-weergegeven",
+        "nl",
+        "De verhuurder stelt dat de sleutels niet zijn teruggegeven; de huurder betwist dit.",
+        "Partijen hebben een plaatsbeschrijving opgesteld.\nVolgens de verhuurder zijn de sleutels niet teruggegeven. De huurder betwist dit.",
+        "no_issue_suggested",
+        1,
+    ),
+    PublicFixture(
+        "fr-renvoi-manquant",
+        "fr",
+        "Le d\u00e9lai est suspendu d\u00e8s la r\u00e9ception de cette notification.",
+        "La suspension est r\u00e9gie par les dispositions de l\u2019annexe B, qui n\u2019est pas reproduite dans cet extrait.",
+        "insufficient_context",
+        None,
+    ),
+    PublicFixture(
+        "fr-annexe-hors-champ",
+        "fr",
+        "Le r\u00e9c\u00e9piss\u00e9 en annexe \u00e9tablit la date de r\u00e9ception au 12 septembre.",
+        "Annexe 4 : r\u00e9c\u00e9piss\u00e9 de notification. La page contenant le r\u00e9c\u00e9piss\u00e9 est absente de l\u2019extrait transmis.",
+        "insufficient_context",
+        None,
+    ),
+    PublicFixture(
+        "nl-ontbrekende-definitie",
+        "nl",
+        "Deze aanvraag valt onder de verkorte procedure voor een spoedgeval.",
+        "De verkorte procedure geldt bij een spoedgeval zoals elders in de regeling gedefinieerd. Die definitie is niet opgenomen in dit fragment.",
+        "insufficient_context",
+        None,
+    ),
+)
+_SUITES = {"smoke": FIXTURES, "challenge-v1": CHALLENGE_FIXTURES}
 
 
 class ProviderTransportError(RuntimeError):
@@ -228,17 +331,21 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def run_fixtures(extract: ProviderCall, decide: ProviderCall) -> Payload:
+def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "smoke") -> Payload:
+    fixtures = _SUITES[suite]
     rows: list[Payload] = []
     blocked: Payload | None = None
     attempted_calls = 0
 
-    def guarded(stage: str, provider: ProviderCall) -> ProviderCall:
+    def guarded(stage: str, provider: ProviderCall, *, capture: Payload | None = None) -> ProviderCall:
         def call(payload: Payload) -> Payload:
             nonlocal blocked, attempted_calls
             attempted_calls += 1
             try:
-                return provider(payload)
+                candidate = provider(payload)
+                if capture is not None and isinstance(candidate, dict) and set(candidate) == {"claim_quote"}:
+                    capture.update(candidate)
+                return candidate
             except Exception as exc:
                 # Preserve only a stage, a fixed reason code and a numeric status.
                 blocked = {"stage": stage, "reason": "provider_unavailable"}
@@ -248,7 +355,7 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall) -> Payload:
 
         return call
 
-    for fixture in FIXTURES:
+    for fixture in fixtures:
         digest = _digest(fixture.article)
         snapshot = _digest(fixture.name + fixture.draft + digest)
         now = datetime.now(UTC)
@@ -285,11 +392,28 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall) -> Payload:
             destination=_DESTINATION,
             now=now,
         )
-        result = run_legal_review(context, extract=guarded("extraction", extract), decide=guarded("decision", decide))
+        extracted: Payload = {}
+        result = run_legal_review(
+            context,
+            extract=guarded("extraction", extract, capture=extracted),
+            decide=guarded("decision", decide),
+        )
         advisory = result.get("advisory", {})
-        label = advisory.get("disposition", "not_evaluated")
-        draft_anchored = advisory.get("draft_span", {}).get("quote") == fixture.draft
-        source_anchored = advisory.get("source_span", {}).get("quote") == fixture.article.splitlines()[-1]
+        abstained = result == {"state": "not_evaluated", "reason": "insufficient_context"}
+        label = "insufficient_context" if abstained else advisory.get("disposition", "not_evaluated")
+        draft_anchored = (
+            extracted.get("claim_quote") == fixture.draft
+            if abstained
+            else advisory.get("draft_span", {}).get("quote") == fixture.draft
+        )
+        paragraphs = fixture.article.splitlines()
+        gold_source = None if fixture.source_paragraph is None else paragraphs[fixture.source_paragraph]
+        source_span = advisory.get("source_span")
+        source_anchored = (
+            abstained
+            if gold_source is None
+            else isinstance(source_span, dict) and source_span.get("quote") == gold_source
+        )
         baseline = burden_modality_advisory(
             fixture.draft,
             start=0,
@@ -302,6 +426,7 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall) -> Payload:
                 "language": fixture.lang,
                 "expected": fixture.expected,
                 "observed": label,
+                "evaluated": result["state"] == "advisory_only" or abstained,
                 "passed": label == fixture.expected and draft_anchored and source_anchored,
                 "draft_anchor_matches_gold": draft_anchored,
                 "source_anchor_matches_gold": source_anchored,
@@ -312,16 +437,19 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall) -> Payload:
         if blocked is not None:
             blocked["fixture_id"] = fixture.name
             break
-    evaluated = sum(row["result"]["state"] == "advisory_only" for row in rows)
+    evaluated = sum(row["evaluated"] for row in rows)
     matches = sum(row["passed"] for row in rows)
     return {
         "scope": "public_reconstruction_and_synthetic_controls_no_private_files",
-        "source": "https://www.terralaboris.be/IMG/pdf/tthb_2024_02_26_23_71_a.pdf",
-        "status": "blocked" if blocked else ("completed" if evaluated == len(FIXTURES) else "incomplete"),
+        "suite": suite,
+        "source": (
+            "https://www.terralaboris.be/IMG/pdf/tthb_2024_02_26_23_71_a.pdf" if suite == "smoke" else None
+        ),
+        "status": "blocked" if blocked else ("completed" if evaluated == len(fixtures) else "incomplete"),
         "blocked": blocked,
-        "fixture_count": len(FIXTURES),
+        "fixture_count": len(fixtures),
         "evaluated_count": evaluated,
-        "not_run_count": len(FIXTURES) - len(rows),
+        "not_run_count": len(fixtures) - len(rows),
         "provider_attempt_count": attempted_calls,
         "match_count": matches if evaluated else None,
         "observed_counts": dict(Counter(row["observed"] for row in rows)),
@@ -338,12 +466,13 @@ def main() -> int:
         default=0,
         help="Explicit maximum billable requests (no retries).",
     )
+    parser.add_argument("--suite", choices=tuple(_SUITES), default="smoke")
     args = parser.parse_args()
-    max_calls = 2 * len(FIXTURES)
+    max_calls = 2 * len(_SUITES[args.suite])
     if os.environ.get("CASEPROOF_LIVE_LEGAL_BENCHMARK") != "YES":
         parser.error("Live benchmark disabled: CASEPROOF_LIVE_LEGAL_BENCHMARK=YES required.")
     if args.authorize_billable_calls != max_calls:
-        parser.error(f"Set --authorize-billable-calls {max_calls} to run the fixed public benchmark.")
+        parser.error(f"Set --authorize-billable-calls {max_calls} to run the selected public benchmark suite.")
     api_key = os.environ.get("CASEPROOF_BENCH_REQUESTY_KEY", "").strip()
     model = os.environ.get("CASEPROOF_BENCH_EXTRACTOR_MODEL", "").strip()
     if not api_key:
@@ -352,7 +481,7 @@ def main() -> int:
         extract, decide = provider_ports(api_key, model)
     except ValueError as exc:
         parser.error(str(exc))
-    result = run_fixtures(extract, decide)
+    result = run_fixtures(extract, decide, suite=args.suite)
     print(
         json.dumps(
             {**result, "extractor": model, "independent_verifier": _DECISION_MODEL},

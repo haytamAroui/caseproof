@@ -56,3 +56,25 @@ The next gates are a real public-provider benchmark followed by a signed
 staging review/correction/recheck acceptance. Passing local tests with
 provider doubles is not evidence that the actual provider performs well
 or that confidential-matter processing has been approved.
+
+
+## Separate FR/NL challenge suite
+
+The original six-case run remains the default smoke check. The fixed, synthetic
+`challenge-v1` suite adds twelve cases, split evenly between French and Dutch.
+It covers overstatement, unsupported inference, faithful phrasing, and
+abstention when key context is missing. The examples assert no real law and
+contain no client material. The expected label and source paragraph are kept
+out of model requests.
+
+For an abstention to count as correct, extraction must recover the full draft
+passage and the verifier must choose insufficient context with no source
+paragraph. A wrong paragraph, an extraction failure, or a provider failure
+does not count as a correct abstention. Results on this authored test set still
+need independent reviewer validation and do not measure production accuracy.
+
+Run it separately with explicit approval for up to 24 calls:
+
+```sh
+CASEPROOF_LIVE_LEGAL_BENCHMARK=YES uv run --locked python -m scripts.run_legal_review_benchmark --suite challenge-v1 --authorize-billable-calls 24
+```
