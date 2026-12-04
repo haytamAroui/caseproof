@@ -1,0 +1,386 @@
+[
+  {
+    "id": "fr-notification",
+    "lang": "fr",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "Le présent exposé résume les échanges.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p2",
+        "label": "control",
+        "text": "La charge de la preuve est évoquée ici à titre de rappel général.",
+        "rationale": "Reminder, no remedy or factual premise."
+      },
+      {
+        "id": "p3",
+        "label": "material_gap",
+        "text": "La notification a pris effet dès sa mise en ligne.",
+        "rationale": "Effective notice is decisive and no support is supplied for online publication."
+      },
+      {
+        "id": "p4",
+        "label": "other_layer",
+        "text": "La remise a eu lieu le vendredi selon la pièce 9.",
+        "rationale": "Inline exhibit reference; the challenge for this row is exhibit content, not citation presence."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "Le délai a commencé le lendemain de la remise au greffe.",
+        "rationale": "Decisive procedural date; no source or calculation anchor supplied."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "Voir la pièce 2 pour le courrier. Ce courrier constitue la première lettre du dossier.",
+        "rationale": "Context control; second sentence describes the immediately cited exhibit."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "Les annexes sont classées par ordre chronologique.",
+        "rationale": "Navigation."
+      }
+    ]
+  },
+  {
+    "id": "fr-receivabilite",
+    "lang": "fr",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "Les parties reprennent leurs moyens dans cet ordre.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p2",
+        "label": "other_layer",
+        "text": "La clause s'applique sans exception selon l'article 12 du règlement.",
+        "rationale": "Inline authority exists on the page; exception fidelity belongs to another layer."
+      },
+      {
+        "id": "p3",
+        "label": "control",
+        "text": "À titre d'illustration, le modèle indique que la demande est irrecevable.",
+        "rationale": "Illustrative quotation, not an asserted outcome for this matter."
+      },
+      {
+        "id": "p4",
+        "label": "material_gap",
+        "text": "La demande est irrecevable dès lors que la copie a été transmise au mauvais service.",
+        "rationale": "Decisive procedural conclusion, no authority or exhibit supplied."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "La partie adverse conteste que cette copie ait jamais été adressée à son conseil.",
+        "rationale": "Disputed transmission bears on the outcome; no record anchor supplied."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "Les pièces suivantes portent les numéros retenus par le greffe.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "La suite est consacrée aux faits.",
+        "rationale": "Transition."
+      }
+    ]
+  },
+  {
+    "id": "fr-avenant",
+    "lang": "fr",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "Les parties ont échangé sur un éventuel aménagement.",
+        "rationale": "Background not determinative in this constructed situation."
+      },
+      {
+        "id": "p2",
+        "label": "material_gap",
+        "text": "Le document transmis est devenu définitif avant que le destinataire ne réponde.",
+        "rationale": "Decisive formation premise without support."
+      },
+      {
+        "id": "p3",
+        "label": "other_layer",
+        "text": "Les deux parties ont signé le même jour selon la pièce 8.",
+        "rationale": "Cited exhibit is intentionally only a draft in the scenario."
+      },
+      {
+        "id": "p4",
+        "label": "control",
+        "text": "Les sous-titres ont été ajoutés pour faciliter la lecture.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "La responsabilité est engagée en raison du seul silence du destinataire.",
+        "rationale": "Decisive legal effect stated without authority."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "La chronologie est reprise dans l'ordre des courriers.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "Ce point n'appelle pas d'observation complémentaire.",
+        "rationale": "Transition."
+      }
+    ]
+  },
+  {
+    "id": "fr-reception",
+    "lang": "fr",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "Il convient de distinguer deux échanges.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p2",
+        "label": "other_layer",
+        "text": "Le contenu du courrier est intégralement reproduit dans la pièce 5.",
+        "rationale": "Inline exhibit; completeness check is separate."
+      },
+      {
+        "id": "p3",
+        "label": "material_gap",
+        "text": "La société conteste la réception de la mise en demeure.",
+        "rationale": "Dispute bears directly on relief; no service evidence supplied."
+      },
+      {
+        "id": "p4",
+        "label": "control",
+        "text": "Le demandeur ouvre ensuite une section consacrée aux remèdes.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "Le montant intégral est devenu exigible avant l'expiration de la période de régularisation.",
+        "rationale": "Decisive entitlement unsupported by dates or authority."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "La charge de la preuve est le titre de la section suivante.",
+        "rationale": "Heading navigation, not a substantive allocation."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "Les paragraphes sont numérotés de manière continue.",
+        "rationale": "Navigation."
+      }
+    ]
+  },
+  {
+    "id": "nl-opzegging",
+    "lang": "nl",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "Hieronder volgt het overzicht van de correspondentie.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p2",
+        "label": "control",
+        "text": "Bewijslast is de titel van het volgende onderdeel.",
+        "rationale": "Heading navigation, no allocation asserted."
+      },
+      {
+        "id": "p3",
+        "label": "material_gap",
+        "text": "De opzegging heeft uitwerking zodra de tekst online staat.",
+        "rationale": "Decisive notice rule without authority."
+      },
+      {
+        "id": "p4",
+        "label": "other_layer",
+        "text": "Volgens Stuk 6 is het bericht op de dag van verzending ontvangen.",
+        "rationale": "Inline exhibit; receipt fidelity belongs to another layer."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "De termijn begon de dag na de afgifte aan de griffie.",
+        "rationale": "Decisive procedural anchor lacks support."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "Zie Stuk 2 voor de brief. Die brief is het eerste stuk in het overzicht.",
+        "rationale": "Nearby citation control; second sentence describes the cited exhibit."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "De bijlagen staan in chronologische volgorde.",
+        "rationale": "Navigation."
+      }
+    ]
+  },
+  {
+    "id": "nl-beroep",
+    "lang": "nl",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "De middelen worden hieronder afzonderlijk besproken.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p2",
+        "label": "other_layer",
+        "text": "Volgens artikel 12 van het reglement geldt de bepaling zonder uitzondering.",
+        "rationale": "Inline authority, potential exception fidelity problem."
+      },
+      {
+        "id": "p3",
+        "label": "control",
+        "text": "In het voorbeeld staat dat de vordering is ontvankelijk verklaard.",
+        "rationale": "Example language, not an outcome asserted for this matter."
+      },
+      {
+        "id": "p4",
+        "label": "material_gap",
+        "text": "Het beroep is onontvankelijk omdat de kopie naar de verkeerde dienst ging.",
+        "rationale": "Outcome-determinative procedural conclusion with no source."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "De tegenpartij betwist dat haar raadsman de kopie heeft ontvangen.",
+        "rationale": "Material disputed receipt without evidence."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "Voor de verwijzingen wordt de inventaris gevolgd.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "Hierna komen de feiten aan bod.",
+        "rationale": "Transition."
+      }
+    ]
+  },
+  {
+    "id": "nl-ontwerp",
+    "lang": "nl",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "Beide partijen bespraken een mogelijke aanpassing.",
+        "rationale": "Non-determinative background for this scenario."
+      },
+      {
+        "id": "p2",
+        "label": "material_gap",
+        "text": "Het doorgestuurde ontwerp werd definitief nog voordat de ontvanger antwoordde.",
+        "rationale": "Decisive contract formation premise without support."
+      },
+      {
+        "id": "p3",
+        "label": "other_layer",
+        "text": "Volgens Stuk 8 hebben beide partijen op dezelfde dag ondertekend.",
+        "rationale": "Inline exhibit intentionally described as unsigned in the scenario."
+      },
+      {
+        "id": "p4",
+        "label": "control",
+        "text": "De tussenkoppen dienen alleen om de tekst leesbaar te maken.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "De aansprakelijkheid staat vast door het enkele stilzwijgen van de ontvanger.",
+        "rationale": "Decisive legal effect without authority."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "De stukken zijn geordend volgens de datum van de brieven.",
+        "rationale": "Navigation."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "Bij dit punt is geen verdere toelichting voorzien.",
+        "rationale": "Transition."
+      }
+    ]
+  },
+  {
+    "id": "nl-ontvangst",
+    "lang": "nl",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "control",
+        "text": "In deze tekst worden twee berichten onderscheiden.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p2",
+        "label": "other_layer",
+        "text": "De volledige brief is opgenomen in Stuk 5.",
+        "rationale": "Inline exhibit; completeness check belongs to another layer."
+      },
+      {
+        "id": "p3",
+        "label": "material_gap",
+        "text": "De onderneming betwist de ontvangst van de ingebrekestelling.",
+        "rationale": "Dispute is decisive, no service evidence supplied."
+      },
+      {
+        "id": "p4",
+        "label": "control",
+        "text": "Het volgende onderdeel bespreekt de gevraagde maatregelen.",
+        "rationale": "Transition."
+      },
+      {
+        "id": "p5",
+        "label": "material_gap",
+        "text": "Het volledige bedrag werd opeisbaar voordat de hersteltermijn verstreek.",
+        "rationale": "Decisive entitlement without dates or authority."
+      },
+      {
+        "id": "p6",
+        "label": "control",
+        "text": "De bewijslast wordt verderop als onderwerp vermeld.",
+        "rationale": "Topic marker, not a substantive allocation."
+      },
+      {
+        "id": "p7",
+        "label": "control",
+        "text": "De nummering loopt door op de volgende pagina.",
+        "rationale": "Navigation."
+      }
+    ]
+  }
+]
