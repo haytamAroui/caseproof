@@ -277,7 +277,7 @@ def test_challenge_scores_gold_paragraphs_and_distinguishes_abstention(wrong_anc
     extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
     report = run_fixtures(extract, decide, suite="challenge-v1")
     assert report["suite"] == "challenge-v1" and report["source"] is None
-    assert report["decision_rubric"] == "legal-finding-v3"
+    assert report["decision_rubric"] == "legal-finding-v4"
     assert report["provider_attempt_count"] == 18
     assert calls == [_CHAT, _DECISION] * 9
     assert report["status"] == "completed" and report["evaluated_count"] == 12

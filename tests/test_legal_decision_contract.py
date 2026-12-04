@@ -14,7 +14,8 @@ def test_questions_distinguish_rule_scope_from_factual_scope():
     assert "subset" in questions["finding"]["criteria"]["possibly_unsupported"]
     assert "missing exception" in questions["anchor"]["instructions"]
     assert "limits of the evidence" in questions["anchor"]["instructions"]
-    assert "only" not in set(questions["anchor"]["criteria"])
+    assert "confirms a faithful claim" in questions["direct_evidence"]["instructions"]
+    assert "different transaction" in questions["direct_evidence"]["instructions"]
     assert set(questions["direct_evidence"]["criteria"]) == {"none", "p1", "p2"}
 
 
