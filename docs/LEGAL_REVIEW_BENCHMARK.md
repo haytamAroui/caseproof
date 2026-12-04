@@ -88,6 +88,23 @@ This does not establish accuracy on confidential cases, legal applicability,
 or practitioner productivity. Independent labeling and signed staging
 acceptance remain open.
 
+## 4 December 2026: v3 follow-up on the same fixtures
+
+At `bc373ae7`, v3 explicitly distinguishes normative scope from the scope of
+factual evidence and asks for the paragraph containing the decisive limitation.
+The two-paragraph agreement requirement remains unchanged. One limited rerun
+used 18 EU Requesty calls, no retries or client files. [Sanitized v3 receipt](LEGAL_REVIEW_CHALLENGE_V1_V3_2026-12-04.json).
+
+- **10/12 exact** versus the preceding v2 run's 9/12. All three original misses
+  matched: omitted exception, distinction between two procedural acts, and
+  extrapolation from one item to a whole shipment.
+- **Two new abstentions**: an unsigned-draft claim received two different
+  paragraph choices; a faithful conditional claim received a paragraph from
+  one question and no paragraph from the other. Neither was cleared.
+- All three explicit missing-source fixtures still abstained without sending
+  text. The 12 cases are unchanged; this is a targeted rerun, not independent
+  validation or a guarantee of better real-world accuracy.
+
 ## Separate FR/NL challenge suite
 
 The original six-case run remains the default smoke check. The fixed, synthetic

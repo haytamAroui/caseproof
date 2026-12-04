@@ -1,5 +1,17 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Verifier v3 calibration (local feature branch)
+
+At `bc373ae7`, Decision-1 now distinguishes normative scope from the scope of
+factual evidence and targets the source paragraph containing the decisive
+exception, condition or evidence limit. The existing disagreement guard is
+unchanged. [The live rerun](LEGAL_REVIEW_BENCHMARK.md) matched 10/12 on the
+same authored fixtures, up from 9/12. All three original misses recovered;
+two different cases now abstain rather than returning an ungrounded result.
+18 existing EU model requests, no retries or client files. Locked Ubuntu WSL:
+361 selected regressions passed; focused Windows: 58 tests and Ruff passed.
+No push or deployment; the reused challenge is not independent validation.
+
 ## 4 December 2026 - Bilingual benchmark rerun (local feature branch)
 
 Two distinct measurements on the application code at `da0cb1d7`:
