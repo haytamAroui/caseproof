@@ -53,6 +53,50 @@ class FindingView(BaseModel):
         return self
 
 
+class LegalSemanticAdvisoryView(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    rule_id: Literal["burden_of_proof_automatic_vs_exceptional_v1"]
+    disposition: Literal["possible_overstatement"]
+    draft_start: int = Field(ge=0)
+    draft_end: int = Field(ge=0)
+    draft_passage: str
+    source_start: int = Field(ge=0)
+    source_end: int = Field(ge=0)
+    source_passage: str
+
+
+class DossierLegalRowView(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    region: str
+    reference_id: str
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    citation: str
+    draft_context: str
+    draft_context_truncated: bool = True
+    quote: str | None
+    status: Literal["PASS", "FAIL", "UNVERIFIED", "UNDETERMINED"]
+    reason: str
+    article: str | None
+    corpus_version: str | None
+    source_uri: str | None
+    source_sha256: str | None
+    article_excerpt: str | None
+    article_excerpt_truncated: bool
+    semantic_advisory: LegalSemanticAdvisoryView | None = None
+
+
+class DossierLegalCheckView(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    status: Literal["not_configured", "corpus_unavailable", "checked_scope", "partial_scope"]
+    corpus_pack_sha256: str | None
+    rows: list[DossierLegalRowView] = Field(max_length=200)
+    omitted_rows: int = Field(ge=0)
+    scanned_regions: list[str]
+    skipped_regions: list[str]
+    claim_support: Literal["not_assessed"]
+
+
 class DossierView(BaseModel):
     model_config = ConfigDict(extra="allow", strict=True)
     schema_version: Literal["caseproof-dossier-v1"] = Field(alias="schema")
@@ -61,3 +105,4 @@ class DossierView(BaseModel):
     snapshot_hash: str = Field(pattern="^[0-9a-f]{64}$")
     findings: list[FindingView] = Field(max_length=10000)
     coverage: dict[str, object]
+    legal_check: DossierLegalCheckView | None = None

@@ -96,6 +96,23 @@ def _assert_matches_frontend_schema(schema_name: str, payload: dict[str, Any]) -
     _validate_node(payload, schema, schema)
 
 
+def test_demo_pleading_coverage_reads_preserved_docx_for_exact_snapshot() -> None:
+    client = TestClient(create_partner_demo_app())
+    base = f"/v2/matters/{DEMO_CASE_ID}/briefs/{DEMO_BRIEF_ID}/dossier"
+    path = f"{base}/claim-candidates"
+    assert client.get(path, params={"snapshot_hash": "0" * 64}).status_code == 409
+    report = client.get(base).json()
+    response = client.get(path, params={"snapshot_hash": report["snapshot_hash"]})
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    ledger = response.json()
+    assert ledger["snapshot_hash"] == report["snapshot_hash"]
+    draft = next(row for row in report["sources"] if row["role"] == "draft")
+    assert ledger["original_sha256"] == draft["sha256"]
+    assert ledger["coverage"]["claim_semantics_assessed"] is False
+    assert len(ledger["candidates"]) == 4
+    assert all(row["reference_hint"] == "detected" for row in ledger["candidates"])
+
+
 def test_five_trap_audit_exercises_real_engine_detectors() -> None:
     audit = build_five_trap_audit(confirmed_inventory=False, fact_confirmed=False)
     assert audit["synthetic_demo"] is True

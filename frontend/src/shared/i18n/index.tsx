@@ -153,6 +153,72 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'articles, pack',
     legalCorpusDisclaimer:
       'No applicability or currency claim is made about it.',
+    dossierPossibleOverstatement: 'Possible overstatement',
+    dossierOverstatementHelp:
+      'The draft describes an automatic shift in the burden of proof. The cited text gives the judge discretion in exceptional circumstances. A lawyer must assess applicability.',
+    dossierLegalReview: 'Review this legal finding',
+    dossierLegalInspected:
+      'I inspected the frozen citation and its evidence or stated limitation.',
+    claimCoverageTitle: 'Pleading coverage',
+    claimCoverageScope:
+      'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
+    claimCoverageRun: 'Find passages to review',
+    claimCoverageLoading: 'Scanning the preserved draft.',
+    claimCoverageError:
+      'This draft could not be scanned. Open the latest checked version and try again.',
+    claimCoveragePassages: 'Passages scanned',
+    claimCoverageMissing: 'No reference detected in passage',
+    claimCoveragePartial: 'Scan incomplete. Other passages may require review.',
+    claimCoverageOmitted: 'Passages not returned',
+    claimCoverageUnscanned: 'Unscanned document parts',
+    claimCoverageNoGaps:
+      'No such passages listed. This does not mean every claim was checked.',
+    claimCoveragePrevious: 'Previous passages',
+    claimCoverageNext: 'Next passages',
+    claimCoveragePriority: 'Prioritized by wording',
+    claimCoveragePriorityCaution:
+      'These cues are based on wording only. They are not findings, and other passages may still matter.',
+    claimCoverageLegalCue: 'Possible legal conclusion',
+    claimCoverageDisputeCue: 'Wording that disputes a fact',
+    claimCoverageNoNearby: 'No nearby reference detected',
+    claimCoverageNearby: 'Nearby reference context',
+    claimCoverageNearbyCaution:
+      'These passages are adjacent in the draft. CaseProof has not established which reference applies or whether it supports the claim.',
+    claimCoverageBefore: 'Previous passage',
+    claimCoverageAfter: 'Following passage',
+    modelAdviceTitle: 'Independent model advice',
+    modelAdviceDisclosure:
+      'Run this check only if you intend to send the selected draft excerpt and pinned legal text to',
+    modelAdviceNonAuthoritative:
+      'Advice only. It does not change this report, record a decision, or approve release.',
+    modelAdviceRun: 'Request model advice',
+    modelAdvicePending: 'Checking exact excerpts…',
+    modelAdviceUnavailable:
+      'No model advice could be verified. No retry was sent automatically.',
+    modelAdviceMissing_annex:
+      'An annex is missing from this extract. Review it before assessing the claim.',
+    modelAdviceMissing_receipt:
+      'A receipt is missing from this extract. Review it before assessing the claim.',
+    modelAdviceMissing_definition:
+      'A definition is missing from this extract. Review it before assessing the claim.',
+    modelAdviceUncertainRelevance:
+      'The verifier could not reliably identify a relevant source passage. Compare the claim with the source manually.',
+    modelAdvice_possible_overstatement: 'Possible overstatement',
+    modelAdvice_possibly_unsupported: 'The source may not establish this claim',
+    modelAdviceInsufficientSource:
+      'No relevant passage was identified in the supplied text. Check that the right source is attached before assessing this claim.',
+    modelAdvice_no_issue_suggested:
+      'No issue suggested; not a legal verification',
+    dossierLegalScope:
+      'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
+    dossierLegalUnavailable: 'The configured corpus could not be checked.',
+    dossierLegalPartial:
+      'Legal coverage is partial; some passages or findings were omitted.',
+    dossierLegalNoRows:
+      'No supported legal references detected in the checked text.',
+    dossierLegalVersionUnresolved:
+      'The edition cited in the draft was not verified.',
+    dossierLegalExcerpt: 'Excerpt, not the complete article.',
     legalNoCorpus:
       'No corpus is chosen for this matter. No article can be found, so nothing is marked as found.',
     legalReasonLabelPrefix: 'Reason:',
@@ -427,6 +493,74 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'articles, pack',
     legalCorpusDisclaimer:
       'Aucune garantie d’applicabilité ni de vigueur actuelle n’est émise.',
+    dossierPossibleOverstatement: 'Règle possiblement exagérée',
+    dossierOverstatementHelp:
+      'Le projet présente le déplacement de la charge de la preuve comme automatique. Le texte cité confère un pouvoir au juge dans des circonstances exceptionnelles. L’applicabilité reste à vérifier par un juriste.',
+    dossierLegalReview: 'Examiner ce constat juridique',
+    dossierLegalInspected:
+      'J’ai examiné la citation figée et sa source ou la limite indiquée.',
+    claimCoverageTitle: 'Couverture des conclusions',
+    claimCoverageScope:
+      'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
+    claimCoverageRun: 'Repérer les passages à relire',
+    claimCoverageLoading: 'Analyse de la version conservée.',
+    claimCoverageError:
+      'Impossible d’analyser cette version. Ouvrez la dernière version contrôlée et réessayez.',
+    claimCoveragePassages: 'Passages analysés',
+    claimCoverageMissing: 'Aucun renvoi détecté dans le passage',
+    claimCoveragePartial:
+      'Analyse incomplète. D’autres passages peuvent nécessiter une relecture.',
+    claimCoverageOmitted: 'Passages non affichés',
+    claimCoverageUnscanned: 'Parties du document non analysées',
+    claimCoverageNoGaps:
+      'Aucun passage de ce type n’est affiché. Cela ne signifie pas que toutes les affirmations ont été contrôlées.',
+    claimCoveragePrevious: 'Passages précédents',
+    claimCoverageNext: 'Passages suivants',
+    claimCoveragePriority: 'Passages prioritaires selon leur formulation',
+    claimCoveragePriorityCaution:
+      'Ces indices reposent uniquement sur la formulation. Ce ne sont pas des constats, et d’autres passages peuvent rester importants.',
+    claimCoverageLegalCue: 'Conclusion juridique possible',
+    claimCoverageDisputeCue: 'Formulation contestant un fait',
+    claimCoverageNoNearby: 'Aucun renvoi proche détecté',
+    claimCoverageNearby: 'Renvois dans les passages voisins',
+    claimCoverageNearbyCaution:
+      'Ces passages sont voisins dans le projet. CaseProof n’a pas établi quel renvoi s’applique ni s’il étaye l’affirmation.',
+    claimCoverageBefore: 'Passage précédent',
+    claimCoverageAfter: 'Passage suivant',
+    modelAdviceTitle: 'Avis indépendant du modèle',
+    modelAdviceDisclosure:
+      'Lancez ce contrôle uniquement si vous souhaitez transmettre l’extrait du projet et le texte juridique figé à',
+    modelAdviceNonAuthoritative:
+      'Avis uniquement. Il ne modifie pas le rapport, n’enregistre aucune décision et n’autorise pas sa diffusion.',
+    modelAdviceRun: 'Demander un avis au modèle',
+    modelAdvicePending: 'Contrôle des extraits exacts…',
+    modelAdviceUnavailable:
+      'Aucun avis du modèle n’a pu être vérifié. Aucun nouvel essai automatique.',
+    modelAdviceMissing_annex:
+      'Une annexe manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
+    modelAdviceMissing_receipt:
+      'Un récépissé manque dans cet extrait. Consultez-le avant d’évaluer l’affirmation.',
+    modelAdviceMissing_definition:
+      'Une définition manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
+    modelAdviceUncertainRelevance:
+      'Le modèle n’a pas pu identifier de passage pertinent de façon fiable. Comparez l’affirmation à la source.',
+    modelAdvice_possible_overstatement: 'Possible exagération de la règle',
+    modelAdvice_possibly_unsupported:
+      'La source n’établit peut-être pas cette affirmation',
+    modelAdviceInsufficientSource:
+      'Aucun passage pertinent n’a été identifié dans le texte fourni. Vérifiez que la bonne source est jointe avant d’évaluer cette affirmation.',
+    modelAdvice_no_issue_suggested:
+      'Aucun problème signalé ; ce n’est pas une validation juridique',
+    dossierLegalScope:
+      'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
+    dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
+    dossierLegalPartial:
+      'La couverture juridique est partielle : certains passages ou constats ont été omis.',
+    dossierLegalNoRows:
+      'Aucune référence juridique prise en charge détectée dans le texte contrôlé.',
+    dossierLegalVersionUnresolved:
+      'La version citée dans le document n’a pas été vérifiée.',
+    dossierLegalExcerpt: 'Extrait, pas l’intégralité de l’article.',
     legalNoCorpus:
       'Aucun corpus n’est sélectionné pour ce dossier. Aucun article ne peut être vérifié.',
     legalReasonLabelPrefix: 'Motif :',
@@ -707,6 +841,75 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'artikelen, pakket',
     legalCorpusDisclaimer:
       'Geen garantie inzake toepasselijkheid of actuele geldigheid.',
+    dossierPossibleOverstatement: 'Mogelijke overdrijving van de regel',
+    dossierOverstatementHelp:
+      'Het ontwerp stelt dat de bewijslast automatisch verschuift. De aangehaalde tekst geeft de rechter een bevoegdheid in uitzonderlijke omstandigheden. Een jurist moet de toepasselijkheid beoordelen.',
+    dossierLegalReview: 'Deze juridische bevinding beoordelen',
+    dossierLegalInspected:
+      'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
+    claimCoverageTitle: 'Dekking van de conclusies',
+    claimCoverageScope:
+      'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
+    claimCoverageRun: 'Passages voor nazicht zoeken',
+    claimCoverageLoading: 'De bewaarde versie wordt gescand.',
+    claimCoverageError:
+      'Deze versie kon niet worden gescand. Open de laatst gecontroleerde versie en probeer opnieuw.',
+    claimCoveragePassages: 'Gescande passages',
+    claimCoverageMissing: 'Geen verwijzing gevonden in de passage',
+    claimCoveragePartial:
+      'Onvolledige scan. Ook andere passages kunnen nazicht vereisen.',
+    claimCoverageOmitted: 'Niet-getoonde passages',
+    claimCoverageUnscanned: 'Niet-gescande documentonderdelen',
+    claimCoverageNoGaps:
+      'Er staan geen dergelijke passages in de lijst. Dat betekent niet dat alle beweringen zijn gecontroleerd.',
+    claimCoveragePrevious: 'Vorige passages',
+    claimCoverageNext: 'Volgende passages',
+    claimCoveragePriority: 'Voorrang op basis van formulering',
+    claimCoveragePriorityCaution:
+      'Deze signalen zijn alleen gebaseerd op de formulering. Het zijn geen bevindingen en ook andere passages kunnen belangrijk zijn.',
+    claimCoverageLegalCue: 'Mogelijke juridische conclusie',
+    claimCoverageDisputeCue: 'Formulering die een feit betwist',
+    claimCoverageNoNearby: 'Geen verwijzing in de directe omgeving gevonden',
+    claimCoverageNearby: 'Verwijzingen in aangrenzende passages',
+    claimCoverageNearbyCaution:
+      'Deze passages grenzen aan elkaar in het ontwerp. CaseProof heeft niet vastgesteld welke verwijzing van toepassing is of de bewering ondersteunt.',
+    claimCoverageBefore: 'Vorige passage',
+    claimCoverageAfter: 'Volgende passage',
+    modelAdviceTitle: 'Onafhankelijk modeladvies',
+    modelAdviceDisclosure:
+      'Start deze controle alleen als u het geselecteerde conceptfragment en de vastgelegde wettekst wilt versturen naar',
+    modelAdviceNonAuthoritative:
+      'Alleen advies. Het wijzigt dit rapport niet, legt geen beslissing vast en geeft geen vrijgave.',
+    modelAdviceRun: 'Vraag modeladvies',
+    modelAdvicePending: 'Exacte fragmenten worden gecontroleerd…',
+    modelAdviceUnavailable:
+      'Geen modeladvies geverifieerd. Er is niet automatisch opnieuw geprobeerd.',
+    modelAdviceMissing_annex:
+      'Een bijlage ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
+    modelAdviceMissing_receipt:
+      'Een ontvangstbewijs ontbreekt in dit fragment. Raadpleeg het voordat u de bewering beoordeelt.',
+    modelAdviceMissing_definition:
+      'Een definitie ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
+    modelAdviceUncertainRelevance:
+      'Het model kon geen betrouwbaar relevant bronfragment aanwijzen. Vergelijk de bewering zelf met de bron.',
+    modelAdvice_possible_overstatement: 'Mogelijke overdrijving van de regel',
+    modelAdvice_possibly_unsupported:
+      'De bron onderbouwt deze bewering mogelijk niet',
+    modelAdviceInsufficientSource:
+      'In de aangeleverde tekst is geen relevante passage gevonden. Controleer of de juiste bron is toegevoegd voordat u deze bewering beoordeelt.',
+    modelAdvice_no_issue_suggested:
+      'Geen probleem gesignaleerd; geen juridische verificatie',
+    dossierLegalScope:
+      'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
+    dossierLegalUnavailable:
+      'Het ingestelde corpus kon niet worden gecontroleerd.',
+    dossierLegalPartial:
+      'De juridische dekking is onvolledig: sommige passages of bevindingen ontbreken.',
+    dossierLegalNoRows:
+      'Geen ondersteunde juridische verwijzingen gevonden in de gecontroleerde tekst.',
+    dossierLegalVersionUnresolved:
+      'De in het ontwerp aangehaalde versie is niet geverifieerd.',
+    dossierLegalExcerpt: 'Fragment, niet het volledige artikel.',
     legalNoCorpus:
       'Er is geen corpus gekozen voor dit dossier. Geen enkel artikel kan worden geverifieerd.',
     legalReasonLabelPrefix: 'Reden:',

@@ -315,6 +315,11 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             line(f"Reference {index}", finding["reference_id"], heading=True)
             for key, label in (
                 ("literal", "Literal citation"),
+                ("finding_kind", "Finding type"),
+                ("legal_status", "Legal text check"),
+                ("legal_reason", "Legal text check reason"),
+                ("legal_corpus_version", "Pinned law version"),
+                ("legal_corpus_text_sha256", "Pinned law text SHA-256"),
                 ("identity", "Identity"),
                 ("identity_reason", "Identity reason"),
                 ("page_mapping", "Page mapping"),
@@ -351,6 +356,8 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                                 {k: v for k, v in region.items() if k != "crop_base64"},
                             )
                     details(key.replace("_", " ").capitalize(), value)
+            if finding.get("legal_semantic_advisory"):
+                details("Bounded legal advisory (human review required)", finding["legal_semantic_advisory"])
             line("Automated legal support", "not_assessed", indent=1)
         line("Persisted human review / menselijke beoordeling / revue humaine", heading=True)
         line("Number of decision receipts", len(decisions))

@@ -1,5 +1,128 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Missing-source handling and legal advisory boundary audit
+
+The fresh-v1 [replay](LEGAL_REVIEW_BENCHMARK.md) matched 12/12 after the
+evidence policy fix, with an unchanged model rubric. The original, untuned
+fresh score remains 9/12. Hardened the frozen-input and advisory boundaries
+against malformed or incomplete responses and tested provider downtime,
+unavailable evidence and genuine disagreement separately. 368 selected
+Windows-compatible backend tests, 145 web unit tests, 12 browser tests, build
+and affected lint passed. No push, staging or deployment.
+
+## 4 December 2026 - Fresh bilingual verifier benchmark (local feature branch)
+
+The unchanged v4 verifier on 12 newly frozen synthetic excerpts matched
+[9/12 exactly](LEGAL_REVIEW_BENCHMARK.md): all six planted warnings and all
+three faithful controls. The three missing-context cases were routed to
+manual review with a generic explanation, not the expected precise diagnosis.
+No false clearance or false warning was returned in this run. 24 EU provider
+calls, no retries or client files; 60 focused tests and Ruff passed. This is
+not practitioner or whole-dossier acceptance. No push or deployment.
+
+## 4 December 2026 - Verifier v4 source selection (local feature branch)
+
+At `ce0268e2`, the evidence question now explicitly includes confirmation
+of faithful paraphrases and rejects unrelated transactions. The guard still
+requires both source selections to agree. The fixed synthetic challenge
+[matched 12/12](LEGAL_REVIEW_BENCHMARK.md) on one live run (prior v3: 10/12);
+three missing sources still abstained locally. 18 EU provider calls, no
+retries or client files. 352 selected Windows-compatible regressions and
+affected Ruff passed. Not an independent or repeated accuracy measurement.
+No push or deployment.
+
+## 4 December 2026 - Verifier v3 calibration (local feature branch)
+
+At `bc373ae7`, Decision-1 now distinguishes normative scope from the scope of
+factual evidence and targets the source paragraph containing the decisive
+exception, condition or evidence limit. The existing disagreement guard is
+unchanged. [The live rerun](LEGAL_REVIEW_BENCHMARK.md) matched 10/12 on the
+same authored fixtures, up from 9/12. All three original misses recovered;
+two different cases now abstain rather than returning an ungrounded result.
+18 existing EU model requests, no retries or client files. Locked Ubuntu WSL:
+361 selected regressions passed; focused Windows: 58 tests and Ruff passed.
+No push or deployment; the reused challenge is not independent validation.
+
+## 4 December 2026 - Bilingual benchmark rerun (local feature branch)
+
+Two distinct measurements on the application code at `da0cb1d7`:
+
+- [Live selected-reference challenge](LEGAL_REVIEW_BENCHMARK.md): 9/12 exact
+  matches (earlier pre-hardening run 7/12), 18 EU provider calls, no private
+  text. Four of six adverse cases received anchored warnings; two were sent to
+  manual review. Three faithful controls produced no warnings and all three
+  incomplete-source cases abstained locally.
+- [Offline Word review ranking](PLEADING_TRIAGE_BENCHMARK.md): eight synthetic
+  DOCX, 56 labelled paragraphs, register frozen at `df1a4d2b`. At three slots
+  per dossier, priority order found 12/16 seeded gaps versus 8/16 in document
+  order. Four lower-ranked gaps remain visible in the full queue. The result
+  is not independent practitioner validation or a measurement of time saved.
+
+Locked Ubuntu WSL run: 356 selected regressions passed, including the nine
+resource-limited parser tests that require Linux. Ruff and the benchmark
+script's mypy check passed. No push, staging or deployment.
+
+## 4 December 2026 - Wording cues for pleading review (local feature branch)
+
+The coverage panel prioritizes passages without an inline reference when
+their FR/NL wording signals a possible legal conclusion or a factual dispute.
+Within each tier, passages with no nearby reference come first. Unflagged
+passages remain in the queue. An allowlisted cue is not a finding about truth,
+materiality, applicable law or source support; detection quality has not been
+measured on practitioner documents. No model calls, writes to review decisions,
+push or deployment. Local Windows: 238 focused pytest tests, 145 Vitest tests,
+10 synthetic Edge regressions, affected lint and compiled build passed.
+
+## 4 December 2026 - Nearby citation context (local feature branch)
+
+The pleading coverage panel lists passages without a close reference first.
+For a passage without its own detected marker, the scanner can show the
+immediately previous or next citation-bearing passage in the same derived Word
+paragraph. It never jumps across an omitted passage, paragraph or DOCX part,
+and it shows both candidates instead of silently choosing one. The browser
+checks scope, adjacency, offsets and region identity before rendering context.
+This is navigation to draft text only, not a finding of support, applicability
+or even a validated citation. No model or decision writes. Local Windows:
+237 focused pytest tests, 145 Vitest tests, eight synthetic Edge regressions,
+affected lint and compiled build passed. No push, staging or cloud CI.
+
+## 4 December 2026 - Pleading coverage triage (local feature branch)
+
+The official review screen can now run the existing read-only claim-candidate
+endpoint on demand for the exact current DOCX snapshot. The FR/NL/EN panel
+shows derived passages with no article or exhibit marker detected in that
+passage, counts omitted segments and unscanned parts, and rejects stale or
+mismatched responses. A marker is not a verified citation; a missing marker
+is not an unsupported claim and could be covered by nearby context. The
+conservative segmentation version is v3 (numbered list prefixes stay with
+their passage). No models or report/decision writes are required.
+
+Local Windows evidence: 235 focused Python tests, 145 Vitest tests, six Edge
+regressions, compiled build, changed-file lint and a compiled-browser run
+against the real synthetic loopback demo and DOCX. No push, staging or cloud
+CI. Recall and claim materiality are unmeasured; neighboring-context mapping,
+missing evidence search and full semantic coverage remain open.
+
+## 4 December 2026 - Optional legal review, local feature branch only
+
+On `caseproof-legal-verification`, explicit gaps in the pinned legal extract
+abstain locally before either provider can receive text. Immediately before
+each remaining call the development dossier route rechecks the signed active
+bundle, any enforced processing rights and the separate destination release.
+A changed bundle blocks the next call or discards the response if a call
+already started. These point-in-time checks cannot recall sent data.
+The author-labelled challenge uses 18 simulated requests for 12 fixtures;
+three abstentions require no provider and score no draft anchor. This is not a
+new live accuracy result. Local Windows: 217 focused regressions, Ruff and diff
+check pass. No cloud CI or staging rollout on this branch change.
+
+**Open:** The existing signed data-rights ledger does not authorize an external
+model processor. Before client activation, review a tenant-scoped destination
+grant and atomic stage reservation under real database privileges. Keep the
+advisor off by default. Whole-document extraction, independent coverage and
+missed-evidence recovery remain separate product work; this advisor checks a
+selected legal reference and never issues a filing decision.
+
 ## 24–25 November 2026 — Pre-filing truth-audit Waves 1–3 merged (`main` `44824863`); M5 & SEC gates remain OPEN
 
 **Strategy & UI lock:** [Product Strategy (24 Nov 2026)](PRODUCT_STRATEGY_2026-11-24.md) and [ADR 0038](adr/0038-pre-filing-truth-layer-and-competitive-strategy.md) align CaseProof as **Step 3 — Independent Pre-Filing Truth Audit** downstream of drafting/bundling and upstream of court filing, with `frontend/` (React + strict TypeScript + `pdfjs-dist`, FR/NL/EN) locked as the sole official UI and 0% LLM in the Pilot Core verdict path.

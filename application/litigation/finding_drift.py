@@ -62,6 +62,9 @@ def explain_finding_drift(previous: dict[str, Any], current: dict[str, Any]) -> 
                 reasons.append('literal_changed_possible_renumbering_or_replacement')
             else:
                 for field, reason in (
+                    ('finding_kind', 'finding_kind_changed'),
+                    ('legal_basis_sha256', 'legal_observation_changed'),
+                    ('legal_corpus_pack_sha256', 'legal_corpus_changed'),
                     ('version_id', 'source_version_changed'),
                     ('source_sha256', 'source_content_changed'),
                     ('identity', 'inventory_identity_changed'),
@@ -75,9 +78,9 @@ def explain_finding_drift(previous: dict[str, Any], current: dict[str, Any]) -> 
                     if old.get(field) != newer.get(field):
                         reasons.append(reason)
                 state = 'changed' if reasons else 'unchanged'
-                if old.get('identity') != 'resolved' or newer.get('identity') != 'resolved':
+                if old.get('finding_kind') != 'legal' and (old.get('identity') != 'resolved' or newer.get('identity') != 'resolved'):
                     reasons.append('identity_not_confirmed')
-                if old.get('page_mapping') != 'mapped' or newer.get('page_mapping') != 'mapped':
+                if old.get('finding_kind') != 'legal' and (old.get('page_mapping') != 'mapped' or newer.get('page_mapping') != 'mapped'):
                     reasons.append('page_not_confirmed')
         rows.append({
             'previous_reference_id': old['reference_id'],
