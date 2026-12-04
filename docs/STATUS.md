@@ -1,5 +1,15 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Fresh bilingual verifier benchmark (local feature branch)
+
+The unchanged v4 verifier on 12 newly frozen synthetic excerpts matched
+[9/12 exactly](LEGAL_REVIEW_BENCHMARK.md): all six planted warnings and all
+three faithful controls. The three missing-context cases were routed to
+manual review with a generic explanation, not the expected precise diagnosis.
+No false clearance or false warning was returned in this run. 24 EU provider
+calls, no retries or client files; 60 focused tests and Ruff passed. This is
+not practitioner or whole-dossier acceptance. No push or deployment.
+
 ## 4 December 2026 - Verifier v4 source selection (local feature branch)
 
 At `ce0268e2`, the evidence question now explicitly includes confirmation

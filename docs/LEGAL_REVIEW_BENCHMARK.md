@@ -121,6 +121,34 @@ disagreement. [Sanitized v4 receipt](LEGAL_REVIEW_CHALLENGE_V1_V4_2026-12-04.jso
 - This is calibration on the same fixtures, not a held-out score, a
   repeatability guarantee, or practitioner accuracy evidence.
 
+## 4 December 2026: fresh-v1, first run without prompt changes
+
+`fresh-v1` is a separate, fixed synthetic set (six FR and six NL excerpts),
+committed at `cc3fc5f8` before the run. The v4 application verifier, decisions,
+and scoring were unchanged. The excerpts and labels were authored for this
+evaluation and are not independently adjudicated or full client pleadings.
+[Sanitized measurement receipt](LEGAL_REVIEW_FRESH_V1_2026-12-04.json).
+
+- **9/12 exact**: 6/6 planted adverse cases and 3/3 faithful controls matched
+  their required labels and anchors. FR 5/6; NL 4/6.
+- **0/3 precise missing-context diagnoses**: all three were safely withheld
+  as uncertain source relevance instead. The Dutch tariff example declares
+  an annex missing using subordinate-clause word order; the local scanner
+  did not stop the model calls. The other two lacked any relevant source
+  excerpt: both evidence questions returned no paragraph, while the finding
+  field proposed no issue. The server withheld both. No missing-source case
+  was cleared or given an adverse label in the final response.
+- 24 provider calls, no retries, no private text or workspace data. Focused
+  tests: 60 passed and Ruff clean. No push or deployment.
+
+These three misses are gaps in recognizing and explaining unavailable evidence,
+not wrong accepted advisories. Improve missing-source handling without
+presenting a new run on these now-seen cases as unseen validation.
+
+Run the frozen suite with `--suite fresh-v1 --authorize-billable-calls 24` and
+the usual live benchmark environment. Do not mix this score with the original
+challenge or the whole-document prioritization benchmark.
+
 ## Separate FR/NL challenge suite
 
 The original six-case run remains the default smoke check. The fixed, synthetic
