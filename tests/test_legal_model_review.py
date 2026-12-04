@@ -40,6 +40,7 @@ def fixture():
         "approved-destination",
         sha256(b"bearer").hexdigest(),
         now + timedelta(seconds=30),
+        reference_id="law-1",
     )
     return report, {
         "report": report,

@@ -51,11 +51,13 @@ def prepare_legal_review_input(
     if (
         not case
         or not brief
+        or release.reference_id != reference_id
         or not release.permits(
             bearer=bearer,
             case_id=case,
             brief_id=brief,
             snapshot_hash=snapshot,
+            reference_id=reference_id,
             destination=destination,
             now=now,
         )

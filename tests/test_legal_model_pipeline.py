@@ -9,14 +9,12 @@ import pytest
 
 from application.litigation.legal_model_pipeline import run_legal_review
 from application.litigation.legal_model_review import LegalReviewInput
-from scripts.run_legal_review_benchmark import (
-    _CHAT,
-    _DECISION,
-    _DECISION_MODEL,
-    FIXTURES,
-    provider_ports,
-    run_fixtures,
-)
+from apps.api import requesty_legal_review
+from apps.api.requesty_legal_review import CHAT_ENDPOINT as _CHAT
+from apps.api.requesty_legal_review import DECISION_ENDPOINT as _DECISION
+from apps.api.requesty_legal_review import DECISION_MODEL as _DECISION_MODEL
+from apps.api.requesty_legal_review import provider_ports
+from scripts.run_legal_review_benchmark import FIXTURES, run_fixtures
 
 
 def context() -> LegalReviewInput:
@@ -187,7 +185,6 @@ def test_benchmark_stops_at_first_http_error_without_printing_body(monkeypatch, 
     from io import BytesIO
     from urllib.error import HTTPError
 
-    from scripts import run_legal_review_benchmark as benchmark
 
     calls: list[str] = []
     secret_body = BytesIO(b'{"error":"private test sentinel"}')
@@ -204,7 +201,7 @@ def test_benchmark_stops_at_first_http_error_without_printing_body(monkeypatch, 
                 "choices": [{"message": {"content": json.dumps({"claim_quote": draft})}}],
             }).encode())
 
-    monkeypatch.setattr(benchmark, "build_opener", lambda *_: StubOpener())
+    monkeypatch.setattr(requesty_legal_review, "build_opener", lambda *_: StubOpener())
     extract, decide = provider_ports("fixture-only", "azure/example@francecentral")
     result = run_fixtures(extract, decide)
     assert secret_body.closed

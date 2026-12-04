@@ -39,12 +39,16 @@ private-matter use, law firm deployment or legal applicability.
 
 ## Dossier review integration
 
-The development app can accept a trusted `DossierModelAdvisor` composition.
-The default app does not set it; there is no unrestricted environment flag or
-browser-supplied provider credential. A production-like host must provide
-an authorized destination, real QAE/Decision providers, and a fresh,
-reference- and snapshot-scoped content-release issuer. That issuer must
-enforce the matter's consent, allowed processors and request budget.
+The benchmark and dossier advisor now share the pinned EU Requesty adapter.
+A trusted host can explicitly inject a `make_requesty_dossier_advisor(...)`
+result into `create_litigation_development_app` as `legal_model_advisor`.
+The default app does not set it and the factory never reads environment files.
+The host must supply a server-side key, a fresh reference-bound release issuer,
+and an atomic, durable call reservation policy. The issuer validates consent
+and processor scope; the reservation must charge the applicable matter/run
+budget across workers. Capability checks do not reserve calls, and denied or
+uncertain outcomes do not justify automatic retries. These host policies are
+not provided or activated by this adapter.
 
 The reviewer opens a legal finding and sees the destination only when the
 host confirms access and an untruncated pinned source. The availability
