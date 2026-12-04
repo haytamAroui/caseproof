@@ -91,6 +91,13 @@ export function LegalModelAdvisory({
       {(failed || result?.state === 'not_evaluated') && (
         <Notice>{t('modelAdviceUnavailable')}</Notice>
       )}
+      {result?.state === 'missing_context' && (
+        <div>
+          <Notice>{t(`modelAdviceMissing_${result.kind}`)}</Notice>
+          <p>{t('legalStored')}</p>
+          <blockquote>{result.sourceQuote}</blockquote>
+        </div>
+      )}
       {result?.state === 'advisory_only' && (
         <div>
           <p>

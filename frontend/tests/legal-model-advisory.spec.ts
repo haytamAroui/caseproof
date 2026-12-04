@@ -55,83 +55,123 @@ const report = {
   },
 };
 
-test('consented advice runs once on explicit request and cannot save a legal decision', async ({
-  page,
-}) => {
-  let posts = 0;
-  let ledgerWrites = 0;
-  await page.addInitScript(() => {
-    window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
-  });
-  await page.route('**/dossier?*', (route) => route.fulfill({ json: report }));
-  await page.route('**/dossier/reviews?*', (route) =>
-    route.fulfill({
-      json: {
-        schema: 'caseproof-review-ledger-v1',
-        case_id: caseId,
-        brief_id: brief,
-        snapshot_hash: snapshot,
-        decisions: [],
-      },
-    }),
-  );
-  await page.route('**/dossier/reviews', (route) => {
-    ledgerWrites += 1;
-    return route.abort();
-  });
-  await page.route('**/model-advisory', (route) => {
-    if (route.request().method() === 'GET')
+for (const scenario of ['advice', 'missing annex'] as const) {
+  test(`consented ${scenario} runs once and cannot save a legal decision`, async ({
+    page,
+  }) => {
+    const missing = scenario === 'missing annex';
+    const gap = "L'annexe B n'est pas reproduite dans cet extrait.";
+    const reportForCase = structuredClone(report);
+    if (missing) reportForCase.legal_check.rows[0]!.article_excerpt = gap;
+    let posts = 0;
+    let ledgerWrites = 0;
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({ json: reportForCase }),
+    );
+    await page.route('**/dossier/reviews?*', (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-review-ledger-v1',
+          case_id: caseId,
+          brief_id: brief,
+          snapshot_hash: snapshot,
+          decisions: [],
+        },
+      }),
+    );
+    await page.route('**/dossier/reviews', (route) => {
+      ledgerWrites += 1;
+      return route.abort();
+    });
+    await page.route('**/model-advisory', (route) => {
+      if (route.request().method() === 'GET')
+        return route.fulfill({
+          json: {
+            ...scope,
+            schema: 'caseproof-dossier-model-capability-v1',
+            available: true,
+            destination: 'Approved EU provider',
+          },
+        });
+      posts += 1;
+      expect(route.request().headers()['if-match']).toBe(
+        'snapshot_id:' + snapshot,
+      );
+      if (missing) {
+        return route.fulfill({
+          json: {
+            ...scope,
+            schema: 'caseproof-dossier-model-advisory-response-v1',
+            state: 'not_evaluated',
+            reason: 'missing_source_context',
+            source_gap: {
+              kind: 'annex',
+              source_span: { start: 0, end: gap.length, quote: gap },
+            },
+          },
+        });
+      }
       return route.fulfill({
         json: {
           ...scope,
-          schema: 'caseproof-dossier-model-capability-v1',
-          available: true,
-          destination: 'Approved EU provider',
+          schema: 'caseproof-dossier-model-advisory-response-v1',
+          state: 'advisory_only',
+          advisory: {
+            ...scope,
+            schema: 'caseproof-legal-model-advisory-v1',
+            disposition: 'possible_overstatement',
+            article_text_sha256: 'c'.repeat(64),
+            corpus_pack_sha256: 'b'.repeat(64),
+            legal_support_verified: false,
+            release_authorized: false,
+            draft_span: {
+              start: 0,
+              end: Array.from(draft).length,
+              quote: draft,
+            },
+            source_span: { start: 8, end: 12, quote: 'peut' },
+          },
         },
       });
-    posts += 1;
-    expect(route.request().headers()['if-match']).toBe(
-      'snapshot_id:' + snapshot,
-    );
-    return route.fulfill({
-      json: {
-        ...scope,
-        schema: 'caseproof-dossier-model-advisory-response-v1',
-        state: 'advisory_only',
-        advisory: {
-          ...scope,
-          schema: 'caseproof-legal-model-advisory-v1',
-          disposition: 'possible_overstatement',
-          article_text_sha256: 'c'.repeat(64),
-          corpus_pack_sha256: 'b'.repeat(64),
-          legal_support_verified: false,
-          release_authorized: false,
-          draft_span: { start: 0, end: Array.from(draft).length, quote: draft },
-          source_span: { start: 8, end: 12, quote: 'peut' },
-        },
-      },
     });
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await page
+      .getByText('Article 8.4 · Cannot be decided', { exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: 'Review this legal finding' })
+      .click();
+    const advice = page.getByRole('region', {
+      name: 'Independent model advice',
+    });
+    await expect(advice.getByText('Approved EU provider')).toBeVisible();
+    expect(posts).toBe(0);
+    const action = advice.getByRole('button', { name: 'Request model advice' });
+    await action.click();
+    if (missing) {
+      await expect(
+        advice.getByText(
+          'An annex is missing from this extract. Review it before assessing the claim.',
+        ),
+      ).toBeVisible();
+      await expect(advice.getByText(gap, { exact: true })).toBeVisible();
+      await expect(advice.getByText('Possible overstatement')).toHaveCount(0);
+    } else {
+      await expect(advice.getByText('Possible overstatement')).toBeVisible();
+      await expect(advice.getByText(draft, { exact: true })).toBeVisible();
+      await expect(advice.getByText('peut', { exact: true })).toBeVisible();
+    }
+    await expect(action).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Save human decision' }),
+    ).toBeDisabled();
+    expect(posts).toBe(1);
+    expect(ledgerWrites).toBe(0);
   });
-  await page.goto(
-    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
-  );
-  await page.getByRole('button', { name: 'Connect session' }).click();
-  await page
-    .getByText('Article 8.4 · Cannot be decided', { exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Review this legal finding' }).click();
-  const advice = page.getByRole('region', { name: 'Independent model advice' });
-  await expect(advice.getByText('Approved EU provider')).toBeVisible();
-  expect(posts).toBe(0);
-  const action = advice.getByRole('button', { name: 'Request model advice' });
-  await action.click();
-  await expect(advice.getByText('Possible overstatement')).toBeVisible();
-  await expect(advice.getByText(draft, { exact: true })).toBeVisible();
-  await expect(advice.getByText('peut', { exact: true })).toBeVisible();
-  await expect(action).toBeDisabled();
-  await expect(
-    page.getByRole('button', { name: 'Save human decision' }),
-  ).toBeDisabled();
-  expect(posts).toBe(1);
-  expect(ledgerWrites).toBe(0);
-});
+}

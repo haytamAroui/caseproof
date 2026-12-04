@@ -172,3 +172,44 @@ def test_consent_revocation_after_extraction_blocks_verifier() -> None:
     )
     assert response.status_code == 404
     assert events == ["extract"]
+
+
+def test_missing_source_context_is_returned_without_verifier_or_report_write() -> None:
+    from copy import deepcopy
+
+    store = FixtureStore()
+    row = store.report["legal_check"]["rows"][0]
+    source = "L'annexe B n'est pas reproduite dans cet extrait."
+    row.update(article_excerpt=source, source_sha256=hashlib.sha256(source.encode()).hexdigest())
+    before = deepcopy(store.report)
+    events = []
+
+    def issue(bearer, case, brief, snapshot, reference, destination):
+        return ContentRelease(
+            case, brief, snapshot, destination, hashlib.sha256(bearer.encode()).hexdigest(),
+            datetime.now(UTC) + timedelta(seconds=40),
+        )
+
+    def extract(data):
+        events.append("extract")
+        return {"claim_quote": data["draft_context"]}
+
+    def decide(_):
+        events.append("decide")
+        return {"disposition": "possibly_unsupported", "source_option": "p1"}
+
+    client = make_client(store, DossierModelAdvisor("fixture", issue, extract, decide))
+    assert client.get(_URL, headers=_HEADERS).json()["available"]
+    assert events == []
+    response = client.post(_URL, headers=_HEADERS)
+    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    assert response.json() == {
+        "schema": "caseproof-dossier-model-advisory-response-v1",
+        "snapshot_hash": _SNAPSHOT,
+        "reference_id": _REF,
+        "state": "not_evaluated",
+        "reason": "missing_source_context",
+        "source_gap": {"kind": "annex", "source_span": {"start": 0, "end": len(source), "quote": source}},
+    }
+    assert events == ["extract"]
+    assert store.report == before

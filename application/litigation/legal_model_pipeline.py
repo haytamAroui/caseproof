@@ -15,6 +15,37 @@ from application.litigation.legal_model_review import (
 Payload = dict[str, Any]
 ProviderCall = Callable[[Payload], Payload]
 
+# Only explicit omissions from the supplied extract qualify. A document saying
+# an event did not occur or no signed copy is on file is not a coverage gap.
+_EXTRACT_OMISSION = re.compile(
+    r"\b(?:absen[tc]e?s?|manquant(?:e|es|s)?|n['’]est\s+pas\s+(?:reproduite?|incluse?|fournie?)|"
+    r"ne\s+sont\s+pas\s+(?:reproduit[es]+|inclus[es]+|fourni[es]+))"
+    r"\s+(?:dans|d[eu])\s+(?:(?:cet|ce|cette|le|l['’])\s*)?(?:extrait|passage|fragment)\b|"
+    r"\b(?:ontbreekt|ontbreken|is\s+afwezig|is\s+niet\s+(?:opgenomen|weergegeven|bijgevoegd))"
+    r"\s+(?:in|uit)\s+(?:(?:dit|het|deze)\s+)?(?:fragment|uittreksel|passage)\b",
+    re.IGNORECASE,
+)
+_SOURCE_KINDS = (
+    ("receipt", re.compile(r"\b(?:r[ée]c[ée]piss[ée]s?|ontvangstbewij(?:s|zen))\b", re.IGNORECASE)),
+    ("definition", re.compile(r"\b(?:d[ée]finitions?|definities?)\b", re.IGNORECASE)),
+    ("annex", re.compile(r"\b(?:annexes?|bijlagen?)\b", re.IGNORECASE)),
+)
+
+
+def _explicit_source_gap(choices: dict[str, Payload]) -> Payload | None:
+    for span in choices.values():
+        paragraph: str = span["quote"]
+        if len(paragraph) > 600:
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
+            if not _EXTRACT_OMISSION.search(sentence):
+                continue
+            for kind, pattern in _SOURCE_KINDS:
+                if pattern.search(sentence):
+                    return {"kind": kind, "source_span": span}
+    return None
+
+
 
 def _quote_span(text: str, quote: object) -> Payload:
     # A literal substring can still reverse meaning by losing a qualifier.
@@ -56,6 +87,9 @@ def run_legal_review(
         draft = _quote_span(context.draft_context, candidate["claim_quote"])
     except ValueError:
         return {"state": "not_evaluated", "reason": "invalid_draft_anchor"}
+    gap = _explicit_source_gap(choices)
+    if gap is not None:
+        return {"state": "not_evaluated", "reason": "missing_source_context", "source_gap": gap}
     try:
         judgment = decide(
             {

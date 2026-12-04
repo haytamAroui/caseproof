@@ -168,6 +168,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvicePending: 'Checking exact excerpts…',
     modelAdviceUnavailable:
       'No model advice could be verified. No retry was sent automatically.',
+    modelAdviceMissing_annex:
+      'An annex is missing from this extract. Review it before assessing the claim.',
+    modelAdviceMissing_receipt:
+      'A receipt is missing from this extract. Review it before assessing the claim.',
+    modelAdviceMissing_definition:
+      'A definition is missing from this extract. Review it before assessing the claim.',
     modelAdvice_possible_overstatement: 'Possible overstatement',
     modelAdvice_possibly_unsupported: 'The source may not establish this claim',
     modelAdvice_insufficient_context: 'Not enough context',
@@ -472,6 +478,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvicePending: 'Contrôle des extraits exacts…',
     modelAdviceUnavailable:
       'Aucun avis du modèle n’a pu être vérifié. Aucun nouvel essai automatique.',
+    modelAdviceMissing_annex:
+      'Une annexe manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
+    modelAdviceMissing_receipt:
+      'Un récépissé manque dans cet extrait. Consultez-le avant d’évaluer l’affirmation.',
+    modelAdviceMissing_definition:
+      'Une définition manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
     modelAdvice_possible_overstatement: 'Possible exagération de la règle',
     modelAdvice_possibly_unsupported:
       'La source n’établit peut-être pas cette affirmation',
@@ -783,6 +795,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvicePending: 'Exacte fragmenten worden gecontroleerd…',
     modelAdviceUnavailable:
       'Geen modeladvies geverifieerd. Er is niet automatisch opnieuw geprobeerd.',
+    modelAdviceMissing_annex:
+      'Een bijlage ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
+    modelAdviceMissing_receipt:
+      'Een ontvangstbewijs ontbreekt in dit fragment. Raadpleeg het voordat u de bewering beoordeelt.',
+    modelAdviceMissing_definition:
+      'Een definitie ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
     modelAdvice_possible_overstatement: 'Mogelijke overdrijving van de regel',
     modelAdvice_possibly_unsupported:
       'De bron onderbouwt deze bewering mogelijk niet',

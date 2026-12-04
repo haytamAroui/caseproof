@@ -399,7 +399,9 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "s
             decide=guarded("decision", decide),
         )
         advisory = result.get("advisory", {})
-        abstained = result == {"state": "not_evaluated", "reason": "insufficient_context"}
+        coverage_abstention = result["state"] == "not_evaluated" and result.get("reason") == "missing_source_context"
+        model_abstention = result == {"state": "not_evaluated", "reason": "insufficient_context"}
+        abstained = coverage_abstention or model_abstention
         label = "insufficient_context" if abstained else advisory.get("disposition", "not_evaluated")
         draft_anchored = (
             extracted.get("claim_quote") == fixture.draft
@@ -427,6 +429,7 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "s
                 "expected": fixture.expected,
                 "observed": label,
                 "evaluated": result["state"] == "advisory_only" or abstained,
+                "abstention_origin": "coverage_check" if coverage_abstention else "verifier" if model_abstention else None,
                 "passed": label == fixture.expected and draft_anchored and source_anchored,
                 "draft_anchor_matches_gold": draft_anchored,
                 "source_anchor_matches_gold": source_anchored,

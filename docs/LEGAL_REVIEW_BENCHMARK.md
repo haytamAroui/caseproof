@@ -68,9 +68,12 @@ contain no client material. The expected label and source paragraph are kept
 out of model requests.
 
 For an abstention to count as correct, extraction must recover the full draft
-passage and the verifier must choose insufficient context with no source
-paragraph. A wrong paragraph, an extraction failure, or a provider failure
-does not count as a correct abstention. Results on this authored test set still
+passage. The coverage check may then withhold the verdict if the pinned passage
+explicitly says a required reference is missing from the extract. It highlights
+that exact text as a coverage notice, not as evidence against the claim. If it
+finds no such marker, Decision-1 can still abstain independently. The receipt
+records the origin of each abstention. Extraction and provider failures are
+not correct abstentions. Results on this authored test set still
 need independent reviewer validation and do not measure production accuracy.
 
 Run it separately with explicit approval for up to 24 calls:

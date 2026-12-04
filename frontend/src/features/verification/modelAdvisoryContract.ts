@@ -15,9 +15,12 @@ const dispositions = [
   'no_issue_suggested',
 ] as const;
 type Disposition = (typeof dispositions)[number];
+const missingKinds = ['annex', 'receipt', 'definition'] as const;
+type MissingKind = (typeof missingKinds)[number];
 
 export type ModelAdvisory =
   | { state: 'not_evaluated' }
+  | { state: 'missing_context'; kind: MissingKind; sourceQuote: string }
   | {
       state: 'advisory_only';
       disposition: Disposition;
@@ -96,8 +99,27 @@ export function parseModelAdvisory(
     !matchesScope(obj, scope, row)
   )
     return null;
-  if (obj.state === 'not_evaluated' && !('advisory' in obj))
-    return { state: 'not_evaluated' };
+  if (obj.state === 'not_evaluated' && !('advisory' in obj)) {
+    if (obj.reason !== 'missing_source_context')
+      return { state: 'not_evaluated' };
+    const gap = record(obj.source_gap);
+    if (
+      !gap ||
+      !missingKinds.includes(gap.kind as MissingKind) ||
+      !row.source_sha256 ||
+      !row.article_excerpt ||
+      row.article_excerpt_truncated ||
+      row.draft_context_truncated !== false
+    )
+      return null;
+    const sourceQuote = exactQuote(gap.source_span, row.article_excerpt);
+    if (!sourceQuote || Array.from(sourceQuote).length > 600) return null;
+    return {
+      state: 'missing_context',
+      kind: gap.kind as MissingKind,
+      sourceQuote,
+    };
+  }
   const advisory = record(obj.advisory);
   if (
     obj.state !== 'advisory_only' ||

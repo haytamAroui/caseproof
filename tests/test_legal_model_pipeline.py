@@ -278,13 +278,14 @@ def test_challenge_scores_gold_paragraphs_and_distinguishes_abstention(wrong_anc
     extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
     report = run_fixtures(extract, decide, suite="challenge-v1")
     assert report["suite"] == "challenge-v1" and report["source"] is None
-    assert report["provider_attempt_count"] == 24
-    assert calls == [_CHAT, _DECISION] * 12
+    assert report["provider_attempt_count"] == 21
+    assert calls == [_CHAT, _DECISION] * 9 + [_CHAT] * 3
     assert report["status"] == "completed" and report["evaluated_count"] == 12
     assert report["release_authorized"] is False
     assert (report["match_count"] < 12 if wrong_anchor else report["match_count"] == 12)
     abstentions = [row for row in report["rows"] if row["expected"] == "insufficient_context"]
-    assert all(row["passed"] is not wrong_anchor for row in abstentions)
+    assert all(row["passed"] and row["abstention_origin"] == "coverage_check" for row in abstentions)
+    assert [row["result"]["source_gap"]["kind"] for row in abstentions] == ["annex", "receipt", "definition"]
 
 
 def test_challenge_cli_rejects_smoke_call_budget_before_provider_setup(monkeypatch, capsys) -> None:
@@ -301,3 +302,49 @@ def test_challenge_cli_rejects_smoke_call_budget_before_provider_setup(monkeypat
         benchmark.main()
     assert exc.value.code == 2
     assert "--authorize-billable-calls 24" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("Pour la qualification, l'annexe II n'est pas fournie dans ce passage.", "annex"),
+        ("Het ontvangstbewijs ontbreekt in het uittreksel.", "receipt"),
+        ("La d\u00e9finition n'est pas reproduite dans cet extrait.", "definition"),
+    ],
+)
+def test_explicit_omission_is_anchored_and_skips_paid_verification(text, kind) -> None:
+    from dataclasses import replace
+
+    prefix = "Titre introductif.\n"
+    review = replace(context(), article_text=prefix + text)
+
+    def unreachable(_: dict[str, Any]) -> dict[str, Any]:
+        pytest.fail("A proven coverage gap must not reach the verifier")
+
+    out = run_legal_review(review, extract=lambda d: {"claim_quote": d["draft_context"]}, decide=unreachable)
+    assert out == {
+        "state": "not_evaluated",
+        "reason": "missing_source_context",
+        "source_gap": {"kind": kind, "source_span": {"start": len(prefix), "end": len(prefix + text), "quote": text}},
+    }
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Le r\u00e9c\u00e9piss\u00e9 figure dans cet extrait. La date n'est pas reproduite dans ce passage.",
+        "L'annexe B est mentionn\u00e9e dans le fragment. Aucun exemplaire sign\u00e9 ne figure au dossier.",
+        "De bijlage is opgenomen in dit fragment.",
+        "Het ontvangstbewijs ontbreekt in het dossier.",
+    ],
+)
+def test_ordinary_references_and_record_absence_are_not_extract_gaps(text) -> None:
+    from dataclasses import replace
+
+    review = replace(context(), article_text=text)
+    out = run_legal_review(
+        review,
+        extract=lambda d: {"claim_quote": d["draft_context"]},
+        decide=lambda _: {"disposition": "possibly_unsupported", "source_option": "p1"},
+    )
+    assert out["state"] == "advisory_only"

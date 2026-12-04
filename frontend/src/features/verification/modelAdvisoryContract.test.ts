@@ -119,3 +119,34 @@ describe('frozen model advisory view', () => {
     }
   });
 });
+
+it('shows only evidence gaps grounded in the pinned source', () => {
+  const marker = {
+    ...base,
+    schema: 'caseproof-dossier-model-advisory-response-v1',
+    state: 'not_evaluated',
+    reason: 'missing_source_context',
+    source_gap: {
+      kind: 'annex',
+      source_span: { start: 8, end: 12, quote: 'peut' },
+    },
+  };
+  expect(parseModelAdvisory(marker, scope, row)).toEqual({
+    state: 'missing_context',
+    kind: 'annex',
+    sourceQuote: 'peut',
+  });
+  expect(
+    parseModelAdvisory(
+      {
+        ...marker,
+        source_gap: {
+          ...marker.source_gap,
+          source_span: { start: 8, end: 12, quote: 'doit' },
+        },
+      },
+      scope,
+      row,
+    ),
+  ).toBeNull();
+});
