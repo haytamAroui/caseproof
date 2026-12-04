@@ -274,11 +274,13 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "s
         model_abstention = result == {"state": "not_evaluated", "reason": "insufficient_context"}
         abstained = coverage_abstention or model_abstention
         label = "insufficient_context" if abstained else advisory.get("disposition", "not_evaluated")
-        draft_anchored = (
+        draft_anchored: bool | None = (
             extracted.get("claim_quote") == fixture.draft
-            if abstained
+            if model_abstention
             else advisory.get("draft_span", {}).get("quote") == fixture.draft
         )
+        if coverage_abstention:
+            draft_anchored = None  # The local coverage check intentionally never extracts the draft.
         paragraphs = fixture.article.splitlines()
         gold_source = None if fixture.source_paragraph is None else paragraphs[fixture.source_paragraph]
         source_span = advisory.get("source_span")
@@ -287,6 +289,13 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "s
             if gold_source is None
             else isinstance(source_span, dict) and source_span.get("quote") == gold_source
         )
+        if coverage_abstention:
+            gap = result["source_gap"]["source_span"]
+            source_anchored = (
+                gold_source is None
+                and 0 <= gap["start"] < gap["end"] <= len(fixture.article)
+                and fixture.article[gap["start"]:gap["end"]] == gap["quote"]
+            )
         baseline = burden_modality_advisory(
             fixture.draft,
             start=0,
@@ -301,7 +310,7 @@ def run_fixtures(extract: ProviderCall, decide: ProviderCall, *, suite: str = "s
                 "observed": label,
                 "evaluated": result["state"] == "advisory_only" or abstained,
                 "abstention_origin": "coverage_check" if coverage_abstention else "verifier" if model_abstention else None,
-                "passed": label == fixture.expected and draft_anchored and source_anchored,
+                "passed": label == fixture.expected and (coverage_abstention or draft_anchored) and source_anchored,
                 "draft_anchor_matches_gold": draft_anchored,
                 "source_anchor_matches_gold": source_anchored,
                 "deterministic_warning": baseline is not None,

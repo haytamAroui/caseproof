@@ -5,17 +5,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any
 
 from application.litigation.content_release import ContentRelease
-from application.litigation.legal_model_pipeline import Payload, ProviderCall, run_legal_review
+from application.litigation.legal_model_pipeline import CallStage, Payload, ProviderCall, run_legal_review
 from application.litigation.legal_model_review import prepare_legal_review_input
 from apps.api.access_control import AccessFailure, AccessRejected
 
 # Host must retrieve fresh consent for the authenticated actor, the current
 # matter, the destination, the snapshot and the selected reference.
 ReleaseIssuer = Callable[[str, str, str, str, str, str], ContentRelease | None]
-CallStage = Literal["extraction", "verification"]
 CallReservation = Callable[[ContentRelease, CallStage], bool]
 
 
@@ -78,6 +77,7 @@ class DossierModelAdvisor:
         report: dict[str, Any],
         bearer: str,
         reference_id: str,
+        require_current_scope: Callable[[], None],
     ) -> Payload:
         def authorize() -> ContentRelease:
             return self._authorize(report, bearer, reference_id)
@@ -95,23 +95,17 @@ class DossierModelAdvisor:
         except ValueError:
             return {"state": "not_evaluated", "reason": "unavailable_pinned_source"}
 
-        def dispatch(stage: CallStage, provider: ProviderCall, payload: Payload) -> Payload:
+        def before_call(stage: CallStage) -> None:
             release = authorize()
             if self.reserve_call is not None:
-                # The host owns atomic budgets across requests and workers. A reservation
-                # is never refunded for an unknown provider outcome.
+                # Never refund a reservation for an uncertain provider outcome.
                 if self.reserve_call(release, stage) is not True:
                     raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-                authorize()
-            return provider(payload)
+            require_current_scope()
+            # The signed scope check may take time. Consult destination consent again.
+            authorize()
 
-        def gated_extractor(payload: Payload) -> Payload:
-            return dispatch("extraction", self.extract, payload)
-
-        def gated_verifier(payload: Payload) -> Payload:
-            return dispatch("verification", self.decide, payload)
-
-        result = run_legal_review(context, extract=gated_extractor, decide=gated_verifier)
+        result = run_legal_review(context, extract=self.extract, decide=self.decide, before_call=before_call)
         # Discard results if authorization was revoked during either call.
         authorize()
         return result

@@ -278,13 +278,14 @@ def test_challenge_scores_gold_paragraphs_and_distinguishes_abstention(wrong_anc
     report = run_fixtures(extract, decide, suite="challenge-v1")
     assert report["suite"] == "challenge-v1" and report["source"] is None
     assert report["decision_rubric"] == "legal-finding-v2"
-    assert report["provider_attempt_count"] == 21
-    assert calls == [_CHAT, _DECISION] * 9 + [_CHAT] * 3
+    assert report["provider_attempt_count"] == 18
+    assert calls == [_CHAT, _DECISION] * 9
     assert report["status"] == "completed" and report["evaluated_count"] == 12
     assert report["release_authorized"] is False
     assert (report["match_count"] < 12 if wrong_anchor else report["match_count"] == 12)
     abstentions = [row for row in report["rows"] if row["expected"] == "insufficient_context"]
     assert all(row["passed"] and row["abstention_origin"] == "coverage_check" for row in abstentions)
+    assert all(row["draft_anchor_matches_gold"] is None for row in abstentions)
     assert [row["result"]["source_gap"]["kind"] for row in abstentions] == ["annex", "receipt", "definition"]
 
 
@@ -312,16 +313,16 @@ def test_challenge_cli_rejects_smoke_call_budget_before_provider_setup(monkeypat
         ("La d\u00e9finition n'est pas reproduite dans cet extrait.", "definition"),
     ],
 )
-def test_explicit_omission_is_anchored_and_skips_paid_verification(text, kind) -> None:
+def test_explicit_omission_is_anchored_and_skips_both_providers(text, kind) -> None:
     from dataclasses import replace
 
     prefix = "Titre introductif.\n"
     review = replace(context(), article_text=prefix + text)
 
     def unreachable(_: dict[str, Any]) -> dict[str, Any]:
-        pytest.fail("A proven coverage gap must not reach the verifier")
+        pytest.fail("A proven coverage gap must not reach either provider")
 
-    out = run_legal_review(review, extract=lambda d: {"claim_quote": d["draft_context"]}, decide=unreachable)
+    out = run_legal_review(review, extract=unreachable, decide=unreachable)
     assert out == {
         "state": "not_evaluated",
         "reason": "missing_source_context",
@@ -402,7 +403,7 @@ def test_inconsistent_anchor_is_not_scored_as_success_or_provider_failure() -> N
     report = run_fixtures(extract, decide, suite="challenge-v1")
     row = next(r for r in report["rows"] if r["id"] == disputed)
     assert report["blocked"] is None and report["not_run_count"] == 0
-    assert report["provider_attempt_count"] == 21
+    assert report["provider_attempt_count"] == 18
     assert report["evaluated_count"] == report["match_count"] == 11
     assert report["status"] == "incomplete"
     assert row["result"] == {"state": "not_evaluated", "reason": "uncertain_source_relevance"}

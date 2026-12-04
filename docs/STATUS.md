@@ -1,5 +1,25 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Optional legal review, local feature branch only
+
+On `caseproof-legal-verification`, explicit gaps in the pinned legal extract
+abstain locally before either provider can receive text. Immediately before
+each remaining call the development dossier route rechecks the signed active
+bundle, any enforced processing rights and the separate destination release.
+A changed bundle blocks the next call or discards the response if a call
+already started. These point-in-time checks cannot recall sent data.
+The author-labelled challenge uses 18 simulated requests for 12 fixtures;
+three abstentions require no provider and score no draft anchor. This is not a
+new live accuracy result. Local Windows: 217 focused regressions, Ruff and diff
+check pass. No cloud CI or staging rollout on this branch change.
+
+**Open:** The existing signed data-rights ledger does not authorize an external
+model processor. Before client activation, review a tenant-scoped destination
+grant and atomic stage reservation under real database privileges. Keep the
+advisor off by default. Whole-document extraction, independent coverage and
+missed-evidence recovery remain separate product work; this advisor checks a
+selected legal reference and never issues a filing decision.
+
 ## 24–25 November 2026 — Pre-filing truth-audit Waves 1–3 merged (`main` `44824863`); M5 & SEC gates remain OPEN
 
 **Strategy & UI lock:** [Product Strategy (24 Nov 2026)](PRODUCT_STRATEGY_2026-11-24.md) and [ADR 0038](adr/0038-pre-filing-truth-layer-and-competitive-strategy.md) align CaseProof as **Step 3 — Independent Pre-Filing Truth Audit** downstream of drafting/bundling and upstream of court filing, with `frontend/` (React + strict TypeScript + `pdfjs-dist`, FR/NL/EN) locked as the sole official UI and 0% LLM in the Pilot Core verdict path.

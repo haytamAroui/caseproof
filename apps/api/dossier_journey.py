@@ -597,6 +597,35 @@ class DossierStore:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return drafts[0]
 
+    def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
+        """Recheck signed bundle identities and rights without redownloading originals."""
+        case = report["case_id"]
+        entries = self.client.bundle_manifest(bearer, case).get("sources")
+        recorded = report.get("sources")
+
+        def signatures(rows: object) -> set[tuple[str, ...]]:
+            keys = ("document_id", "version_id", "sha256", "role")
+            if not isinstance(rows, list) or not rows:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            seen: set[str] = set()
+            result: set[tuple[str, ...]] = set()
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                values = tuple(row.get(key) for key in keys)
+                if not all(isinstance(value, str) and value for value in values) or values[1] in seen:
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                seen.add(values[1])
+                result.add(values)
+            return result
+
+        active, baseline = signatures(entries), signatures(recorded)
+        if active != baseline or {row[1] for row in active if row[3] == "draft"} != {report["brief_id"]}:
+            raise HTTPException(412, "source snapshot changed")
+        gate = getattr(self, "rights_gate", None)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case, sources=entries, action=Action.PROCESS)
+
     def receipt(self, payload: dict[str, Any]) -> str:
         key = getattr(self, "receipt_key", None)
         if not key:
@@ -1036,7 +1065,12 @@ def create_dossier_router(
             if if_match != "snapshot_id:" + snapshot_hash:
                 raise HTTPException(412, "snapshot precondition required")
             report = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
-            result = advisor.review(report=report, bearer=bearer, reference_id=reference_id)
+            result = advisor.review(
+                report=report,
+                bearer=bearer,
+                reference_id=reference_id,
+                require_current_scope=lambda: s.require_current_model_scope(bearer, report),
+            )
             current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
             return model_response({
                 "schema": "caseproof-dossier-model-advisory-response-v1",

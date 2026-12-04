@@ -3,15 +3,16 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from application.litigation.content_release import ContentRelease
-from apps.api.access_control import AccessRejected
+from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_journey import DossierStore, create_dossier_router
 from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.requesty_legal_review import (
@@ -34,10 +35,16 @@ _DRAFT = "The judge must grant an extension."
 class FixtureStore(DossierStore):
     def __init__(self) -> None:
         self.current = "brief"
+        self.active_sources = [
+            {"document_id": "draft", "version_id": "brief", "sha256": "d" * 64, "role": "draft"},
+            {"document_id": "exhibit", "version_id": "version", "sha256": "e" * 64, "role": "exhibit"},
+        ]
+        self.client = SimpleNamespace(bundle_manifest=self.bundle_manifest)
         self.report = {
             "case_id": "case",
             "brief_id": "brief",
             "snapshot_hash": _SNAPSHOT,
+            "sources": [dict(row) for row in self.active_sources],
             "findings": [{"reference_id": _REF, "finding_kind": "legal", "support": "not_assessed"}],
             "legal_check": {
                 "corpus_pack_sha256": "b" * 64,
@@ -56,7 +63,14 @@ class FixtureStore(DossierStore):
 
     def reopen(self, bearer, case, brief, snapshot):  # type: ignore[no-untyped-def]
         assert (bearer, case, brief, snapshot) == ("signed", "case", "brief", _SNAPSHOT)
+        if self.active_sources != self.report["sources"]:
+            raise HTTPException(409, "source snapshot changed")
         return self.report, b"unchanged Word"
+
+    def bundle_manifest(self, bearer: str, case: str) -> dict[str, Any]:
+        assert (bearer, case) == ("signed", "case")
+        return {"sources": [{**row, "version_id": self.current} if row["role"] == "draft"
+                            else row for row in self.active_sources]}
 
     def current_draft_version(self, bearer: str, case: str) -> str:
         return self.current
@@ -129,7 +143,7 @@ def test_read_only_api_rechecks_consent_without_writing_the_dossier() -> None:
     assert good.status_code == 200 and good.headers["Cache-Control"] == "no-store"
     assert good.json()["advisory"]["source_span"]["quote"] == _ARTICLE.splitlines()[1]
     assert good.json()["advisory"]["release_authorized"] is False
-    assert events == ["grant", "grant", "extract", "grant", "decide", "grant"]
+    assert events == ["grant", "grant", "grant", "extract", "grant", "grant", "decide", "grant"]
     assert store.report == before
     consent["allowed"] = False
     assert client.get(_URL, headers=_HEADERS).status_code == 404
@@ -226,7 +240,7 @@ def test_missing_source_context_is_returned_without_verifier_or_report_write() -
         "reason": "missing_source_context",
         "source_gap": {"kind": "annex", "source_span": {"start": 0, "end": len(source), "quote": source}},
     }
-    assert events == ["extract"]
+    assert events == []
     assert store.report == before
 
 
@@ -237,9 +251,15 @@ def test_missing_source_context_is_returned_without_verifier_or_report_write() -
         ("wrong_reference", 404, [], [], None),
         ("unbound_release", 404, [], [], None),
         ("no_consent", 404, [], [], None),
-        ("deny_extraction", 200, [], ["extraction"], "not_evaluated"),
-        ("deny_verification", 200, [CHAT_ENDPOINT], ["extraction", "verification"], "not_evaluated"),
+        ("deny_extraction", 404, [], ["extraction"], None),
+        ("deny_verification", 404, [CHAT_ENDPOINT], ["extraction", "verification"], None),
         ("revoke_on_reserve", 404, [], ["extraction"], None),
+        ("replace_draft_on_reserve", 412, [], ["extraction"], None),
+        ("change_exhibit_after_extract", 412, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("remove_member_after_extract", 404, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("duplicate_manifest_after_extract", 503, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("revoke_rights_after_extract", 404, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("change_exhibit_after_verify", 412, [CHAT_ENDPOINT, DECISION_ENDPOINT], ["extraction", "verification"], None),
     ],
 )
 def test_requesty_dossier_route_requires_reference_consent_and_budget(
@@ -271,6 +291,8 @@ def test_requesty_dossier_route_requires_reference_consent_and_budget(
         reservations.append(stage)
         if scenario == "revoke_on_reserve":
             revoked = True
+        if scenario == "replace_draft_on_reserve":
+            store.current = "new-draft"
         return scenario != f"deny_{stage}"
 
     def post(key, url, payload):
@@ -281,11 +303,25 @@ def test_requesty_dossier_route_requires_reference_consent_and_budget(
             assert payload["model"] == DOSSIER_EXTRACTOR_MODEL
             assert set(json.loads(payload["messages"][1]["content"])) == {"draft_context"}
             assert _ARTICLE not in json.dumps(payload)
+            if scenario == "change_exhibit_after_extract":
+                store.active_sources[1]["version_id"] = "new-exhibit"
+            if scenario == "duplicate_manifest_after_extract":
+                store.active_sources.append(dict(store.active_sources[-1]))
+            if scenario == "remove_member_after_extract":
+                def masked(*_):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                store.client.bundle_manifest = masked
+            if scenario == "revoke_rights_after_extract":
+                def deny(**_):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                store.rights_gate = SimpleNamespace(require_bundle=deny)
             return {"choices": [{"message": {"content": json.dumps({"claim_quote": _DRAFT})}}]}
         assert url == DECISION_ENDPOINT
         assert payload["model"] == DECISION_MODEL
         assert set(payload["state"]) == {"draft_claim", "draft_context", "article_text", "source_options"}
         assert payload["state"]["article_text"] == _ARTICLE
+        if scenario == "change_exhibit_after_verify":
+            store.active_sources[1]["sha256"] = "f" * 64
         return {"answers": {
             "finding": {"type": "choice", "choice": "possible_overstatement"},
             "anchor": {"type": "choice", "choice": "p2"},

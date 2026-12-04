@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 
 from application.litigation.legal_decision_contract import SourceRelevanceUnclear
 from application.litigation.legal_model_review import (
@@ -15,6 +15,8 @@ from application.litigation.legal_model_review import (
 
 Payload = dict[str, Any]
 ProviderCall = Callable[[Payload], Payload]
+CallStage = Literal["extraction", "verification"]
+BeforeCall = Callable[[CallStage], None]
 
 # Only explicit omissions from the supplied extract qualify. A document saying
 # an event did not occur or no signed copy is on file is not a coverage gap.
@@ -71,11 +73,19 @@ def run_legal_review(
     *,
     extract: ProviderCall,
     decide: ProviderCall,
+    before_call: BeforeCall | None = None,
 ) -> Payload:
     """The extractor has no source or verdict; Decision chooses its own source span."""
     choices = _source_choices(context.article_text)
     if not 1 <= len(choices) <= 24:
         return {"state": "not_evaluated", "reason": "source_choice_budget"}
+    # A known gap needs neither the draft sent to the extractor nor a verdict.
+    gap = _explicit_source_gap(choices)
+    if gap is not None:
+        return {"state": "not_evaluated", "reason": "missing_source_context", "source_gap": gap}
+    # Keep host authorization errors distinct from provider failures.
+    if before_call is not None:
+        before_call("extraction")
     try:
         candidate = extract({"draft_context": context.draft_context})
     except Exception:
@@ -88,9 +98,8 @@ def run_legal_review(
         draft = _quote_span(context.draft_context, candidate["claim_quote"])
     except ValueError:
         return {"state": "not_evaluated", "reason": "invalid_draft_anchor"}
-    gap = _explicit_source_gap(choices)
-    if gap is not None:
-        return {"state": "not_evaluated", "reason": "missing_source_context", "source_gap": gap}
+    if before_call is not None:
+        before_call("verification")
     try:
         judgment = decide(
             {

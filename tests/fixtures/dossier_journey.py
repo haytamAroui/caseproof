@@ -32,7 +32,11 @@ def dossier_bundle() -> tuple[SyntheticSource, ...]:
     from reportlab.pdfgen import canvas
     image = Image.new('RGB', (1500, 650), 'white')
     draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 54)
+    try:
+        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 54)
+    except OSError:
+        # The synthetic test scan also needs to render on hosts without this Linux font.
+        font = ImageFont.load_default(size=54)
     for y, line in enumerate(('PIECE 2 SCANNED RECEIPT', 'PAYMENT RECEIVED EUR 1250', 'PRINTED PAGE 7')):
         draw.text((80, 90 + y * 100), line, fill='black', font=font)
     scanned = io.BytesIO()
