@@ -56,6 +56,9 @@ export function DossierLegalCheck({
             <details key={row.region + ':' + row.reference_id}>
               <summary>
                 {row.citation} · {legalStatusLabel(row.status)}
+                {check.claim_support === 'not_assessed'
+                  ? ` · ${t('legalArgumentNotChecked')}`
+                  : ''}
                 {row.semantic_advisory
                   ? ` · ${t('dossierPossibleOverstatement')}`
                   : ''}

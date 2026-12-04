@@ -27,13 +27,13 @@ const STATUS_TONE: Record<string, string> = {
   FAIL: 'error',
   UNVERIFIED: 'impossible',
   UNDETERMINED: 'warning',
-  PASS: 'success',
+  PASS: 'neutral',
 };
 const STATUS_ICON: Record<string, string> = {
   FAIL: '✕',
   UNVERIFIED: '⊘',
   UNDETERMINED: '!',
-  PASS: '✓',
+  PASS: '=',
 };
 
 export function LegalScreen({ api }: { api: ApiClient }) {
@@ -149,7 +149,7 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                   'PASS',
                   legalStatusLabel('PASS'),
                   refs.data.coverage.by_status.PASS,
-                  'success',
+                  'neutral',
                 ],
               ] as const
             ).map(([key, title, count, tone]) => (
@@ -216,6 +216,9 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                         </span>{' '}
                         <strong>{legalStatusLabel(r.status)}</strong>{' '}
                         <code>{r.status}</code>
+                        {r.claim_support === 'not_assessed'
+                          ? ` · ${t('legalArgumentNotChecked')}`
+                          : ''}
                       </span>
                       <span className="legal-ref-title">
                         {r.act_code ?? 'unknown act'} art. {r.article ?? '?'}
