@@ -20,11 +20,13 @@ class ContentRelease:
     destination: str
     caller_digest: str
     expires_at: datetime
+    reference_id: str | None = None
 
     def permits(self, *, bearer: str, case_id: str, brief_id: str, snapshot_hash: str,
-                destination: str | None, now: datetime) -> bool:
+                destination: str | None, now: datetime, reference_id: str | None = None) -> bool:
         return bool(
             self.case_id == case_id and self.brief_id == brief_id
+            and self.reference_id == reference_id
             and re.fullmatch(r"[0-9a-f]{64}", self.snapshot_hash)
             and self.snapshot_hash == snapshot_hash
             and isinstance(destination, str) and 1 <= len(destination) <= 128

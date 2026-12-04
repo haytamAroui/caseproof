@@ -20,12 +20,13 @@ TEXT = "Article synthétique de contrôle uniquement."
 def _corpus(tmp_path: Path, text: str = TEXT, name: str = "corpus") -> Path:
     corpus = tmp_path / name
     corpus.mkdir()
-    (corpus / "source.txt").write_text(text)
-    (corpus / "article.txt").write_text(text)
+    source = text.encode("utf-8")
+    (corpus / "source.txt").write_bytes(source)
+    (corpus / "article.txt").write_bytes(source)
     entry = {"act": "synthetic-civ", "article": "12", "language": "fr", "version": "v1",
              "source_uri": "urn:synthetic:offline-test", "acquired_at": "2026-11-23", "consolidated": True,
              "original_file": "source.txt", "derived_file": "article.txt",
-             "original_sha256": hashlib.sha256(text.encode()).hexdigest(), "source_artifact_kind": "synthetic"}
+             "original_sha256": hashlib.sha256(source).hexdigest(), "source_artifact_kind": "synthetic"}
     lines = ["format = " + json.dumps(CORPUS_FORMAT_VERSION), "[[publication]]"]
     lines += [k + " = " + (str(v).lower() if isinstance(v, bool) else json.dumps(v)) for k, v in entry.items()]
     (corpus / "corpus-manifest.toml").write_text("\n".join(lines))

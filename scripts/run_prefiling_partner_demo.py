@@ -65,6 +65,7 @@ from application.litigation.workspace_contract import (
     ReviewLedgerView,
 )
 from domains.disputes.reference_detection import detect_exhibit_references
+from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.dossier_docx_export import annotated_docx
 from infrastructure.parsers.filing_pdf_parity_adapter import (
     MAX_FILING_PDF_BYTES,
@@ -686,38 +687,42 @@ def _build_demo_dossier(
             "visual_assessment": {"regions": []},
         },
     ]
+    sources = [
+        {
+            "role": "draft",
+            "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "version_id": brief_id,
+            "filename": "conclusions-synthese-demo.docx",
+            "sha256": draft_sha256,
+            "byte_length": draft_byte_length,
+        },
+        *[
+            {
+                "role": "exhibit",
+                "media_type": "application/pdf",
+                "version_id": meta["version_id"],
+                "filename": meta["filename"],
+                "sha256": meta["sha256"],
+                "byte_length": meta["byte_length"],
+                "page_count": meta["page_count"],
+            }
+            for meta in DEMO_SOURCE_META.values()
+        ],
+    ]
     return {
         "schema": "caseproof-dossier-v1",
         "case_id": DEMO_CASE_ID,
         "brief_id": brief_id,
         "snapshot_hash": snapshot_hash,
         "findings": findings,
+        "sources": sources,
         "coverage": {
             "text_coverage_complete": True,
             "reference_recall_measured": False,
             "analysed_regions": ["body"],
             "unanalysed_regions": ["footnotes", "headers", "textboxes"],
             **_demo_coverage_counts(findings),
-            "sources": [
-                {
-                    "role": "draft",
-                    "version_id": brief_id,
-                    "filename": "conclusions-synthese-demo.docx",
-                    "sha256": draft_sha256,
-                    "byte_length": draft_byte_length,
-                },
-                *[
-                    {
-                        "role": "exhibit",
-                        "version_id": meta["version_id"],
-                        "filename": meta["filename"],
-                        "sha256": meta["sha256"],
-                        "byte_length": meta["byte_length"],
-                        "page_count": meta["page_count"],
-                    }
-                    for meta in DEMO_SOURCE_META.values()
-                ],
-            ],
+            "sources": sources,
         },
     }
 
@@ -1124,6 +1129,27 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
         if snapshot_hash is not None and snapshot_hash != audit["snapshot_hash"]:
             raise HTTPException(409, "snapshot superseded; use historical read-only route")
         return state["snapshots"][audit["snapshot_hash"]]
+
+    @app.get("/v2/matters/{case_id}/briefs/{brief_id}/dossier/claim-candidates")
+    def demo_claim_candidates(
+        case_id: str, brief_id: str, snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+    ) -> Response:
+        brief = _require_brief(case_id, brief_id)
+
+        def require_current() -> None:
+            if (state["current_brief_id"] != brief_id
+                    or state["latest_snapshot_by_brief"].get(brief_id) != snapshot_hash):
+                raise HTTPException(409, "demo snapshot superseded or not checked")
+
+        require_current()
+        discovery = discover_docx_claim_candidates(brief["docx"])
+        if discovery.original_sha256 != brief["sha256"]:
+            raise HTTPException(503, "demo draft identity mismatch")
+        require_current()
+        return JSONResponse(
+            {**discovery.response(), "case_id": case_id, "brief_id": brief_id, "snapshot_hash": snapshot_hash},
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
 
     @app.get("/v2/matters/{case_id}/briefs/{brief_id}/dossier/history/{snapshot_hash}")
     def demo_dossier_history(

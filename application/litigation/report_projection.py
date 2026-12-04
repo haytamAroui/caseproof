@@ -31,6 +31,8 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
     text += _section("Coverage", report["coverage"])
     text += _section("Verification contract", report.get("verification_contract", {}))
     text += _section("Abstentions", report.get("abstentions", []))
+    if "legal_check" in report:
+        text += _section("Cited legal sources (claim support not assessed)", report["legal_check"])
     text += _section(
         "Literal and translation assessments",
         [

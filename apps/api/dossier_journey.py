@@ -9,6 +9,7 @@ import http.client
 import io
 import json
 import re
+from collections.abc import Callable
 from typing import Any, Literal
 from uuid import UUID
 
@@ -20,6 +21,9 @@ from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
+from application.litigation.dossier_legal_check import build_dossier_legal_check
+from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paraphrase_guard import guard_paraphrase
 from application.litigation.regional_fidelity import select_visual_assessment
 from application.litigation.report_projection import render_dossier_export
@@ -28,6 +32,7 @@ from application.litigation.workspace_contract import DraftExcerptView, ReviewLe
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_draft_revisions import DraftRevisionClient, stale_snapshot_conflict
+from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
 from apps.api.litigation_live_journey import HOST, JourneyClient
@@ -219,12 +224,14 @@ class DossierStore:
         rights_gate: SignedRightsGate | None = None,
         hmac_secret: str | None = None,
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
+        legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     ):
         self.key = key
         self.client = JourneyClient(key, rights_gate=rights_gate)
         self.rights_gate = rights_gate
         self.revisions = DraftRevisionClient(key, receipt_secret)
         self.visual = PDFVisualFidelity()
+        self.legal_corpus_for = legal_corpus_for
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
         # strictly separated from the Supabase admin/service key and rejects
@@ -590,6 +597,40 @@ class DossierStore:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return drafts[0]
 
+    def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
+        """Recheck signed bundle identities and rights without redownloading originals."""
+        case = report["case_id"]
+        entries = self.client.bundle_manifest(bearer, case).get("sources")
+        recorded = report.get("sources")
+
+        def signatures(rows: object) -> set[tuple[str, ...]]:
+            keys = ("document_id", "version_id", "sha256", "role")
+            if not isinstance(rows, list) or not rows:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            seen: set[str] = set()
+            result: set[tuple[str, ...]] = set()
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                values: list[str] = []
+                for key in keys:
+                    value = row.get(key)
+                    if not isinstance(value, str) or not value:
+                        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                    values.append(value)
+                if values[1] in seen:
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                seen.add(values[1])
+                result.add(tuple(values))
+            return result
+
+        active, baseline = signatures(entries), signatures(recorded)
+        if active != baseline or {row[1] for row in active if row[3] == "draft"} != {report["brief_id"]}:
+            raise HTTPException(412, "source snapshot changed")
+        gate = getattr(self, "rights_gate", None)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case, sources=entries, action=Action.PROCESS)
+
     def receipt(self, payload: dict[str, Any]) -> str:
         key = getattr(self, "receipt_key", None)
         if not key:
@@ -910,6 +951,18 @@ class DossierStore:
             len(confirmation["payload"].get("exceptions", [])) if confirmation else 0
         )
         add_report_contract(report, discovery.region_manifest, languages)
+        corpus_provider = getattr(self, "legal_corpus_for", None)
+        report["legal_check"] = build_dossier_legal_check(
+            regions, corpus_provider(case) if corpus_provider is not None else None,
+        )
+        legal_findings = reviewable_legal_findings(report["legal_check"], regions)
+        report["coverage"]["legal_findings_for_review"] = len(legal_findings)
+        report["coverage"]["legal_check_scope"] = report["legal_check"]["status"]
+        if len(report["findings"]) + len(legal_findings) > 10_000:
+            raise HTTPException(422, "dossier finding budget exceeded")
+        # Keep exhibit coverage denominators unchanged. The signed ledger and
+        # release completeness now include both kinds of findings.
+        report["findings"].extend(legal_findings)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 1_900_000:
@@ -951,7 +1004,9 @@ def read_dossier_report(
     return report, original
 
 
-def create_dossier_router(store: DossierStore | None) -> APIRouter:
+def create_dossier_router(
+    store: DossierStore | None, *, model_advisor: DossierModelAdvisor | None = None,
+) -> APIRouter:
     router = APIRouter()
     base = "/v2/matters/{case_id}/briefs/{brief_id}/dossier"
 
@@ -959,6 +1014,75 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
         if store is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return store, _token(header)
+
+    if model_advisor is not None:
+        advisor = model_advisor
+
+        model_path = base + "/snapshots/{snapshot_hash}/references/{reference_id}/model-advisory"
+
+        def current_legal_scope(
+            s: DossierStore, bearer: str, case_id: str, brief_id: str,
+            snapshot_hash: str, reference_id: str,
+        ) -> dict[str, Any]:
+            if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
+                raise HTTPException(422, "invalid snapshot")
+            if not re.fullmatch(r"law-[a-f0-9]{64}", reference_id):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            report, _ = reopen_for_mutation(s, bearer, case_id, brief_id, snapshot_hash)
+            if (report.get("snapshot_hash") != snapshot_hash
+                    or s.current_draft_version(bearer, case_id) != brief_id):
+                raise HTTPException(412, "draft superseded")
+            if not any(
+                f.get("finding_kind") == "legal" and f.get("reference_id") == reference_id
+                for f in report.get("findings", [])
+            ):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return report
+
+        def model_response(data: dict[str, Any]) -> Response:
+            return Response(
+                canonical(data),
+                media_type="application/json",
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+
+        @router.get(model_path)
+        def model_advisory_capability(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str,
+            authorization: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            report = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            return model_response({
+                "schema": "caseproof-dossier-model-capability-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": reference_id,
+                **advisor.capability(report=report, bearer=bearer, reference_id=reference_id),
+            })
+
+        @router.post(model_path)
+        def legal_model_advisory(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str,
+            authorization: str | None = Header(default=None),
+            if_match: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            if if_match != "snapshot_id:" + snapshot_hash:
+                raise HTTPException(412, "snapshot precondition required")
+            report = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            result = advisor.review(
+                report=report,
+                bearer=bearer,
+                reference_id=reference_id,
+                require_current_scope=lambda: s.require_current_model_scope(bearer, report),
+            )
+            current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            return model_response({
+                "schema": "caseproof-dossier-model-advisory-response-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": reference_id,
+                **result,
+            })
 
     @router.get(base + "/claim-candidates")
     def claim_candidates(
@@ -1463,6 +1587,11 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
             raise HTTPException(412, "snapshot is stale")
         if finding is None:
             raise HTTPException(409, "stale or unknown finding")
+        if finding.get("finding_kind") == "legal":
+            if s.current_draft_version(bearer, case_id) != brief_id:
+                raise HTTPException(412, "legal finding belongs to a superseded draft")
+            if body.decision == "CONFIRMED_SUPPORTED":
+                raise HTTPException(409, "legal findings do not authorize a support certification")
         if body.decision == "CONFIRMED_SUPPORTED" and finding["technical_check"] != "checked":
             raise HTTPException(409, "resolve identity and pinpoint before confirming support")
         required = {r["region_id"] for r in finding.get("visual_assessment", {}).get("regions", [])}
