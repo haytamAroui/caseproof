@@ -97,17 +97,20 @@ export function ReportScreen({
   if (query.isError) return <Notice error>{query.error.message}</Notice>;
   const { report, mode } = query.data;
   const historical = mode === 'historical_read_only';
+  const exhibitFindings = report.findings.filter(
+    (finding) => finding.finding_kind !== 'legal',
+  );
   const selected =
-    report.findings.find((f) => f.reference_id === params.get('finding')) ??
-    report.findings[0];
+    exhibitFindings.find((f) => f.reference_id === params.get('finding')) ??
+    exhibitFindings[0];
   const needsAttention = (f: FindingView) =>
     f.identity !== 'resolved' ||
     f.page_mapping !== 'mapped' ||
     f.fidelity !== 'exact_match' ||
     f.support !== 'supported';
-  const triageCounts = countByTriageCategory(report.findings);
+  const triageCounts = countByTriageCategory(exhibitFindings);
   const failureBanners = collectReportFailureBanners(report);
-  const filtered = report.findings
+  const filtered = exhibitFindings
     .filter((f) => {
       if (filter === 'all') return true;
       if (filter === 'attention') return needsAttention(f);
@@ -131,7 +134,7 @@ export function ReportScreen({
   function selectReference(referenceId: string) {
     // Coverage links may target a reference hidden by the current filters.
     // Reveal it in the queue rather than displaying a selection the queue omits.
-    const ordered = [...report.findings].sort(
+    const ordered = [...exhibitFindings].sort(
       (a, b) => Number(needsAttention(b)) - Number(needsAttention(a)),
     );
     const index = ordered.findIndex(
@@ -244,8 +247,16 @@ export function ReportScreen({
           ? t('snapshotHistoricalNotice')
           : t('snapshotCurrentNotice')}
       </Notice>
-      <DossierLegalCheck check={report.legal_check} />
-      {report.findings.length > 0 && (
+      <DossierLegalCheck
+        key={snapshot}
+        check={report.legal_check}
+        findings={report.findings.filter(
+          (finding) => finding.finding_kind === 'legal',
+        )}
+        historical={historical}
+        renderReview={renderReview}
+      />
+      {exhibitFindings.length > 0 && (
         <div
           className="legal-kpi-strip report-triage-strip"
           role="group"
@@ -369,7 +380,7 @@ export function ReportScreen({
           <h2>{t('bannerInventoryInlineTitle')}</h2>
           <p className="small">{t('bannerInventoryInlineHint')}</p>
           <ul className="matter-list">
-            {report.findings
+            {exhibitFindings
               .filter(
                 (f) =>
                   f.identity === 'not_assessed' ||
@@ -448,11 +459,11 @@ export function ReportScreen({
           }}
         >
           <h2>
-            {t('findingsHeading')} <span>{report.findings.length}</span>
+            {t('findingsHeading')} <span>{exhibitFindings.length}</span>
           </h2>
           <p role="status">
-            {report.findings.filter(needsAttention).length}{' '}
-            {t('queueAttentionCount')} {report.findings.length}{' '}
+            {exhibitFindings.filter(needsAttention).length}{' '}
+            {t('queueAttentionCount')} {exhibitFindings.length}{' '}
             {t('queueDetectedSuffix')}
           </p>
           <p role="status">
@@ -508,7 +519,7 @@ export function ReportScreen({
             </button>
           )}
           <p className="small">{t('queueShortcutHint')}</p>
-          {report.findings.length === 0 ? (
+          {exhibitFindings.length === 0 ? (
             <p>{t('noRefsDetected')}</p>
           ) : visible.length === 0 ? (
             <p>{t('noRefsInFilter')}</p>
@@ -647,7 +658,7 @@ export function ReportScreen({
             scope={{ caseId, briefId, snapshot, historical }}
             sources={report.sources}
             coverage={report.coverage}
-            findings={report.findings}
+            findings={exhibitFindings}
             onSelectReference={selectReference}
           />
           <p className="small">

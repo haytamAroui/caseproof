@@ -22,6 +22,7 @@ from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
+from application.litigation.dossier_legal_findings import reviewable_legal_findings
 from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paraphrase_guard import guard_paraphrase
 from application.litigation.regional_fidelity import select_visual_assessment
@@ -919,6 +920,14 @@ class DossierStore:
         report["legal_check"] = build_dossier_legal_check(
             regions, corpus_provider(case) if corpus_provider is not None else None,
         )
+        legal_findings = reviewable_legal_findings(report["legal_check"], regions)
+        report["coverage"]["legal_findings_for_review"] = len(legal_findings)
+        report["coverage"]["legal_check_scope"] = report["legal_check"]["status"]
+        if len(report["findings"]) + len(legal_findings) > 10_000:
+            raise HTTPException(422, "dossier finding budget exceeded")
+        # Keep exhibit coverage denominators unchanged. The signed ledger and
+        # release completeness now include both kinds of findings.
+        report["findings"].extend(legal_findings)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 1_900_000:
@@ -1472,6 +1481,11 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
             raise HTTPException(412, "snapshot is stale")
         if finding is None:
             raise HTTPException(409, "stale or unknown finding")
+        if finding.get("finding_kind") == "legal":
+            if s.current_draft_version(bearer, case_id) != brief_id:
+                raise HTTPException(412, "legal finding belongs to a superseded draft")
+            if body.decision == "CONFIRMED_SUPPORTED":
+                raise HTTPException(409, "legal findings do not authorize a support certification")
         if body.decision == "CONFIRMED_SUPPORTED" and finding["technical_check"] != "checked":
             raise HTTPException(409, "resolve identity and pinpoint before confirming support")
         required = {r["region_id"] for r in finding.get("visual_assessment", {}).get("regions", [])}

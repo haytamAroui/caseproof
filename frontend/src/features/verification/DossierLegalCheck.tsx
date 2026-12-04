@@ -1,13 +1,30 @@
-import type { DossierView } from '../../shared/api';
+import { useState, type ReactNode } from 'react';
+import type { DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { Notice } from '../../shared/ui';
 
 export function DossierLegalCheck({
   check,
+  findings,
+  historical,
+  renderReview,
 }: {
   check: DossierView['legal_check'];
+  findings: FindingView[];
+  historical: boolean;
+  renderReview?:
+    | ((
+        finding: FindingView,
+        historical: boolean,
+        inspected: boolean,
+        onNext: (() => void) | undefined,
+      ) => ReactNode)
+    | undefined;
 }) {
   const { t, legalStatusLabel } = useLocale();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [inspected, setInspected] = useState(false);
+  const review = findings.find((finding) => finding.reference_id === selected);
   if (!check) return null;
   const rows = [...check.rows].sort(
     (a, b) =>
@@ -62,6 +79,37 @@ export function DossierLegalCheck({
                   <p>{row.corpus_version}</p>
                   <small>{row.source_uri}</small>
                 </div>
+              )}
+              {findings.some(
+                (finding) => finding.reference_id === row.reference_id,
+              ) &&
+                !historical &&
+                renderReview && (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => {
+                      setSelected(row.reference_id);
+                      setInspected(false);
+                    }}
+                  >
+                    {t('dossierLegalReview')}
+                  </button>
+                )}
+              {review?.reference_id === row.reference_id && renderReview && (
+                <>
+                  {!historical && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={inspected}
+                        onChange={(event) => setInspected(event.target.checked)}
+                      />
+                      {t('dossierLegalInspected')}
+                    </label>
+                  )}
+                  {renderReview(review, historical, inspected, undefined)}
+                </>
               )}
             </details>
           ))}

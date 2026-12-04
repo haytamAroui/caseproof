@@ -156,6 +156,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierPossibleOverstatement: 'Possible overstatement',
     dossierOverstatementHelp:
       'The draft describes an automatic shift in the burden of proof. The cited text gives the judge discretion in exceptional circumstances. A lawyer must assess applicability.',
+    dossierLegalReview: 'Review this legal finding',
+    dossierLegalInspected:
+      'I inspected the frozen citation and its evidence or stated limitation.',
     dossierLegalScope:
       'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
     dossierLegalUnavailable: 'The configured corpus could not be checked.',
@@ -443,6 +446,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierPossibleOverstatement: 'Règle possiblement exagérée',
     dossierOverstatementHelp:
       'Le projet présente le déplacement de la charge de la preuve comme automatique. Le texte cité confère un pouvoir au juge dans des circonstances exceptionnelles. L’applicabilité reste à vérifier par un juriste.',
+    dossierLegalReview: 'Examiner ce constat juridique',
+    dossierLegalInspected:
+      'J’ai examiné la citation figée et sa source ou la limite indiquée.',
     dossierLegalScope:
       'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
     dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
@@ -736,6 +742,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierPossibleOverstatement: 'Mogelijke overdrijving van de regel',
     dossierOverstatementHelp:
       'Het ontwerp stelt dat de bewijslast automatisch verschuift. De aangehaalde tekst geeft de rechter een bevoegdheid in uitzonderlijke omstandigheden. Een jurist moet de toepasselijkheid beoordelen.',
+    dossierLegalReview: 'Deze juridische bevinding beoordelen',
+    dossierLegalInspected:
+      'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
     dossierLegalScope:
       'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
     dossierLegalUnavailable:
