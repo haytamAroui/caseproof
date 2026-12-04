@@ -150,3 +150,18 @@ it('shows only evidence gaps grounded in the pinned source', () => {
     ),
   ).toBeNull();
 });
+
+it('does not show an advisory when source relevance is uncertain', () => {
+  const marker = {
+    ...base,
+    schema: 'caseproof-dossier-model-advisory-response-v1',
+    state: 'not_evaluated',
+    reason: 'uncertain_source_relevance',
+  };
+  expect(parseModelAdvisory(marker, scope, row)).toEqual({
+    state: 'uncertain_relevance',
+  });
+  expect(
+    parseModelAdvisory({ ...marker, reference_id: 'other' }, scope, row),
+  ).toBeNull();
+});

@@ -9,7 +9,10 @@ The extraction model receives only the complete bounded draft passage and must
 quote it in full or abstain. Clipped passages and old snapshots without a
 completeness marker require recheck before model advice. Passages that remain
 over the bound stay unavailable to the model. Decision-1 receives the exact
-draft passage and the entire bounded source, then selects the source paragraph.
+draft passage and the entire bounded source. The v2 rubric distinguishes
+misstated rules from unsupported facts. It asks for the directly relevant
+paragraph in two ways within the same request. If the answers disagree,
+CaseProof withholds the advisory. Agreement is not independent confirmation.
 Both the labels and the two anchors are graded. The JSON also includes the
 deterministic warning baseline. Model output never becomes a durable finding,
 review decision, or export authorization.

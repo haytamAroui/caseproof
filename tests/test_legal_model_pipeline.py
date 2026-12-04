@@ -104,6 +104,7 @@ def test_public_benchmark_exercises_both_provider_contracts() -> None:
             "answers": {
                 "finding": {"type": "choice", "choice": fixture.expected},
                 "anchor": {"type": "choice", "choice": expected_paragraph},
+                "direct_evidence": {"type": "choice", "choice": expected_paragraph},
             }
         }
 
@@ -272,12 +273,14 @@ def test_challenge_scores_gold_paragraphs_and_distinguishes_abstention(wrong_anc
             "answers": {
                 "finding": {"type": "choice", "choice": row.expected},
                 "anchor": {"type": "choice", "choice": option},
+                "direct_evidence": {"type": "choice", "choice": option},
             }
         }
 
     extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
     report = run_fixtures(extract, decide, suite="challenge-v1")
     assert report["suite"] == "challenge-v1" and report["source"] is None
+    assert report["decision_rubric"] == "legal-finding-v2"
     assert report["provider_attempt_count"] == 21
     assert calls == [_CHAT, _DECISION] * 9 + [_CHAT] * 3
     assert report["status"] == "completed" and report["evaluated_count"] == 12
@@ -348,3 +351,62 @@ def test_ordinary_references_and_record_absence_are_not_extract_gaps(text) -> No
         decide=lambda _: {"disposition": "possibly_unsupported", "source_option": "p1"},
     )
     assert out["state"] == "advisory_only"
+
+
+def test_verifier_disagreement_is_withheld_and_does_not_stop_benchmark() -> None:
+    stages = []
+
+    def fixture_post(key, url, payload):
+        stages.append(url)
+        if url == _CHAT:
+            data = json.loads(payload["messages"][1]["content"])
+            return {"choices": [{"message": {"content": json.dumps({"claim_quote": data["draft_context"]})}}]}
+        assert url == _DECISION
+        rules = payload["questions"]
+        assert set(rules) == {"finding", "anchor", "direct_evidence"}
+        assert "required condition" in rules["finding"]["criteria"]["possible_overstatement"]
+        assert "different contract" in rules["anchor"]["instructions"]
+        assert rules["anchor"]["criteria"] == rules["direct_evidence"]["criteria"]
+        assert set(rules["direct_evidence"]["criteria"]) == {"none", "p1", "p2"}
+        return {
+            "answers": {
+                "finding": {"type": "choice", "choice": "possible_overstatement"},
+                "anchor": {"type": "choice", "choice": "p1"},
+                "direct_evidence": {"type": "choice", "choice": "p2"},
+            }
+        }
+
+    extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
+    # The seed Binche fixture uses two paragraphs; the model selecting different paragraphs is not an outage.
+    first = run_legal_review(context(), extract=extract, decide=decide)
+    assert first == {"state": "not_evaluated", "reason": "uncertain_source_relevance"}
+    assert stages == [_CHAT, _DECISION]
+
+
+def test_inconsistent_anchor_is_not_scored_as_success_or_provider_failure() -> None:
+    from scripts.run_legal_review_benchmark import CHALLENGE_FIXTURES
+
+    disputed = "fr-projet-confondu-avec-signature"
+
+    def fixture_post(key, url, payload):
+        if url == _CHAT:
+            data = json.loads(payload["messages"][1]["content"])
+            return {"choices": [{"message": {"content": json.dumps({"claim_quote": data["draft_context"]})}}]}
+        f = next(f for f in CHALLENGE_FIXTURES if f.draft == payload["state"]["draft_claim"])
+        assert f.source_paragraph is not None
+        gold = f"p{f.source_paragraph + 1}"
+        return {"answers": {
+            "finding": {"type": "choice", "choice": f.expected},
+            "anchor": {"type": "choice", "choice": "p2" if f.name == disputed else gold},
+            "direct_evidence": {"type": "choice", "choice": gold},
+        }}
+
+    extract, decide = provider_ports("fixture-only", "azure/example@francecentral", post=fixture_post)
+    report = run_fixtures(extract, decide, suite="challenge-v1")
+    row = next(r for r in report["rows"] if r["id"] == disputed)
+    assert report["blocked"] is None and report["not_run_count"] == 0
+    assert report["provider_attempt_count"] == 21
+    assert report["evaluated_count"] == report["match_count"] == 11
+    assert report["status"] == "incomplete"
+    assert row["result"] == {"state": "not_evaluated", "reason": "uncertain_source_relevance"}
+    assert row["passed"] is False

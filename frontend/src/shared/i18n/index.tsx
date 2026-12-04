@@ -174,6 +174,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'A receipt is missing from this extract. Review it before assessing the claim.',
     modelAdviceMissing_definition:
       'A definition is missing from this extract. Review it before assessing the claim.',
+    modelAdviceUncertainRelevance:
+      'The verifier could not reliably identify a relevant source passage. Compare the claim with the source manually.',
     modelAdvice_possible_overstatement: 'Possible overstatement',
     modelAdvice_possibly_unsupported: 'The source may not establish this claim',
     modelAdvice_insufficient_context: 'Not enough context',
@@ -484,6 +486,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Un récépissé manque dans cet extrait. Consultez-le avant d’évaluer l’affirmation.',
     modelAdviceMissing_definition:
       'Une définition manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
+    modelAdviceUncertainRelevance:
+      'Le modèle n’a pas pu identifier de passage pertinent de façon fiable. Comparez l’affirmation à la source.',
     modelAdvice_possible_overstatement: 'Possible exagération de la règle',
     modelAdvice_possibly_unsupported:
       'La source n’établit peut-être pas cette affirmation',
@@ -801,6 +805,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Een ontvangstbewijs ontbreekt in dit fragment. Raadpleeg het voordat u de bewering beoordeelt.',
     modelAdviceMissing_definition:
       'Een definitie ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
+    modelAdviceUncertainRelevance:
+      'Het model kon geen betrouwbaar relevant bronfragment aanwijzen. Vergelijk de bewering zelf met de bron.',
     modelAdvice_possible_overstatement: 'Mogelijke overdrijving van de regel',
     modelAdvice_possibly_unsupported:
       'De bron onderbouwt deze bewering mogelijk niet',

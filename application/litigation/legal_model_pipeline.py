@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from application.litigation.legal_decision_contract import SourceRelevanceUnclear
 from application.litigation.legal_model_review import (
     MAX_DRAFT_CONTEXT,
     LegalReviewInput,
@@ -99,6 +100,8 @@ def run_legal_review(
                 "source_options": {k: v["quote"] for k, v in choices.items()},
             }
         )
+    except SourceRelevanceUnclear:
+        return {"state": "not_evaluated", "reason": "uncertain_source_relevance"}
     except Exception:
         return {"state": "not_evaluated", "reason": "verifier_unavailable"}
     if not isinstance(judgment, dict) or set(judgment) != {"disposition", "source_option"}:
