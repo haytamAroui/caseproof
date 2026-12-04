@@ -612,11 +612,16 @@ class DossierStore:
             for row in rows:
                 if not isinstance(row, dict):
                     raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-                values = tuple(row.get(key) for key in keys)
-                if not all(isinstance(value, str) and value for value in values) or values[1] in seen:
+                values: list[str] = []
+                for key in keys:
+                    value = row.get(key)
+                    if not isinstance(value, str) or not value:
+                        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                    values.append(value)
+                if values[1] in seen:
                     raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
                 seen.add(values[1])
-                result.add(values)
+                result.add(tuple(values))
             return result
 
         active, baseline = signatures(entries), signatures(recorded)

@@ -259,6 +259,9 @@ def test_missing_source_context_is_returned_without_verifier_or_report_write() -
         ("change_exhibit_after_extract", 412, [CHAT_ENDPOINT], ["extraction", "verification"], None),
         ("remove_member_after_extract", 404, [CHAT_ENDPOINT], ["extraction", "verification"], None),
         ("duplicate_manifest_after_extract", 503, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("missing_manifest_digest_after_extract", 503, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("empty_manifest_role_after_extract", 503, [CHAT_ENDPOINT], ["extraction", "verification"], None),
+        ("numeric_manifest_version_after_extract", 503, [CHAT_ENDPOINT], ["extraction", "verification"], None),
         ("revoke_rights_after_extract", 404, [CHAT_ENDPOINT], ["extraction", "verification"], None),
         ("change_exhibit_after_verify", 412, [CHAT_ENDPOINT, DECISION_ENDPOINT], ["extraction", "verification"], None),
     ],
@@ -308,6 +311,12 @@ def test_requesty_dossier_route_requires_reference_consent_and_budget(
                 store.active_sources[1]["version_id"] = "new-exhibit"
             if scenario == "duplicate_manifest_after_extract":
                 store.active_sources.append(dict(store.active_sources[-1]))
+            if scenario == "missing_manifest_digest_after_extract":
+                del store.active_sources[1]["sha256"]
+            if scenario == "empty_manifest_role_after_extract":
+                store.active_sources[1]["role"] = ""
+            if scenario == "numeric_manifest_version_after_extract":
+                store.active_sources[1]["version_id"] = 42
             if scenario == "remove_member_after_extract":
                 def masked(*_):
                     raise AccessRejected(AccessFailure.RESOURCE_MASKED)
