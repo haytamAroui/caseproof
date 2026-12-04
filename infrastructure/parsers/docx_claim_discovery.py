@@ -40,6 +40,42 @@ _ABBREVIATIONS = frozenset({
 })
 
 
+ReviewCue = Literal["legal_effect", "factual_dispute"]
+# Recognize wording for triage only. Quoted, conditional and negated wording
+# may still be useful to review; none of these matches establishes a fact.
+_LEGAL_EFFECT_CUE = re.compile(
+    r"\b(?:"
+    r"(?:demande|action|recours)\s+(?:est|serait|doit\s+[\u00ea]tre)\s+(?:ir)?recevable"
+    r"|(?:responsabilit[\u00e9e])\s+(?:est|serait)\s+engag[\u00e9e]e"
+    r"|(?:r[\u00e9e]siliation|notification)\s+(?:a\s+pris|prend)\s+effet"
+    r"|charge\s+de\s+la\s+preuve"
+    r"|(?:vordering|beroep|verzoek)\s+(?:is|zou\s+zijn)\s+(?:on)?ontvankelijk"
+    r"|aansprakelijkheid\s+(?:staat\s+vast|is\s+vastgesteld)"
+    r"|(?:opzegging|be[e\u00eb]indiging)\s+(?:heeft\s+uitwerking|treedt\s+in\s+werking)"
+    r"|bewijslast"
+    r")\b",
+    re.IGNORECASE,
+)
+_FACTUAL_DISPUTE_CUE = re.compile(
+    r"\b(?:"
+    r"(?:conteste|contestent|contestons)\s+(?:que|la\s+r[\u00e9e]ception|l['\u2019]authenticit[\u00e9e])"
+    r"|(?:fait|envoi|paiement|date|livraison|signature)\s+(?:(?:est|reste)\s+)?contest[\u00e9e]e?"
+    r"|(?:betwist|betwisten)\s+(?:dat|de\s+ontvangst|de\s+echtheid)"
+    r"|(?:feit|verzending|betaling|datum|levering|handtekening)\s+(?:is|wordt)\s+betwist"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def _review_cues(statement: str) -> tuple[ReviewCue, ...]:
+    cues: list[ReviewCue] = []
+    if _LEGAL_EFFECT_CUE.search(statement):
+        cues.append("legal_effect")
+    if _FACTUAL_DISPUTE_CUE.search(statement):
+        cues.append("factual_dispute")
+    return tuple(cues)
+
+
 @dataclass(frozen=True, slots=True)
 class ClaimCandidate:
     claim_id: str
@@ -55,6 +91,7 @@ class ClaimCandidate:
     exhibit_references: tuple[str, ...]
     reference_hint: Literal["detected", "not_detected"]
     nearby_reference_ids: tuple[str, ...] = ()
+    review_cues: tuple[ReviewCue, ...] = ()
     boundary_quality: str = "heuristic_not_adjudicated"
     claim_classification: str = "not_assessed"
     semantic_support: str = "not_assessed"
@@ -156,6 +193,7 @@ def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
                 name_candidates=tuple(m.group(0) for m in _NAME_CANDIDATE.finditer(statement)),
                 exhibit_references=exhibits,
                 reference_hint="detected" if has_marker else "not_detected",
+                review_cues=_review_cues(statement),
             )
             if previous is not None and 0 < start - previous.end <= MAX_NEIGHBOR_GAP:
                 gap = region.text[previous.end:start]

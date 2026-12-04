@@ -27,6 +27,8 @@ const report = {
 for (const scenario of [
   'partial',
   'nearby',
+  'priority',
+  'invalid cue',
   'invalid nearby',
   'wrong draft hash',
   'stale snapshot',
@@ -36,6 +38,9 @@ for (const scenario of [
   }) => {
     let calls = 0;
     const hasNearby = scenario === 'nearby' || scenario === 'invalid nearby';
+    const ordinary = 'De map wordt overgemaakt.';
+    const texts =
+      scenario === 'priority' ? [ordinary, bare, cited] : [bare, cited];
     await page.addInitScript(() => {
       window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
     });
@@ -69,13 +74,25 @@ for (const scenario of [
             claim_semantics_assessed: false,
             factual_claim_recall_measured: false,
             claim_review_coverage_measured: false,
-            candidate_count: 2,
+            candidate_count: texts.length,
           },
-          candidates: [bare, cited].map((text, i) => ({
+          candidates: texts.map((text, i) => ({
+            review_cues:
+              i === 0 && scenario === 'invalid cue'
+                ? ['verified']
+                : text === bare && scenario === 'priority'
+                  ? ['legal_effect']
+                  : [],
             claim_id: 'claim-' + String(i).repeat(24),
             text,
-            start: i === 0 ? 0 : bare.length + 1,
-            end: i === 0 ? bare.length : bare.length + 1 + text.length,
+            start: texts
+              .slice(0, i)
+              .reduce((sum, passage) => sum + passage.length + 1, 0),
+            end:
+              texts
+                .slice(0, i)
+                .reduce((sum, passage) => sum + passage.length + 1, 0) +
+              text.length,
             region: 'word/document.xml',
             region_sha256:
               i === 1 && scenario === 'invalid nearby'
@@ -83,7 +100,7 @@ for (const scenario of [
                 : 'c'.repeat(64),
             nearby_reference_ids:
               i === 0 && hasNearby ? ['claim-' + '1'.repeat(24)] : [],
-            reference_hint: i === 0 ? 'not_detected' : 'detected',
+            reference_hint: text === cited ? 'detected' : 'not_detected',
             claim_classification: 'not_assessed',
             semantic_support: 'not_assessed',
             source_link_status: 'not_searched',
@@ -102,7 +119,11 @@ for (const scenario of [
     await expect(run).toBeVisible();
     expect(calls).toBe(0);
     await run.click();
-    if (scenario === 'partial' || scenario === 'nearby') {
+    if (
+      scenario === 'partial' ||
+      scenario === 'nearby' ||
+      scenario === 'priority'
+    ) {
       await expect(coverage.getByText(bare)).toBeVisible();
       await expect(
         coverage.getByText('Scan incomplete.', { exact: false }),
@@ -110,6 +131,20 @@ for (const scenario of [
       await expect(
         coverage.getByText('Passages not returned: 1'),
       ).toBeVisible();
+      if (scenario === 'priority') {
+        await expect(
+          coverage.getByText('Possible legal conclusion'),
+        ).toBeVisible();
+        await expect(
+          coverage.getByText('These cues are based on wording', {
+            exact: false,
+          }),
+        ).toBeVisible();
+        await expect(coverage.locator('ol > li').nth(0)).toContainText(bare);
+        await expect(coverage.locator('ol > li').nth(1)).toContainText(
+          ordinary,
+        );
+      }
       if (scenario === 'nearby') {
         await expect(coverage.getByText(cited)).not.toBeVisible();
         await coverage

@@ -175,6 +175,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'No such passages listed. This does not mean every claim was checked.',
     claimCoveragePrevious: 'Previous passages',
     claimCoverageNext: 'Next passages',
+    claimCoveragePriority: 'Prioritized by wording',
+    claimCoveragePriorityCaution:
+      'These cues are based on wording only. They are not findings, and other passages may still matter.',
+    claimCoverageLegalCue: 'Possible legal conclusion',
+    claimCoverageDisputeCue: 'Wording that disputes a fact',
     claimCoverageNoNearby: 'No nearby reference detected',
     claimCoverageNearby: 'Nearby reference context',
     claimCoverageNearbyCaution:
@@ -510,6 +515,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Aucun passage de ce type n’est affiché. Cela ne signifie pas que toutes les affirmations ont été contrôlées.',
     claimCoveragePrevious: 'Passages précédents',
     claimCoverageNext: 'Passages suivants',
+    claimCoveragePriority: 'Passages prioritaires selon leur formulation',
+    claimCoveragePriorityCaution:
+      'Ces indices reposent uniquement sur la formulation. Ce ne sont pas des constats, et d’autres passages peuvent rester importants.',
+    claimCoverageLegalCue: 'Conclusion juridique possible',
+    claimCoverageDisputeCue: 'Formulation contestant un fait',
     claimCoverageNoNearby: 'Aucun renvoi proche détecté',
     claimCoverageNearby: 'Renvois dans les passages voisins',
     claimCoverageNearbyCaution:
@@ -852,6 +862,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Er staan geen dergelijke passages in de lijst. Dat betekent niet dat alle beweringen zijn gecontroleerd.',
     claimCoveragePrevious: 'Vorige passages',
     claimCoverageNext: 'Volgende passages',
+    claimCoveragePriority: 'Voorrang op basis van formulering',
+    claimCoveragePriorityCaution:
+      'Deze signalen zijn alleen gebaseerd op de formulering. Het zijn geen bevindingen en ook andere passages kunnen belangrijk zijn.',
+    claimCoverageLegalCue: 'Mogelijke juridische conclusie',
+    claimCoverageDisputeCue: 'Formulering die een feit betwist',
     claimCoverageNoNearby: 'Geen verwijzing in de directe omgeving gevonden',
     claimCoverageNearby: 'Verwijzingen in aangrenzende passages',
     claimCoverageNearbyCaution:

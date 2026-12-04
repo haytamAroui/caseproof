@@ -120,6 +120,24 @@ def test_nearby_context_never_skips_an_omitted_or_intervening_passage() -> None:
     assert adjacent.nearby_reference_ids == (cited.claim_id,)
 
 
+def test_review_cues_are_bilingual_wording_hints_not_claim_facts() -> None:
+    result = discover_docx_claim_candidates(_docx(
+        "La demande est irrecevable.",
+        "La d\u00e9fenderesse conteste que le courrier ait \u00e9t\u00e9 re\u00e7u.",
+        "De opzegging heeft uitwerking.",
+        "De betaling wordt betwist.",
+        "Le dossier est joint.",
+        "De vordering is ontvankelijk, maar de levering is betwist.",
+        "Pi\u00e8ce 1 est cit\u00e9e.",
+    ))
+    assert [row.review_cues for row in result.candidates] == [
+        ("legal_effect",), ("factual_dispute",), ("legal_effect",),
+        ("factual_dispute",), (), ("legal_effect", "factual_dispute"), (),
+    ]
+    assert all(row.semantic_support == "not_assessed" for row in result.candidates)
+    assert all(row.claim_classification == "not_assessed" for row in result.candidates)
+
+
 def test_unprocessed_docx_regions_cannot_claim_completeness() -> None:
     result = discover_docx_claim_candidates(_docx("Stuk 1 is relevant.", unknown_story=True))
     assert len(result.candidates) == 1

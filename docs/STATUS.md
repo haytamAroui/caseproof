@@ -1,5 +1,16 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Wording cues for pleading review (local feature branch)
+
+The coverage panel prioritizes passages without an inline reference when
+their FR/NL wording signals a possible legal conclusion or a factual dispute.
+Within each tier, passages with no nearby reference come first. Unflagged
+passages remain in the queue. An allowlisted cue is not a finding about truth,
+materiality, applicable law or source support; detection quality has not been
+measured on practitioner documents. No model calls, writes to review decisions,
+push or deployment. Local Windows: 238 focused pytest tests, 145 Vitest tests,
+10 synthetic Edge regressions, affected lint and compiled build passed.
+
 ## 4 December 2026 - Nearby citation context (local feature branch)
 
 The pleading coverage panel lists passages without a close reference first.

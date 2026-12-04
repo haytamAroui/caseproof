@@ -46,7 +46,14 @@ export function ClaimCoverage({
     session.connected && opened && review.isSuccess ? review.data : null;
   const gaps = (
     result?.passages.filter((p) => !p.referenceDetected) ?? []
-  ).sort((a, b) => Number(a.nearby.length > 0) - Number(b.nearby.length > 0));
+  ).sort(
+    (a, b) =>
+      Number(b.reviewCues.length > 0) - Number(a.reviewCues.length > 0) ||
+      Number(a.nearby.length > 0) - Number(b.nearby.length > 0),
+  );
+  const priorityCount = gaps.filter(
+    (passage) => passage.reviewCues.length > 0,
+  ).length;
   const noNearby = gaps.filter((passage) => passage.nearby.length === 0).length;
   const visible = gaps.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   return (
@@ -75,6 +82,10 @@ export function ClaimCoverage({
               <dt>{t('claimCoverageNoNearby')}</dt>
               <dd>{noNearby}</dd>
             </div>
+            <div className="dimension">
+              <dt>{t('claimCoveragePriority')}</dt>
+              <dd>{priorityCount}</dd>
+            </div>
           </dl>
           {result.partial && (
             <Notice>
@@ -90,10 +101,24 @@ export function ClaimCoverage({
             </Notice>
           )}
           {gaps.length === 0 && <p>{t('claimCoverageNoGaps')}</p>}
+          {priorityCount > 0 && <p>{t('claimCoveragePriorityCaution')}</p>}
           {visible.length > 0 && (
             <ol start={page * PAGE_SIZE + 1}>
               {visible.map((row) => (
                 <li key={row.id}>
+                  {row.reviewCues.length > 0 && (
+                    <small>
+                      {row.reviewCues
+                        .map((cue) =>
+                          t(
+                            cue === 'legal_effect'
+                              ? 'claimCoverageLegalCue'
+                              : 'claimCoverageDisputeCue',
+                          ),
+                        )
+                        .join(' / ')}
+                    </small>
+                  )}
                   <blockquote>{row.text}</blockquote>
                   {row.nearby.length > 0 && (
                     <details>

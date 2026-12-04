@@ -11,11 +11,18 @@ type NearbyReference = {
   direction: 'before' | 'after';
 };
 
+type ReviewCue = 'legal_effect' | 'factual_dispute';
+
+function isReviewCue(value: unknown): value is ReviewCue {
+  return value === 'legal_effect' || value === 'factual_dispute';
+}
+
 type Passage = {
   id: string;
   text: string;
   referenceDetected: boolean;
   nearby: NearbyReference[];
+  reviewCues: ReviewCue[];
 };
 
 function record(raw: unknown): Record<string, unknown> | null {
@@ -70,6 +77,7 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
     text: string;
     referenceDetected: boolean;
     nearbyIds: string[];
+    reviewCues: ReviewCue[];
     region: string;
     regionHash: string;
     start: number;
@@ -93,6 +101,10 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       ) ||
       new Set(row.nearby_reference_ids).size !==
         row.nearby_reference_ids.length ||
+      !Array.isArray(row.review_cues) ||
+      row.review_cues.length > 2 ||
+      !row.review_cues.every(isReviewCue) ||
+      new Set(row.review_cues).size !== row.review_cues.length ||
       typeof row.text !== 'string' ||
       !row.text.trim() ||
       !isCount(row.start) ||
@@ -112,6 +124,7 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       text: row.text,
       referenceDetected: row.reference_hint === 'detected',
       nearbyIds: row.nearby_reference_ids,
+      reviewCues: row.review_cues,
       region: row.region,
       regionHash: row.region_sha256,
       start: row.start,
@@ -148,6 +161,7 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       text: row.text,
       referenceDetected: row.referenceDetected,
       nearby,
+      reviewCues: row.reviewCues,
     };
   });
   return {
