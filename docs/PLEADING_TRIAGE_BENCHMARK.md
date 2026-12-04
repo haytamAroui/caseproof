@@ -11,8 +11,8 @@ visible. These paired languages are not independent replications.
 
 The register is frozen before the measured run. Labels are not passed into the
 DOCX parser. Whole-paragraph labels become **unlocated** if an exact candidate
-cannot be matched; a missing or split paragraph cannot silently disappear
-from the denominators. The scored queue contains only detected passage-level
+cannot be located inside the expected Word paragraph; missing or split text
+cannot silently disappear from the denominators. The scored queue contains only detected passage-level
 gaps. Compare the first three passages **per dossier** in document order versus
 the same budget in product order (wording cue, then lack of nearby reference,
 then document order). Count target hits, target misses, and review slots spent
@@ -21,6 +21,25 @@ finding or a legal error. Tool runtime is not lawyer review time.
 
 Run locally: `python -m scripts.run_pleading_triage_benchmark`. No provider,
 network, confidential files, or configuration from an environment file.
+
+## First measured comparison
+
+[Full measurement receipt](PLEADING_TRIAGE_V1_2026-12-04.json).
+
+The complete queue contained all 16 planted gaps. At three passages per
+dossier it surfaced 12/16 in priority order versus 8/16 in document order.
+That is an improvement at a fixed review budget, not evidence that lawyers go
+faster. Each language improved from 4/8 to 6/8. Twelve of 24 priority review
+slots still went to controls; wording cues themselves appeared on 10 target
+and six control passages. The four targets left outside the budget were
+procedural timing or early enforceability claims. Do not tune the score on
+this register and present the rerun as an independent evaluation.
+
+All eight synthetic Word packages displayed partial scan status even though
+all 56 authored body paragraphs were located and none were omitted by the
+candidate budget. The omitted parts reported by the scanner were standard
+Word formatting/settings parts. This is a separate coverage-reporting issue;
+the benchmark does not relax the parser's conservative policy.
 
 ## Practitioner validation still open
 

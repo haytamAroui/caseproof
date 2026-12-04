@@ -1,6 +1,6 @@
 # Independent legal review benchmark
 
-The runner uses six fixed French and Dutch fixtures only: paired draft claims
+The default smoke run uses six fixed French and Dutch fixtures: paired draft claims
 reconstructed from the public Binche case, plus synthetic allegation controls.
 The supplied legal text is an educational paraphrase, not the official
 historical wording. No upload, stored matter, or production API is accepted.
@@ -65,6 +65,29 @@ provider doubles is not evidence that the actual provider performs well
 or that confidential-matter processing has been approved.
 
 
+## 4 December 2026: selected-reference live rerun
+
+The current application code at `da0cb1d7` matched 9/12 labels **and** required
+anchors on the fixed `challenge-v1` fixtures, versus 7/12 on the earlier
+pre-hardening run. The same fixtures were reused, but the rubric and local
+coverage checks had changed; this is a regression comparison, not a held-out
+accuracy result. All fixtures ran, with 18 provider requests, no retries and
+no private inputs, using the existing France Central Luna and Decision-1
+models. The per-case [sanitized receipt](LEGAL_REVIEW_CHALLENGE_V1_2026-12-04.json)
+records no credentials, requests or private text.
+
+- Four of six planted adverse claims received a warning with the golden
+  passage; three also matched the exact warning category. The remaining
+  warning confused an unsupported extrapolation with a rule overstatement.
+- Two adverse claims produced `uncertain_source_relevance`. No source was
+  chosen and neither claim was cleared. They still require manual review.
+- No warnings on the three faithful controls. All three explicitly incomplete
+  sources correctly abstained locally without model calls.
+
+This does not establish accuracy on confidential cases, legal applicability,
+or practitioner productivity. Independent labeling and signed staging
+acceptance remain open.
+
 ## Separate FR/NL challenge suite
 
 The original six-case run remains the default smoke check. The fixed, synthetic
@@ -74,11 +97,10 @@ abstention when key context is missing. The examples assert no real law and
 contain no client material. The expected label and source paragraph are kept
 out of model requests.
 
-For an abstention to count as correct, extraction must recover the full draft
-passage. The coverage check may then withhold the verdict if the pinned passage
-explicitly says a required reference is missing from the extract. It highlights
-that exact text as a coverage notice, not as evidence against the claim. If it
-finds no such marker, Decision-1 can still abstain independently. The receipt
+If the pinned source explicitly declares a required reference missing from the
+extract, CaseProof abstains locally before sending any text to either model.
+It highlights the exact omission notice, not evidence against the claim. If it
+finds no such marker, Decision-1 can still abstain after exact draft extraction. The receipt
 records the origin of each abstention. Extraction and provider failures are
 not correct abstentions. Results on this authored test set still
 need independent reviewer validation and do not measure production accuracy.

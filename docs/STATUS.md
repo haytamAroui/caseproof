@@ -1,5 +1,24 @@
 # CaseProof — engineering state and dated evidence
 
+## 4 December 2026 - Bilingual benchmark rerun (local feature branch)
+
+Two distinct measurements on the application code at `da0cb1d7`:
+
+- [Live selected-reference challenge](LEGAL_REVIEW_BENCHMARK.md): 9/12 exact
+  matches (earlier pre-hardening run 7/12), 18 EU provider calls, no private
+  text. Four of six adverse cases received anchored warnings; two were sent to
+  manual review. Three faithful controls produced no warnings and all three
+  incomplete-source cases abstained locally.
+- [Offline Word review ranking](PLEADING_TRIAGE_BENCHMARK.md): eight synthetic
+  DOCX, 56 labelled paragraphs, register frozen at `df1a4d2b`. At three slots
+  per dossier, priority order found 12/16 seeded gaps versus 8/16 in document
+  order. Four lower-ranked gaps remain visible in the full queue. The result
+  is not independent practitioner validation or a measurement of time saved.
+
+Locked Ubuntu WSL run: 356 selected regressions passed, including the nine
+resource-limited parser tests that require Linux. Ruff and the benchmark
+script's mypy check passed. No push, staging or deployment.
+
 ## 4 December 2026 - Wording cues for pleading review (local feature branch)
 
 The coverage panel prioritizes passages without an inline reference when
