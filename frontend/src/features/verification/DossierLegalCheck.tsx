@@ -1,15 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import type { DossierView, FindingView } from '../../shared/api';
+import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
+import { LegalModelAdvisory } from './LegalModelAdvisory';
+import type { ModelAdvisoryScope } from './modelAdvisoryContract';
 import { Notice } from '../../shared/ui';
 
 export function DossierLegalCheck({
   check,
+  api,
+  scope,
   findings,
   historical,
   renderReview,
 }: {
   check: DossierView['legal_check'];
+  api: ApiClient;
+  scope: Omit<ModelAdvisoryScope, 'corpusHash'>;
   findings: FindingView[];
   historical: boolean;
   renderReview?:
@@ -108,6 +114,20 @@ export function DossierLegalCheck({
                       {t('dossierLegalInspected')}
                     </label>
                   )}
+                  {!historical &&
+                    check.corpus_pack_sha256 &&
+                    row.article_excerpt &&
+                    !row.article_excerpt_truncated && (
+                      <LegalModelAdvisory
+                        key={scope.snapshot + ':' + row.reference_id}
+                        api={api}
+                        scope={{
+                          ...scope,
+                          corpusHash: check.corpus_pack_sha256,
+                        }}
+                        row={row}
+                      />
+                    )}
                   {renderReview(review, historical, inspected, undefined)}
                 </>
               )}

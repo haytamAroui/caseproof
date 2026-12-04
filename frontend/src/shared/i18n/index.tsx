@@ -159,6 +159,20 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalReview: 'Review this legal finding',
     dossierLegalInspected:
       'I inspected the frozen citation and its evidence or stated limitation.',
+    modelAdviceTitle: 'Independent model advice',
+    modelAdviceDisclosure:
+      'Run this check only if you intend to send the selected draft excerpt and pinned legal text to',
+    modelAdviceNonAuthoritative:
+      'Advice only. It does not change this report, record a decision, or approve release.',
+    modelAdviceRun: 'Request model advice',
+    modelAdvicePending: 'Checking exact excerpts…',
+    modelAdviceUnavailable:
+      'No model advice could be verified. No retry was sent automatically.',
+    modelAdvice_possible_overstatement: 'Possible overstatement',
+    modelAdvice_possibly_unsupported: 'The source may not establish this claim',
+    modelAdvice_insufficient_context: 'Not enough context',
+    modelAdvice_no_issue_suggested:
+      'No issue suggested; not a legal verification',
     dossierLegalScope:
       'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
     dossierLegalUnavailable: 'The configured corpus could not be checked.',
@@ -449,6 +463,21 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalReview: 'Examiner ce constat juridique',
     dossierLegalInspected:
       'J’ai examiné la citation figée et sa source ou la limite indiquée.',
+    modelAdviceTitle: 'Avis indépendant du modèle',
+    modelAdviceDisclosure:
+      'Lancez ce contrôle uniquement si vous souhaitez transmettre l’extrait du projet et le texte juridique figé à',
+    modelAdviceNonAuthoritative:
+      'Avis uniquement. Il ne modifie pas le rapport, n’enregistre aucune décision et n’autorise pas sa diffusion.',
+    modelAdviceRun: 'Demander un avis au modèle',
+    modelAdvicePending: 'Contrôle des extraits exacts…',
+    modelAdviceUnavailable:
+      'Aucun avis du modèle n’a pu être vérifié. Aucun nouvel essai automatique.',
+    modelAdvice_possible_overstatement: 'Possible exagération de la règle',
+    modelAdvice_possibly_unsupported:
+      'La source n’établit peut-être pas cette affirmation',
+    modelAdvice_insufficient_context: 'Contexte insuffisant',
+    modelAdvice_no_issue_suggested:
+      'Aucun problème signalé ; ce n’est pas une validation juridique',
     dossierLegalScope:
       'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
     dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
@@ -745,6 +774,21 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalReview: 'Deze juridische bevinding beoordelen',
     dossierLegalInspected:
       'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
+    modelAdviceTitle: 'Onafhankelijk modeladvies',
+    modelAdviceDisclosure:
+      'Start deze controle alleen als u het geselecteerde conceptfragment en de vastgelegde wettekst wilt versturen naar',
+    modelAdviceNonAuthoritative:
+      'Alleen advies. Het wijzigt dit rapport niet, legt geen beslissing vast en geeft geen vrijgave.',
+    modelAdviceRun: 'Vraag modeladvies',
+    modelAdvicePending: 'Exacte fragmenten worden gecontroleerd…',
+    modelAdviceUnavailable:
+      'Geen modeladvies geverifieerd. Er is niet automatisch opnieuw geprobeerd.',
+    modelAdvice_possible_overstatement: 'Mogelijke overdrijving van de regel',
+    modelAdvice_possibly_unsupported:
+      'De bron onderbouwt deze bewering mogelijk niet',
+    modelAdvice_insufficient_context: 'Onvoldoende context',
+    modelAdvice_no_issue_suggested:
+      'Geen probleem gesignaleerd; geen juridische verificatie',
     dossierLegalScope:
       'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
     dossierLegalUnavailable:

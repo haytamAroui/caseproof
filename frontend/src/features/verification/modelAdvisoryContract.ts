@@ -1,0 +1,125 @@
+import type { DossierView } from '../../shared/api';
+
+type LegalCheck = NonNullable<DossierView['legal_check']>;
+export type ModelLegalRow = LegalCheck['rows'][number];
+export type ModelAdvisoryScope = {
+  caseId: string;
+  briefId: string;
+  snapshot: string;
+  corpusHash: string;
+};
+const dispositions = [
+  'possible_overstatement',
+  'possibly_unsupported',
+  'insufficient_context',
+  'no_issue_suggested',
+] as const;
+type Disposition = (typeof dispositions)[number];
+
+export type ModelAdvisory =
+  | { state: 'not_evaluated' }
+  | {
+      state: 'advisory_only';
+      disposition: Disposition;
+      draftQuote: string;
+      sourceQuote: string;
+    };
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+const matchesScope = (
+  value: Record<string, unknown>,
+  scope: ModelAdvisoryScope,
+  row: ModelLegalRow,
+) =>
+  value.snapshot_hash === scope.snapshot &&
+  value.reference_id === row.reference_id;
+
+export function parseModelCapability(
+  value: unknown,
+  scope: ModelAdvisoryScope,
+  row: ModelLegalRow,
+): string | null {
+  const obj = record(value);
+  if (
+    !obj ||
+    obj.schema !== 'caseproof-dossier-model-capability-v1' ||
+    !matchesScope(obj, scope, row) ||
+    obj.available !== true ||
+    typeof obj.destination !== 'string' ||
+    !obj.destination.trim() ||
+    obj.destination.length > 128 ||
+    Array.from(obj.destination).some((char) => {
+      const code = char.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
+  )
+    return null;
+  return obj.destination;
+}
+
+function exactQuote(value: unknown, text: string): string | null {
+  const span = record(value);
+  if (!span) return null;
+  const { start, end, quote } = span;
+  // Server anchors are Python Unicode code-point offsets, not JS UTF-16 offsets.
+  const chars = Array.from(text);
+  if (
+    typeof start !== 'number' ||
+    typeof end !== 'number' ||
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end <= start ||
+    end > chars.length ||
+    typeof quote !== 'string' ||
+    !quote.trim() ||
+    chars.slice(start, end).join('') !== quote
+  )
+    return null;
+  return quote;
+}
+
+export function parseModelAdvisory(
+  value: unknown,
+  scope: ModelAdvisoryScope,
+  row: ModelLegalRow,
+): ModelAdvisory | null {
+  const obj = record(value);
+  if (
+    !obj ||
+    obj.schema !== 'caseproof-dossier-model-advisory-response-v1' ||
+    !matchesScope(obj, scope, row)
+  )
+    return null;
+  if (obj.state === 'not_evaluated' && !('advisory' in obj))
+    return { state: 'not_evaluated' };
+  const advisory = record(obj.advisory);
+  if (
+    obj.state !== 'advisory_only' ||
+    !advisory ||
+    advisory.schema !== 'caseproof-legal-model-advisory-v1' ||
+    !matchesScope(advisory, scope, row) ||
+    advisory.corpus_pack_sha256 !== scope.corpusHash ||
+    !row.source_sha256 ||
+    advisory.article_text_sha256 !== row.source_sha256 ||
+    advisory.legal_support_verified !== false ||
+    advisory.release_authorized !== false ||
+    !row.article_excerpt ||
+    row.article_excerpt_truncated ||
+    !dispositions.includes(advisory.disposition as Disposition)
+  )
+    return null;
+  const draftQuote = exactQuote(advisory.draft_span, row.draft_context);
+  const sourceQuote = exactQuote(advisory.source_span, row.article_excerpt);
+  if (!draftQuote || !sourceQuote) return null;
+  return {
+    state: 'advisory_only',
+    disposition: advisory.disposition as Disposition,
+    draftQuote,
+    sourceQuote,
+  };
+}

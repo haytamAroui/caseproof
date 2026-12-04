@@ -24,6 +24,50 @@ class DossierModelAdvisor:
     extract: ProviderCall
     decide: ProviderCall
 
+    def _authorize(
+        self,
+        report: dict[str, Any],
+        bearer: str,
+        reference_id: str,
+    ) -> ContentRelease:
+        case, brief, snapshot = (report[key] for key in ("case_id", "brief_id", "snapshot_hash"))
+        try:
+            release = self.issue_release(bearer, case, brief, snapshot, reference_id, self.destination)
+            if release is not None and release.permits(
+                bearer=bearer,
+                case_id=case,
+                brief_id=brief,
+                snapshot_hash=snapshot,
+                destination=self.destination,
+                now=datetime.now(UTC),
+            ):
+                return release
+        except Exception:
+            pass
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+
+    def capability(
+        self,
+        *,
+        report: dict[str, Any],
+        bearer: str,
+        reference_id: str,
+    ) -> Payload:
+        release = self._authorize(report, bearer, reference_id)
+        try:
+            prepare_legal_review_input(
+                report=report,
+                reference_id=reference_id,
+                bearer=bearer,
+                release=release,
+                destination=self.destination,
+                now=datetime.now(UTC),
+            )
+        except ValueError:
+            return {"available": False}
+        # Only expose the approved destination, not credentials or document text.
+        return {"available": True, "destination": self.destination}
+
     def review(
         self,
         *,
@@ -31,23 +75,8 @@ class DossierModelAdvisor:
         bearer: str,
         reference_id: str,
     ) -> Payload:
-        case, brief, snapshot = (report[key] for key in ("case_id", "brief_id", "snapshot_hash"))
-
         def authorize() -> ContentRelease:
-            try:
-                release = self.issue_release(bearer, case, brief, snapshot, reference_id, self.destination)
-                if release is not None and release.permits(
-                    bearer=bearer,
-                    case_id=case,
-                    brief_id=brief,
-                    snapshot_hash=snapshot,
-                    destination=self.destination,
-                    now=datetime.now(UTC),
-                ):
-                    return release
-            except Exception:
-                pass
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return self._authorize(report, bearer, reference_id)
 
         initial = authorize()
         try:

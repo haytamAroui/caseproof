@@ -248,8 +248,10 @@ export function ReportScreen({
           : t('snapshotCurrentNotice')}
       </Notice>
       <DossierLegalCheck
-        key={snapshot}
+        key={`${session.epoch}:${snapshot}`}
         check={report.legal_check}
+        api={api}
+        scope={{ caseId, briefId, snapshot }}
         findings={report.findings.filter(
           (finding) => finding.finding_kind === 'legal',
         )}

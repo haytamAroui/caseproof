@@ -100,6 +100,17 @@ def test_read_only_api_rechecks_consent_without_writing_the_dossier() -> None:
     client = make_client(store, DossierModelAdvisor("fixture", release, extract, decide))
     assert client.post(_URL, headers={"Authorization": "Bearer signed"}).status_code == 412
     assert events == []
+    available = client.get(_URL, headers=_HEADERS)
+    assert available.status_code == 200 and available.headers["Cache-Control"] == "no-store"
+    assert available.json() == {
+        "schema": "caseproof-dossier-model-capability-v1",
+        "snapshot_hash": _SNAPSHOT,
+        "reference_id": _REF,
+        "destination": "fixture",
+        "available": True,
+    }
+    assert events == ["grant"]  # Checking availability never starts either model.
+    events.clear()
     good = client.post(_URL, headers=_HEADERS)
     assert good.status_code == 200 and good.headers["Cache-Control"] == "no-store"
     assert good.json()["advisory"]["source_span"]["quote"] == _ARTICLE.splitlines()[1]
@@ -107,7 +118,13 @@ def test_read_only_api_rechecks_consent_without_writing_the_dossier() -> None:
     assert events == ["grant", "grant", "extract", "grant", "decide", "grant"]
     assert store.report == before
     consent["allowed"] = False
+    assert client.get(_URL, headers=_HEADERS).status_code == 404
     assert client.post(_URL, headers=_HEADERS).status_code == 404
+    assert events.count("extract") == 1
+    consent["allowed"] = True
+    store.current = "corrected-version"
+    assert client.get(_URL, headers=_HEADERS).status_code == 412
+    assert client.post(_URL, headers=_HEADERS).status_code == 412
     assert events.count("extract") == 1
 
 

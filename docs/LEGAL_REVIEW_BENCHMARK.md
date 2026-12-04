@@ -29,3 +29,26 @@ credentials, invalid anchors and provider failures cannot be counted as
 successful results. A nonzero exit means at least one test label or gold
 anchor was not recovered. A good score on six fixtures is not validation
 for private matters, law firm deployment or legal applicability.
+
+## Dossier review integration
+
+The development app can accept a trusted `DossierModelAdvisor` composition.
+The default app does not set it; there is no unrestricted environment flag or
+browser-supplied provider credential. A production-like host must provide
+an authorized destination, real QAE/Decision providers, and a fresh,
+reference- and snapshot-scoped content-release issuer. That issuer must
+enforce the matter's consent, allowed processors and request budget.
+
+The reviewer opens a legal finding and sees the destination only when the
+host confirms access and an untruncated pinned source. The availability
+check is read-only and does not invoke a model. An explicit request then
+runs the two steps. The server checks authorization before each provider
+call and again before returning; the browser checks scope, exact anchors,
+and that neither approval nor release was asserted. Advice is not saved
+as a receipt or used to make a release decision. A new draft requires a
+new review of its own snapshot.
+
+The next gates are a real public-provider benchmark followed by a signed
+staging review/correction/recheck acceptance. Passing local tests with
+provider doubles is not evidence that the actual provider performs well
+or that confidential-matter processing has been approved.
