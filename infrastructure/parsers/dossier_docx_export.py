@@ -14,7 +14,7 @@ from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped
 
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
-from application.litigation.report_projection import AUTOMATED_COVERAGE_SCOPE
+from application.litigation.report_projection import AUTOMATED_COVERAGE_SCOPE, export_scope_preamble
 from infrastructure.parsers.docx_edit_targets import select_editable_paragraph
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -228,6 +228,8 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 line(label, value, indent=min(depth, 2))
 
         line("CaseProof — scoped review annotations / overzicht / annexe", heading=True)
+        for label, notice in export_scope_preamble(report):
+            line(label, notice)
         line(
             "Derivative notice",
             "Annotated copy only. The preserved source is unchanged; no legal, "
