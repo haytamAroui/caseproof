@@ -81,3 +81,60 @@ def test_unscanned_main_body_does_not_report_uploads_as_not_detected() -> None:
         sources=[{"role": "exhibit", "version_id": "bound"}],
     )
     assert result["rows"] == [] and result["main_body_scanned"] is False
+
+
+def _grouped_result(text: str, family: str, *, readable: bool = True) -> dict[str, Any]:
+    region = "word/footnotes.xml"
+    numbers = ("1", "2", "3", "8", "9")
+    return build_exhibit_reconciliation(
+        detect_exhibit_references(text, region=region),
+        inventory_identities={(family, n) for n in numbers},
+        inventory_readable=readable,
+        main_body_scanned=True,
+        confirmed_entries=[_entry(family, n, f"v{n}") for n in numbers],
+        sources=[{"role": "exhibit", "version_id": f"v{n}"} for n in numbers],
+        draft_regions={region: text},
+    )
+
+
+def test_grouped_exhibit_candidates_preserve_verbatim_preview_and_never_report_absence() -> None:
+    for phrase, family in (
+        ("Pi\u00e8ces 1 \u00e0 3, 8 et 9", "piece"),
+        ("Stukken 1 tot en met 3, 8 en 9", "stuk"),
+        ("Stukken 1 t/m 3, 8 en 9", "stuk"),
+    ):
+        for readable in (True, False):
+            result = _grouped_result("Cf. " + phrase + ".", family, readable=readable)
+            assert result["detected_labels"] == 1
+            assert result["rows"] == []
+            assert result["grouped_citations"] == {
+                "count": 1,
+                "previews": [{"part": "word/footnotes.xml", "start": 4, "text": phrase, "clipped": False}],
+            }
+
+
+def test_group_review_does_not_change_explicit_labels_or_ordinary_pinpoints() -> None:
+    for draft in (
+        "Pi\u00e8ce 1, p. 6. Pi\u00e8ce 2 et pi\u00e8ce 3.",
+        "Stukken 1 en stuk 2, stuk 3, blz. 4.",
+        "Stukken 1, 25/05/2026. Stuk 2. Stuk 3.",
+    ):
+        family = "stuk" if draft.startswith("Stuk") else "piece"
+        result = _grouped_result(draft, family)
+        assert "grouped_citations" not in result
+        assert result["detected_labels"] == 3
+        assert result["rows"] == [
+            {"kind": "upload_not_detected_in_pleading", "source_version_id": "v8"},
+            {"kind": "upload_not_detected_in_pleading", "source_version_id": "v9"},
+        ]
+
+
+def test_group_previews_are_bounded_and_do_not_expand_large_ranges() -> None:
+    phrase = "Stukken 1 tot 9999" + ", 3333" * 80
+    result = _grouped_result("\n".join([phrase] * 24), "stuk")
+    grouping = result["grouped_citations"]
+    assert grouping["count"] == 24 and len(grouping["previews"]) == 20
+    assert grouping["previews"][0]["clipped"]
+    assert phrase.startswith(grouping["previews"][0]["text"])
+    assert len(grouping["previews"][0]["text"]) <= 240
+    assert result["detected_labels"] == 1 and not result["rows"]

@@ -47,6 +47,32 @@ function parseReconciliation(input: unknown) {
       (data.rows.length > 0 || data.omitted_rows > 0))
   )
     return null;
+  const groups = record(data.grouped_citations);
+  const groupPreviews: { text: string; clipped: boolean }[] = [];
+  if (data.grouped_citations !== undefined) {
+    if (
+      !groups ||
+      !count(groups.count) ||
+      groups.count === 0 ||
+      !Array.isArray(groups.previews) ||
+      groups.previews.length !== Math.min(groups.count, 20)
+    )
+      return null;
+    for (const preview of groups.previews as unknown[]) {
+      const row = record(preview);
+      if (
+        !row ||
+        typeof row.part !== 'string' ||
+        !count(row.start) ||
+        typeof row.text !== 'string' ||
+        row.text.length === 0 ||
+        row.text.length > 240 ||
+        typeof row.clipped !== 'boolean'
+      )
+        return null;
+      groupPreviews.push({ text: row.text, clipped: row.clipped });
+    }
+  }
   const rows: {
     kind: IssueKind;
     identity: string;
@@ -57,7 +83,10 @@ function parseReconciliation(input: unknown) {
     const row = record(value);
     if (!row || !isKind(row.kind)) return null;
     const kind = row.kind;
-    if (!data.main_body_scanned && kind === 'upload_not_detected_in_pleading')
+    if (
+      (!data.main_body_scanned || groupPreviews.length > 0) &&
+      kind === 'upload_not_detected_in_pleading'
+    )
       return null;
     const upload =
       kind === 'upload_without_confirmed_label' ||
@@ -104,6 +133,9 @@ function parseReconciliation(input: unknown) {
     bound: data.bindings_available,
     mainBodyScanned: data.main_body_scanned,
     omitted: data.omitted_rows,
+    groupPreviews,
+    unshownGroups:
+      (count(groups?.count) ? groups.count : 0) - groupPreviews.length,
   };
 }
 
@@ -149,6 +181,24 @@ export function ExhibitReconciliation({
       </dl>
       {!data.bound && <Notice>{t('reconciliationNeedsBinding')}</Notice>}
       {!data.mainBodyScanned && <Notice>{t('reconciliationUnscanned')}</Notice>}
+      {data.groupPreviews.length > 0 && (
+        <>
+          <Notice>{t('reconciliationGroupedReview')}</Notice>
+          <ul>
+            {data.groupPreviews.map((preview, i) => (
+              <li key={JSON.stringify([preview.text, i])}>
+                {preview.text}
+                {preview.clipped && '…'}
+              </li>
+            ))}
+          </ul>
+          {data.unshownGroups > 0 && (
+            <p>
+              {t('reconciliationGroupedOmitted')}: {data.unshownGroups}
+            </p>
+          )}
+        </>
+      )}
       {data.omitted > 0 && (
         <Notice>
           {t('reconciliationOmitted')}: {data.omitted}

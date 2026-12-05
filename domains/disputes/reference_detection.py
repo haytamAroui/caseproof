@@ -5,6 +5,7 @@ Offsets refer to the supplied Unicode string, not original PDF byte positions.
 """
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 _REFERENCE = re.compile(
@@ -57,3 +58,30 @@ def detect_unsupported_references(text: str, *, region: str) -> tuple[ExhibitRef
     return tuple(ExhibitReference(label='exhibit', number=match['number'].upper(),
                                  raw=match.group(0), start=match.start(), end=match.end(), region=region)
                  for match in _UNSUPPORTED_EXHIBIT.finditer(text))
+
+
+# Reconciliation warning only: never assign the trailing numbers an exhibit
+# identity. Require a plural label; "stuk 5, p. 6" is an ordinary pinpoint.
+_GROUP_TAIL = re.compile(
+    r"[ \t]*(?:[,;\u2013\u2014-]|\u00e0\b|au\b|et\b|tot(?:[ \t]+en[ \t]+met)?\b|en\b|t/m\b)"
+    r"[ \t]*[0-9]{1,4}(?:[ \t]*(?:bis|ter)\b)?(?![\w]|[./][0-9])",
+    re.IGNORECASE,
+)
+MAX_GROUP_PREVIEW_CHARS = 240
+
+
+def iter_grouped_exhibit_candidates(text: str) -> Iterator[tuple[int, int, bool]]:
+    """Yield bounded, verbatim preview spans of possible grouped references."""
+    for match in _REFERENCE.finditer(text):
+        if not match.group("label").lower().endswith(("s", "ken")):
+            continue
+        start, end = match.span()
+        limit = start + MAX_GROUP_PREVIEW_CHARS
+        clipped = False
+        while tail := _GROUP_TAIL.match(text, end):
+            if tail.end() > limit:
+                clipped = True
+                break
+            end = tail.end()
+        if end > match.end() or clipped:
+            yield start, min(end, limit), clipped

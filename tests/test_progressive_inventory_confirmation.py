@@ -115,6 +115,23 @@ class _FakeStore(DossierStore):
         )
 
 
+def test_signed_snapshot_surfaces_group_without_promoting_members_to_findings() -> None:
+    store = _FakeStore(confirmed=False)
+    store._draft = _minimal_docx("Voir Pi\u00e8ces 1 \u00e0 3, 8 et 9.")
+    result, _ = store.load("tok", "case-1", "brief-1")
+
+    assert len(result["findings"]) == 1
+    assert result["findings"][0]["identity"] == "not_assessed"
+    scope = result["coverage"]["exhibit_reconciliation"]
+    assert scope["detected_labels"] == 1
+    assert scope["grouped_citations"] == {
+        "count": 1,
+        "previews": [{"part": "word/document.xml", "start": 5, "text": "Pi\u00e8ces 1 \u00e0 3, 8 et 9",
+                      "clipped": False}],
+    }
+    assert scope["rows"] == []
+
+
 def test_verification_options_defaults_to_progressive_mode() -> None:
     opts = VerificationOptions()
     assert opts.require_confirmed_inventory is False

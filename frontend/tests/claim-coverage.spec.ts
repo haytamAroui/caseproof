@@ -630,3 +630,50 @@ for (const scenario of [
     expect(searches).toBe(1);
   });
 }
+
+test('grouped references remain visible and no upload is labelled undetected', async ({
+  page,
+}) => {
+  const text = 'Pièces 1 à 3, 8 et 9';
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+  });
+  await page.route('**/dossier?*', (route) =>
+    route.fulfill({
+      json: {
+        ...report,
+        coverage: {
+          exhibit_reconciliation: {
+            schema: 'caseproof-exhibit-reconciliation-v1',
+            main_body_scanned: true,
+            inventory_readable: false,
+            bindings_available: false,
+            detected_labels: 1,
+            detected_inventory_entries: null,
+            uploaded_exhibits: 5,
+            omitted_rows: 0,
+            rows: [],
+            grouped_citations: {
+              count: 1,
+              previews: [
+                { part: 'word/footnotes.xml', start: 4, text, clipped: false },
+              ],
+            },
+          },
+        },
+      },
+    }),
+  );
+  await page.goto(
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await page.getByText('Exhibit reconciliation', { exact: true }).click();
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(/possible grouped citations need manual review/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/^Upload not detected in the scanned pleading:/),
+  ).toHaveCount(0);
+});
