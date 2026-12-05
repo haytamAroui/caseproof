@@ -23,7 +23,7 @@ def test_preamble_precedes_markdown_evidence_without_changing_canonical_json() -
     report = _report()
     before = canonical(report)
     text = render_dossier_export(report, "markdown")
-    assert text.index("Confidential review trace") < text.index("Not checked") < text.index("Unresolved lawyer review")
+    assert text.index("Confidential review trace") < text.index("Not checked") < text.index("Review of detected findings")
     assert text.index("1 of 1 detected findings have no saved lawyer decision") < text.index("## Coverage")
     assert "not a legal certificate or filing clearance" in text
     assert "Reference detection recall was not measured." in text
@@ -40,8 +40,9 @@ def test_preamble_precedes_annotation_matches_and_preserves_original_body() -> N
     assert paragraphs[0] == "Oorspronkelijke conclusies"
     assert paragraphs[2].startswith("Confidential review trace:")
     assert paragraphs[3].startswith("Not checked:")
-    assert paragraphs[4] == "Unresolved lawyer review: 1 of 1 detected findings have no saved lawyer decision."
-    assert next(i for i, p in enumerate(paragraphs) if "exact_match" in p) > 4
+    assert paragraphs[4] == "Review of detected findings: 1 of 1 detected findings have no saved lawyer decision."
+    assert paragraphs[5] == "Whole-pleading review: This export does not record paragraph-by-paragraph lawyer review."
+    assert next(i for i, p in enumerate(paragraphs) if "exact_match" in p) > 5
 
 
 def test_missing_or_incoherent_scope_is_not_rewritten_as_zero_pending() -> None:
@@ -57,3 +58,13 @@ def test_missing_or_incoherent_scope_is_not_rewritten_as_zero_pending() -> None:
     assert "No findings were detected. This does not mean the pleading was cleared." in render_dossier_export(
         report, "markdown",
     )
+
+
+def test_all_detected_findings_decided_does_not_imply_whole_pleading_review() -> None:
+    report = _report()
+    report["coverage"]["text_coverage_complete"] = True
+    report["review_completeness"] = {"total_findings": 1, "reviewed_findings": 1, "unreviewed_findings": 0}
+    text = render_dossier_export(report, "markdown")
+    assert "**Review of detected findings:** 0 of 1 detected findings have no saved lawyer decision." in text
+    assert "**Whole-pleading review:** This export does not record paragraph-by-paragraph lawyer review." in text
+    assert text.index("Whole-pleading review") < text.index("## Coverage")

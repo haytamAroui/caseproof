@@ -42,7 +42,8 @@ def export_scope_preamble(report: dict[str, Any]) -> tuple[tuple[str, str], ...]
         ("Confidential review trace",
          "May contain privileged material. For authorized recipients only; not a legal certificate or filing clearance."),
         ("Not checked", not_checked),
-        ("Unresolved lawyer review", pending_text),
+        ("Review of detected findings", pending_text),
+        ("Whole-pleading review", "This export does not record paragraph-by-paragraph lawyer review."),
     )
 
 

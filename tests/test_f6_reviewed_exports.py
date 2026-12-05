@@ -191,8 +191,12 @@ def test_f6_preview_release_download_reopen_restart_and_historical(monkeypatch):
         assert response.status_code == 200
         assert sha(response.content) == receipt["manifest"]["artifacts"][kind]["sha256"]
         assert response.headers["X-CaseProof-Export-Size"] == str(len(response.content))
+        if kind == "markdown":
+            assert "0 of 1 detected findings" in response.text
+            assert "does not record paragraph-by-paragraph lawyer review" in response.text
         if kind == "docx":
             reopened = Document(io.BytesIO(response.content))
+            assert any("does not record paragraph-by-paragraph lawyer review" in p.text for p in reopened.paragraphs)
             assert any("scoped review annotations" in p.text for p in reopened.paragraphs)
             assert any("reviewer@example.test" in p.text for p in reopened.paragraphs)
     # The original release remains immutable and authorized historical output
@@ -465,7 +469,7 @@ def test_t30_partial_review_never_looks_complete_and_needs_explicit_acknowledgem
     paragraphs = [p.text for p in Document(io.BytesIO(response.content)).paragraphs]
     assert any("partial_review" in p for p in paragraphs)
     assert any("Review completeness is not evidence" in p for p in paragraphs)
-    assert any("Unresolved lawyer review: 1 of 2 detected findings" in p for p in paragraphs)
+    assert any("Review of detected findings: 1 of 2 detected findings" in p for p in paragraphs)
     md = api.get(base() + f"/{request['release_id']}/artifacts/markdown", headers=header())
     assert md.status_code == 200
     assert md.text.index("1 of 2 detected findings") < md.text.index("## Coverage")
