@@ -1,0 +1,84 @@
+# ADR 0040: Version-bound human claim review
+
+Status: Proposed. No schema, grant, deployment or new approval authority is
+authorized by this proposal. Applies to CP-05 and CP-10.
+
+## Context
+
+The existing dossier transaction locks the matter and checks current bundle
+signature and latest confirmation before recording a Reference Review.
+The application reopens the signed report by checking both its hash and server
+receipt. The SQL snapshot action checks the snapshot hash and dossier metadata,
+not the server receipt. Inserting a claim into snapshot JSON is therefore not
+sufficient evidence authority for a new direct signed-user write. The reference
+decision table is also not a valid place to represent a claim decision: its
+contract assumes a reference finding and the finding's attested regions.
+
+An identifier-based hit is only a passage to consider. The same contract number
+can appear in a signed copy, a routing log and a dispute. A reviewer needs to
+open the source and decide what it establishes; neither search result order nor
+a matching string is a decision.
+
+## Proposed boundary
+
+Reuse the dossier lock, signed actor, matter grants, current bundle signature,
+latest confirmation and audit activity. Add two distinct operations:
+
+1. The server verifies the frozen report receipt, reopens the verified DOCX and
+   exact exhibit, resolves a specific claim and PDF passage, and issues a
+   narrowly scoped evidence attestation. The claim ID and offsets cannot be
+   minted by a browser. An attestation is not a human decision.
+2. The signed reviewer records a disposition and rationale against that
+   attestation. The database derives actor and tenant from the signed session,
+   locks the same matter, checks current grants/rights and recomputes current
+   bundle signature and confirmation before validating the attestation and
+   appending the decision and audit record together. Never use an authenticated
+   caller's snapshot JSON or a bare fingerprint as authority.
+
+Choose the attestation writer/verification transport only after a least-
+privilege review. It must not grant original promotion, review submission or
+general SQL/Storage permissions to the server verifier. A hash binds bytes;
+it proves neither delivery of the original to the human nor that the human
+understood it. Rendering stays separate from the human's explicit disposition.
+
+## Relationships and lifecycle
+
+```text
+organization / matter
+  -> frozen snapshot + confirmation -> exact draft version + claim anchor
+  -> current exhibit version -> preserved PDF page + text-layer digest + span
+  -> evidence attestation (scope above, plus bound signed reviewer)
+  -> append-only claim decision + audit event (same transaction)
+```
+
+Retain only identifiers, digests and offsets in the attestation. Use typed
+columns, composite matter-scoped parent keys, UTC DB timestamps, and a
+request-ID uniqueness constraint scoped to the matter. An exact actor/input
+retry returns the same result only while the scope is current. A conflicting
+retry does not append another decision. The currentness check precedes the
+replay response. Add a scoped read index for snapshot/claim only when the query
+needs it. Use private storage for the existing originals, no direct decision
+table mutation grants, and existing matter retention/hold handling. Do not mix
+claim decisions into Reference Review completeness or release gates.
+
+When an exhibit is replaced with Word unchanged, the old decision must stay
+historical, marked for revalidation, and must not approve or count for the new
+snapshot. The first release intentionally does not carry decisions across
+snapshots; a conservative false stale is preferable to a false current decision.
+If rollback is needed, disable the new route and retain audited history under
+existing retention policy; do not rewrite or silently delete decisions.
+
+## Evidence required before shipping
+
+- FR/NL: different exhibits sharing one identifier; exact source and its
+  original page are inspectable; an unchanged source supports a new deliberate
+  human decision, never an automated verdict.
+- Replacing the exhibit, even with identical text but changed bytes, makes the
+  prior binding ineligible with unchanged Word. A new review requires a new
+  attestation. Test transaction ordering in disposable PostgreSQL.
+- Signed-role integration tests cover wrong matter, revoked access, stale
+  confirmation, currentness-before-replay, audit rollback and exactly-once
+  retries. Mocked bearer tests alone do not satisfy the database gate.
+- Independently review the choice of attestation authority and the SQL/RLS
+  changes before activation. Run exact-head CI and keep migration approval,
+  live signed acceptance and pilot evidence separate.
