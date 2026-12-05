@@ -169,7 +169,13 @@ export function LegalScreen({ api }: { api: ApiClient }) {
           <details className="legal-coverage-disclosure">
             <summary>
               {t('legalCoverage')} ({refs.data.coverage.detected} ·{' '}
-              {refs.data.coverage.analysed})
+              {refs.data.coverage.analysed}) ·{' '}
+              {t('legalArgumentsNotCheckedPrefix')}{' '}
+              {
+                refs.data.references.filter(
+                  (r) => r.claim_support === 'not_assessed',
+                ).length
+              }
             </summary>
             <p className="small">
               {t('legalDetectedPrefix')} {refs.data.coverage.detected} (

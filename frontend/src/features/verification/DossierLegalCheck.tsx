@@ -51,6 +51,11 @@ export function DossierLegalCheck({
           {check.status === 'partial_scope' && (
             <Notice>{t('dossierLegalPartial')}</Notice>
           )}
+          {check.claim_support === 'not_assessed' && rows.length > 0 && (
+            <p>
+              {t('legalArgumentsNotCheckedPrefix')} {rows.length}.
+            </p>
+          )}
           {rows.length === 0 && <p>{t('dossierLegalNoRows')}</p>}
           {rows.map((row) => (
             <details key={row.region + ':' + row.reference_id}>
