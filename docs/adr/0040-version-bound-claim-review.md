@@ -106,3 +106,45 @@ existing retention policy; do not rewrite or silently delete decisions.
 - Independently review the choice of attestation authority and the SQL/RLS
   changes before activation. Run exact-head CI and keep migration approval,
   live signed acceptance and pilot evidence separate.
+
+## Exhibit activation review checklist (proposed; no migration)
+
+The pure replacement planning module is a behavioral specification. It
+compares inputs and returns a candidate active set; it is not installed
+authorization or a replacement action. In particular it cannot prove that
+private readback is provisioned or the caller holds a signed grant.
+
+```text
+organization + matter
+  -> exhibit document
+       -> immutable document versions (existing original Storage mapping)
+       -> one current version (proposed pointer scoped to same document)
+       -> reservation (actor + request; expected active set + confirmation)
+  -> immutable confirmed snapshot
+  -> append-only activation and decision audit
+```
+
+- Reserve using existing signed matter and upload permissions; bytes remain
+  private and ineligible for verification until upload and trusted readback
+  succeed. Activation compares the parent version, full current source set,
+  confirmation, complete version catalogue, and reserved digest/length. The
+  old version and its bytes are not patched or deleted. Do not copy the draft
+  activation's broad credential exposure into the future exhibit adapter.
+- In one database transaction lock the matter first, check current signed actor
+  and signed rights, verify the narrow attestation, change only that exhibit's
+  active pointer and append its audit event. Reuse **one** active-source query
+  for manifest, signature and rights. A new exhibit version invalidates the
+  previous confirmation even if the PDF bytes or Word are identical.
+- The active pointer needs one matter-scoped unique key per document and a
+  composite parent reference that cannot target another document or tenant.
+  Historical lookup should continue to use existing authorized exact-version
+  routing, not list superseded objects as active. No direct mutation grant.
+- Keep unknown outcomes reconcilable by exact request; a completed activation
+  receipt may be historical, not permission to reapply it. A replacement
+  audit failure must abort activation. Rollback disables the new route without
+  deleting old originals, audit or decisions.
+- Before implementation approval, review the attestation/activation permissions
+  separately from the human decision permission. In disposable PostgreSQL,
+  evaluate activated versus historical visibility, both commit orderings and
+  an injected audit failure, with actual roles. The pure tests do not satisfy
+  this acceptance.
