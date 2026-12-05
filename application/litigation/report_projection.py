@@ -13,6 +13,40 @@ AUTOMATED_COVERAGE_SCOPE = (
 )
 
 
+def export_scope_preamble(report: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """Render frozen counts only; never perform or infer a new review."""
+    coverage = report.get("coverage")
+    coverage = coverage if isinstance(coverage, dict) else {}
+    scope = report.get("review_completeness")
+    scope = scope if isinstance(scope, dict) else {}
+
+    def count(value: object) -> int | None:
+        return value if type(value) is int and 0 <= value <= 10_000 else None
+
+    total = count(scope.get("total_findings"))
+    reviewed = count(scope.get("reviewed_findings"))
+    pending = count(scope.get("unreviewed_findings"))
+    if total is None or reviewed is None or pending is None or reviewed + pending != total:
+        pending_text = "No frozen lawyer-review count is available in this export."
+    elif total == 0:
+        pending_text = "No findings were detected. This does not mean the pleading was cleared."
+    else:
+        pending_text = f"{pending} of {total} detected findings have no saved lawyer decision."
+
+    not_checked = "Automated legal claim support was not assessed."
+    if coverage.get("text_coverage_complete") is not True:
+        not_checked += " Some Word text was not scanned, or scan coverage is unknown."
+    if coverage.get("reference_recall_measured") is not True:
+        not_checked += " Reference detection recall was not measured."
+    return (
+        ("Confidential review trace",
+         "May contain privileged material. For authorized recipients only; not a legal certificate or filing clearance."),
+        ("Not checked", not_checked),
+        ("Review of detected findings", pending_text),
+        ("Whole-pleading review", "This export does not record paragraph-by-paragraph lawyer review."),
+    )
+
+
 def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
@@ -32,6 +66,8 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
     if format != "markdown":
         raise ValueError("unsupported dossier export format")
     text = "# CaseProof scoped dossier report\n\n"
+    for label, notice in export_scope_preamble(report):
+        text += f"**{label}:** {notice}\n\n"
     if "review_completeness" in report:
         text += _section("Review completeness and release scope", report["review_completeness"])
     text += _section("Coverage", report["coverage"])
