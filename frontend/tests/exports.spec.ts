@@ -51,6 +51,7 @@ const preview = {
     'I authorize creation of this immutable CaseProof review record for the displayed scope. Not a signature.',
   coverage: {
     unprocessed_regions: 1,
+    word_paragraph_scan: { paragraphs_encountered: 4, partial: true },
     text_coverage_complete: false,
     reference_recall_measured: false,
   },
@@ -305,6 +306,12 @@ test('F6 lost POST acknowledgment reconciles without repeating the write', async
   await open(page);
   await expect(
     page.getByText(/1 of 2 detected findings reviewed/),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Paragraphs encountered in scanned Word regions: 4'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('These counts do not record lawyer review.'),
   ).toBeVisible();
   await page.getByLabel(/I acknowledge this release is partial/).check();
   await page.getByRole('button', { name: 'Review release details' }).click();

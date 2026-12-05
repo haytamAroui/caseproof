@@ -258,6 +258,7 @@ def test_corrected_exhibit_label_does_not_clear_unreviewed_pleading(
     old_url = "/v2/matters/synthetic/briefs/brief-1/dossier"
     old = client.get(old_url).json()
     old_hash = old["snapshot_hash"]
+    assert old["coverage"]["word_paragraph_scan"] == {"paragraphs_encountered": 3, "partial": True}
     old_rows = old["coverage"]["exhibit_reconciliation"]["rows"]
     assert old_rows == [{
         "kind": "notation_differs", "label": label, "number": "03",
@@ -282,6 +283,7 @@ def test_corrected_exhibit_label_does_not_clear_unreviewed_pleading(
     assert checked.status_code == 200
     new = checked.json()
     assert new["snapshot_hash"] != old_hash
+    assert new["coverage"]["word_paragraph_scan"] == {"paragraphs_encountered": 2, "partial": True}
     assert new["coverage"]["exhibit_reconciliation"]["rows"] == []
     assert new["coverage"]["exhibit_reconciliation"]["bindings_available"] is False
     assert new["professional_certificate"] is False

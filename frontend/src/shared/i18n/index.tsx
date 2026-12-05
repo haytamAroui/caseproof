@@ -206,6 +206,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'The exact excerpt must occur once in the selected passage.',
     claimCoverageScope:
       'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
+    wordParagraphScanCount: 'Paragraphs encountered in scanned Word regions',
+    wordParagraphScanUnavailable:
+      'This report has no recorded paragraph count.',
+    wordParagraphScanPartial: 'Some Word regions were not scanned.',
+    wordParagraphScanLimit: 'These counts do not record lawyer review.',
+    wordParagraphScanComparison:
+      'Equal counts do not mean the drafts have the same paragraphs. No review is transferred.',
     paragraphInventoryTitle: 'Paragraph inventory',
     paragraphInventoryScope:
       'These previews are from supported Word text, including table text when extracted. They do not show page layout, complete content, or assertion review. Check the original.',
@@ -629,6 +636,14 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       "L'extrait exact doit apparaître une seule fois dans le passage sélectionné.",
     claimCoverageScope:
       'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
+    wordParagraphScanCount: 'Paragraphes repérés dans les zones Word lues',
+    wordParagraphScanUnavailable:
+      'Ce rapport ne contient aucun décompte de paragraphes.',
+    wordParagraphScanPartial: 'Certaines zones Word n’ont pas été lues.',
+    wordParagraphScanLimit:
+      'Ce décompte ne constitue pas une relecture par un avocat.',
+    wordParagraphScanComparison:
+      'Des nombres identiques ne prouvent pas que les paragraphes sont les mêmes. Aucune décision n’est reportée.',
     paragraphInventoryTitle: 'Inventaire des paragraphes',
     paragraphInventoryScope:
       'Ces aperçus proviennent du texte Word pris en charge, y compris le texte extrait des tableaux. Ils ne montrent ni la mise en page, ni tout le contenu, ni le contrôle des affirmations. Consultez l’original.',
@@ -1062,6 +1077,14 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Het exacte fragment moet één keer in de gekozen passage voorkomen.',
     claimCoverageScope:
       'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
+    wordParagraphScanCount: 'Alinea’s aangetroffen in gelezen Word-onderdelen',
+    wordParagraphScanUnavailable:
+      'Dit rapport bevat geen geregistreerd aantal alinea’s.',
+    wordParagraphScanPartial: 'Sommige Word-onderdelen zijn niet gelezen.',
+    wordParagraphScanLimit:
+      'Dit aantal legt geen beoordeling door een advocaat vast.',
+    wordParagraphScanComparison:
+      'Gelijke aantallen betekenen niet dat de alinea’s dezelfde zijn. Er worden geen beslissingen overgenomen.',
     paragraphInventoryTitle: 'Alineaoverzicht',
     paragraphInventoryScope:
       'Deze voorbeelden komen uit ondersteunde Word-tekst, inclusief uitgelezen tabeltekst. Ze tonen niet de pagina-indeling, de volledige inhoud of de beoordeling van beweringen. Raadpleeg het origineel.',

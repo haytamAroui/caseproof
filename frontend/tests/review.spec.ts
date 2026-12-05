@@ -316,6 +316,10 @@ async function checkCorrectionAfterLostAck(
         ...report,
         brief_id: nextBrief,
         snapshot_hash: history === 'wrong recheck' ? snapshot : 'e'.repeat(64),
+        coverage: {
+          ...report.coverage,
+          word_paragraph_scan: { paragraphs_encountered: 2, partial: true },
+        },
         findings: [
           {
             ...finding,
@@ -459,6 +463,18 @@ async function checkCorrectionAfterLostAck(
   const counts = correction.getByRole('region', {
     name: 'Comparison of check counts',
   });
+  const comparison = correction.getByRole('region', {
+    name: 'Report comparison',
+  });
+  await expect(
+    comparison.getByText('This report has no recorded paragraph count.'),
+  ).toBeVisible();
+  await expect(
+    comparison.getByText('Paragraphs encountered in scanned Word regions: 2'),
+  ).toBeVisible();
+  await expect(
+    counts.getByText('No review is transferred.', { exact: false }),
+  ).toBeVisible();
   await expect(
     counts.getByRole('row', { name: 'OCR unreliable 1 1' }),
   ).toBeVisible();
