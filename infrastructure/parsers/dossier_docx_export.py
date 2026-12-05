@@ -14,6 +14,7 @@ from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped
 
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
+from application.litigation.report_projection import AUTOMATED_COVERAGE_SCOPE
 from infrastructure.parsers.docx_edit_targets import select_editable_paragraph
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -253,6 +254,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
         if not isinstance(coverage, dict):
             raise ValueError("invalid coverage structure")
         line("Coverage / dekking / couverture", heading=True)
+        line(AUTOMATED_COVERAGE_SCOPE)
         for key in (
             "checked",
             "unresolved",
