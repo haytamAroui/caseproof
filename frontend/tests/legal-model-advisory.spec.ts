@@ -274,3 +274,92 @@ for (const [locale, quoteLabel, scopeLabel] of [
     await expect(row.locator('..')).not.toHaveAttribute('open');
   });
 }
+
+test('the adjacent paragraph must be previewed and explicitly selected', async ({
+  page,
+}) => {
+  const selection = 'law-' + 'e'.repeat(64);
+  const next = 'The filing party says the extension is mandatory.';
+  let reads = 0;
+  let calls = 0;
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+  });
+  await page.route('**/dossier?*', (route) => route.fulfill({ json: report }));
+  await page.route('**/dossier/reviews?*', (route) =>
+    route.fulfill({
+      json: {
+        schema: 'caseproof-review-ledger-v1',
+        case_id: caseId,
+        brief_id: brief,
+        snapshot_hash: snapshot,
+        decisions: [],
+      },
+    }),
+  );
+  await page.route('**/model-advisory', (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.route('**/model-advisory/selected-claim', (route) => {
+    if (route.request().method() === 'GET') {
+      reads += 1;
+      return route.fulfill({
+        json: {
+          ...scope,
+          schema: 'caseproof-dossier-model-claim-preview-v1',
+          candidate: {
+            selection_id: selection,
+            text: next,
+            destination: 'Fixture EU provider',
+          },
+        },
+      });
+    }
+    calls += 1;
+    expect(route.request().postDataJSON()).toEqual({ selection_id: selection });
+    expect(route.request().headers()['if-match']).toBe(
+      'snapshot_id:' + snapshot,
+    );
+    return route.fulfill({
+      json: {
+        snapshot_hash: snapshot,
+        reference_id: selection,
+        schema: 'caseproof-dossier-model-advisory-response-v1',
+        state: 'advisory_only',
+        advisory: {
+          snapshot_hash: snapshot,
+          reference_id: selection,
+          schema: 'caseproof-legal-model-advisory-v1',
+          disposition: 'possible_overstatement',
+          article_text_sha256: 'c'.repeat(64),
+          corpus_pack_sha256: 'b'.repeat(64),
+          legal_support_verified: false,
+          release_authorized: false,
+          draft_span: { start: 0, end: next.length, quote: next },
+          source_span: { start: 0, end: source.length, quote: source },
+        },
+      },
+    });
+  });
+  await page.goto(
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await page.locator('summary').filter({ hasText: 'Article 8.4' }).click();
+  await page.getByRole('button', { name: 'Review this legal finding' }).click();
+  expect(reads).toBe(0);
+  expect(calls).toBe(0);
+  await page
+    .getByRole('button', { name: 'Preview next extracted paragraph' })
+    .click();
+  await expect(page.getByText(next, { exact: true })).toBeVisible();
+  expect(reads).toBe(1);
+  expect(calls).toBe(0);
+  await page
+    .getByRole('button', { name: 'Send this paragraph and check' })
+    .click();
+  await expect(
+    page.getByText('Possible overstatement', { exact: true }),
+  ).toBeVisible();
+  expect(calls).toBe(1);
+});

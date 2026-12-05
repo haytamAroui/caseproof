@@ -85,6 +85,23 @@ export function LegalModelAdvisory({
       >
         {t('modelAdviceRun')}
       </Button>
+      <ModelAdviceResult {...{ submitted, failed, result }} />
+    </section>
+  );
+}
+
+export function ModelAdviceResult({
+  submitted,
+  failed,
+  result,
+}: {
+  submitted: boolean;
+  failed: boolean;
+  result: ModelAdvisory | null;
+}) {
+  const { t } = useLocale();
+  return (
+    <>
       {submitted && !result && !failed && (
         <p role="status">{t('modelAdvicePending')}</p>
       )}
@@ -115,6 +132,6 @@ export function LegalModelAdvisory({
           <blockquote>{result.sourceQuote}</blockquote>
         </div>
       )}
-    </section>
+    </>
   );
 }

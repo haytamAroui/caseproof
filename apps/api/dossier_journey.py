@@ -23,6 +23,7 @@ from application.extraction.contracts import ExtractionError
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paraphrase_guard import guard_paraphrase
 from application.litigation.regional_fidelity import select_visual_assessment
@@ -153,6 +154,11 @@ class CorrectionPreviewBody(BaseModel):
     paragraph_index: int = Field(ge=0, le=100000)
     before: str = Field(min_length=1, max_length=4000)
     after: str = Field(max_length=4000)
+
+
+class SelectedClaimBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    selection_id: str = Field(pattern=r"^law-[a-f0-9]{64}$")
 
 
 class StaleDossierConflict(HTTPException):
@@ -1023,12 +1029,12 @@ def create_dossier_router(
         def current_legal_scope(
             s: DossierStore, bearer: str, case_id: str, brief_id: str,
             snapshot_hash: str, reference_id: str,
-        ) -> dict[str, Any]:
+        ) -> tuple[dict[str, Any], bytes]:
             if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
                 raise HTTPException(422, "invalid snapshot")
             if not re.fullmatch(r"law-[a-f0-9]{64}", reference_id):
                 raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-            report, _ = reopen_for_mutation(s, bearer, case_id, brief_id, snapshot_hash)
+            report, original = reopen_for_mutation(s, bearer, case_id, brief_id, snapshot_hash)
             if (report.get("snapshot_hash") != snapshot_hash
                     or s.current_draft_version(bearer, case_id) != brief_id):
                 raise HTTPException(412, "draft superseded")
@@ -1037,7 +1043,7 @@ def create_dossier_router(
                 for f in report.get("findings", [])
             ):
                 raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-            return report
+            return report, original
 
         def model_response(data: dict[str, Any]) -> Response:
             return Response(
@@ -1052,7 +1058,7 @@ def create_dossier_router(
             authorization: str | None = Header(default=None),
         ) -> Response:
             s, bearer = active(authorization)
-            report = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            report, _ = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
             return model_response({
                 "schema": "caseproof-dossier-model-capability-v1",
                 "snapshot_hash": snapshot_hash,
@@ -1069,7 +1075,7 @@ def create_dossier_router(
             s, bearer = active(authorization)
             if if_match != "snapshot_id:" + snapshot_hash:
                 raise HTTPException(412, "snapshot precondition required")
-            report = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            report, _ = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
             result = advisor.review(
                 report=report,
                 bearer=bearer,
@@ -1081,6 +1087,83 @@ def create_dossier_router(
                 "schema": "caseproof-dossier-model-advisory-response-v1",
                 "snapshot_hash": snapshot_hash,
                 "reference_id": reference_id,
+                **result,
+            })
+
+        claim_path = model_path + "/selected-claim"
+
+        def current_claim(
+            s: DossierStore, bearer: str, case_id: str, brief_id: str,
+            snapshot_hash: str, reference_id: str,
+        ) -> LegalClaimSelection | None:
+            report, original = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            digest = hashlib.sha256(original).hexdigest()
+            drafts = [r for r in report.get("sources", []) if r.get("role") == "draft"]
+            if (report.get("case_id") != case_id or report.get("brief_id") != brief_id
+                    or len(drafts) != 1 or drafts[0].get("version_id") != brief_id
+                    or drafts[0].get("sha256") != digest):
+                raise HTTPException(412, "draft binding changed")
+            main = next(
+                (r.text for r in extract_docx_text_regions(original).regions if r.part == "word/document.xml"),
+                None,
+            )
+            s.require_current_model_scope(bearer, report)
+            return select_next_claim(report, reference_id, main, digest) if main is not None else None
+
+        @router.get(claim_path)
+        def preview_selected_claim(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str,
+            authorization: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            candidate = current_claim(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            data: dict[str, Any] = {
+                "schema": "caseproof-dossier-model-claim-preview-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": reference_id,
+                "candidate": None,
+            }
+            if candidate is not None:
+                try:
+                    consent = advisor.capability(
+                        report=candidate.report, bearer=bearer, reference_id=candidate.selection_id,
+                    )
+                except AccessRejected as exc:
+                    if exc.code != AccessFailure.RESOURCE_MASKED:
+                        raise
+                    consent = {"available": False}
+                data["candidate"] = {
+                    "selection_id": candidate.selection_id,
+                    "text": candidate.text,
+                    "destination": consent.get("destination") if consent.get("available") is True else None,
+                }
+            return model_response(data)
+
+        @router.post(claim_path)
+        def check_selected_claim(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str, body: SelectedClaimBody,
+            authorization: str | None = Header(default=None),
+            if_match: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            if if_match != "snapshot_id:" + snapshot_hash:
+                raise HTTPException(412, "snapshot precondition required")
+            candidate = current_claim(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            if candidate is None or not hmac.compare_digest(candidate.selection_id, body.selection_id):
+                raise HTTPException(412, "claim selection changed")
+            result = advisor.review(
+                report=candidate.report,
+                bearer=bearer,
+                reference_id=candidate.selection_id,
+                require_current_scope=lambda: s.require_current_model_scope(bearer, candidate.report),
+            )
+            confirmed = current_claim(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            if confirmed is None or confirmed.selection_id != candidate.selection_id:
+                raise HTTPException(412, "claim selection changed")
+            return model_response({
+                "schema": "caseproof-dossier-model-advisory-response-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": candidate.selection_id,
                 **result,
             })
 

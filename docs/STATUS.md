@@ -1,5 +1,23 @@
 # CaseProof — engineering state and dated evidence
 
+## 5 December 2026 - Explicit next-paragraph model advice (isolated candidate)
+
+The current signed dossier review can preview one complete next extracted
+main-body paragraph beside the pinned article. The reviewer must explicitly
+send that exact paragraph. The request accepts a selection ID, not text, and
+the host must grant the derived scope rather than reuse a citation-only
+release. Case, draft snapshot, original DOCX digest, text offsets, selected
+text, and pinned corpus identity bind the selection. Changed source versions
+block dispatch; preview alone sends nothing to a provider. Neither the signed
+report nor the legal review ledger is modified by this advisory.
+
+In 24 synthetic FR/NL Word fixtures, all 24 previews showed the intended
+paragraph. 21 reached the mock verifier with the exact selected claim alone
+(including seven planted wrong conclusions); three stopped at the existing
+missing-source check. This measures input delivery, not model accuracy.
+Public/default composition remains model-off. No live model or client data.
+
+
 ## 4 December 2026 - Missing-source handling and legal advisory boundary audit
 
 The fresh-v1 [replay](LEGAL_REVIEW_BENCHMARK.md) matched 12/12 after the

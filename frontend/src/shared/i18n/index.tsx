@@ -194,6 +194,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdviceNonAuthoritative:
       'Advice only. It does not change this report, record a decision, or approve release.',
     modelAdviceRun: 'Request model advice',
+    modelClaimPreview: 'Preview next extracted paragraph',
+    modelClaimCaution:
+      'Review the exact claim and source before sending. Proximity does not prove that the citation applies.',
+    modelClaimUnavailable: 'No eligible following paragraph is available.',
+    modelClaimNoConsent:
+      'This exact paragraph is not authorized for model review.',
+    modelClaimRun: 'Send this paragraph and check',
     modelAdvicePending: 'Checking exact excerpts…',
     modelAdviceUnavailable:
       'No model advice could be verified. No retry was sent automatically.',
@@ -537,6 +544,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdviceNonAuthoritative:
       'Avis uniquement. Il ne modifie pas le rapport, n’enregistre aucune décision et n’autorise pas sa diffusion.',
     modelAdviceRun: 'Demander un avis au modèle',
+    modelClaimPreview: 'Voir le paragraphe suivant extrait',
+    modelClaimCaution:
+      'Relisez le passage exact et la source avant l’envoi. La proximité ne prouve pas que la citation s’applique.',
+    modelClaimUnavailable: 'Aucun paragraphe suivant admissible.',
+    modelClaimNoConsent:
+      'Ce paragraphe précis n’est pas autorisé pour le contrôle par modèle.',
+    modelClaimRun: 'Envoyer ce paragraphe pour contrôle',
     modelAdvicePending: 'Contrôle des extraits exacts…',
     modelAdviceUnavailable:
       'Aucun avis du modèle n’a pu être vérifié. Aucun nouvel essai automatique.',
@@ -887,6 +901,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdviceNonAuthoritative:
       'Alleen advies. Het wijzigt dit rapport niet, legt geen beslissing vast en geeft geen vrijgave.',
     modelAdviceRun: 'Vraag modeladvies',
+    modelClaimPreview: 'Volgende uitgelezen alinea bekijken',
+    modelClaimCaution:
+      'Lees de exacte passage en bron vóór verzending. Nabijheid bewijst niet dat de verwijzing van toepassing is.',
+    modelClaimUnavailable: 'Er is geen geschikte volgende alinea.',
+    modelClaimNoConsent:
+      'Deze exacte alinea is niet vrijgegeven voor modelcontrole.',
+    modelClaimRun: 'Stuur deze alinea voor controle',
     modelAdvicePending: 'Exacte fragmenten worden gecontroleerd…',
     modelAdviceUnavailable:
       'Geen modeladvies geverifieerd. Er is niet automatisch opnieuw geprobeerd.',

@@ -154,3 +154,51 @@ export function parseModelAdvisory(
     sourceQuote,
   };
 }
+
+export type ModelClaimPreview = {
+  selectionId: string;
+  text: string;
+  destination: string | null;
+};
+
+export function parseModelClaimPreview(
+  value: unknown,
+  scope: ModelAdvisoryScope,
+  row: ModelLegalRow,
+): ModelClaimPreview | null {
+  const obj = record(value);
+  if (
+    !obj ||
+    obj.schema !== 'caseproof-dossier-model-claim-preview-v1' ||
+    !matchesScope(obj, scope, row)
+  )
+    return null;
+  const candidate = record(obj.candidate);
+  if (
+    !candidate ||
+    typeof candidate.selection_id !== 'string' ||
+    !/^law-[0-9a-f]{64}$/.test(candidate.selection_id) ||
+    candidate.selection_id === row.reference_id ||
+    typeof candidate.text !== 'string' ||
+    !candidate.text.trim() ||
+    /[\r\n]/.test(candidate.text) ||
+    Array.from(candidate.text).length > 1000
+  )
+    return null;
+  const destination = candidate.destination;
+  if (
+    destination !== null &&
+    (typeof destination !== 'string' ||
+      !destination.trim() ||
+      destination.length > 128 ||
+      Array.from(destination).some(
+        (c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127,
+      ))
+  )
+    return null;
+  return {
+    selectionId: candidate.selection_id,
+    text: candidate.text,
+    destination,
+  };
+}

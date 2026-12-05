@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
+import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
 import { Notice } from '../../shared/ui';
 
@@ -125,15 +126,24 @@ export function DossierLegalCheck({
                     check.corpus_pack_sha256 &&
                     row.article_excerpt &&
                     !row.article_excerpt_truncated && (
-                      <LegalModelAdvisory
-                        key={scope.snapshot + ':' + row.reference_id}
-                        api={api}
-                        scope={{
-                          ...scope,
-                          corpusHash: check.corpus_pack_sha256,
-                        }}
-                        row={row}
-                      />
+                      <div key={scope.snapshot + ':' + row.reference_id}>
+                        <LegalModelAdvisory
+                          api={api}
+                          scope={{
+                            ...scope,
+                            corpusHash: check.corpus_pack_sha256,
+                          }}
+                          row={row}
+                        />
+                        <SelectedClaimAdvisory
+                          api={api}
+                          scope={{
+                            ...scope,
+                            corpusHash: check.corpus_pack_sha256,
+                          }}
+                          row={row}
+                        />
+                      </div>
                     )}
                   {renderReview(review, historical, inspected, undefined)}
                 </>
