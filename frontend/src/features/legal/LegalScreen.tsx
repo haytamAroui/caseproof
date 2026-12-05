@@ -169,13 +169,7 @@ export function LegalScreen({ api }: { api: ApiClient }) {
           <details className="legal-coverage-disclosure">
             <summary>
               {t('legalCoverage')} ({refs.data.coverage.detected} ·{' '}
-              {refs.data.coverage.analysed}) ·{' '}
-              {t('legalArgumentsNotCheckedPrefix')}{' '}
-              {
-                refs.data.references.filter(
-                  (r) => r.claim_support === 'not_assessed',
-                ).length
-              }
+              {refs.data.coverage.analysed})
             </summary>
             <p className="small">
               {t('legalDetectedPrefix')} {refs.data.coverage.detected} (
@@ -220,7 +214,13 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                         <span aria-hidden="true">
                           {STATUS_ICON[r.status] ?? '·'}
                         </span>{' '}
-                        <strong>{legalStatusLabel(r.status)}</strong>{' '}
+                        <strong>
+                          {r.status === 'PASS' &&
+                          r.reason ===
+                            'quotation_found_verbatim_in_corpus_article'
+                            ? t('legalPassReference')
+                            : legalStatusLabel(r.status)}
+                        </strong>{' '}
                         <code>{r.status}</code>
                         {r.claim_support === 'not_assessed'
                           ? ` · ${t('legalArgumentNotChecked')}`
