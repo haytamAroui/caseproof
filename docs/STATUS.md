@@ -1,5 +1,22 @@
 # CaseProof — engineering state and dated evidence
 
+## 5 December 2026 - Integrated Word review and offline overstatement lead
+
+The local integration combines the legal-verifier fixes, neutral quotation
+labels, selected-paragraph advice and detached-original export verification.
+A bounded offline rule now compares a complete matched quotation about a
+judge's exceptional discretion on the burden of proof with an explicitly
+linked inference in the next main-body paragraph. If the inference makes
+that change automatic, the review shows both anchored passages as a possible
+overstatement while the literal quote match remains intact. Negated,
+qualified or unlinked statements do not trigger this adjacent rule.
+Claim support remains unassessed; absence of a lead is not clearance.
+
+The focused fixtures use fictional French and Dutch Word documents. They
+exercise the parser, pinned article comparison and review contract. Separate
+Edge tests verify that both passages and the unassessed label are displayed.
+This is not general argument verification or a real model recall measurement.
+
 ## 5 December 2026 - Explicit next-paragraph model advice (isolated candidate)
 
 The current signed dossier review can preview one complete next extracted

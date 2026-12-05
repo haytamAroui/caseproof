@@ -78,6 +78,9 @@ export function DossierLegalCheck({
                 <Notice>
                   <strong>{t('dossierPossibleOverstatement')}</strong>
                   <p>{t('dossierOverstatementHelp')}</p>
+                  <small>{t('legalDraft')}</small>
+                  <blockquote>{row.semantic_advisory.draft_passage}</blockquote>
+                  <small>{t('legalStored')}</small>
                   <blockquote>
                     {row.semantic_advisory.source_passage}
                   </blockquote>

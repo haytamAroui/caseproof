@@ -8,7 +8,10 @@ from typing import Any
 
 from application.litigation.legal_model_review import MAX_DRAFT_CONTEXT
 from application.litigation.legal_references import LegalCorpusConfig, check_legal_references
-from application.litigation.legal_semantic_advisory import burden_modality_advisory
+from application.litigation.legal_semantic_advisory import (
+    burden_modality_advisory,
+    quoted_burden_modality_advisory,
+)
 
 _MAX_ROWS = 200
 _MAX_CHARS = 300_000
@@ -75,6 +78,20 @@ def build_dossier_legal_check(
                 context = text[start:end]
             explicit_version = obs.article is not None and _VERSION.search(text, start, end) is not None
             record = records.get(obs.corpus_key) if obs.corpus_key and not explicit_version else None
+            advisory = None
+            if record and obs.quote is None and (
+                obs.reason == "article_exists_in_corpus_no_quotation_checked_claim_not_verified"
+            ):
+                advisory = burden_modality_advisory(
+                    text, start=obs.start, end=obs.end, article_text=record.derived_text,
+                )
+            elif (
+                record and part == "word/document.xml" and obs.quote and not context_truncated
+                and obs.reason == "quotation_found_verbatim_in_corpus_article"
+            ):
+                advisory = quoted_burden_modality_advisory(
+                    text, start=obs.start, end=obs.end, article_text=record.derived_text, quote=obs.quote,
+                )
             result["rows"].append(
                 {
                     "region": part,
@@ -93,18 +110,7 @@ def build_dossier_legal_check(
                     "source_sha256": record.derived_sha256 if record else None,
                     "article_excerpt": record.derived_text[:_ARTICLE_PREVIEW] if record else None,
                     "article_excerpt_truncated": bool(record and len(record.derived_text) > _ARTICLE_PREVIEW),
-                    "semantic_advisory": (
-                        burden_modality_advisory(
-                            text,
-                            start=obs.start,
-                            end=obs.end,
-                            article_text=record.derived_text,
-                        )
-                        if record
-                        and obs.quote is None
-                        and obs.reason == "article_exists_in_corpus_no_quotation_checked_claim_not_verified"
-                        else None
-                    ),
+                    "semantic_advisory": advisory,
                 }
             )
     if result["skipped_regions"] or result["omitted_rows"]:

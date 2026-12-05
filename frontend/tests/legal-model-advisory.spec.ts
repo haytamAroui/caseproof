@@ -223,23 +223,49 @@ for (const scenario of [
   });
 }
 
-for (const [locale, quoteLabel, scopeLabel] of [
-  ['en', 'Quote matches the stored text', 'Argument not checked'],
-  ['fr', 'Citation conforme au texte conservé', 'Argument non vérifié'],
+for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
+  ['en', 'Quote matches the stored text', 'Argument not checked', null],
+  [
+    'fr',
+    'Citation conforme au texte conservé',
+    'Argument non vérifié',
+    'Règle possiblement exagérée',
+  ],
   [
     'nl',
     'Citaat komt overeen met de bewaarde tekst',
     'Argument niet gecontroleerd',
+    'Mogelijke overdrijving van de regel',
   ],
 ] as const) {
   test(`exact quotation is not legal clearance (${locale})`, async ({
     page,
   }) => {
+    const quotedPassage =
+      locale === 'nl'
+        ? 'De rechter kan in uitzonderlijke omstandigheden bepalen wie de bewijslast draagt.'
+        : 'Le juge peut, dans des circonstances exceptionnelles, désigner la partie qui doit prouver.';
+    const conclusion =
+      locale === 'nl'
+        ? 'Daaruit volgt dat de bewijslast automatisch omgekeerd wordt.'
+        : 'Il en résulte que le défaut renverse automatiquement la charge de la preuve.';
     const legalRow = {
       ...report.legal_check.rows[0]!,
-      quote: source,
+      quote: quotedPassage,
+      article_excerpt: quotedPassage,
+      draft_context: `Article 8.4 : « ${quotedPassage} »`,
       status: 'PASS',
       reason: 'quotation_found_verbatim_in_corpus_article',
+      semantic_advisory: leadLabel && {
+        rule_id: 'burden_of_proof_automatic_vs_exceptional_v1',
+        disposition: 'possible_overstatement',
+        draft_start: 150,
+        draft_end: 150 + conclusion.length,
+        draft_passage: conclusion,
+        source_start: 0,
+        source_end: quotedPassage.length,
+        source_passage: quotedPassage,
+      },
     };
     await page.addInitScript(() => {
       window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
@@ -272,6 +298,12 @@ for (const [locale, quoteLabel, scopeLabel] of [
     await expect(row).toContainText(scopeLabel);
     await expect(row).not.toContainText('✓');
     await expect(row.locator('..')).not.toHaveAttribute('open');
+    if (leadLabel) {
+      await expect(row).toContainText(leadLabel);
+      await row.click();
+      const evidence = row.locator('..').locator('blockquote');
+      await expect(evidence).toHaveText([conclusion, quotedPassage]);
+    }
   });
 }
 

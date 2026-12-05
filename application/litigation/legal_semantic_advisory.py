@@ -32,6 +32,52 @@ _STANCE = re.compile(
     rf"(?:{_CHANGE}\s+{_AUTOMATIC}|{_AUTOMATIC}\s+{_CHANGE})\b",
     re.IGNORECASE,
 )
+_INFERENCE = (
+    (re.compile(r"le\s+juge\s+peut\b", re.IGNORECASE),
+     re.compile(r"il\s+en\s+résulte\s+que\s+", re.IGNORECASE)),
+    (re.compile(r"de\s+rechter\s+kan\b", re.IGNORECASE),
+     re.compile(r"daaruit\s+volgt\s+dat\s+", re.IGNORECASE)),
+)
+_QUALIFIER = re.compile(
+    r"\b(?:si|lorsque|quand|sauf|après|seulement|uniquement|sous\s+réserve|à\s+condition|"
+    r"als|indien|wanneer|tenzij|mits|na|enkel|alleen|zodra)\b",
+    re.IGNORECASE,
+)
+
+
+def quoted_burden_modality_advisory(
+    draft: str, *, start: int, end: int, article_text: str, quote: str,
+) -> dict[str, Any] | None:
+    """Compare only an explicit inference immediately after a complete matched quote."""
+    lo = draft.rfind("\n", 0, start) + 1
+    boundary = draft.find("\n", end)
+    if boundary < 0 or draft[lo:start].strip():
+        return None
+    # Refuse trailing prose, a second quote or a citation interleaved with the quote.
+    remainder = draft[end:boundary].strip()
+    if not any(
+        remainder.startswith(f": {left}") and remainder.endswith(right)
+        and remainder[len(left) + 2:-len(right)].strip() == quote
+        for left, right in (("«", "»"), ('"', '"'), ("“", "”"))
+    ):
+        return None
+    if (
+        not _DISCRETION.match(quote)
+        or _UNSAFE.search(quote)
+        or re.search(r"[.!?;]", quote.rstrip()[:-1])
+        or article_text.count(quote) != 1
+    ):
+        return None
+    claim_start = boundary + 1
+    if not any(modal.match(quote) and inference.match(draft, claim_start)
+               for modal, inference in _INFERENCE):
+        return None
+    lead = burden_modality_advisory(
+        draft, start=claim_start, end=claim_start, article_text=article_text,
+    )
+    if lead is None or lead["source_passage"] != quote or _QUALIFIER.search(lead["draft_passage"]):
+        return None
+    return lead
 
 
 def burden_modality_advisory(
