@@ -49,7 +49,9 @@ class DocxTextExtraction:
     paragraphs_encountered: int = 0
 
 
-def extract_docx_text_regions(payload: bytes, *, include_paragraphs: bool = False) -> DocxTextExtraction:
+def extract_docx_text_regions(
+    payload: bytes, *, include_paragraphs: bool = False, count_paragraphs: bool = False,
+) -> DocxTextExtraction:
     coverage = inventory_docx_regions(payload)
     if coverage.coverage_unknown or len(payload) > MAX_PACKAGE_BYTES:
         return DocxTextExtraction((), ("COVERAGE_UNKNOWN",), False, {"coverage_unknown": True, "reason": coverage.reason, "regions": [], "regions_discovered": 0, "regions_scanned": 0})
@@ -108,10 +110,10 @@ def extract_docx_text_regions(payload: bytes, *, include_paragraphs: bool = Fals
                     paragraph = "".join(fragments)
                     if fragments:
                         paragraphs.append(paragraph)
-                    if include_paragraphs:
+                    if include_paragraphs or count_paragraphs:
                         ordinal += 1
                         paragraphs_encountered += 1
-                        if len(paragraph_rows) < MAX_PARAGRAPH_ROWS:
+                        if include_paragraphs and len(paragraph_rows) < MAX_PARAGRAPH_ROWS:
                             paragraph_rows.append(ParagraphPreview(
                                 region.part, ordinal, paragraph[:PARAGRAPH_PREVIEW_CHARS],
                                 len(paragraph) > PARAGRAPH_PREVIEW_CHARS,

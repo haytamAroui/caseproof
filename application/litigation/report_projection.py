@@ -38,12 +38,22 @@ def export_scope_preamble(report: dict[str, Any]) -> tuple[tuple[str, str], ...]
         not_checked += " Some Word text was not scanned, or scan coverage is unknown."
     if coverage.get("reference_recall_measured") is not True:
         not_checked += " Reference detection recall was not measured."
+    paragraph_scope = "This export does not record paragraph-by-paragraph lawyer review."
+    scan = coverage.get("word_paragraph_scan")
+    if isinstance(scan, dict) and type(scan.get("partial")) is bool:
+        encountered = scan.get("paragraphs_encountered")
+        if type(encountered) is int and 0 <= encountered <= 10_000_000:
+            paragraph_scope = (
+                f"The Word scan encountered {encountered} paragraphs in the regions it read. "
+                + ("Some Word regions were not scanned. " if scan["partial"] else "")
+                + paragraph_scope
+            )
     return (
         ("Confidential review trace",
          "May contain privileged material. For authorized recipients only; not a legal certificate or filing clearance."),
         ("Not checked", not_checked),
         ("Review of detected findings", pending_text),
-        ("Whole-pleading review", "This export does not record paragraph-by-paragraph lawyer review."),
+        ("Whole-pleading review", paragraph_scope),
     )
 
 

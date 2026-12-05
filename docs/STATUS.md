@@ -1,5 +1,16 @@
 # CaseProof — engineering state and dated evidence
 
+## 5 December 2026 - Combined review, recheck and export candidate (CP-09 to CP-11)
+
+Newly computed frozen reports keep the number of paragraphs encountered in
+scanned Word regions, independently of reference hits or candidate extraction.
+The workspace, recheck comparison and release preview use that same read-only
+scope; new Markdown and Word exports repeat the limitation upfront. Older
+reports without the count remain readable and released bytes are not rebuilt.
+Counts do not identify deleted assertions, carry prior review, or record a
+paragraph decision. Durable paragraph attestation and currentness under a
+reviewed transaction remain separate acceptance work within this track.
+
 ## 5 December 2026 - Exhibit changes between frozen report versions
 
 The existing correction comparison identifies exhibits added, absent, or

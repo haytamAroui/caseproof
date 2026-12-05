@@ -11,6 +11,7 @@ import { Notice, StateValue } from '../../shared/ui';
 import { readReport } from './api';
 import { coveragePages, coverageRegions } from './coverageRegions';
 import { detectLexicalCue } from './lexicalCue';
+import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { quoteMatches } from './quoteComparison';
 import {
   collectReportFailureBanners,
@@ -1201,6 +1202,7 @@ function CoverageSummary({
           contain additional assertions.
         </Notice>
       )}
+      <WordParagraphScope value={coverage.word_paragraph_scan} />
       <ExhibitReconciliation
         value={coverage.exhibit_reconciliation}
         sources={sources}

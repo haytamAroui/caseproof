@@ -23,3 +23,25 @@ share the matter lock, grant/currentness checks and auditable attestation bounda
 in ADR 0040. Snapshot or draft change invalidates prior eligibility even if the
 visible text survives. No change to release or export completeness before a
 separate reviewed design and signed acceptance.
+
+### Unmounted triage policy
+
+A proposed human paragraph disposition is either `no_material_assertion`
+or `claim_review_required`. The latter cannot complete the underlying
+assertion review. No row, a machine miss, a blank paragraph and an unknown
+locator are not affirmative decisions. The policy records no prose and does
+not add semantic support, release approval or paragraph-coverage counts.
+
+The draft planner accepts only exact matter, organization, snapshot, Word
+version, source digest, paragraph and extraction profile matches. The frozen
+snapshot identity includes the source universe. A same-matter snapshot
+change requires fresh review, even when the Word bytes did not change.
+Another tenant, matter, or paragraph is not a comparable read. In a future
+transaction the app must prove grants and currentness before returning an
+idempotent retry; same-request conflicting input must never append a record.
+
+This is a deterministic application policy evaluated with synthetic Word
+anchors, not a transaction implementation or signed evidence. A review of
+the trusted authority, locking, restricted persistence and real disposable
+concurrency is still required. Do not mount this policy as a grant or expose
+its records in an immutable export until those dependencies are proven.

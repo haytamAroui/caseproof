@@ -60,6 +60,7 @@ class SignedReleaseStore:
                 "checked": 0,
                 "unresolved": 1,
                 "text_coverage_complete": False,
+                "word_paragraph_scan": {"paragraphs_encountered": 4, "partial": True},
                 "reference_recall_measured": False,
             },
             "findings": [{"reference_id": "ref-1", "visual_assessment": {"regions": []}}],
@@ -473,6 +474,13 @@ def test_t30_partial_review_never_looks_complete_and_needs_explicit_acknowledgem
     md = api.get(base() + f"/{request['release_id']}/artifacts/markdown", headers=header())
     assert md.status_code == 200
     assert md.text.index("1 of 2 detected findings") < md.text.index("## Coverage")
+    for notice in (
+        "The Word scan encountered 4 paragraphs in the regions it read.",
+        "Some Word regions were not scanned.",
+        "This export does not record paragraph-by-paragraph lawyer review.",
+    ):
+        assert md.text.index(notice) < md.text.index("## Coverage")
+        assert any(notice in paragraph for paragraph in paragraphs)
 
 
 def test_t30_zero_findings_zero_reviews_and_invalid_ledger_fail_closed():

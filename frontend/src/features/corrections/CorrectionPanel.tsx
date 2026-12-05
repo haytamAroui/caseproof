@@ -6,6 +6,7 @@ import { ApiError, parseDossier } from '../../shared/api';
 import validateLocator from '../../shared/api/docx-locator-v1-generated-validator';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
 import { comparisonCounts, findingReasons } from './comparison';
@@ -709,6 +710,7 @@ export function CorrectionPanel({
                 Draft: {report.brief_id} · Snapshot: {report.snapshot_hash}
               </p>
               <h5>Coverage</h5>
+              <WordParagraphScope value={report.coverage.word_paragraph_scan} />
               <pre>{JSON.stringify(report.coverage, null, 2)}</pre>
               <h5>Findings</h5>
               {report.findings.map((item) => (
@@ -769,6 +771,7 @@ function ComparisonSummary({
   old: DossierView;
   current: DossierView;
 }) {
+  const { t } = useLocale();
   const previous = comparisonCounts(old);
   const rechecked = comparisonCounts(current);
   const rows: Array<[string, keyof typeof previous]> = [
@@ -784,6 +787,7 @@ function ComparisonSummary({
   return (
     <section aria-label="Comparison of check counts">
       <h4>Check counts by report</h4>
+      <p>{t('wordParagraphScanComparison')}</p>
       <p>
         Counts describe each report separately. They do not match references or
         transfer review decisions.
