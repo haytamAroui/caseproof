@@ -300,7 +300,13 @@ for (const scenario of [
   });
 }
 
-for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
+for (const scenario of [
+  'stale',
+  'original',
+  'wrong digest',
+  'stale preview',
+  'wrong preview version',
+] as const) {
   test(`on-demand exhibit leads: ${scenario}`, async ({ page }) => {
     const claimId = 'claim-' + '3'.repeat(24);
     const text = 'Het contract CT-2026-041 werd ondertekend.';
@@ -313,9 +319,46 @@ for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
     const digest = pdf ? createHash('sha256').update(pdf).digest('hex') : '';
     const candidate =
       'Het contract CT-2026-041 werd ter ondertekening verzonden.';
+    const pageTextHash = 'f'.repeat(64);
+    const start = 10;
+    const selection = {
+      snapshot_hash: snapshot,
+      version_id: 'exhibit-1',
+      pdf_page: 2,
+      page_text_sha256: pageTextHash,
+      start,
+      end: start + Array.from(candidate).length,
+    };
+    let previews = 0;
     let originalReads = 0;
     if (pdf) {
+      await page.route('**/exhibit-passages/preview', (route) => {
+        previews++;
+        const request = route.request();
+        expect(request.method()).toBe('POST');
+        expect(request.url()).toContain(claimId);
+        expect(request.headers()['if-match']).toBe(`snapshot_id:${snapshot}`);
+        expect(request.postDataJSON()).toEqual(selection);
+        if (scenario === 'stale preview')
+          return route.fulfill({ status: 412, json: { detail: 'superseded' } });
+        return route.fulfill({
+          json: {
+            ...scope,
+            ...selection,
+            schema: 'caseproof-claim-exhibit-preview-v1',
+            version_id:
+              scenario === 'wrong preview version' ? 'exhibit-2' : 'exhibit-1',
+            draft_sha256: hash,
+            claim_id: claimId,
+            original_sha256: digest,
+            fingerprint: 'd'.repeat(64),
+            excerpt: candidate,
+            review_recorded: false,
+          },
+        });
+      });
       await page.route('**/sources/exhibit-1/original?*', (route) => {
+        expect(previews).toBe(1);
         originalReads++;
         expect(
           new URL(route.request().url()).searchParams.get('snapshot_hash'),
@@ -394,6 +437,9 @@ for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
                 version_id: 'exhibit-1',
                 original_sha256: digest,
                 pdf_page: 2,
+                page_text_sha256: pageTextHash,
+                start,
+                end: selection.end,
                 source_byte_length: pdf.length,
                 source_filename: 'Supplier contract.pdf',
                 excerpt: candidate,
@@ -417,6 +463,7 @@ for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
     if (pdf) {
       await expect(page.getByText(candidate, { exact: true })).toBeVisible();
       expect(originalReads).toBe(0);
+      expect(previews).toBe(0);
       await page
         .getByRole('button', {
           name: 'Open PDF page 2 · Supplier contract.pdf',
@@ -433,7 +480,12 @@ for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
         ).toBeVisible();
         await expect(canvas).toBeHidden();
       }
-      expect(originalReads).toBe(1);
+      expect(previews).toBe(1);
+      expect(originalReads).toBe(
+        scenario === 'stale preview' || scenario === 'wrong preview version'
+          ? 0
+          : 1,
+      );
       expect(searches).toBe(1);
       return;
     }

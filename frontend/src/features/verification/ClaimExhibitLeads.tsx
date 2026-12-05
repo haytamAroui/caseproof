@@ -15,6 +15,9 @@ type Lead = {
   length: number;
   text: string;
   filename: string;
+  pageTextHash: string;
+  start: number;
+  end: number;
 };
 
 function object(value: unknown): Record<string, unknown> {
@@ -50,6 +53,17 @@ function decode(value: unknown, snapshot: string, claim: string) {
       typeof item.pdf_page !== 'number' ||
       !Number.isInteger(item.pdf_page) ||
       item.pdf_page < 1 ||
+      item.pdf_page > 64 ||
+      typeof item.page_text_sha256 !== 'string' ||
+      !SHA.test(item.page_text_sha256) ||
+      typeof item.start !== 'number' ||
+      !Number.isInteger(item.start) ||
+      item.start < 0 ||
+      typeof item.end !== 'number' ||
+      !Number.isInteger(item.end) ||
+      item.end > 32_000 ||
+      item.end <= item.start ||
+      item.end - item.start > 600 ||
       typeof item.source_byte_length !== 'number' ||
       !Number.isInteger(item.source_byte_length) ||
       item.source_byte_length < 1 ||
@@ -59,7 +73,7 @@ function decode(value: unknown, snapshot: string, claim: string) {
       Array.from(item.source_filename).length > 128 ||
       typeof item.excerpt !== 'string' ||
       !item.excerpt.trim() ||
-      Array.from(item.excerpt).length > 600
+      Array.from(item.excerpt).length !== item.end - item.start
     )
       throw new Error('Invalid exhibit passage');
     return {
@@ -69,6 +83,9 @@ function decode(value: unknown, snapshot: string, claim: string) {
       length: item.source_byte_length,
       text: item.excerpt,
       filename: item.source_filename,
+      pageTextHash: item.page_text_sha256,
+      start: item.start,
+      end: item.end,
     };
   });
   if ((row.status === 'candidates') !== leads.length > 0)
@@ -76,18 +93,49 @@ function decode(value: unknown, snapshot: string, claim: string) {
   return { leads, partial: row.partial, status: row.status };
 }
 
+function checkPreview(
+  value: unknown,
+  scope: ClaimCoverageScope,
+  claim: string,
+  lead: Lead,
+) {
+  const row = object(value);
+  if (
+    row.schema !== 'caseproof-claim-exhibit-preview-v1' ||
+    row.case_id !== scope.caseId ||
+    row.brief_id !== scope.briefId ||
+    row.snapshot_hash !== scope.snapshot ||
+    row.draft_sha256 !== scope.draftHash ||
+    row.claim_id !== claim ||
+    row.version_id !== lead.version ||
+    row.original_sha256 !== lead.hash ||
+    row.pdf_page !== lead.page ||
+    row.page_text_sha256 !== lead.pageTextHash ||
+    row.start !== lead.start ||
+    row.end !== lead.end ||
+    row.excerpt !== lead.text ||
+    row.review_recorded !== false ||
+    typeof row.fingerprint !== 'string' ||
+    !SHA.test(row.fingerprint)
+  )
+    throw new Error('Evidence preview no longer matches the selected lead');
+}
+
 function ExhibitOriginal({
   api,
   base,
-  snapshot,
+  scope,
+  claim,
   lead,
 }: {
   api: ApiClient;
   base: string;
-  snapshot: string;
+  scope: ClaimCoverageScope;
+  claim: string;
   lead: Lead;
 }) {
   const { t } = useLocale();
+  const { snapshot, draftHash, caseId, briefId } = scope;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<'loading' | 'open' | 'error'>('loading');
   useEffect(() => {
@@ -97,6 +145,26 @@ function ExhibitOriginal({
     void (async () => {
       try {
         if (!target) throw new Error('Missing canvas');
+        const preview = await api.post(
+          `${base}/claim-candidates/${encodeURIComponent(claim)}/exhibit-passages/preview`,
+          {
+            snapshot_hash: snapshot,
+            version_id: lead.version,
+            pdf_page: lead.page,
+            page_text_sha256: lead.pageTextHash,
+            start: lead.start,
+            end: lead.end,
+          },
+          controller.signal,
+          { snapshot },
+        );
+        if (controller.signal.aborted) return;
+        checkPreview(
+          preview,
+          { snapshot, draftHash, caseId, briefId },
+          claim,
+          lead,
+        );
         const bytes = await api.preservedOriginal(
           `${base}/sources/${encodeURIComponent(lead.version)}/original?snapshot_hash=${encodeURIComponent(snapshot)}`,
           { sha256: lead.hash, snapshot, length: lead.length },
@@ -117,7 +185,7 @@ function ExhibitOriginal({
       controller.abort();
       void inspection?.close();
     };
-  }, [api, base, snapshot, lead]);
+  }, [api, base, snapshot, draftHash, caseId, briefId, claim, lead]);
   return (
     <div className="viewer-page">
       {state === 'loading' && <p role="status">{t('claimCoverageLoading')}</p>}
@@ -206,7 +274,8 @@ export function ClaimExhibitLeads({
                 <ExhibitOriginal
                   api={api}
                   base={base}
-                  snapshot={scope.snapshot}
+                  scope={scope}
+                  claim={claim}
                   lead={lead}
                 />
               )}
