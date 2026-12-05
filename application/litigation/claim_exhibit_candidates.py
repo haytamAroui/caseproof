@@ -64,7 +64,8 @@ def search_exhibit_passages(
     required = _identifiers(claim) if len(claim) <= 1200 else frozenset()
     if not required or len(required) > 4:
         return ExhibitSearch("needs_search_identifier", 0, 0, True)
-    leads: list[PassageLead] = []
+    first_hits: dict[str, PassageLead] = {}
+    repeat_hits: list[PassageLead] = []
     searched = skipped = 0
     partial = scope_partial
     seen: set[tuple[str, int]] = set()
@@ -94,17 +95,28 @@ def search_exhibit_passages(
             excerpt = raw.strip()
             if not excerpt or not required.issubset(_identifiers(excerpt)):
                 continue
-            if len(excerpt) > 600 or len(leads) == MAX_HITS:
+            if len(excerpt) > 600:
                 partial = True
                 continue
             start = match.start() + len(raw) - len(raw.lstrip())
-            leads.append(PassageLead(
+            lead = PassageLead(
                 page.version_id, page.original_sha256, page.pdf_page, page_hash,
                 start, start + len(excerpt), excerpt,
-            ))
+            )
+            # A frequently mentioned identifier is not stronger evidence. Give
+            # each searched exhibit one result before using spare slots.
+            if page.version_id not in first_hits and len(first_hits) < MAX_HITS:
+                first_hits[page.version_id] = lead
+            elif page.version_id in first_hits and len(repeat_hits) < MAX_HITS:
+                repeat_hits.append(lead)
+            else:
+                partial = True
+    available = [*first_hits.values(), *repeat_hits]
+    leads = tuple(available[:MAX_HITS])
+    partial = partial or len(available) > MAX_HITS
     partial = partial or skipped > 0
     if leads:
-        return ExhibitSearch("candidates", searched, skipped, partial, tuple(leads))
+        return ExhibitSearch("candidates", searched, skipped, partial, leads)
     if partial or searched == 0:
         return ExhibitSearch("incomplete", searched, skipped, True)
     return ExhibitSearch("none_found", searched, skipped, False)

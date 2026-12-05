@@ -23,6 +23,7 @@ class ClaimStore(FixtureStore):
         }
         self.active_sources = [
             {"document_id": version, "version_id": version, "sha256": hashlib.sha256(raw).hexdigest(),
+             "filename": f"{version}.pdf",
              "role": "draft" if version == "brief" else "exhibit",
              "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
              if version == "brief" else "application/pdf"}
@@ -57,6 +58,7 @@ def test_endpoint_reads_real_exhibit_text_without_promoting_support() -> None:
     assert result["status"] == "candidates"
     (lead,) = result["leads"]
     assert lead["version_id"] == "right" and lead["pdf_page"] == 1
+    assert lead["source_filename"] == "right.pdf"
     assert lead["original_sha256"] == hashlib.sha256(store.originals["right"]).hexdigest()
     assert lead["excerpt"] == "Le contrat CT-2026-041 a ete envoye pour signature."
     assert "decision" not in result and "support" not in result

@@ -52,6 +52,37 @@ def test_never_confuses_unavailable_or_unsearched_with_no_match() -> None:
     assert result.status == "incomplete" and result.searched_pages == MAX_PAGES
 
 
+@pytest.mark.parametrize(("claim", "routing", "signed", "conflict"), [
+    (
+        "Le fournisseur a signé le contrat CT-2026-041.",
+        "Journal : référence de routage CT-2026-041.",
+        "Copie signée du contrat CT-2026-041 par le fournisseur.",
+        "Le fournisseur conteste avoir signé le contrat CT-2026-041.",
+    ),
+    (
+        "De leverancier ondertekende overeenkomst CT-2026-041.",
+        "Logboek: routeringsreferentie CT-2026-041.",
+        "Door de leverancier ondertekend exemplaar van overeenkomst CT-2026-041.",
+        "De leverancier betwist de ondertekening van overeenkomst CT-2026-041.",
+    ),
+])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_same_identifier_keeps_distinct_exhibits_ahead_of_repeat_mentions(
+    claim: str, routing: str, signed: str, conflict: str, reverse: bool,
+) -> None:
+    pages = [
+        ExhibitPage("routing", "a" * 64, 1, "\n".join([routing] * 8)),
+        ExhibitPage("signed", "b" * 64, 3, signed),
+        ExhibitPage("conflict", "c" * 64, 2, conflict),
+    ]
+    result = search_exhibit_passages(claim, pages[::-1] if reverse else pages)
+    assert result.status == "candidates" and result.partial
+    assert result.searched_pages == 3 and len(result.leads) == 8
+    assert {lead.version_id: lead.excerpt for lead in result.leads[:3]} == {
+        "routing": routing, "signed": signed, "conflict": conflict,
+    }
+
+
 def test_replacement_does_not_inherit_anchor_and_invalid_inputs_fail_closed() -> None:
     page = ExhibitPage("v1", "a" * 64, 1, "Le contrat CT-2026-041 est signé.")
     replacement = replace(page, version_id="v2", original_sha256="b" * 64)

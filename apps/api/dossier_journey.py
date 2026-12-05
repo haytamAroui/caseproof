@@ -1259,13 +1259,15 @@ def create_dossier_router(
             raise HTTPException(404, "claim candidate not found")
         result = search_verified_exhibits(claim.text, report["sources"], originals)
         s.require_current_processing_scope(bearer, report)
+        filenames = {row["version_id"]: row["filename"] for row in report["sources"] if row["role"] == "exhibit"}
         return Response(
             canonical({
                 "schema": "caseproof-claim-exhibit-leads-v1",
                 "snapshot_hash": snapshot_hash,
                 "claim_id": claim_id,
                 **asdict(result),
-                "leads": [{**asdict(lead), "source_byte_length": len(originals[lead.version_id])}
+                "leads": [{**asdict(lead), "source_byte_length": len(originals[lead.version_id]),
+                           "source_filename": filenames[lead.version_id]}
                           for lead in result.leads],
             }),
             media_type="application/json",

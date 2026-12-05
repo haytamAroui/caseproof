@@ -378,6 +378,7 @@ for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
                 original_sha256: digest,
                 pdf_page: 2,
                 source_byte_length: pdf.length,
+                source_filename: 'Supplier contract.pdf',
                 excerpt: candidate,
               },
             ],
@@ -399,7 +400,11 @@ for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
     if (pdf) {
       await expect(page.getByText(candidate, { exact: true })).toBeVisible();
       expect(originalReads).toBe(0);
-      await page.getByRole('button', { name: 'Open PDF page 2' }).click();
+      await page
+        .getByRole('button', {
+          name: 'Open PDF page 2 · Supplier contract.pdf',
+        })
+        .click();
       const canvas = page.locator('canvas[aria-label="Open PDF page"]');
       if (scenario === 'original') {
         await expect(canvas).toBeVisible();

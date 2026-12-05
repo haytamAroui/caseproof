@@ -7,6 +7,9 @@ for an exact Word claim candidate. Search compares structured reference codes
 rather than dates or amounts alone. It uses bounded, authorized PDF text and
 binds each result to the original digest, source version, physical page and
 exact derived text offsets. The reviewer can open the same preserved PDF page.
+Each matched exhibit gets one result before repeat passages can use remaining
+slots; each page action identifies its source filename. The order is not a
+ranking of evidential strength.
 Sources whose text is unavailable or outside processing limits leave an
 incomplete search, never an assertion that evidence does not exist.
 

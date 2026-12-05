@@ -14,6 +14,7 @@ type Lead = {
   page: number;
   length: number;
   text: string;
+  filename: string;
 };
 
 function object(value: unknown): Record<string, unknown> {
@@ -53,6 +54,9 @@ function decode(value: unknown, snapshot: string, claim: string) {
       !Number.isInteger(item.source_byte_length) ||
       item.source_byte_length < 1 ||
       item.source_byte_length > 20_000_000 ||
+      typeof item.source_filename !== 'string' ||
+      !item.source_filename.trim() ||
+      Array.from(item.source_filename).length > 128 ||
       typeof item.excerpt !== 'string' ||
       !item.excerpt.trim() ||
       Array.from(item.excerpt).length > 600
@@ -64,6 +68,7 @@ function decode(value: unknown, snapshot: string, claim: string) {
       page: item.pdf_page,
       length: item.source_byte_length,
       text: item.excerpt,
+      filename: item.source_filename,
     };
   });
   if ((row.status === 'candidates') !== leads.length > 0)
@@ -195,7 +200,7 @@ export function ClaimExhibitLeads({
                 onClick={() => setOpened(opened === index ? null : index)}
                 aria-expanded={opened === index}
               >
-                {t('exhibitLeadPage')} {lead.page}
+                {t('exhibitLeadPage')} {lead.page} · <bdi>{lead.filename}</bdi>
               </Button>
               {opened === index && (
                 <ExhibitOriginal
