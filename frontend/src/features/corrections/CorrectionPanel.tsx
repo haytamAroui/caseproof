@@ -260,6 +260,7 @@ export function CorrectionPanel({
   const [resumeId, setResumeId] = useState<string | null>(null);
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [drift, setDrift] = useState<Drift | null>(null);
+  const [rechecked, setRechecked] = useState<DossierView | null>(null);
   const [comparison, setComparison] = useState<{
     old: DossierView;
     current: DossierView;
@@ -470,7 +471,7 @@ export function CorrectionPanel({
     }
   }
   async function recheck() {
-    if (!receipt || busy) return;
+    if (!receipt || busy || rechecked) return;
     setBusy(true);
     try {
       const current = parseDossier(
@@ -482,20 +483,34 @@ export function CorrectionPanel({
       if (
         current.case_id !== scope.caseId ||
         current.brief_id !== receipt.version_id ||
-        !sha.test(current.snapshot_hash)
+        !sha.test(current.snapshot_hash) ||
+        current.snapshot_hash === scope.snapshot
       )
         throw Error('Recheck binding mismatch');
-      const historical = record(
-        await api.get(`${base}/history/${encodeURIComponent(scope.snapshot)}`),
-      );
-      const old = parseDossier(historical.report);
-      if (
-        historical.mode !== 'historical_read_only' ||
-        old.case_id !== scope.caseId ||
-        old.brief_id !== scope.briefId ||
-        old.snapshot_hash !== scope.snapshot
-      )
-        throw Error('Historical report binding mismatch');
+      setRechecked(current);
+      let old: DossierView;
+      try {
+        const historical = record(
+          await api.get(
+            `${base}/history/${encodeURIComponent(scope.snapshot)}`,
+          ),
+        );
+        old = parseDossier(historical.report);
+        if (
+          historical.mode !== 'historical_read_only' ||
+          old.case_id !== scope.caseId ||
+          old.brief_id !== scope.briefId ||
+          old.snapshot_hash !== scope.snapshot
+        )
+          throw Error('Historical report binding mismatch');
+      } catch {
+        // A separate history failure does not invalidate a current receipt.
+        // Session-ending access errors still unmount the workspace as usual.
+        setMessage(
+          'Recheck completed. The previous report could not be opened for comparison. No prior decision was transferred.',
+        );
+        return;
+      }
       let explained: Drift | null = null;
       try {
         const payload = await api.get(
@@ -625,9 +640,20 @@ export function CorrectionPanel({
           </Button>
         </>
       )}
-      {receipt && (
+      {receipt && !rechecked && (
         <Button disabled={busy} onClick={() => void recheck()}>
           Recheck activated draft
+        </Button>
+      )}
+      {rechecked && !busy && !comparison && (
+        <Button
+          onClick={() =>
+            navigate(
+              `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
+            )
+          }
+        >
+          Open rechecked report
         </Button>
       )}
       {comparison && (

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
@@ -224,11 +224,22 @@ test('historical read-only snapshot never renders reviewer save controls', async
   ).toHaveCount(0);
 });
 
-test('correction preview, lost commit acknowledgement, durable reconciliation and independent report comparison', async ({
-  page,
-}) => {
+const historyScenarios = [
+  'available',
+  'temporarily unavailable',
+  'masked',
+  'wrong scope',
+  'wrong recheck',
+] as const;
+
+async function checkCorrectionAfterLostAck(
+  page: Page,
+  history: (typeof historyScenarios)[number],
+) {
   const nextBrief = '33333333-3333-4333-8333-333333333333';
   let commits = 0;
+  let rechecks = 0;
+  let comparisons = 0;
   let operation = '';
   await page.route('**/correction-operations', (route) =>
     route.fulfill({
@@ -298,12 +309,13 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
     });
   });
   await page.route('**/dossier/recheck', (route) => {
+    rechecks++;
     expect(route.request().url()).toContain(`/briefs/${nextBrief}/`);
     return route.fulfill({
       json: {
         ...report,
         brief_id: nextBrief,
-        snapshot_hash: 'e'.repeat(64),
+        snapshot_hash: history === 'wrong recheck' ? snapshot : 'e'.repeat(64),
         findings: [
           {
             ...finding,
@@ -317,11 +329,21 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
       },
     });
   });
-  await page.route('**/dossier/history/*', (route) =>
-    route.fulfill({ json: { mode: 'historical_read_only', report } }),
-  );
-  await page.route('**/comparison?*', (route) =>
-    route.fulfill({
+  await page.route('**/dossier/history/*', (route) => {
+    if (history === 'temporarily unavailable')
+      return route.fulfill({ status: 503 });
+    if (history === 'masked') return route.fulfill({ status: 404 });
+    const previous =
+      history === 'wrong scope'
+        ? { ...report, snapshot_hash: 'f'.repeat(64) }
+        : report;
+    return route.fulfill({
+      json: { mode: 'historical_read_only', report: previous },
+    });
+  });
+  await page.route('**/comparison?*', (route) => {
+    comparisons++;
+    return route.fulfill({
       json: {
         schema: 'caseproof-finding-drift-v1',
         case_id: caseId,
@@ -346,8 +368,8 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
           ],
         },
       },
-    }),
-  );
+    });
+  });
   await page.goto(scope);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const correction = page.getByRole('region', {
@@ -370,14 +392,69 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
   await correction
     .getByRole('button', { name: 'Recheck activated draft', exact: true })
     .click();
+  if (history === 'masked') {
+    await expect(
+      page.getByRole('heading', { name: 'Connect your workspace session' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Open rechecked report', exact: true }),
+    ).toHaveCount(0);
+    expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
+    return;
+  }
+  if (history === 'wrong recheck') {
+    await expect(
+      correction.getByText('Recheck could not be confirmed.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(
+      correction.getByRole('button', {
+        name: 'Open rechecked report',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
+    return;
+  }
+  await expect(
+    correction.getByRole('button', {
+      name: 'Recheck activated draft',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  if (history !== 'available') {
+    await expect(
+      correction.getByText(
+        'The previous report could not be opened for comparison.',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(
+      correction.getByRole('region', { name: 'Report comparison' }),
+    ).toHaveCount(0);
+    await correction
+      .getByRole('button', { name: 'Open rechecked report', exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/briefs/${nextBrief}\\?snapshot=${'e'.repeat(64)}`),
+    );
+    expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
+    return;
+  }
   await expect(
     correction.getByRole('heading', { name: 'Previous report', exact: true }),
   ).toBeVisible();
   await expect(
-    correction.getByRole('heading', { name: 'Rechecked report', exact: true }),
+    correction.getByRole('heading', {
+      name: 'Rechecked report',
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
-    correction.getByRole('region', { name: 'Exhibit changes between reports' }),
+    correction.getByRole('region', {
+      name: 'Exhibit changes between reports',
+    }),
   ).toContainText('Different version or contents: Supplier contract.pdf');
   const counts = correction.getByRole('region', {
     name: 'Comparison of check counts',
@@ -392,15 +469,25 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
     correction.getByText('Visual assessment: source_scan_ocr_unavailable'),
   ).toBeVisible();
   await expect(
-    correction.getByRole('button', { name: 'Open ref-one in previous report' }),
+    correction.getByRole('button', {
+      name: 'Open ref-one in previous report',
+    }),
   ).toBeVisible();
   await expect(
     correction.getByRole('button', {
       name: 'Open ref-one in rechecked report',
     }),
   ).toBeVisible();
-  expect(commits).toBe(1);
-});
+  expect([commits, rechecks, comparisons]).toEqual([1, 1, 1]);
+}
+
+for (const history of historyScenarios) {
+  test(`correction reconciles lost commit acknowledgement and keeps recheck separate: ${history}`, async ({
+    page,
+  }) => {
+    await checkCorrectionAfterLostAck(page, history);
+  });
+}
 
 test('correction commit is blocked without a durable actor-scoped review receipt', async ({
   page,
