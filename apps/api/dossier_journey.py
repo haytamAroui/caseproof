@@ -34,7 +34,11 @@ from application.litigation.review_source_binding import project_review_source_b
 from application.litigation.workspace_contract import DraftExcerptView, ReviewLedgerView
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
-from apps.api.dossier_claim_exhibits import search_verified_exhibits
+from apps.api.dossier_claim_exhibits import (
+    ClaimExhibitPreviewBody,
+    preview_verified_exhibit_selection,
+    search_verified_exhibits,
+)
 from apps.api.dossier_draft_revisions import DraftRevisionClient, stale_snapshot_conflict
 from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.litigation_evidence_app import _token
@@ -1278,6 +1282,73 @@ def create_dossier_router(
             },
         )
 
+
+    @router.post(base + "/claim-candidates/{claim_id}/exhibit-passages/preview")
+    def claim_exhibit_preview(
+        case_id: str, brief_id: str, claim_id: str, body: ClaimExhibitPreviewBody,
+        authorization: str | None = Header(default=None), if_match: str | None = Header(default=None),
+    ) -> Response:
+        """Validate one evidence input for future review; never write a decision."""
+        s, bearer = active(authorization)
+        if not re.fullmatch(r"claim-[0-9a-f]{24}", claim_id):
+            raise HTTPException(422, "invalid claim candidate")
+        if if_match != f"snapshot_id:{body.snapshot_hash}":
+            raise HTTPException(412, "snapshot precondition required")
+        report = s.frozen_report(bearer, case_id, brief_id, body.snapshot_hash)
+        s.require_current_processing_scope(bearer, report)
+        sources = {row["version_id"]: row for row in report["sources"]}
+        exhibit = sources.get(body.version_id)
+        draft = sources.get(brief_id)
+        if exhibit is None or exhibit["role"] != "exhibit" or draft is None or draft["role"] != "draft":
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+
+        def exact_original(row: dict[str, Any]) -> bytes:
+            try:
+                raw = s.client.library.read(
+                    bearer=bearer, case_id=case_id, document_id=row["document_id"], version_id=row["version_id"],
+                )
+            except PrivateStorageFailure:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+            if hashlib.sha256(raw).hexdigest() != row["sha256"]:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            return raw
+
+        discovery = discover_docx_claim_candidates(exact_original(draft))
+        claim = next((item for item in discovery.candidates if item.claim_id == claim_id), None)
+        if claim is None:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        raw = exact_original(exhibit)
+        try:
+            binding, lead = preview_verified_exhibit_selection(
+                selection=body, draft_sha256=discovery.original_sha256, claim_id=claim_id, claim_text=claim.text,
+                source=exhibit, raw=raw,
+            )
+        except ValueError:
+            raise HTTPException(412, "exhibit passage changed or is unavailable") from None
+        s.require_current_processing_scope(bearer, report)
+        # The snapshot RPC also checks the latest inventory confirmation;
+        # changing only confirmation can stale a preview without new source bytes.
+        s.frozen_report(bearer, case_id, brief_id, body.snapshot_hash)
+        coordinates = asdict(binding)
+        del coordinates["snapshot"]
+        return Response(
+            canonical({
+                "schema": "caseproof-claim-exhibit-preview-v1",
+                "case_id": case_id,
+                "brief_id": brief_id,
+                "snapshot_hash": binding.snapshot,
+                **coordinates,
+                "fingerprint": binding.fingerprint,
+                "excerpt": lead.excerpt,
+                "review_recorded": False,
+            }),
+            media_type="application/json",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
 
     @router.get(base)
     def dossier(
