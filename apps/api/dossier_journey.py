@@ -950,6 +950,7 @@ class DossierStore:
             main_body_scanned="word/document.xml" in regions,
             confirmed_entries=confirmation["payload"]["entries"] if confirmation else None,
             sources=sources,
+            draft_regions=regions,
         )
         found["coverage"]["visual_findings_not_assessed"] = sum(
             f["visual_assessment"]["state"] == "not_assessed" for f in found["findings"]

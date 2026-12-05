@@ -5,9 +5,10 @@ from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
-from domains.disputes.reference_detection import ExhibitReference
+from domains.disputes.reference_detection import ExhibitReference, iter_grouped_exhibit_candidates
 
 MAX_ROWS = 100
+MAX_GROUP_PREVIEWS = 20
 
 
 def build_exhibit_reconciliation(
@@ -18,6 +19,7 @@ def build_exhibit_reconciliation(
     main_body_scanned: bool,
     confirmed_entries: Sequence[Mapping[str, Any]] | None,
     sources: Sequence[Mapping[str, Any]],
+    draft_regions: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Compare exact identities only; missing confirmation never implies a missing PDF."""
     inventory = set(inventory_identities) if inventory_readable else set()
@@ -30,6 +32,13 @@ def build_exhibit_reconciliation(
             identity = (row["label"], row["number"])
             if identity in inventory:
                 by_label[identity].append(row.get("source_version_id"))
+    groups: list[dict[str, Any]] = []
+    group_count = 0
+    for part, text in (draft_regions or {}).items():
+        for start, end, clipped in iter_grouped_exhibit_candidates(text):
+            group_count += 1
+            if len(groups) < MAX_GROUP_PREVIEWS:
+                groups.append({"part": part, "start": start, "text": text[start:end], "clipped": clipped})
     issue_rows: list[dict[str, Any]] = []
     omitted = 0
 
@@ -84,7 +93,7 @@ def build_exhibit_reconciliation(
                 continue
             if version not in bound:
                 add("upload_without_confirmed_label", version=version)
-            elif main_body_scanned and bound[version].isdisjoint(cited):
+            elif main_body_scanned and not group_count and bound[version].isdisjoint(cited):
                 add("upload_not_detected_in_pleading", version=version)
     return {
         "schema": "caseproof-exhibit-reconciliation-v1",
@@ -96,4 +105,5 @@ def build_exhibit_reconciliation(
         "uploaded_exhibits": len(uploads),
         "rows": issue_rows,
         "omitted_rows": omitted,
+        **({"grouped_citations": {"count": group_count, "previews": groups}} if group_count else {}),
     }

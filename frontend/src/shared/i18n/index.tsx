@@ -232,6 +232,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reconciliationMissingUpload: 'Linked upload not in this dossier',
     reconciliationUploadUnlabelled: 'Upload has no confirmed list label',
     reconciliationNotDetected: 'Upload not detected in the scanned pleading',
+    reconciliationGroupedReview:
+      'These possible grouped citations need manual review. CaseProof does not report uploads as undetected while these groups are unresolved.',
+    reconciliationGroupedOmitted: 'Other groups not shown',
     reconciliationUnscanned:
       'The main Word text was not scanned. CaseProof cannot report uploads as not detected in the pleading.',
     claimCoverageRun: 'Find passages to review',
@@ -653,6 +656,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reconciliationUploadUnlabelled: 'Pièce déposée sans libellé confirmé',
     reconciliationNotDetected:
       'Pièce non repérée dans les conclusions analysées',
+    reconciliationGroupedReview:
+      'Vérifiez ces références qui semblent groupées. En attendant, CaseProof ne signale pas de pièces téléversées comme non détectées.',
+    reconciliationGroupedOmitted: 'Autres groupes non affichés',
     reconciliationUnscanned:
       'Le texte principal des conclusions n’a pas été analysé. CaseProof ne peut pas signaler de pièces non repérées dans les conclusions.',
     claimCoverageRun: 'Repérer les passages à relire',
@@ -1085,6 +1091,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reconciliationUploadUnlabelled: 'Upload zonder bevestigd lijstlabel',
     reconciliationNotDetected:
       'Upload niet gedetecteerd in de gescande conclusies',
+    reconciliationGroupedReview:
+      'Controleer deze mogelijk gegroepeerde verwijzingen handmatig. Zolang ze onopgelost zijn, meldt CaseProof geen uploads als niet gedetecteerd.',
+    reconciliationGroupedOmitted: 'Andere groepen niet getoond',
     reconciliationUnscanned:
       'De hoofdtekst van de conclusies is niet gescand. CaseProof kan niet aangeven welke uploads niet in de conclusies zijn gedetecteerd.',
     claimCoverageRun: 'Passages voor nazicht zoeken',
