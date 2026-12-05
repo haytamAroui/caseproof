@@ -19,6 +19,13 @@ can appear in a signed copy, a routing log and a dispute. A reviewer needs to
 open the source and decide what it establishes; neither search result order nor
 a matching string is a decision.
 
+The signed evidence preview is a read-only implementation slice. It opens
+only the selected exhibit and exact Word version, reconstructs the passage
+from digest-verified PDF bytes, and rechecks matter scope, processing rights
+and snapshot confirmation before returning. Its fingerprint is a locator
+integrity value, not proof of human inspection, permission to persist, or a
+durable receipt. No caller-supplied excerpt is accepted.
+
 ### Source replacement prerequisite
 
 The current signed intake RPC, `caseproof_dev_register_bundle`, takes the

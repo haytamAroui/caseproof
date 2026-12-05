@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import sys
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from tests.signed_composed_rig import docx_without_custom_xml
@@ -30,11 +32,19 @@ class ClaimStore(FixtureStore):
             for version, raw in self.originals.items()
         ]
         self.report["sources"] = [dict(row) for row in self.active_sources]
+        self.read_versions: list[str] = []
+        self.client.library = SimpleNamespace(read=self.read_original)  # type: ignore[attr-defined]
         (claim,) = discover_docx_claim_candidates(draft).candidates
-        self.url = (
+        base = (
             f"/v2/matters/case/briefs/brief/dossier/claim-candidates/{claim.claim_id}/exhibit-passages"
-            f"?snapshot_hash={_SNAPSHOT}"
         )
+        self.url = f"{base}?snapshot_hash={_SNAPSHOT}"
+        self.preview_url = f"{base}/preview"
+
+    def read_original(self, *, bearer: str, case_id: str, document_id: str, version_id: str) -> bytes:
+        assert (bearer, case_id, document_id) == ("signed", "case", version_id)
+        self.read_versions.append(version_id)
+        return self.originals[version_id]
 
     def frozen_report(
         self, bearer: str, case: str, brief: str, snapshot: str, *, historical: bool = False,
@@ -86,3 +96,70 @@ def test_endpoint_rechecks_signed_scope_after_search(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(dossier_journey, "search_verified_exhibits", replaced)
     response = make_client(store).get(store.url, headers=_HEADERS)
     assert response.status_code == 412 and "envoye" not in response.text
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="requires the isolated Linux PDF parser")
+def test_preview_reopens_only_selected_bytes_and_never_records_a_decision() -> None:
+    store = ClaimStore()
+    client = make_client(store)
+    (lead,) = client.get(store.url, headers=_HEADERS).json()["leads"]
+    body = {key: lead[key] for key in ("version_id", "pdf_page", "page_text_sha256", "start", "end")}
+    body["snapshot_hash"] = _SNAPSHOT
+    response = client.post(store.preview_url, headers=_HEADERS, json=body)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    payload = response.json()
+    assert payload["review_recorded"] is False
+    assert payload["snapshot_hash"] == _SNAPSHOT and payload["original_sha256"] == lead["original_sha256"]
+    assert payload["excerpt"] == lead["excerpt"] and len(payload["fingerprint"]) == 64
+    assert store.read_versions == ["brief", "right"]
+    assert client.post(store.preview_url, headers=_HEADERS, json=body | {"excerpt": "fake"}).status_code == 422
+    assert client.post(store.preview_url, headers=_HEADERS, json=body | {"page_text_sha256": "f" * 64}).status_code == 412
+    assert client.post(store.preview_url, headers=_HEADERS, json=body | {"version_id": "unavailable"}).status_code == 404
+
+
+def test_preview_validates_authorization_and_source_snapshot_before_opening_originals() -> None:
+    store = ClaimStore()
+    client = make_client(store)
+    body = {"snapshot_hash": _SNAPSHOT, "version_id": "right", "pdf_page": 1,
+            "page_text_sha256": "a" * 64, "start": 0, "end": 6}
+    assert client.post(store.preview_url, json=body).status_code == 401
+    assert client.post(store.preview_url, headers={"Authorization": "Bearer signed"}, json=body).status_code == 412
+    store.active_sources[2]["version_id"] = "replacement"
+    assert client.post(store.preview_url, headers=_HEADERS, json=body).status_code == 412
+    assert store.read_versions == []
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="requires the isolated Linux PDF parser")
+@pytest.mark.parametrize("drift", ["source", "confirmation"])
+def test_preview_withholds_output_if_processing_scope_changes_during_read(
+    monkeypatch: pytest.MonkeyPatch, drift: str,
+) -> None:
+    store = ClaimStore()
+    client = make_client(store)
+    (lead,) = client.get(store.url, headers=_HEADERS).json()["leads"]
+    body = {key: lead[key] for key in ("version_id", "pdf_page", "page_text_sha256", "start", "end")}
+    body["snapshot_hash"] = _SNAPSHOT
+
+    frozen_report = store.frozen_report
+    reconfirmed = False
+
+    def replace_after_read(**kwargs: str) -> bytes:
+        nonlocal reconfirmed
+        raw = store.read_original(**kwargs)
+        if kwargs["version_id"] == "right":
+            if drift == "source":
+                store.active_sources[2]["version_id"] = "replacement"
+            else:
+                reconfirmed = True
+        return raw
+
+    def check_confirmation(*args: str) -> dict[str, Any]:
+        if reconfirmed:
+            raise HTTPException(409, "snapshot confirmation changed")
+        return frozen_report(*args)
+
+    monkeypatch.setattr(store.client.library, "read", replace_after_read)
+    monkeypatch.setattr(store, "frozen_report", check_confirmation)
+    response = client.post(store.preview_url, headers=_HEADERS, json=body)
+    assert response.status_code == (412 if drift == "source" else 409)
+    assert "fingerprint" not in response.json()

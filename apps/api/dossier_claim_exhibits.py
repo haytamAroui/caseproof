@@ -6,9 +6,13 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from application.capacity_envelope import MAX_PDF_PAGES
 from application.extraction.contracts import ExtractionError
 from application.litigation.claim_evidence_binding import ClaimEvidenceBinding, bind_claim_evidence
 from application.litigation.claim_exhibit_candidates import (
+    MAX_PAGE_CHARS,
     MAX_PAGES,
     ExhibitPage,
     ExhibitSearch,
@@ -19,6 +23,24 @@ from apps.api.signed_document_parse import parse_verified_original
 
 MAX_EXHIBITS = 8
 MAX_EXHIBIT_BYTES = 16_000_000
+
+
+class ClaimExhibitPreviewBody(BaseModel):
+    """Only coordinates from a displayed lead; no client-supplied source text."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    snapshot_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    version_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,128}$")
+    pdf_page: int = Field(ge=1, le=MAX_PDF_PAGES)
+    page_text_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    start: int = Field(ge=0, lt=MAX_PAGE_CHARS)
+    end: int = Field(gt=0, le=MAX_PAGE_CHARS)
+
+    @model_validator(mode="after")
+    def valid_span(self) -> ClaimExhibitPreviewBody:
+        if not 0 < self.end - self.start <= 600:
+            raise ValueError("invalid passage span")
+        return self
 
 
 def _verified_pages(row: Mapping[str, Any], raw: bytes) -> tuple[list[ExhibitPage], bool]:
@@ -42,15 +64,14 @@ def _verified_pages(row: Mapping[str, Any], raw: bytes) -> tuple[list[ExhibitPag
     return pages, not manifest["complete"] or len(manifest["pages"]) > MAX_PAGES
 
 
-def resolve_verified_exhibit_binding(
-    *, snapshot: str, draft_sha256: str, claim_id: str, claim_text: str,
-    source: Mapping[str, Any], raw: bytes, selection: PassageLead,
-) -> ClaimEvidenceBinding:
-    """Reconstruct an advisory selection from signed scope and original bytes.
+def preview_verified_exhibit_selection(
+    *, selection: ClaimExhibitPreviewBody, draft_sha256: str, claim_id: str, claim_text: str,
+    source: Mapping[str, Any], raw: bytes,
+) -> tuple[ClaimEvidenceBinding, PassageLead]:
+    """Reconstruct a selected passage without trusting a client excerpt.
 
-    The caller must pass the exact claim and source resolved from the signed
-    dossier. The result is not a decision, proof of human inspection, or a
-    substitute for the atomic currentness and permission check on write.
+    The caller resolves the claim and source from an authorized frozen dossier.
+    This is not a decision, proof of inspection, or a transactional write check.
     """
     try:
         pages, _ = _verified_pages(source, raw)
@@ -58,11 +79,16 @@ def resolve_verified_exhibit_binding(
         raise ValueError("exhibit text is unavailable") from exc
     page = next((p for p in pages if p.version_id == selection.version_id
                  and p.pdf_page == selection.pdf_page), None)
-    if page is None or selection not in search_exhibit_passages(claim_text, (page,)).leads:
-        raise ValueError("selected exhibit passage is unavailable for this claim")
-    return bind_claim_evidence(
-        snapshot=snapshot, draft_sha256=draft_sha256, claim_id=claim_id, candidate=selection, current=page,
-    )
+    if page is not None:
+        for lead in search_exhibit_passages(claim_text, (page,)).leads:
+            if (lead.page_text_sha256, lead.start, lead.end) == (
+                selection.page_text_sha256, selection.start, selection.end,
+            ):
+                return bind_claim_evidence(
+                    snapshot=selection.snapshot_hash, draft_sha256=draft_sha256, claim_id=claim_id,
+                    candidate=lead, current=page,
+                ), lead
+    raise ValueError("selected exhibit passage is unavailable for this claim")
 
 
 def search_verified_exhibits(
