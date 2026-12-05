@@ -164,9 +164,10 @@ for (const scenario of [
       `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
-    await page
-      .getByText('Article 8.4 · Cannot be decided', { exact: true })
-      .click();
+    const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
+    await expect(row).toContainText('Cannot be decided');
+    await expect(row).toContainText('Argument not checked');
+    await row.click();
     await page
       .getByRole('button', { name: 'Review this legal finding' })
       .click();
@@ -219,5 +220,57 @@ for (const scenario of [
     ).toBeDisabled();
     expect(posts).toBe(1);
     expect(ledgerWrites).toBe(0);
+  });
+}
+
+for (const [locale, quoteLabel, scopeLabel] of [
+  ['en', 'Quote matches the stored text', 'Argument not checked'],
+  ['fr', 'Citation conforme au texte conservé', 'Argument non vérifié'],
+  [
+    'nl',
+    'Citaat komt overeen met de bewaarde tekst',
+    'Argument niet gecontroleerd',
+  ],
+] as const) {
+  test(`exact quotation is not legal clearance (${locale})`, async ({
+    page,
+  }) => {
+    const legalRow = {
+      ...report.legal_check.rows[0]!,
+      quote: source,
+      status: 'PASS',
+      reason: 'quotation_found_verbatim_in_corpus_article',
+    };
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({
+        json: {
+          ...report,
+          legal_check: { ...report.legal_check, rows: [legalRow] },
+        },
+      }),
+    );
+    await page.route('**/dossier/reviews?*', (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-review-ledger-v1',
+          case_id: caseId,
+          brief_id: brief,
+          snapshot_hash: snapshot,
+          decisions: [],
+        },
+      }),
+    );
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
+    await expect(row).toContainText(quoteLabel);
+    await expect(row).toContainText(scopeLabel);
+    await expect(row).not.toContainText('✓');
+    await expect(row.locator('..')).not.toHaveAttribute('open');
   });
 }

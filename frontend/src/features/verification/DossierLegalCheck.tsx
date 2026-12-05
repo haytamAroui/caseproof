@@ -55,7 +55,14 @@ export function DossierLegalCheck({
           {rows.map((row) => (
             <details key={row.region + ':' + row.reference_id}>
               <summary>
-                {row.citation} · {legalStatusLabel(row.status)}
+                {row.citation} ·{' '}
+                {row.status === 'PASS' &&
+                row.reason === 'quotation_found_verbatim_in_corpus_article'
+                  ? t('legalPassReference')
+                  : legalStatusLabel(row.status)}
+                {check.claim_support === 'not_assessed'
+                  ? ` · ${t('legalArgumentNotChecked')}`
+                  : ''}
                 {row.semantic_advisory
                   ? ` · ${t('dossierPossibleOverstatement')}`
                   : ''}
