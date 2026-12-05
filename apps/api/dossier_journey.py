@@ -10,6 +10,7 @@ import io
 import json
 import re
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any, Literal
 from uuid import UUID
 
@@ -33,6 +34,7 @@ from application.litigation.review_source_binding import project_review_source_b
 from application.litigation.workspace_contract import DraftExcerptView, ReviewLedgerView
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
+from apps.api.dossier_claim_exhibits import search_verified_exhibits
 from apps.api.dossier_draft_revisions import DraftRevisionClient, stale_snapshot_conflict
 from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.litigation_evidence_app import _token
@@ -605,7 +607,10 @@ class DossierStore:
         return drafts[0]
 
     def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
-        """Recheck signed bundle identities and rights without redownloading originals."""
+        self.require_current_processing_scope(bearer, report)
+
+    def require_current_processing_scope(self, bearer: str, report: dict[str, Any]) -> None:
+        """Recheck signed bundle identities and processing rights before returning data."""
         case = report["case_id"]
         entries = self.client.bundle_manifest(bearer, case).get("sources")
         recorded = report.get("sources")
@@ -1232,6 +1237,45 @@ def create_dossier_router(
                 "Referrer-Policy": "no-referrer",
             },
         )
+
+    @router.get(base + "/claim-candidates/{claim_id}/exhibit-passages")
+    def claim_exhibit_passages(
+        case_id: str,
+        brief_id: str,
+        claim_id: str,
+        snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        """Advisory text leads in the current signed bundle; no review write."""
+        if not re.fullmatch(r"claim-[0-9a-f]{24}", claim_id):
+            raise HTTPException(422, "invalid claim candidate")
+        s, bearer = active(authorization)
+        frozen = s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        s.require_current_processing_scope(bearer, frozen)
+        report, originals = s.reopen_originals(bearer, case_id, brief_id, snapshot_hash)
+        discovery = discover_docx_claim_candidates(originals[brief_id])
+        claim = next((item for item in discovery.candidates if item.claim_id == claim_id), None)
+        if claim is None:
+            raise HTTPException(404, "claim candidate not found")
+        result = search_verified_exhibits(claim.text, report["sources"], originals)
+        s.require_current_processing_scope(bearer, report)
+        return Response(
+            canonical({
+                "schema": "caseproof-claim-exhibit-leads-v1",
+                "snapshot_hash": snapshot_hash,
+                "claim_id": claim_id,
+                **asdict(result),
+                "leads": [{**asdict(lead), "source_byte_length": len(originals[lead.version_id])}
+                          for lead in result.leads],
+            }),
+            media_type="application/json",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
 
     @router.get(base)
     def dossier(

@@ -1,5 +1,21 @@
 # CaseProof — engineering state and dated evidence
 
+## 5 December 2026 - Roadmap candidate: identifier-anchored exhibit passages
+
+The current dossier can request local, identifier-based exhibit passage leads
+for an exact Word claim candidate. Search compares structured reference codes
+rather than dates or amounts alone. It uses bounded, authorized PDF text and
+binds each result to the original digest, source version, physical page and
+exact derived text offsets. The reviewer can open the same preserved PDF page.
+Sources whose text is unavailable or outside processing limits leave an
+incomplete search, never an assertion that evidence does not exist.
+
+The read is rejected when exhibit versions are replaced, even with unchanged
+Word, and authorization and source identity are rechecked before return.
+This is advisory only. Durable claim-level human decisions, atomic exhibit
+dependency guards on new writes, wider retrieval and blinded evaluation are
+not delivered by this slice. No provider, client data, migration, or deployment.
+
 ## 5 December 2026 - Separate factual assertions and legal conclusions
 
 The current signed-dossier coverage read now returns independent Word

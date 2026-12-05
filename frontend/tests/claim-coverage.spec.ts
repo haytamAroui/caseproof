@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 const caseId = '11111111-1111-4111-8111-111111111111';
@@ -278,5 +280,150 @@ for (const scenario of [
       await expect(coverage.getByText(bare, { exact: true })).toHaveCount(0);
     }
     expect(calls).toBe(1);
+  });
+}
+
+for (const scenario of ['stale', 'original', 'wrong digest'] as const) {
+  test(`on-demand exhibit leads: ${scenario}`, async ({ page }) => {
+    const claimId = 'claim-' + '3'.repeat(24);
+    const text = 'Het contract CT-2026-041 werd ondertekend.';
+    const pdf =
+      scenario === 'stale'
+        ? null
+        : await readFile(
+            'tests/viewer-comparison/generated/fixtures/mixed.pdf',
+          );
+    const digest = pdf ? createHash('sha256').update(pdf).digest('hex') : '';
+    const candidate =
+      'Het contract CT-2026-041 werd ter ondertekening verzonden.';
+    let originalReads = 0;
+    if (pdf) {
+      await page.route('**/sources/exhibit-1/original?*', (route) => {
+        originalReads++;
+        expect(
+          new URL(route.request().url()).searchParams.get('snapshot_hash'),
+        ).toBe(snapshot);
+        return route.fulfill({
+          body: pdf,
+          contentType: 'application/octet-stream',
+          headers: {
+            'X-CaseProof-Snapshot': snapshot,
+            'X-CaseProof-Original-SHA256':
+              scenario === 'wrong digest' ? 'd'.repeat(64) : digest,
+          },
+        });
+      });
+    }
+    let searches = 0;
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({ json: report }),
+    );
+    await page.route('**/claim-candidates?*', (route) =>
+      route.fulfill({
+        json: {
+          ...scope,
+          schema: 'caseproof-claim-candidates-v2',
+          original_sha256: hash,
+          segmentation_version: 'nl-fr-conservative-segments-v3',
+          coverage: {
+            scope: 'supported_docx_text_regions_only',
+            status: 'text_scanned',
+            text_coverage_complete: true,
+            omitted_candidate_segments: 0,
+            unscanned_parts: [],
+            claim_semantics_assessed: false,
+            factual_claim_recall_measured: false,
+            claim_review_coverage_measured: false,
+            candidate_count: 1,
+          },
+          candidates: [
+            {
+              claim_id: claimId,
+              text,
+              start: 0,
+              end: text.length,
+              region: 'word/document.xml',
+              region_sha256: 'c'.repeat(64),
+              nearby_reference_ids: [],
+              review_cues: [],
+              reference_hint: 'not_detected',
+              claim_classification: 'not_assessed',
+              semantic_support: 'not_assessed',
+              source_link_status: 'not_searched',
+            },
+          ],
+        },
+      }),
+    );
+    await page.route('**/exhibit-passages?*', (route) => {
+      searches++;
+      expect(
+        new URL(route.request().url()).searchParams.get('snapshot_hash'),
+      ).toBe(snapshot);
+      expect(route.request().url()).toContain(claimId);
+      if (pdf)
+        return route.fulfill({
+          json: {
+            schema: 'caseproof-claim-exhibit-leads-v1',
+            snapshot_hash: snapshot,
+            claim_id: claimId,
+            status: 'candidates',
+            partial: false,
+            leads: [
+              {
+                version_id: 'exhibit-1',
+                original_sha256: digest,
+                pdf_page: 2,
+                source_byte_length: pdf.length,
+                excerpt: candidate,
+              },
+            ],
+          },
+        });
+      return route.fulfill({
+        status: 412,
+        json: { detail: 'source snapshot changed' },
+      });
+    });
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await page.getByRole('button', { name: 'Find passages to review' }).click();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    expect(searches).toBe(0);
+    await page.getByRole('button', { name: 'Search exhibit passages' }).click();
+    if (pdf) {
+      await expect(page.getByText(candidate, { exact: true })).toBeVisible();
+      expect(originalReads).toBe(0);
+      await page.getByRole('button', { name: 'Open PDF page 2' }).click();
+      const canvas = page.locator('canvas[aria-label="Open PDF page"]');
+      if (scenario === 'original') {
+        await expect(canvas).toBeVisible();
+      } else {
+        await expect(
+          page.getByText(
+            'Could not open this evidence. If the dossier changed, rerun verification.',
+          ),
+        ).toBeVisible();
+        await expect(canvas).toBeHidden();
+      }
+      expect(originalReads).toBe(1);
+      expect(searches).toBe(1);
+      return;
+    }
+
+    await expect(
+      page.getByText(
+        'Could not open this evidence. If the dossier changed, rerun verification.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Open PDF page' }),
+    ).toHaveCount(0);
+    expect(searches).toBe(1);
   });
 }
