@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import hashlib
+import sys
 from dataclasses import replace
 
 import pytest
 
 from application.litigation.claim_evidence_binding import bind_claim_evidence
 from application.litigation.claim_exhibit_candidates import ExhibitPage, search_exhibit_passages
+from apps.api.dossier_claim_exhibits import resolve_verified_exhibit_binding, search_verified_exhibits
+from tests.test_exhibit_coverage import make_pdf
 
 
 def test_replacement_does_not_inherit_the_previous_claim_binding() -> None:
@@ -32,3 +36,36 @@ def test_rejects_changed_page_text_and_forged_excerpt() -> None:
             bind_claim_evidence(**scope, candidate=lead, current=stale_page)
     with pytest.raises(ValueError, match="changed"):
         bind_claim_evidence(**scope, candidate=replace(lead, excerpt="Ondertekend."), current=page)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="requires the isolated Linux PDF parser")
+@pytest.mark.parametrize(("claim", "passage"), [
+    ("Le fournisseur a signé CT-2026-041.", "CT-2026-041 a ete envoye pour signature."),
+    ("De leverancier heeft CT-2026-041 ondertekend.", "CT-2026-041 werd ter ondertekening verzonden."),
+])
+def test_reconstructs_selection_from_verified_original_bytes(claim: str, passage: str) -> None:
+    original = make_pdf(passage)
+    digest = hashlib.sha256(original).hexdigest()
+    scope = {"snapshot": "c" * 64, "draft_sha256": "d" * 64, "claim_id": "claim-" + "e" * 24}
+    source = {
+        "document_id": "contract", "version_id": "first", "sha256": digest,
+        "role": "exhibit", "media_type": "application/pdf",
+    }
+    (lead,) = search_verified_exhibits(claim, [source], {"first": original}).leads
+    binding = resolve_verified_exhibit_binding(
+        **scope, claim_text=claim, source=source, raw=original, selection=lead,
+    )
+    assert binding.original_sha256 == digest and binding.pdf_page == 1
+    with pytest.raises(ValueError, match="unavailable for this claim"):
+        resolve_verified_exhibit_binding(
+            **scope, claim_text=claim.replace("041", "042"), source=source, raw=original, selection=lead,
+        )
+    with pytest.raises(ValueError, match="bytes changed"):
+        resolve_verified_exhibit_binding(
+            **scope, claim_text=claim, source=source, raw=original + b"\n", selection=lead,
+        )
+    with pytest.raises(ValueError, match="unavailable for this claim"):
+        resolve_verified_exhibit_binding(
+            **scope, claim_text=claim, source=source | {"version_id": "second"},
+            raw=original, selection=lead,
+        )
