@@ -182,6 +182,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPartial:
       'Search was incomplete. Some pages, files or results may be missing.',
     exhibitLeadPage: 'Open PDF page',
+    recheckExhibitChanges: 'Exhibit changes between reports',
+    recheckExhibitChangesUnavailable: 'Exhibit changes could not be compared.',
+    recheckExhibitChangesNone:
+      'No exhibit versions or file contents changed between these reports.',
+    recheckExhibitChangesScope:
+      'These changes compare the files in the two reports. They do not transfer any prior review.',
+    recheckExhibitChanged: 'Different version or contents',
+    recheckExhibitAdded: 'Added to this report',
+    recheckExhibitRemoved: 'Absent from this report',
     exhibitLeadError:
       'Could not open this evidence. If the dossier changed, rerun verification.',
     argumentManualScope:
@@ -561,6 +570,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPartial:
       'Recherche incomplète. Des pages, fichiers ou résultats peuvent manquer.',
     exhibitLeadPage: 'Ouvrir la page PDF',
+    recheckExhibitChanges: 'Évolution des pièces entre les rapports',
+    recheckExhibitChangesUnavailable: 'Impossible de comparer les pièces.',
+    recheckExhibitChangesNone:
+      'Aucune version de pièce ni aucun contenu de fichier ne diffère entre ces rapports.',
+    recheckExhibitChangesScope:
+      'Cette comparaison porte sur les fichiers des deux rapports. Elle ne reporte aucune validation antérieure.',
+    recheckExhibitChanged: 'Version ou contenu différent',
+    recheckExhibitAdded: 'Ajoutée dans ce rapport',
+    recheckExhibitRemoved: 'Absente de ce rapport',
     exhibitLeadError:
       'Impossible d’ouvrir cet élément. Si le dossier a changé, relancez la vérification.',
     argumentManualScope:
@@ -949,6 +967,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPartial:
       'De zoekopdracht was onvolledig. Mogelijk ontbreken pagina’s, bestanden of resultaten.',
     exhibitLeadPage: 'Open pdf-pagina',
+    recheckExhibitChanges: 'Wijzigingen aan stukken tussen rapporten',
+    recheckExhibitChangesUnavailable:
+      'De stukken konden niet worden vergeleken.',
+    recheckExhibitChangesNone:
+      'De versies en bestandsinhoud van de stukken zijn gelijk in beide rapporten.',
+    recheckExhibitChangesScope:
+      'Deze vergelijking betreft de bestanden in beide rapporten. Eerdere beoordelingen worden niet overgenomen.',
+    recheckExhibitChanged: 'Andere versie of inhoud',
+    recheckExhibitAdded: 'Toegevoegd aan dit rapport',
+    recheckExhibitRemoved: 'Ontbreekt in dit rapport',
     exhibitLeadError:
       'Kon dit bewijsstuk niet openen. Start de controle opnieuw als het dossier is gewijzigd.',
     argumentManualScope:
