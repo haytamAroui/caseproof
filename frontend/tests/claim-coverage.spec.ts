@@ -87,6 +87,74 @@ test('paragraph inventory stays visible with zero assertion candidates', async (
   await expect(page.getByText('word/document.xml#structured')).toBeVisible();
 });
 
+test('exhibit reconciliation distinguishes a missing label from an uncited upload', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+  });
+  await page.route('**/dossier?*', (route) =>
+    route.fulfill({
+      json: {
+        ...report,
+        sources: [
+          ...report.sources,
+          { role: 'exhibit', version_id: 'p7', filename: 'lettre.pdf' },
+        ],
+        coverage: {
+          exhibit_reconciliation: {
+            schema: 'caseproof-exhibit-reconciliation-v1',
+            main_body_scanned: true,
+            inventory_readable: true,
+            bindings_available: true,
+            detected_labels: 3,
+            detected_inventory_entries: 4,
+            uploaded_exhibits: 1,
+            omitted_rows: 2,
+            rows: [
+              {
+                kind: 'label_differs',
+                label: 'stuk',
+                number: '1',
+                listed_label: 'piece',
+                listed_number: '1',
+              },
+              { kind: 'cited_not_listed', label: 'piece', number: '9' },
+              {
+                kind: 'listed_without_confirmed_upload',
+                label: 'piece',
+                number: '2',
+              },
+              {
+                kind: 'upload_not_detected_in_pleading',
+                source_version_id: 'p7',
+              },
+            ],
+          },
+        },
+      },
+    }),
+  );
+  await page.goto(
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await page.getByText('Exhibit reconciliation', { exact: true }).click();
+  await expect(
+    page.getByText('Different label for the same number: Stuk 1 / Pièce 1'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Detected citation not found in the list: Pièce 9'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Listed entry has no confirmed upload link: Pièce 2'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Upload not detected in the scanned pleading: lettre.pdf'),
+  ).toBeVisible();
+  await expect(page.getByText('Other issues not shown: 2')).toBeVisible();
+});
+
 test('argument review separates evidence and keeps manual markings session-only', async ({
   page,
 }) => {

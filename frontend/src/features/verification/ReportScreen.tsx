@@ -6,6 +6,7 @@ import type { ApiClient, FindingView } from '../../shared/api';
 import { SplitHandle } from '../../shared/ui/SplitHandle';
 import { useSession } from '../../shared/session';
 import { useLocale, type ResultCategory } from '../../shared/i18n';
+import { ExhibitReconciliation } from './ExhibitReconciliation';
 import { Notice, StateValue } from '../../shared/ui';
 import { readReport } from './api';
 import { coveragePages, coverageRegions } from './coverageRegions';
@@ -1200,6 +1201,10 @@ function CoverageSummary({
           contain additional assertions.
         </Notice>
       )}
+      <ExhibitReconciliation
+        value={coverage.exhibit_reconciliation}
+        sources={sources}
+      />
       {!scope.historical && draft && (
         <ClaimCoverage
           api={api}
