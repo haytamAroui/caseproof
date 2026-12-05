@@ -20,6 +20,7 @@ from pypdf import PdfReader, PdfWriter
 from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
+from application.litigation.argument_review import build_argument_pairs
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
@@ -1203,6 +1204,7 @@ def create_dossier_router(
         discovery = discover_docx_claim_candidates(original)
         if discovery.original_sha256 != digest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        argument_pairs = build_argument_pairs(discovery.candidates, report)
         if gate is not None:
             gate.require_bundle(
                 bearer=bearer, case_id=case_id,
@@ -1212,6 +1214,7 @@ def create_dossier_router(
             raise HTTPException(409, "draft superseded during read")
         serialized = canonical({
             **discovery.response(),
+            "argument_pairs": argument_pairs,
             "case_id": case_id,
             "brief_id": brief_id,
             "snapshot_hash": snapshot_hash,

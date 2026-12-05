@@ -24,6 +24,115 @@ const report = {
   ],
 };
 
+test('argument review separates evidence and keeps manual markings session-only', async ({
+  page,
+}) => {
+  const premise = 'De kennisgeving is verzonden';
+  const join = ', dus ';
+  const conclusion =
+    'de overeenkomst kan onmiddellijk worden beëindigd (artikel 8.101 van het Burgerlijk Wetboek).';
+  const article =
+    'De overeenkomst kan pas worden beëindigd na een opzegtermijn van 30 dagen.';
+  const text = premise + join + conclusion;
+  const candidateId = 'claim-' + '1'.repeat(24);
+  let requests = 0;
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+  });
+  await page.route('**/dossier?*', (route) => route.fulfill({ json: report }));
+  await page.route('**/claim-candidates?*', (route) => {
+    requests += 1;
+    expect(route.request().method()).toBe('GET');
+    return route.fulfill({
+      json: {
+        ...scope,
+        schema: 'caseproof-claim-candidates-v2',
+        original_sha256: hash,
+        segmentation_version: 'nl-fr-conservative-segments-v3',
+        coverage: {
+          scope: 'supported_docx_text_regions_only',
+          status: 'text_scanned',
+          text_coverage_complete: true,
+          omitted_candidate_segments: 0,
+          unscanned_parts: [],
+          claim_semantics_assessed: false,
+          factual_claim_recall_measured: false,
+          claim_review_coverage_measured: false,
+          candidate_count: 1,
+        },
+        candidates: [
+          {
+            claim_id: candidateId,
+            text,
+            start: 0,
+            end: text.length,
+            region: 'word/document.xml',
+            region_sha256: 'c'.repeat(64),
+            nearby_reference_ids: [],
+            review_cues: [],
+            reference_hint: 'detected',
+            claim_classification: 'not_assessed',
+            semantic_support: 'not_assessed',
+            source_link_status: 'not_searched',
+          },
+        ],
+        argument_pairs: [
+          {
+            candidate_id: candidateId,
+            premise_end: premise.length,
+            conclusion_start: premise.length + join.length,
+            factual_reference_detected: false,
+            legal_reference_detected: true,
+            possible_condition_conflict: {
+              source_text: article,
+              source_sha256: 'd'.repeat(64),
+              reference_id: 'law-' + 'e'.repeat(64),
+            },
+          },
+        ],
+      },
+    });
+  });
+  await page.goto(
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+  );
+  const open = async () => {
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await page.getByRole('button', { name: 'Find passages to review' }).click();
+    return page.getByRole('region', { name: 'Review individual assertions' });
+  };
+  const review = await open();
+  await review.locator('summary').filter({ hasText: conclusion }).click();
+  await expect(review.getByText(premise, { exact: true })).toBeVisible();
+  await expect(
+    review.getByText('No reference detected in this assertion'),
+  ).toBeVisible();
+  await expect(review.getByText(article)).toBeVisible();
+  await expect(
+    review.getByText(
+      'Possible conflict with a notice condition in the cited text',
+    ),
+  ).toBeVisible();
+  await review.getByText('Mark a missed assertion', { exact: true }).click();
+  await review.getByLabel('Word passage').selectOption(candidateId);
+  const field = review.getByLabel('Exact excerpt from the selected passage');
+  await field.fill('Not in the draft');
+  await review.getByRole('button', { name: 'Mark excerpt' }).click();
+  await expect(
+    review.getByText(
+      'The exact excerpt must occur once in the selected passage.',
+    ),
+  ).toBeVisible();
+  const excerpt = 'kennisgeving is verzonden';
+  await field.fill(excerpt);
+  await review.getByRole('button', { name: 'Mark excerpt' }).click();
+  await expect(review.getByText(excerpt, { exact: true })).toBeVisible();
+  expect(requests).toBe(1);
+  await page.reload();
+  const reopened = await open();
+  await expect(reopened.getByText(excerpt, { exact: true })).toHaveCount(0);
+});
+
 for (const scenario of [
   'partial',
   'nearby',
@@ -124,7 +233,7 @@ for (const scenario of [
       scenario === 'nearby' ||
       scenario === 'priority'
     ) {
-      await expect(coverage.getByText(bare)).toBeVisible();
+      await expect(coverage.getByText(bare, { exact: true })).toBeVisible();
       await expect(
         coverage.getByText('Scan incomplete.', { exact: false }),
       ).toBeVisible();
@@ -146,17 +255,19 @@ for (const scenario of [
         );
       }
       if (scenario === 'nearby') {
-        await expect(coverage.getByText(cited)).not.toBeVisible();
+        await expect(
+          coverage.getByText(cited, { exact: true }),
+        ).not.toBeVisible();
         await coverage
           .getByText('Nearby reference context', { exact: false })
           .click();
-        await expect(coverage.getByText(cited)).toBeVisible();
+        await expect(coverage.getByText(cited, { exact: true })).toBeVisible();
         await expect(coverage.getByText('Following passage')).toBeVisible();
         await expect(
           coverage.getByText('CaseProof has not established', { exact: false }),
         ).toBeVisible();
       } else {
-        await expect(coverage.getByText(cited)).toHaveCount(0);
+        await expect(coverage.getByText(cited, { exact: true })).toHaveCount(0);
       }
     } else {
       await expect(
@@ -164,7 +275,7 @@ for (const scenario of [
           exact: false,
         }),
       ).toBeVisible();
-      await expect(coverage.getByText(bare)).toHaveCount(0);
+      await expect(coverage.getByText(bare, { exact: true })).toHaveCount(0);
     }
     expect(calls).toBe(1);
   });

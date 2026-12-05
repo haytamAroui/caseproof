@@ -20,10 +20,87 @@ function isReviewCue(value: unknown): value is ReviewCue {
 type Passage = {
   id: string;
   text: string;
+  start: number;
   referenceDetected: boolean;
   nearby: NearbyReference[];
   reviewCues: ReviewCue[];
 };
+
+type BoundCondition = {
+  sourceText: string;
+  sourceHash: string;
+  referenceId: string;
+};
+
+function parseArgumentPairs(
+  raw: unknown,
+  passages: Map<
+    string,
+    { text: string; start: number; end: number; region: string }
+  >,
+) {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > 256)
+    throw new Error('Unsupported argument review section');
+  const seen = new Set<string>();
+  return raw.map((value: unknown) => {
+    const row = record(value);
+    if (
+      !row ||
+      typeof row.candidate_id !== 'string' ||
+      seen.has(row.candidate_id)
+    )
+      throw new Error('Unsupported argument review row');
+    const parent = passages.get(row.candidate_id);
+    if (
+      !parent ||
+      parent.region !== 'word/document.xml' ||
+      !isCount(row.premise_end) ||
+      !isCount(row.conclusion_start) ||
+      parent.start >= row.premise_end ||
+      row.premise_end >= row.conclusion_start ||
+      row.conclusion_start >= parent.end ||
+      typeof row.factual_reference_detected !== 'boolean' ||
+      typeof row.legal_reference_detected !== 'boolean'
+    )
+      throw new Error('Invalid argument anchor');
+    const text = Array.from(parent.text);
+    const premise = text.slice(0, row.premise_end - parent.start).join('');
+    const conclusion = text.slice(row.conclusion_start - parent.start).join('');
+    if (!premise.trim() || !conclusion.trim())
+      throw new Error('Empty argument anchor');
+    seen.add(row.candidate_id);
+    let condition: BoundCondition | null = null;
+    if (row.possible_condition_conflict !== null) {
+      const source = record(row.possible_condition_conflict);
+      if (
+        !row.legal_reference_detected ||
+        !source ||
+        typeof source.source_text !== 'string' ||
+        !source.source_text.trim() ||
+        source.source_text.length > 1800 ||
+        typeof source.source_sha256 !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(source.source_sha256) ||
+        typeof source.reference_id !== 'string' ||
+        !/^law-[a-f0-9]{64}$/.test(source.reference_id)
+      )
+        throw new Error('Invalid argument evidence');
+      condition = {
+        sourceText: source.source_text,
+        sourceHash: source.source_sha256,
+        referenceId: source.reference_id,
+      };
+    }
+    return {
+      id: row.candidate_id,
+      premise,
+      conclusion,
+      factualReference: row.factual_reference_detected,
+      legalReference: row.legal_reference_detected,
+      condition,
+    };
+  });
+}
 
 function record(raw: unknown): Record<string, unknown> | null {
   return raw !== null && typeof raw === 'object' && !Array.isArray(raw)
@@ -159,6 +236,7 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
     return {
       id: row.id,
       text: row.text,
+      start: row.start,
       referenceDetected: row.referenceDetected,
       nearby,
       reviewCues: row.reviewCues,
@@ -166,6 +244,10 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
   });
   return {
     passages,
+    argumentPairs: parseArgumentPairs(
+      data.argument_pairs,
+      new Map(scoped.map((row) => [row.id, row])),
+    ),
     partial: coverage.status === 'partial',
     omitted: coverage.omitted_candidate_segments,
     unscanned: coverage.unscanned_parts.length,

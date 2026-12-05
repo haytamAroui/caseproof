@@ -4,6 +4,7 @@ import type { ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSession } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
+import { ArgumentReview } from './ArgumentReview';
 import {
   parseClaimCoverage,
   type ClaimCoverageScope,
@@ -69,6 +70,16 @@ export function ClaimCoverage({
       {opened && review.isError && <Notice>{t('claimCoverageError')}</Notice>}
       {result && (
         <>
+          <ArgumentReview
+            key={JSON.stringify([
+              session.epoch,
+              scope.caseId,
+              scope.briefId,
+              scope.snapshot,
+              scope.draftHash,
+            ])}
+            result={result}
+          />
           <dl className="dimensions">
             <div className="dimension">
               <dt>{t('claimCoveragePassages')}</dt>

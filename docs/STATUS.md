@@ -1,5 +1,16 @@
 # CaseProof — engineering state and dated evidence
 
+## 5 December 2026 - Separate factual assertions and legal conclusions
+
+The current signed-dossier coverage read now returns independent Word
+subspans for a bounded French/Dutch notice-to-immediate-termination inference.
+The factual reference hint stays separate from the legal one. An explicitly
+cited pinned source with a recognized prior-notice condition can produce a
+review lead; the exact text digest must match the frozen source. No source
+search, factual proof check or general legal support assessment is implied.
+The coverage panel can also mark an exact substring of a returned passage
+for this browser session; it does not persist, export, or authorize a decision.
+
 ## 5 December 2026 - Integrated Word review and offline overstatement lead
 
 The local integration combines the legal-verifier fixes, neutral quotation

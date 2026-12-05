@@ -162,6 +162,24 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalInspected:
       'I inspected the frozen citation and its evidence or stated limitation.',
     claimCoverageTitle: 'Pleading coverage',
+    argumentReviewTitle: 'Review individual assertions',
+    argumentReviewScope:
+      'Limited wording patterns only. No finding here establishes a fact, legal support or complete coverage.',
+    argumentFact: 'Factual assertion',
+    argumentConclusion: 'Legal conclusion',
+    argumentNoReference: 'No reference detected in this assertion',
+    argumentFactUnverified: 'Reference detected; factual support not checked',
+    argumentConditionConflict:
+      'Possible conflict with a notice condition in the cited text',
+    argumentManual: 'Mark a missed assertion',
+    argumentManualScope:
+      'Mark an exact excerpt for this session only. It is not saved or exported.',
+    argumentPassage: 'Word passage',
+    argumentChoose: 'Choose a passage',
+    argumentExactExcerpt: 'Exact excerpt from the selected passage',
+    argumentAdd: 'Mark excerpt',
+    argumentInvalid:
+      'The exact excerpt must occur once in the selected passage.',
     claimCoverageScope:
       'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
     claimCoverageRun: 'Find passages to review',
@@ -511,6 +529,24 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalInspected:
       'J’ai examiné la citation figée et sa source ou la limite indiquée.',
     claimCoverageTitle: 'Couverture des conclusions',
+    argumentReviewTitle: 'Relire les affirmations séparément',
+    argumentReviewScope:
+      'Repérage limité à certaines formulations. Aucun résultat ne confirme un fait, un fondement juridique ou une couverture complète.',
+    argumentFact: 'Affirmation factuelle',
+    argumentConclusion: 'Conclusion juridique',
+    argumentNoReference: 'Aucun renvoi détecté dans cette affirmation',
+    argumentFactUnverified: 'Renvoi détecté ; preuve du fait non vérifiée',
+    argumentConditionConflict:
+      'Conflit possible avec une condition de préavis dans le texte cité',
+    argumentManual: 'Signaler une affirmation omise',
+    argumentManualScope:
+      'Marquez un extrait exact pour cette session uniquement. Il ne sera ni enregistré ni exporté.',
+    argumentPassage: 'Passage Word',
+    argumentChoose: 'Choisir un passage',
+    argumentExactExcerpt: 'Extrait exact du passage sélectionné',
+    argumentAdd: 'Marquer un extrait',
+    argumentInvalid:
+      "L'extrait exact doit apparaître une seule fois dans le passage sélectionné.",
     claimCoverageScope:
       'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
     claimCoverageRun: 'Repérer les passages à relire',
@@ -868,6 +904,25 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalInspected:
       'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
     claimCoverageTitle: 'Dekking van de conclusies',
+    argumentReviewTitle: 'Beweringen afzonderlijk nakijken',
+    argumentReviewScope:
+      'Beperkt tot bepaalde formuleringen. Geen enkele melding bevestigt een feit, juridische onderbouwing of volledige dekking.',
+    argumentFact: 'Feitelijke bewering',
+    argumentConclusion: 'Juridische conclusie',
+    argumentNoReference: 'Geen verwijzing gevonden in deze bewering',
+    argumentFactUnverified:
+      'Verwijzing gevonden; feitelijke onderbouwing niet getoetst',
+    argumentConditionConflict:
+      'Mogelijk conflict met een opzegvoorwaarde in de aangehaalde tekst',
+    argumentManual: 'Een gemiste bewering markeren',
+    argumentManualScope:
+      'Markeer een exact fragment voor deze sessie. Het wordt niet opgeslagen of geëxporteerd.',
+    argumentPassage: 'Word-passage',
+    argumentChoose: 'Kies een passage',
+    argumentExactExcerpt: 'Exact fragment uit de gekozen passage',
+    argumentAdd: 'Fragment markeren',
+    argumentInvalid:
+      'Het exacte fragment moet één keer in de gekozen passage voorkomen.',
     claimCoverageScope:
       'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
     claimCoverageRun: 'Passages voor nazicht zoeken',
