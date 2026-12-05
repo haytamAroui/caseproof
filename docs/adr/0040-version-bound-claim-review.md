@@ -19,6 +19,19 @@ can appear in a signed copy, a routing log and a dispute. A reviewer needs to
 open the source and decide what it establishes; neither search result order nor
 a matching string is a decision.
 
+### Source replacement prerequisite
+
+The current signed intake RPC, `caseproof_dev_register_bundle`, takes the
+matter lock but refuses a new registration if originals already exist.
+`caseproof_dossier_draft_activate` takes the same lock but only activates a
+draft revision. `dossier_current_signature` excludes reserved/superseded drafts;
+it does not model an active exhibit version. A stale read caused by inserting
+an exhibit row in a disposable fixture is not evidence of an existing signed
+exhibit replacement operation. The replacement path must atomically select the
+new active exhibit under this same lock, keep the old bytes addressable for
+authorized history, and feed the identical active-version set to both the
+manifest and signature. Do not add a second source of source-currentness.
+
 ## Proposed boundary
 
 Reuse the dossier lock, signed actor, matter grants, current bundle signature,
@@ -75,7 +88,11 @@ existing retention policy; do not rewrite or silently delete decisions.
   human decision, never an automated verdict.
 - Replacing the exhibit, even with identical text but changed bytes, makes the
   prior binding ineligible with unchanged Word. A new review requires a new
-  attestation. Test transaction ordering in disposable PostgreSQL.
+  attestation. With two independent disposable PostgreSQL sessions, exercise
+  both orderings with the actual replacement action: replacement first rejects
+  the old write; review first commits a historical receipt that loses
+  currentness once the replacement commits. After reconnecting, verify both
+  the visible historical receipt and the absence of a current decision.
 - Signed-role integration tests cover wrong matter, revoked access, stale
   confirmation, currentness-before-replay, audit rollback and exactly-once
   retries. Mocked bearer tests alone do not satisfy the database gate.
