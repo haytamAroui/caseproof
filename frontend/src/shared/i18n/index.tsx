@@ -206,6 +206,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'The exact excerpt must occur once in the selected passage.',
     claimCoverageScope:
       'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
+    paragraphInventoryTitle: 'Paragraph inventory',
+    paragraphInventoryScope:
+      'These previews are from supported Word text, including table text when extracted. They do not show page layout, complete content, or assertion review. Check the original.',
+    paragraphInventoryNotListed: 'Paragraphs not listed',
+    paragraphInventoryUnreviewed: 'Not reviewed',
+    paragraphInventoryNoText: 'No text extracted',
     reconciliationTitle: 'Exhibit reconciliation',
     reconciliationScope:
       'Compares detected pleading labels, detected list entries and uploaded exhibits. Detection can miss citations. This does not check the content of any exhibit.',
@@ -620,6 +626,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       "L'extrait exact doit apparaître une seule fois dans le passage sélectionné.",
     claimCoverageScope:
       'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
+    paragraphInventoryTitle: 'Inventaire des paragraphes',
+    paragraphInventoryScope:
+      'Ces aperçus proviennent du texte Word pris en charge, y compris le texte extrait des tableaux. Ils ne montrent ni la mise en page, ni tout le contenu, ni le contrôle des affirmations. Consultez l’original.',
+    paragraphInventoryNotListed: 'Paragraphes non affichés',
+    paragraphInventoryUnreviewed: 'Non relu',
+    paragraphInventoryNoText: 'Aucun texte extrait',
     reconciliationTitle: 'Rapprochement des pièces',
     reconciliationScope:
       'Compare les renvois détectés dans les conclusions, les entrées détectées dans le bordereau et les pièces déposées. Certains renvois peuvent passer inaperçus. Le contenu des pièces n’est pas contrôlé.',
@@ -1044,6 +1056,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Het exacte fragment moet één keer in de gekozen passage voorkomen.',
     claimCoverageScope:
       'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
+    paragraphInventoryTitle: 'Alineaoverzicht',
+    paragraphInventoryScope:
+      'Deze voorbeelden komen uit ondersteunde Word-tekst, inclusief uitgelezen tabeltekst. Ze tonen niet de pagina-indeling, de volledige inhoud of de beoordeling van beweringen. Raadpleeg het origineel.',
+    paragraphInventoryNotListed: 'Niet getoonde alinea’s',
+    paragraphInventoryUnreviewed: 'Niet nagekeken',
+    paragraphInventoryNoText: 'Geen tekst uitgelezen',
     reconciliationTitle: 'Afstemming van stukken',
     reconciliationScope:
       'Vergelijkt gedetecteerde verwijzingen in de conclusies, gedetecteerde vermeldingen op de stukkenlijst en geüploade stukken. De detectie kan verwijzingen missen. De inhoud van stukken wordt niet gecontroleerd.',

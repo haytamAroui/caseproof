@@ -21,6 +21,16 @@ from infrastructure.parsers.docx_region_inventory import (
 from infrastructure.parsers.safe_docx_xml import parse_docx_xml
 
 _BLOCKED = {WORD_NS + tag for tag in ("txbxContent", "drawing", "pict", "object", "altChunk", "fldSimple", "instrText")}
+MAX_PARAGRAPH_ROWS = 256
+PARAGRAPH_PREVIEW_CHARS = 96
+
+
+@dataclass(frozen=True, slots=True)
+class ParagraphPreview:
+    part: str
+    ordinal: int
+    preview: str
+    clipped: bool
 
 
 @dataclass(frozen=True)
@@ -35,14 +45,19 @@ class DocxTextExtraction:
     unscanned_parts: tuple[str, ...]
     coverage_complete: bool
     manifest: dict[str, object] = field(default_factory=dict)
+    paragraph_rows: tuple[ParagraphPreview, ...] = ()
+    paragraphs_encountered: int = 0
 
 
-def extract_docx_text_regions(payload: bytes) -> DocxTextExtraction:
+def extract_docx_text_regions(payload: bytes, *, include_paragraphs: bool = False) -> DocxTextExtraction:
     coverage = inventory_docx_regions(payload)
     if coverage.coverage_unknown or len(payload) > MAX_PACKAGE_BYTES:
         return DocxTextExtraction((), ("COVERAGE_UNKNOWN",), False, {"coverage_unknown": True, "reason": coverage.reason, "regions": [], "regions_discovered": 0, "regions_scanned": 0})
     extracted: list[TextRegion] = []
     unscanned: list[str] = []
+    main_rows: list[ParagraphPreview] = []
+    other_rows: list[ParagraphPreview] = []
+    paragraphs_encountered = 0
     with ZipFile(BytesIO(payload)) as archive:
         # Re-validate package identity before reading XML; inventory alone is not a parser sandbox.
         infos = archive.infolist()
@@ -71,6 +86,8 @@ def extract_docx_text_regions(payload: bytes) -> DocxTextExtraction:
             # Only plain paragraph text. Nested tables are traversed by paragraph order.
             # Hyperlink text is included; field results, revisions and shapes are not certified.
             paragraphs: list[str] = []
+            ordinal = 0
+            paragraph_rows = main_rows if region.kind == "MAIN_BODY" else other_rows
             pending = [root]
             while pending:
                 node = pending.pop()
@@ -88,8 +105,17 @@ def extract_docx_text_regions(payload: bytes) -> DocxTextExtraction:
                             fragments.append(child.text or "")
                         else:
                             children.extend(reversed(list(child)))
+                    paragraph = "".join(fragments)
                     if fragments:
-                        paragraphs.append("".join(fragments))
+                        paragraphs.append(paragraph)
+                    if include_paragraphs:
+                        ordinal += 1
+                        paragraphs_encountered += 1
+                        if len(paragraph_rows) < MAX_PARAGRAPH_ROWS:
+                            paragraph_rows.append(ParagraphPreview(
+                                region.part, ordinal, paragraph[:PARAGRAPH_PREVIEW_CHARS],
+                                len(paragraph) > PARAGRAPH_PREVIEW_CHARS,
+                            ))
                 else:
                     pending.extend(reversed(list(node)))
             extracted.append(TextRegion(region.part, "\n".join(paragraphs)))
@@ -111,4 +137,8 @@ def extract_docx_text_regions(payload: bytes) -> DocxTextExtraction:
         "regions_unsupported": sum(r["status"] == "UNSUPPORTED_REGION" for r in ledger),
         "regions": ledger, "text_coverage_complete": complete, "reference_recall_measured": False,
     }
-    return DocxTextExtraction(tuple(extracted), tuple(unscanned), complete, manifest)
+    return DocxTextExtraction(
+        tuple(extracted), tuple(unscanned), complete, manifest,
+        tuple(main_rows + other_rows[: MAX_PARAGRAPH_ROWS - len(main_rows)]),
+        paragraphs_encountered,
+    )
