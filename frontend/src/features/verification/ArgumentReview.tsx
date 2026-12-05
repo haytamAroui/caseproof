@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice } from '../../shared/ui';
 import type { parseClaimCoverage } from './claimCoverageContract';
@@ -9,11 +9,14 @@ export function ArgumentReview({ result }: { result: ReviewResult }) {
   const { t } = useLocale();
   const [picked, setPicked] = useState('');
   const [excerpt, setExcerpt] = useState('');
+  const fullPassage = useRef<HTMLTextAreaElement>(null);
+  const [selectionEmpty, setSelectionEmpty] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [manual, setManual] = useState<{ text: string; key: string }[]>([]);
 
+  const passage = result.passages.find((item) => item.id === picked);
+
   function addExcerpt() {
-    const passage = result.passages.find((item) => item.id === picked);
     const text = excerpt.trim();
     const at = passage?.text.indexOf(text) ?? -1;
     if (!text || !passage || at < 0 || passage.text.lastIndexOf(text) !== at) {
@@ -83,6 +86,7 @@ export function ArgumentReview({ result }: { result: ReviewResult }) {
               onChange={(event) => {
                 setPicked(event.target.value);
                 setExcerpt('');
+                setSelectionEmpty(false);
                 setInvalid(false);
               }}
             >
@@ -94,6 +98,38 @@ export function ArgumentReview({ result }: { result: ReviewResult }) {
               ))}
             </select>
           </label>
+          {passage && (
+            <>
+              <label>
+                {t('argumentSelectedPassage')}
+                <textarea
+                  key={passage.id}
+                  readOnly
+                  rows={5}
+                  value={passage.text}
+                  ref={fullPassage}
+                />
+              </label>
+              <Button
+                type="button"
+                onClick={() => {
+                  const field = fullPassage.current;
+                  if (!field) return;
+                  const selectedText = field.value.slice(
+                    field.selectionStart,
+                    field.selectionEnd,
+                  );
+                  setSelectionEmpty(!selectedText.trim());
+                  if (!selectedText.trim()) return;
+                  setExcerpt(selectedText);
+                  setInvalid(false);
+                }}
+              >
+                {t('argumentUseSelection')}
+              </Button>
+              {selectionEmpty && <Notice>{t('argumentSelectText')}</Notice>}
+            </>
+          )}
           <label>
             {t('argumentExactExcerpt')}
             <textarea
