@@ -126,7 +126,24 @@ test('argument review separates evidence and keeps manual markings session-only'
     ),
   ).toBeVisible();
   const excerpt = 'kennisgeving is verzonden';
-  await field.fill(excerpt);
+  const full = review.getByLabel('Full selected passage');
+  await expect(full).toHaveValue(text);
+  await expect(full).not.toBeEditable();
+  const useSelection = review.getByRole('button', {
+    name: 'Use highlighted text',
+  });
+  await useSelection.click();
+  await expect(
+    review.getByText('Highlight text in the full passage first.'),
+  ).toBeVisible();
+  await full.evaluate((element, selection) => {
+    const textarea = element as HTMLTextAreaElement;
+    const start = textarea.value.indexOf(selection);
+    textarea.focus();
+    textarea.setSelectionRange(start, start + selection.length);
+  }, excerpt);
+  await useSelection.click();
+  await expect(field).toHaveValue(excerpt);
   await review.getByRole('button', { name: 'Mark excerpt' }).click();
   await expect(review.getByText(excerpt, { exact: true })).toBeVisible();
   expect(requests).toBe(1);

@@ -196,6 +196,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentManualScope:
       'Mark an exact excerpt for this session only. It is not saved or exported.',
     argumentPassage: 'Word passage',
+    argumentSelectedPassage: 'Full selected passage',
+    argumentUseSelection: 'Use highlighted text',
+    argumentSelectText: 'Highlight text in the full passage first.',
     argumentChoose: 'Choose a passage',
     argumentExactExcerpt: 'Exact excerpt from the selected passage',
     argumentAdd: 'Mark excerpt',
@@ -584,6 +587,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentManualScope:
       'Marquez un extrait exact pour cette session uniquement. Il ne sera ni enregistré ni exporté.',
     argumentPassage: 'Passage Word',
+    argumentSelectedPassage: 'Passage sélectionné en entier',
+    argumentUseSelection: 'Utiliser le texte sélectionné',
+    argumentSelectText:
+      'Sélectionnez d’abord du texte dans le passage complet.',
     argumentChoose: 'Choisir un passage',
     argumentExactExcerpt: 'Extrait exact du passage sélectionné',
     argumentAdd: 'Marquer un extrait',
@@ -982,6 +989,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentManualScope:
       'Markeer een exact fragment voor deze sessie. Het wordt niet opgeslagen of geëxporteerd.',
     argumentPassage: 'Word-passage',
+    argumentSelectedPassage: 'Volledige gekozen passage',
+    argumentUseSelection: 'Geselecteerde tekst gebruiken',
+    argumentSelectText: 'Selecteer eerst tekst in de volledige passage.',
     argumentChoose: 'Kies een passage',
     argumentExactExcerpt: 'Exact fragment uit de gekozen passage',
     argumentAdd: 'Fragment markeren',
