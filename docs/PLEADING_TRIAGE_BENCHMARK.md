@@ -51,3 +51,20 @@ matched unseen dossiers, not two passes over the same file. Capture per-case
 review minutes, material errors missed, unsupported warnings, and reviewer
 disagreements separately. Do not mix lexical ranking, substantive citation
 fidelity and client acceptance metrics.
+
+## Mixed-paragraph diagnostic
+
+The frozen v1 register and its original totals are unchanged. The separate
+mixed-passage register defines an exact target span for each material gap.
+A neighboring sentence in the same paragraph uses a review slot but cannot
+earn credit. A longer candidate that includes the target without isolating
+it also cannot earn credit. This is a conservative claim-boundary diagnostic,
+not a measure of whether a lawyer would notice the issue in context.
+
+Run: `python -m scripts.run_pleading_triage_benchmark --register tests/fixtures/pleading_triage_mixed_passages_v1.json`.
+
+In these two synthetic dossiers, both isolated claims entered the queue, but
+neither legal conclusion embedded inside a cited span did. Both orderings
+therefore found 2 of 4 exact targets, with four slots spent on other
+sentences in the same paragraphs. Do not treat those misses as supported,
+or use this diagnostic as evidence of general recall or practitioner speed.
