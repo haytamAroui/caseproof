@@ -172,6 +172,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentConditionConflict:
       'Possible conflict with a notice condition in the cited text',
     argumentManual: 'Mark a missed assertion',
+    exhibitLeadSearch: 'Search exhibit passages',
+    exhibitLeadScope:
+      'Passages in PDF text that share the claim’s reference codes. These are leads, not proof.',
+    exhibitLeadNoIdentifier:
+      'No supported reference code in this passage. No exhibit search ran.',
+    exhibitLeadNone:
+      'No passage with the same reference codes was found in the pages searched.',
+    exhibitLeadPartial:
+      'Search was incomplete. Some pages, files or results may be missing.',
+    exhibitLeadPage: 'Open PDF page',
+    exhibitLeadError:
+      'Could not open this evidence. If the dossier changed, rerun verification.',
     argumentManualScope:
       'Mark an exact excerpt for this session only. It is not saved or exported.',
     argumentPassage: 'Word passage',
@@ -539,6 +551,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentConditionConflict:
       'Conflit possible avec une condition de préavis dans le texte cité',
     argumentManual: 'Signaler une affirmation omise',
+    exhibitLeadSearch: 'Chercher des passages dans les pièces',
+    exhibitLeadScope:
+      'Passages du texte PDF contenant les mêmes codes de référence. Ce sont des pistes, pas des preuves.',
+    exhibitLeadNoIdentifier:
+      'Aucun code de référence pris en charge dans ce passage. Aucune recherche dans les pièces.',
+    exhibitLeadNone:
+      'Aucun passage contenant les mêmes codes dans les pages parcourues.',
+    exhibitLeadPartial:
+      'Recherche incomplète. Des pages, fichiers ou résultats peuvent manquer.',
+    exhibitLeadPage: 'Ouvrir la page PDF',
+    exhibitLeadError:
+      'Impossible d’ouvrir cet élément. Si le dossier a changé, relancez la vérification.',
     argumentManualScope:
       'Marquez un extrait exact pour cette session uniquement. Il ne sera ni enregistré ni exporté.',
     argumentPassage: 'Passage Word',
@@ -915,6 +939,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentConditionConflict:
       'Mogelijk conflict met een opzegvoorwaarde in de aangehaalde tekst',
     argumentManual: 'Een gemiste bewering markeren',
+    exhibitLeadSearch: 'Zoek passages in de stukken',
+    exhibitLeadScope:
+      'Passages in de pdf-tekst met dezelfde referentiecodes. Dit zijn aanwijzingen, geen bewijs.',
+    exhibitLeadNoIdentifier:
+      'Geen ondersteunde referentiecode in deze passage. Er is niet gezocht in de stukken.',
+    exhibitLeadNone:
+      'Geen passage met dezelfde referentiecodes in de doorzochte pagina’s.',
+    exhibitLeadPartial:
+      'De zoekopdracht was onvolledig. Mogelijk ontbreken pagina’s, bestanden of resultaten.',
+    exhibitLeadPage: 'Open pdf-pagina',
+    exhibitLeadError:
+      'Kon dit bewijsstuk niet openen. Start de controle opnieuw als het dossier is gewijzigd.',
     argumentManualScope:
       'Markeer een exact fragment voor deze sessie. Het wordt niet opgeslagen of geëxporteerd.',
     argumentPassage: 'Word-passage',

@@ -5,6 +5,7 @@ import { useLocale } from '../../shared/i18n';
 import { useSession } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
 import { ArgumentReview } from './ArgumentReview';
+import { ClaimExhibitLeads } from './ClaimExhibitLeads';
 import {
   parseClaimCoverage,
   type ClaimCoverageScope,
@@ -131,6 +132,12 @@ export function ClaimCoverage({
                     </small>
                   )}
                   <blockquote>{row.text}</blockquote>
+                  <ClaimExhibitLeads
+                    key={session.epoch + scope.snapshot + row.id}
+                    api={api}
+                    scope={scope}
+                    claim={row.id}
+                  />
                   {row.nearby.length > 0 && (
                     <details>
                       <summary>
