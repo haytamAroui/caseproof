@@ -81,10 +81,12 @@ export function ReviewPanel({
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState<VisualDecisionBody | null>(null);
   const regions = requiredRegions(finding);
+  const legal = finding.finding_kind === 'legal';
   const rows =
     ledger.data?.decisions.filter(
       (row) => row.reference_id === finding.reference_id,
     ) ?? [];
+  const legalDecisionRecorded = legal && rows.length > 0;
   const saved =
     submitted &&
     ledger.data?.decisions.some(
@@ -254,11 +256,12 @@ export function ReviewPanel({
       )}
       {!inspected && (
         <Notice>
-          Open and inspect the preserved original reference page before
-          recording a decision.
+          {legal
+            ? 'Inspect the frozen citation, corpus evidence or stated limitation before recording a decision.'
+            : 'Open and inspect the preserved original reference page before recording a decision.'}
         </Notice>
       )}
-      <fieldset disabled={busy || Boolean(submitted)}>
+      <fieldset disabled={busy || Boolean(submitted) || legalDecisionRecorded}>
         <legend>Disposition — none selected by default</legend>
         {decision === null && (
           <p role="status">
@@ -266,18 +269,22 @@ export function ReviewPanel({
             preserved source and relevant context.
           </p>
         )}
-        {dispositions.map(({ id, label }) => (
-          <label key={id}>
-            <input
-              type="radio"
-              name={`disposition-${finding.reference_id}`}
-              value={id}
-              checked={decision === id}
-              onChange={() => setDecision(id)}
-            />
-            {label}
-          </label>
-        ))}
+        {dispositions
+          .filter(({ id }) => !legal || id !== 'CONFIRMED_SUPPORTED')
+          .map(({ id, label }) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name={`disposition-${finding.reference_id}`}
+                value={id}
+                checked={decision === id}
+                onChange={() => setDecision(id)}
+              />
+              {legal && id === 'CONFIRMED_QUALIFIED'
+                ? 'Record a qualification or evidence gap'
+                : label}
+            </label>
+          ))}
       </fieldset>
       <label>
         Rationale (required, visible to authorized reviewers)
@@ -285,7 +292,7 @@ export function ReviewPanel({
           rows={3}
           maxLength={2000}
           value={rationale}
-          disabled={busy || Boolean(submitted)}
+          disabled={busy || Boolean(submitted) || legalDecisionRecorded}
           onChange={(event) => setRationale(event.target.value)}
         />
       </label>
@@ -298,6 +305,7 @@ export function ReviewPanel({
         <Button
           disabled={
             busy ||
+            legalDecisionRecorded ||
             ledger.isPending ||
             ledger.isError ||
             !inspected ||

@@ -13,6 +13,7 @@ def test_exhibit_html_remote_images_and_fences_remain_inert_data():
     # Parse every section as an isolated JSON code block, including hostile fields.
     sections = rendered.split('\n## ')[1:]
     assert len(sections) == 7
+    assert "automated legal claim support was not assessed" in sections[0]
     recovered = []
     for section in sections:
         lines = section.splitlines()

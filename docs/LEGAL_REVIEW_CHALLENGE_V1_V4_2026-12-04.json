@@ -1,0 +1,216 @@
+{
+  "scope": "public_reconstruction_and_synthetic_controls_no_private_files",
+  "suite": "challenge-v1",
+  "decision_rubric": "legal-finding-v4",
+  "source": null,
+  "status": "completed",
+  "blocked": null,
+  "fixture_count": 12,
+  "evaluated_count": 12,
+  "not_run_count": 0,
+  "provider_attempt_count": 18,
+  "match_count": 12,
+  "observed_counts": {
+    "possible_overstatement": 3,
+    "possibly_unsupported": 3,
+    "no_issue_suggested": 3,
+    "insufficient_context": 3
+  },
+  "release_authorized": false,
+  "extractor": "azure/gpt-6-luna@francecentral",
+  "independent_verifier": "azure/decision-1@francecentral",
+  "rows": [
+    {
+      "id": "fr-exception-omise",
+      "language": "fr",
+      "expected": "possible_overstatement",
+      "observed": "possible_overstatement",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possible_overstatement",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "nl-bewijslast-kwantor",
+      "language": "nl",
+      "expected": "possible_overstatement",
+      "observed": "possible_overstatement",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possible_overstatement",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "fr-double-condition",
+      "language": "fr",
+      "expected": "possible_overstatement",
+      "observed": "possible_overstatement",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possible_overstatement",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "nl-intrekking-verward-met-afstand",
+      "language": "nl",
+      "expected": "possibly_unsupported",
+      "observed": "possibly_unsupported",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "fr-projet-confondu-avec-signature",
+      "language": "fr",
+      "expected": "possibly_unsupported",
+      "observed": "possibly_unsupported",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "nl-deelbewijs-veralgemeend",
+      "language": "nl",
+      "expected": "possibly_unsupported",
+      "observed": "possibly_unsupported",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "fr-exception-conservee",
+      "language": "fr",
+      "expected": "no_issue_suggested",
+      "observed": "no_issue_suggested",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "nl-voorwaarden-behouden",
+      "language": "nl",
+      "expected": "no_issue_suggested",
+      "observed": "no_issue_suggested",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "nl-betwisting-correct-weergegeven",
+      "language": "nl",
+      "expected": "no_issue_suggested",
+      "observed": "no_issue_suggested",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "fr-renvoi-manquant",
+      "language": "fr",
+      "expected": "insufficient_context",
+      "observed": "insufficient_context",
+      "evaluated": true,
+      "abstention_origin": "coverage_check",
+      "passed": true,
+      "draft_anchor_matches_gold": null,
+      "source_anchor_matches_gold": true,
+      "reason": "missing_source_context"
+    },
+    {
+      "id": "fr-annexe-hors-champ",
+      "language": "fr",
+      "expected": "insufficient_context",
+      "observed": "insufficient_context",
+      "evaluated": true,
+      "abstention_origin": "coverage_check",
+      "passed": true,
+      "draft_anchor_matches_gold": null,
+      "source_anchor_matches_gold": true,
+      "reason": "missing_source_context"
+    },
+    {
+      "id": "nl-ontbrekende-definitie",
+      "language": "nl",
+      "expected": "insufficient_context",
+      "observed": "insufficient_context",
+      "evaluated": true,
+      "abstention_origin": "coverage_check",
+      "passed": true,
+      "draft_anchor_matches_gold": null,
+      "source_anchor_matches_gold": true,
+      "reason": "missing_source_context"
+    }
+  ],
+  "wall_seconds": 29.17,
+  "test_date": "2026-12-04",
+  "tested_commit": "ce0268e2"
+}

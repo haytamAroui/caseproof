@@ -6,6 +6,12 @@ import json
 import re
 from typing import Any
 
+AUTOMATED_COVERAGE_SCOPE = (
+    "Coverage describes the references and regions that CaseProof checked. "
+    "It does not establish that every material claim was found. A matching quotation does not establish "
+    "that the source supports the argument; automated legal claim support was not assessed."
+)
+
 
 def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -29,8 +35,11 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
     if "review_completeness" in report:
         text += _section("Review completeness and release scope", report["review_completeness"])
     text += _section("Coverage", report["coverage"])
+    text += AUTOMATED_COVERAGE_SCOPE + "\n\n"
     text += _section("Verification contract", report.get("verification_contract", {}))
     text += _section("Abstentions", report.get("abstentions", []))
+    if "legal_check" in report:
+        text += _section("Cited legal sources (claim support not assessed)", report["legal_check"])
     text += _section(
         "Literal and translation assessments",
         [

@@ -1,5 +1,224 @@
 {
   "$defs": {
+    "DossierLegalCheckView": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_support": {
+          "const": "not_assessed",
+          "title": "Claim Support",
+          "type": "string"
+        },
+        "corpus_pack_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Corpus Pack Sha256"
+        },
+        "omitted_rows": {
+          "minimum": 0,
+          "title": "Omitted Rows",
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/DossierLegalRowView"
+          },
+          "maxItems": 200,
+          "title": "Rows",
+          "type": "array"
+        },
+        "scanned_regions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scanned Regions",
+          "type": "array"
+        },
+        "skipped_regions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skipped Regions",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "not_configured",
+            "corpus_unavailable",
+            "checked_scope",
+            "partial_scope"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "corpus_pack_sha256",
+        "rows",
+        "omitted_rows",
+        "scanned_regions",
+        "skipped_regions",
+        "claim_support"
+      ],
+      "title": "DossierLegalCheckView",
+      "type": "object"
+    },
+    "DossierLegalRowView": {
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Article"
+        },
+        "article_excerpt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Article Excerpt"
+        },
+        "article_excerpt_truncated": {
+          "title": "Article Excerpt Truncated",
+          "type": "boolean"
+        },
+        "citation": {
+          "title": "Citation",
+          "type": "string"
+        },
+        "corpus_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Corpus Version"
+        },
+        "draft_context": {
+          "title": "Draft Context",
+          "type": "string"
+        },
+        "draft_context_truncated": {
+          "default": true,
+          "title": "Draft Context Truncated",
+          "type": "boolean"
+        },
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quote"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "reference_id": {
+          "title": "Reference Id",
+          "type": "string"
+        },
+        "region": {
+          "title": "Region",
+          "type": "string"
+        },
+        "semantic_advisory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LegalSemanticAdvisoryView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Sha256"
+        },
+        "source_uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Uri"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNVERIFIED",
+            "UNDETERMINED"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "reference_id",
+        "start",
+        "end",
+        "citation",
+        "draft_context",
+        "quote",
+        "status",
+        "reason",
+        "article",
+        "corpus_version",
+        "source_uri",
+        "source_sha256",
+        "article_excerpt",
+        "article_excerpt_truncated"
+      ],
+      "title": "DossierLegalRowView",
+      "type": "object"
+    },
     "FindingView": {
       "additionalProperties": true,
       "properties": {
@@ -68,6 +287,61 @@
       ],
       "title": "FindingView",
       "type": "object"
+    },
+    "LegalSemanticAdvisoryView": {
+      "additionalProperties": false,
+      "properties": {
+        "disposition": {
+          "const": "possible_overstatement",
+          "title": "Disposition",
+          "type": "string"
+        },
+        "draft_end": {
+          "minimum": 0,
+          "title": "Draft End",
+          "type": "integer"
+        },
+        "draft_passage": {
+          "title": "Draft Passage",
+          "type": "string"
+        },
+        "draft_start": {
+          "minimum": 0,
+          "title": "Draft Start",
+          "type": "integer"
+        },
+        "rule_id": {
+          "const": "burden_of_proof_automatic_vs_exceptional_v1",
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "source_end": {
+          "minimum": 0,
+          "title": "Source End",
+          "type": "integer"
+        },
+        "source_passage": {
+          "title": "Source Passage",
+          "type": "string"
+        },
+        "source_start": {
+          "minimum": 0,
+          "title": "Source Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rule_id",
+        "disposition",
+        "draft_start",
+        "draft_end",
+        "draft_passage",
+        "source_start",
+        "source_end",
+        "source_passage"
+      ],
+      "title": "LegalSemanticAdvisoryView",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -97,6 +371,17 @@
       "maxItems": 10000,
       "title": "Findings",
       "type": "array"
+    },
+    "legal_check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DossierLegalCheckView"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "schema": {
       "const": "caseproof-dossier-v1",

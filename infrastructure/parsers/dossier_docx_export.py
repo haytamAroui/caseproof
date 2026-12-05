@@ -14,6 +14,7 @@ from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped
 
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
+from application.litigation.report_projection import AUTOMATED_COVERAGE_SCOPE
 from infrastructure.parsers.docx_edit_targets import select_editable_paragraph
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -253,6 +254,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
         if not isinstance(coverage, dict):
             raise ValueError("invalid coverage structure")
         line("Coverage / dekking / couverture", heading=True)
+        line(AUTOMATED_COVERAGE_SCOPE)
         for key in (
             "checked",
             "unresolved",
@@ -315,6 +317,11 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             line(f"Reference {index}", finding["reference_id"], heading=True)
             for key, label in (
                 ("literal", "Literal citation"),
+                ("finding_kind", "Finding type"),
+                ("legal_status", "Legal text check"),
+                ("legal_reason", "Legal text check reason"),
+                ("legal_corpus_version", "Pinned law version"),
+                ("legal_corpus_text_sha256", "Pinned law text SHA-256"),
                 ("identity", "Identity"),
                 ("identity_reason", "Identity reason"),
                 ("page_mapping", "Page mapping"),
@@ -351,6 +358,8 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                                 {k: v for k, v in region.items() if k != "crop_base64"},
                             )
                     details(key.replace("_", " ").capitalize(), value)
+            if finding.get("legal_semantic_advisory"):
+                details("Bounded legal advisory (human review required)", finding["legal_semantic_advisory"])
             line("Automated legal support", "not_assessed", indent=1)
         line("Persisted human review / menselijke beoordeling / revue humaine", heading=True)
         line("Number of decision receipts", len(decisions))

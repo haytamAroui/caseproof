@@ -19,6 +19,40 @@ export type Support = "not_assessed" | "supported" | "qualified" | "contradicted
  * @maxItems 10000
  */
 export type Findings = FindingView[];
+export type ClaimSupport = "not_assessed";
+export type CorpusPackSha256 = string | null;
+export type OmittedRows = number;
+export type Article = string | null;
+export type ArticleExcerpt = string | null;
+export type ArticleExcerptTruncated = boolean;
+export type Citation = string;
+export type CorpusVersion = string | null;
+export type DraftContext = string;
+export type DraftContextTruncated = boolean;
+export type End = number;
+export type Quote = string | null;
+export type Reason = string;
+export type ReferenceId1 = string;
+export type Region = string;
+export type Disposition = "possible_overstatement";
+export type DraftEnd = number;
+export type DraftPassage = string;
+export type DraftStart = number;
+export type RuleId = "burden_of_proof_automatic_vs_exceptional_v1";
+export type SourceEnd = number;
+export type SourcePassage = string;
+export type SourceStart = number;
+export type SourceSha256 = string | null;
+export type SourceUri = string | null;
+export type Start = number;
+export type Status = "PASS" | "FAIL" | "UNVERIFIED" | "UNDETERMINED";
+/**
+ * @maxItems 200
+ */
+export type Rows = DossierLegalRowView[];
+export type ScannedRegions = string[];
+export type SkippedRegions = string[];
+export type Status1 = "not_configured" | "corpus_unavailable" | "checked_scope" | "partial_scope";
 export type Schema = "caseproof-dossier-v1";
 export type SnapshotHash = string;
 
@@ -27,6 +61,7 @@ export interface DossierView {
   case_id: CaseId;
   coverage: Coverage;
   findings: Findings;
+  legal_check?: DossierLegalCheckView | null;
   schema: Schema;
   snapshot_hash: SnapshotHash;
   [k: string]: unknown;
@@ -42,4 +77,42 @@ export interface FindingView {
   reference_id: ReferenceId;
   support: Support;
   [k: string]: unknown;
+}
+export interface DossierLegalCheckView {
+  claim_support: ClaimSupport;
+  corpus_pack_sha256: CorpusPackSha256;
+  omitted_rows: OmittedRows;
+  rows: Rows;
+  scanned_regions: ScannedRegions;
+  skipped_regions: SkippedRegions;
+  status: Status1;
+}
+export interface DossierLegalRowView {
+  article: Article;
+  article_excerpt: ArticleExcerpt;
+  article_excerpt_truncated: ArticleExcerptTruncated;
+  citation: Citation;
+  corpus_version: CorpusVersion;
+  draft_context: DraftContext;
+  draft_context_truncated?: DraftContextTruncated;
+  end: End;
+  quote: Quote;
+  reason: Reason;
+  reference_id: ReferenceId1;
+  region: Region;
+  semantic_advisory?: LegalSemanticAdvisoryView | null;
+  source_sha256: SourceSha256;
+  source_uri: SourceUri;
+  start: Start;
+  status: Status;
+}
+export interface LegalSemanticAdvisoryView {
+  disposition: Disposition;
+  draft_end: DraftEnd;
+  draft_passage: DraftPassage;
+  draft_start: DraftStart;
+  rule_id: RuleId;
+  source_end: SourceEnd;
+  source_passage: SourcePassage;
+  source_start: SourceStart;
 }

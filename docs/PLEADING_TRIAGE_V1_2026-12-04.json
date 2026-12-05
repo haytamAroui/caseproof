@@ -1,0 +1,473 @@
+{
+  "scope": "author_labelled_synthetic_pleading_triage_not_legal_verification",
+  "register_sha256": "927e2d7713f068f497f477f17557931b92268d36cb3575bcffddb35f523be0be",
+  "dossier_count": 8,
+  "paragraphs_by_label": {
+    "control": 32,
+    "material_gap": 16,
+    "other_layer": 8
+  },
+  "slots_per_dossier": 3,
+  "queued_target_paragraphs": 16,
+  "dossiers_with_partial_scan": 8,
+  "cue_counts_by_label": {
+    "control": 6,
+    "material_gap": 10,
+    "other_layer": 0
+  },
+  "document_order": {
+    "hits": 8,
+    "misses": 8,
+    "slots_used": 24,
+    "non_target_slots": 16,
+    "other_layer_slots": 0,
+    "control_slots": 16,
+    "unlocated_slots": 0,
+    "repeat_target_slots": 0
+  },
+  "review_priority": {
+    "hits": 12,
+    "misses": 4,
+    "slots_used": 24,
+    "non_target_slots": 12,
+    "other_layer_slots": 0,
+    "control_slots": 12,
+    "unlocated_slots": 0,
+    "repeat_target_slots": 0
+  },
+  "by_language": {
+    "fr": {
+      "document_order": {
+        "hits": 4,
+        "misses": 4,
+        "slots_used": 12,
+        "non_target_slots": 8,
+        "other_layer_slots": 0,
+        "control_slots": 8,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0
+      },
+      "review_priority": {
+        "hits": 6,
+        "misses": 2,
+        "slots_used": 12,
+        "non_target_slots": 6,
+        "other_layer_slots": 0,
+        "control_slots": 6,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0
+      }
+    },
+    "nl": {
+      "document_order": {
+        "hits": 4,
+        "misses": 4,
+        "slots_used": 12,
+        "non_target_slots": 8,
+        "other_layer_slots": 0,
+        "control_slots": 8,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0
+      },
+      "review_priority": {
+        "hits": 6,
+        "misses": 2,
+        "slots_used": 12,
+        "non_target_slots": 6,
+        "other_layer_slots": 0,
+        "control_slots": 6,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0
+      }
+    }
+  },
+  "median_local_scan_ms": 0.99,
+  "practitioner_review_minutes": null,
+  "dossiers": [
+    {
+      "id": "fr-notification",
+      "language": "fr",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "control": 1,
+        "material_gap": 1
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      }
+    },
+    {
+      "id": "fr-receivabilite",
+      "language": "fr",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "control": 1,
+        "material_gap": 2
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 2,
+        "misses": 0,
+        "slots_used": 3,
+        "non_target_slots": 1,
+        "other_layer_slots": 0,
+        "control_slots": 1,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": []
+      }
+    },
+    {
+      "id": "fr-avenant",
+      "language": "fr",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "material_gap": 1
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 2,
+        "misses": 0,
+        "slots_used": 3,
+        "non_target_slots": 1,
+        "other_layer_slots": 0,
+        "control_slots": 1,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": []
+      }
+    },
+    {
+      "id": "fr-reception",
+      "language": "fr",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "material_gap": 1,
+        "control": 1
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      }
+    },
+    {
+      "id": "nl-opzegging",
+      "language": "nl",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "control": 1,
+        "material_gap": 1
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      }
+    },
+    {
+      "id": "nl-beroep",
+      "language": "nl",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "control": 1,
+        "material_gap": 2
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 2,
+        "misses": 0,
+        "slots_used": 3,
+        "non_target_slots": 1,
+        "other_layer_slots": 0,
+        "control_slots": 1,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": []
+      }
+    },
+    {
+      "id": "nl-ontwerp",
+      "language": "nl",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "material_gap": 1
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 2,
+        "misses": 0,
+        "slots_used": 3,
+        "non_target_slots": 1,
+        "other_layer_slots": 0,
+        "control_slots": 1,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": []
+      }
+    },
+    {
+      "id": "nl-ontvangst",
+      "language": "nl",
+      "package_scan_partial": true,
+      "unscanned_parts": [
+        "word/styles.xml",
+        "word/stylesWithEffects.xml",
+        "word/settings.xml",
+        "word/webSettings.xml",
+        "word/fontTable.xml",
+        "word/theme/theme1.xml",
+        "word/numbering.xml"
+      ],
+      "omitted_candidate_segments": 0,
+      "paragraphs_without_matched_candidate": [],
+      "unlocated_candidate_count": 0,
+      "queued_passages": 6,
+      "queued_target_paragraphs": 2,
+      "cues_by_label": {
+        "material_gap": 1,
+        "control": 1
+      },
+      "document_order": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      },
+      "review_priority": {
+        "hits": 1,
+        "misses": 1,
+        "slots_used": 3,
+        "non_target_slots": 2,
+        "other_layer_slots": 0,
+        "control_slots": 2,
+        "unlocated_slots": 0,
+        "repeat_target_slots": 0,
+        "missed_paragraph_ids": [
+          "p5"
+        ]
+      }
+    }
+  ],
+  "test_date": "2026-12-04",
+  "product_commit": "da0cb1d7",
+  "register_commit": "df1a4d2b"
+}
