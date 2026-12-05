@@ -1210,7 +1210,7 @@ def create_dossier_router(
                 or report.get("case_id") != case_id or report.get("brief_id") != brief_id
                 or report.get("snapshot_hash") != snapshot_hash):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        discovery = discover_docx_claim_candidates(original)
+        discovery = discover_docx_claim_candidates(original, include_paragraphs=True)
         if discovery.original_sha256 != digest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         argument_pairs = build_argument_pairs(discovery.candidates, report)
@@ -1221,13 +1221,21 @@ def create_dossier_router(
             )
         if s.current_draft_version(bearer, case_id) != brief_id:
             raise HTTPException(409, "draft superseded during read")
-        serialized = canonical({
+        response_data = {
             **discovery.response(),
             "argument_pairs": argument_pairs,
             "case_id": case_id,
             "brief_id": brief_id,
             "snapshot_hash": snapshot_hash,
-        })
+        }
+        serialized = canonical(response_data)
+        if len(serialized.encode()) > 750_000:
+            # Do not make an otherwise valid candidate response unavailable
+            # just to add paragraph previews. Keep their omission visible.
+            roster = discovery.coverage["paragraph_inventory"]
+            roster["rows"] = []
+            roster["not_listed"] = roster["encountered"]
+            serialized = canonical(response_data)
         if len(serialized.encode()) > 750_000:
             raise HTTPException(422, "claim-candidate output budget exceeded")
         return Response(

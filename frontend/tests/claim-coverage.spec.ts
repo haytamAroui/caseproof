@@ -26,6 +26,67 @@ const report = {
   ],
 };
 
+test('paragraph inventory stays visible with zero assertion candidates', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+  });
+  await page.route('**/dossier?*', (route) => route.fulfill({ json: report }));
+  await page.route('**/claim-candidates?*', (route) =>
+    route.fulfill({
+      json: {
+        ...scope,
+        schema: 'caseproof-claim-candidates-v2',
+        original_sha256: hash,
+        segmentation_version: 'nl-fr-conservative-segments-v3',
+        candidates: [],
+        coverage: {
+          scope: 'supported_docx_text_regions_only',
+          status: 'partial',
+          text_coverage_complete: false,
+          omitted_candidate_segments: 1,
+          unscanned_parts: ['word/document.xml#structured'],
+          claim_semantics_assessed: false,
+          factual_claim_recall_measured: false,
+          claim_review_coverage_measured: false,
+          candidate_count: 0,
+          paragraph_inventory: {
+            scope: 'encountered_in_supported_text_regions',
+            encountered: 3,
+            not_listed: 1,
+            rows: [
+              {
+                part: 'word/document.xml',
+                ordinal: 1,
+                preview: 'Geen tekeningen gecontroleerd.',
+                clipped: false,
+              },
+              {
+                part: 'word/document.xml',
+                ordinal: 2,
+                preview: '',
+                clipped: false,
+              },
+            ],
+          },
+        },
+      },
+    }),
+  );
+  await page.goto(
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await page.getByRole('button', { name: 'Find passages to review' }).click();
+  await page.getByText('Paragraph inventory (3)').click();
+  await expect(page.getByText('Geen tekeningen gecontroleerd.')).toBeVisible();
+  await expect(page.getByText('No text extracted')).toBeVisible();
+  await expect(page.getByText('Not reviewed')).toHaveCount(2);
+  await expect(page.getByText('Paragraphs not listed: 1')).toBeVisible();
+  await expect(page.getByText('word/document.xml#structured')).toBeVisible();
+});
+
 test('argument review separates evidence and keeps manual markings session-only', async ({
   page,
 }) => {

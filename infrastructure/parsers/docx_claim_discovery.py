@@ -149,13 +149,13 @@ def _sentences(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
+def discover_docx_claim_candidates(payload: bytes, *, include_paragraphs: bool = False) -> ClaimDiscovery:
     """Return bounded candidate spans without promoting them to legal findings.
 
     A derived-text span is not an OOXML byte or Word range; source/parse changes
     require stale detection and independent review before citation insertion.
     """
-    extracted = extract_docx_text_regions(payload)
+    extracted = extract_docx_text_regions(payload, include_paragraphs=include_paragraphs)
     original_sha256 = hashlib.sha256(payload).hexdigest()
     candidates: list[ClaimCandidate] = []
     omitted = 0
@@ -224,4 +224,11 @@ def discover_docx_claim_candidates(payload: bytes) -> ClaimDiscovery:
         "scope": "supported_docx_text_regions_only",
         "boundary_quality": "heuristic_not_adjudicated",
     }
+    if include_paragraphs:
+        coverage["paragraph_inventory"] = {
+            "scope": "encountered_in_supported_text_regions",
+            "encountered": extracted.paragraphs_encountered,
+            "not_listed": extracted.paragraphs_encountered - len(extracted.paragraph_rows),
+            "rows": [asdict(row) for row in extracted.paragraph_rows],
+        }
     return ClaimDiscovery(original_sha256, CLAIM_DISCOVERY_VERSION, tuple(candidates), coverage)

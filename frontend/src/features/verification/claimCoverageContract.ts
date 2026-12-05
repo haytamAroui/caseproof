@@ -112,6 +112,49 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function parseParagraphInventory(raw: unknown) {
+  if (raw === undefined) return null;
+  const inventory = record(raw);
+  if (
+    !inventory ||
+    inventory.scope !== 'encountered_in_supported_text_regions' ||
+    !isCount(inventory.encountered) ||
+    !isCount(inventory.not_listed) ||
+    !Array.isArray(inventory.rows) ||
+    inventory.rows.length > 256 ||
+    inventory.rows.length + inventory.not_listed !== inventory.encountered
+  )
+    throw new Error('Unsupported paragraph inventory');
+  const lastOrdinals = new Map<string, number>();
+  const rows = inventory.rows.map((value: unknown) => {
+    const row = record(value);
+    if (
+      !row ||
+      typeof row.part !== 'string' ||
+      !row.part ||
+      !isCount(row.ordinal) ||
+      row.ordinal !== (lastOrdinals.get(row.part) ?? 0) + 1 ||
+      typeof row.preview !== 'string' ||
+      Array.from(row.preview).length > 96 ||
+      typeof row.clipped !== 'boolean' ||
+      (row.clipped && Array.from(row.preview).length !== 96)
+    )
+      throw new Error('Unsupported paragraph row');
+    lastOrdinals.set(row.part, row.ordinal);
+    return {
+      part: row.part,
+      ordinal: row.ordinal,
+      preview: row.preview,
+      clipped: row.clipped,
+    };
+  });
+  return {
+    rows,
+    encountered: inventory.encountered,
+    notListed: inventory.not_listed,
+  };
+}
+
 export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
   const data = record(raw);
   if (
@@ -251,5 +294,7 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
     partial: coverage.status === 'partial',
     omitted: coverage.omitted_candidate_segments,
     unscanned: coverage.unscanned_parts.length,
+    unscannedParts: coverage.unscanned_parts as string[],
+    paragraphInventory: parseParagraphInventory(coverage.paragraph_inventory),
   };
 }

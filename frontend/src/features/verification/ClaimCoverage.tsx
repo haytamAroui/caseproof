@@ -24,6 +24,7 @@ export function ClaimCoverage({
   const session = useSession();
   const [opened, setOpened] = useState(false);
   const [page, setPage] = useState(0);
+  const [paragraphPage, setParagraphPage] = useState(0);
   const review = useQuery({
     queryKey: [
       'claim-coverage',
@@ -58,6 +59,7 @@ export function ClaimCoverage({
   ).length;
   const noNearby = gaps.filter((passage) => passage.nearby.length === 0).length;
   const visible = gaps.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const inventory = result?.paragraphInventory;
   return (
     <section aria-label={t('claimCoverageTitle')}>
       <h4>{t('claimCoverageTitle')}</h4>
@@ -71,6 +73,75 @@ export function ClaimCoverage({
       {opened && review.isError && <Notice>{t('claimCoverageError')}</Notice>}
       {result && (
         <>
+          {inventory && (
+            <details
+              key={scope.snapshot}
+              onToggle={(event) => {
+                if (!event.currentTarget.open) setParagraphPage(0);
+              }}
+            >
+              <summary>
+                {t('paragraphInventoryTitle')} ({inventory.encountered})
+              </summary>
+              <p>{t('paragraphInventoryScope')}</p>
+              {result.unscannedParts.length > 0 && (
+                <>
+                  <p>{t('claimCoverageUnscanned')}</p>
+                  <ul>
+                    {result.unscannedParts.map((part) => (
+                      <li key={part}>{part}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {inventory.notListed > 0 && (
+                <Notice>
+                  {t('paragraphInventoryNotListed')}: {inventory.notListed}
+                </Notice>
+              )}
+              <ol start={paragraphPage * PAGE_SIZE + 1}>
+                {inventory.rows
+                  .slice(
+                    paragraphPage * PAGE_SIZE,
+                    (paragraphPage + 1) * PAGE_SIZE,
+                  )
+                  .map((row) => (
+                    <li key={`${row.part}:${row.ordinal}`}>
+                      <small>
+                        {row.part} · {row.ordinal} ·{' '}
+                        {t('paragraphInventoryUnreviewed')}
+                      </small>
+                      <p>
+                        {row.preview || t('paragraphInventoryNoText')}
+                        {row.clipped ? '…' : ''}
+                      </p>
+                    </li>
+                  ))}
+              </ol>
+              {inventory.rows.length > PAGE_SIZE && (
+                <div>
+                  <Button
+                    disabled={paragraphPage === 0}
+                    onClick={() => setParagraphPage((p) => p - 1)}
+                  >
+                    {t('claimCoveragePrevious')}
+                  </Button>
+                  <Button
+                    disabled={
+                      (paragraphPage + 1) * PAGE_SIZE >= inventory.rows.length
+                    }
+                    onClick={() => setParagraphPage((p) => p + 1)}
+                  >
+                    {t('claimCoverageNext')}
+                  </Button>
+                  <p role="status">
+                    {paragraphPage + 1} /{' '}
+                    {Math.ceil(inventory.rows.length / PAGE_SIZE)}
+                  </p>
+                </div>
+              )}
+            </details>
+          )}
           <ArgumentReview
             key={JSON.stringify([
               session.epoch,
