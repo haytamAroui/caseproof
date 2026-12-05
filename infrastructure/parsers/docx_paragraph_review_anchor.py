@@ -9,9 +9,8 @@ from dataclasses import dataclass
 from uuid import UUID
 from zipfile import ZipFile
 
-from infrastructure.parsers.docx_region_inventory import WORD_NS
+from infrastructure.parsers.docx_region_inventory import MAX_PACKAGE_BYTES, WORD_NS
 from infrastructure.parsers.docx_text_regions import (
-    MAX_PACKAGE_BYTES,
     MAX_PARAGRAPH_ROWS,
     PARAGRAPH_PREVIEW_CHARS,
     extract_docx_text_regions,
