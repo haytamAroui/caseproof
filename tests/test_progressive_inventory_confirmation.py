@@ -136,6 +136,10 @@ def test_progressive_default_runs_immediately_with_inventory_unconfirmed() -> No
     finding = report["findings"][0]
     assert finding["identity"] == "not_assessed"
     assert finding["identity_reason"] == "INVENTORY_UNCONFIRMED"
+    reconciliation = report["coverage"]["exhibit_reconciliation"]
+    assert reconciliation["detected_inventory_entries"] == 1
+    assert reconciliation["bindings_available"] is False
+    assert reconciliation["rows"] == []
 
 
 def test_strict_mode_fails_closed_when_inventory_unconfirmed() -> None:
@@ -152,3 +156,8 @@ def test_strict_mode_succeeds_when_inventory_is_confirmed() -> None:
 
     assert report["confirmation_id"] == "conf-req-1"
     assert report["coverage"]["inventory_confirmation_mode"] == "confirmed"
+    reconciliation = report["coverage"]["exhibit_reconciliation"]
+    assert reconciliation["bindings_available"] is True
+    assert reconciliation["rows"] == [
+        {"kind": "listed_without_confirmed_upload", "label": "piece", "number": "1"},
+    ]

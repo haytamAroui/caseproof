@@ -25,6 +25,7 @@ from application.litigation.argument_review import build_argument_pairs
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paraphrase_guard import guard_paraphrase
@@ -941,6 +942,14 @@ class DossierStore:
             else "progressive_unconfirmed"
             if inventory_status == InventoryStatus.UNCONFIRMED
             else "unconfirmed"
+        )
+        found["coverage"]["exhibit_reconciliation"] = build_exhibit_reconciliation(
+            discovery.references,
+            inventory_identities=inventory_identities,
+            inventory_readable=inventory_readable,
+            main_body_scanned="word/document.xml" in regions,
+            confirmed_entries=confirmation["payload"]["entries"] if confirmation else None,
+            sources=sources,
         )
         found["coverage"]["visual_findings_not_assessed"] = sum(
             f["visual_assessment"]["state"] == "not_assessed" for f in found["findings"]

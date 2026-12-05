@@ -206,6 +206,28 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'The exact excerpt must occur once in the selected passage.',
     claimCoverageScope:
       'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
+    reconciliationTitle: 'Exhibit reconciliation',
+    reconciliationScope:
+      'Compares detected pleading labels, detected list entries and uploaded exhibits. Detection can miss citations. This does not check the content of any exhibit.',
+    reconciliationDetected: 'Detected pleading labels',
+    reconciliationListed: 'Detected inventory entries',
+    reconciliationUploaded: 'Uploaded exhibits',
+    reconciliationNeedsBinding:
+      'The upload-to-list comparison needs a readable list and confirmed mappings.',
+    reconciliationUnavailable: 'Not available',
+    reconciliationOmitted: 'Other issues not shown',
+    reconciliationNoRows:
+      'No differences were found in the available comparison. This is not clearance.',
+    reconciliationCitedNotListed: 'Detected citation not found in the list',
+    reconciliationLabelDiffers: 'Different label for the same number',
+    reconciliationNotationDiffers: 'Different numbering notation',
+    reconciliationAmbiguous: 'Conflicting bindings for this entry',
+    reconciliationUnbound: 'Listed entry has no confirmed upload link',
+    reconciliationMissingUpload: 'Linked upload not in this dossier',
+    reconciliationUploadUnlabelled: 'Upload has no confirmed list label',
+    reconciliationNotDetected: 'Upload not detected in the scanned pleading',
+    reconciliationUnscanned:
+      'The main Word text was not scanned. CaseProof cannot report uploads as not detected in the pleading.',
     claimCoverageRun: 'Find passages to review',
     claimCoverageLoading: 'Scanning the preserved draft.',
     claimCoverageError:
@@ -598,6 +620,29 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       "L'extrait exact doit apparaître une seule fois dans le passage sélectionné.",
     claimCoverageScope:
       'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
+    reconciliationTitle: 'Rapprochement des pièces',
+    reconciliationScope:
+      'Compare les renvois détectés dans les conclusions, les entrées détectées dans le bordereau et les pièces déposées. Certains renvois peuvent passer inaperçus. Le contenu des pièces n’est pas contrôlé.',
+    reconciliationDetected: 'Renvois distincts détectés',
+    reconciliationListed: 'Entrées détectées dans le bordereau',
+    reconciliationUploaded: 'Pièces déposées',
+    reconciliationNeedsBinding:
+      'Le rapprochement des pièces nécessite un bordereau lisible et des liens confirmés.',
+    reconciliationUnavailable: 'Non disponible',
+    reconciliationOmitted: 'Autres écarts non affichés',
+    reconciliationNoRows:
+      'Aucun écart détecté dans le périmètre disponible. Cela ne vaut pas validation.',
+    reconciliationCitedNotListed: 'Renvoi détecté absent du bordereau analysé',
+    reconciliationLabelDiffers: 'Libellé différent pour le même numéro',
+    reconciliationNotationDiffers: 'Notation du numéro différente',
+    reconciliationAmbiguous: 'Liens contradictoires pour cette entrée',
+    reconciliationUnbound: 'Entrée sans lien confirmé vers une pièce déposée',
+    reconciliationMissingUpload: 'Pièce liée absente de ce dossier',
+    reconciliationUploadUnlabelled: 'Pièce déposée sans libellé confirmé',
+    reconciliationNotDetected:
+      'Pièce non repérée dans les conclusions analysées',
+    reconciliationUnscanned:
+      'Le texte principal des conclusions n’a pas été analysé. CaseProof ne peut pas signaler de pièces non repérées dans les conclusions.',
     claimCoverageRun: 'Repérer les passages à relire',
     claimCoverageLoading: 'Analyse de la version conservée.',
     claimCoverageError:
@@ -999,6 +1044,31 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Het exacte fragment moet één keer in de gekozen passage voorkomen.',
     claimCoverageScope:
       'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
+    reconciliationTitle: 'Afstemming van stukken',
+    reconciliationScope:
+      'Vergelijkt gedetecteerde verwijzingen in de conclusies, gedetecteerde vermeldingen op de stukkenlijst en geüploade stukken. De detectie kan verwijzingen missen. De inhoud van stukken wordt niet gecontroleerd.',
+    reconciliationDetected: 'Gedetecteerde verwijzingen',
+    reconciliationListed: 'Gedetecteerde vermeldingen op de stukkenlijst',
+    reconciliationUploaded: 'Geüploade stukken',
+    reconciliationNeedsBinding:
+      'Voor de vergelijking van uploads met de stukkenlijst zijn een leesbare lijst en bevestigde koppelingen nodig.',
+    reconciliationUnavailable: 'Niet beschikbaar',
+    reconciliationOmitted: 'Andere afwijkingen niet getoond',
+    reconciliationNoRows:
+      'Geen afwijkingen gevonden binnen de beschikbare vergelijking. Dit is geen goedkeuring.',
+    reconciliationCitedNotListed:
+      'Gedetecteerde verwijzing niet op de uitgelezen lijst',
+    reconciliationLabelDiffers: 'Ander label bij hetzelfde nummer',
+    reconciliationNotationDiffers: 'Andere nummernotatie',
+    reconciliationAmbiguous: 'Conflicterende koppelingen voor deze vermelding',
+    reconciliationUnbound:
+      'Vermelding zonder bevestigde koppeling met een upload',
+    reconciliationMissingUpload: 'Gekoppelde upload ontbreekt in dit dossier',
+    reconciliationUploadUnlabelled: 'Upload zonder bevestigd lijstlabel',
+    reconciliationNotDetected:
+      'Upload niet gedetecteerd in de gescande conclusies',
+    reconciliationUnscanned:
+      'De hoofdtekst van de conclusies is niet gescand. CaseProof kan niet aangeven welke uploads niet in de conclusies zijn gedetecteerd.',
     claimCoverageRun: 'Passages voor nazicht zoeken',
     claimCoverageLoading: 'De bewaarde versie wordt gescand.',
     claimCoverageError:
