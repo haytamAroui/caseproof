@@ -320,6 +320,34 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
   await page.route('**/dossier/history/*', (route) =>
     route.fulfill({ json: { mode: 'historical_read_only', report } }),
   );
+  await page.route('**/comparison?*', (route) =>
+    route.fulfill({
+      json: {
+        schema: 'caseproof-finding-drift-v1',
+        case_id: caseId,
+        previous_brief_id: brief,
+        previous_snapshot_hash: snapshot,
+        current_brief_id: nextBrief,
+        current_snapshot_hash: 'e'.repeat(64),
+        correspondence_basis:
+          'unique_region_and_start_offset_candidate_not_identity_proof',
+        review_transfer: 'never',
+        rows: [],
+        exhibit_changes: {
+          status: 'compared',
+          items: [
+            {
+              status: 'changed',
+              previous_version_id: 'exhibit-v1',
+              current_version_id: 'exhibit-v2',
+              previous_filename: 'Supplier contract.pdf',
+              current_filename: 'Supplier contract.pdf',
+            },
+          ],
+        },
+      },
+    }),
+  );
   await page.goto(scope);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const correction = page.getByRole('region', {
@@ -348,6 +376,9 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
   await expect(
     correction.getByRole('heading', { name: 'Rechecked report', exact: true }),
   ).toBeVisible();
+  await expect(
+    correction.getByRole('region', { name: 'Exhibit changes between reports' }),
+  ).toContainText('Different version or contents: Supplier contract.pdf');
   const counts = correction.getByRole('region', {
     name: 'Comparison of check counts',
   });

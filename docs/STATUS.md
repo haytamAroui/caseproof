@@ -1,5 +1,16 @@
 # CaseProof — engineering state and dated evidence
 
+## 5 December 2026 - Exhibit changes between frozen report versions
+
+The existing correction comparison identifies exhibits added, absent, or
+changed between the two preserved reports, even when no reference points to
+that exhibit. Matching uses the stable document identity, never the filename.
+A different version is visible even when the file digest stayed the same.
+Missing or ambiguous source manifests produce "could not be compared".
+
+This is a read-only comparison. It does not activate a replacement exhibit,
+establish which report is current, or record or carry forward a claim decision.
+
 ## 5 December 2026 - Roadmap candidate: identifier-anchored exhibit passages
 
 The current dossier can request local, identifier-based exhibit passage leads

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { ApiError, parseDossier } from '../../shared/api';
 import validateLocator from '../../shared/api/docx-locator-v1-generated-validator';
+import { useLocale } from '../../shared/i18n';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
@@ -101,7 +102,88 @@ type Drift = {
   correspondence_basis: string;
   review_transfer: 'never';
   rows: DriftRow[];
+  exhibit_changes?: unknown;
 };
+
+function ExhibitScopeChanges({ value }: { value: unknown }) {
+  const { t } = useLocale();
+  const title = t('recheckExhibitChanges');
+  let items: Array<{
+    state: 'changed' | 'added' | 'removed';
+    before: string | null;
+    after: string | null;
+  }> | null = null;
+  try {
+    const data = record(value);
+    if (
+      data.status === 'compared' &&
+      Array.isArray(data.items) &&
+      data.items.length <= 1024
+    ) {
+      items = data.items.map((item: unknown) => {
+        const row = record(item);
+        const state = row.status;
+        const read = (field: string): string | null => {
+          const value = row[field];
+          if (value === null) return null;
+          if (
+            typeof value !== 'string' ||
+            !value.trim() ||
+            Array.from(value).length > 128
+          )
+            throw Error('Invalid exhibit change');
+          return value;
+        };
+        const before = read('previous_filename');
+        const after = read('current_filename');
+        const oldVersion = read('previous_version_id');
+        const newVersion = read('current_version_id');
+        if (
+          (state !== 'changed' && state !== 'added' && state !== 'removed') ||
+          Boolean(before) !== (state !== 'added') ||
+          Boolean(oldVersion) !== Boolean(before) ||
+          Boolean(after) !== (state !== 'removed') ||
+          Boolean(newVersion) !== Boolean(after)
+        )
+          throw Error('Invalid exhibit change');
+        return { state, before, after };
+      });
+    }
+  } catch {
+    // Older reports and malformed comparisons cannot establish unchanged scope.
+  }
+  return (
+    <section aria-label={title}>
+      <h4>{title}</h4>
+      {items === null ? (
+        <p>{t('recheckExhibitChangesUnavailable')}</p>
+      ) : items.length === 0 ? (
+        <p>{t('recheckExhibitChangesNone')}</p>
+      ) : (
+        <>
+          <Notice>{t('recheckExhibitChangesScope')}</Notice>
+          <ul>
+            {items.map(({ state, before, after }, index) => (
+              <li key={index}>
+                {t(
+                  state === 'changed'
+                    ? 'recheckExhibitChanged'
+                    : state === 'added'
+                      ? 'recheckExhibitAdded'
+                      : 'recheckExhibitRemoved',
+                )}
+                {': '}
+                {before && <bdi>{before}</bdi>}
+                {before && after && before !== after && ' → '}
+                {after && before !== after && <bdi>{after}</bdi>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
 
 function parseDrift(
   response: unknown,
@@ -559,6 +641,7 @@ export function CorrectionPanel({
             old={comparison.old}
             current={comparison.current}
           />
+          <ExhibitScopeChanges value={drift?.exhibit_changes} />
           {drift ? (
             <section aria-label="Exhibit reference drift">
               <h4>Reference drift explanations</h4>

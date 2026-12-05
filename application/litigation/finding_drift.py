@@ -5,8 +5,59 @@ carries a signed human decision into a new draft.
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any
+
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+_MAX_SOURCES = 512
+
+
+def _exhibits(report: dict[str, Any]) -> dict[str, tuple[str, str, str]] | None:
+    sources = report.get("sources")
+    if not isinstance(sources, list) or not sources or len(sources) > _MAX_SOURCES:
+        return None
+    exhibits: dict[str, tuple[str, str, str]] = {}
+    seen: set[str] = set()
+    versions: set[str] = set()
+    for row in sources:
+        if not isinstance(row, dict) or row.get("role") not in ("draft", "inventory", "exhibit"):
+            return None
+        document, version, digest, filename = (row.get(k) for k in ("document_id", "version_id", "sha256", "filename"))
+        if (not isinstance(document, str) or not 1 <= len(document) <= 128 or document in seen
+                or not isinstance(version, str) or not 1 <= len(version) <= 128 or version in versions
+                or not isinstance(digest, str) or not _DIGEST.fullmatch(digest)
+                or not isinstance(filename, str) or not 1 <= len(filename) <= 128):
+            return None
+        seen.add(document)
+        versions.add(version)
+        if row["role"] == "exhibit":
+            exhibits[document] = (version, digest, filename)
+    return exhibits
+
+
+def _exhibit_changes(previous: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    """Compare frozen manifest identities, not filenames, passages or decisions."""
+    old, new = _exhibits(previous), _exhibits(current)
+    if old is None or new is None:
+        return {"status": "unavailable", "items": []}
+    items = []
+    for document in sorted(old.keys() | new.keys()):
+        before, after = old.get(document), new.get(document)
+        if before is not None and after is not None:
+            if before[:2] == after[:2]:
+                continue
+            state = "changed"
+        else:
+            state = "added" if before is None else "removed"
+        items.append({
+            "status": state,
+            "previous_version_id": before[0] if before else None,
+            "current_version_id": after[0] if after else None,
+            "previous_filename": before[2] if before else None,
+            "current_filename": after[2] if after else None,
+        })
+    return {"status": "compared", "items": items}
 
 
 def _anchor(finding: dict[str, Any]) -> tuple[str, int] | None:
@@ -109,4 +160,5 @@ def explain_finding_drift(previous: dict[str, Any], current: dict[str, Any]) -> 
         'correspondence_basis': 'unique_region_and_start_offset_candidate_not_identity_proof',
         'review_transfer': 'never',
         'rows': rows,
+        'exhibit_changes': _exhibit_changes(previous, current),
     }
