@@ -373,6 +373,16 @@ async function checkCorrectionAfterLostAck(
           ],
         },
         current_unmatched: { count: 0, items: [] },
+        previous_request_wording_to_review: {
+          count: 1,
+          items: [
+            {
+              ordinal: 2,
+              preview: 'Request for an independent inspection.',
+              clipped: false,
+            },
+          ],
+        },
       },
     });
   });
@@ -485,9 +495,20 @@ async function checkCorrectionAfterLostAck(
     .getByRole('button', { name: 'Compare Word paragraphs' })
     .click();
   await expect(
-    paragraph.getByText('Request for an independent inspection.', {
-      exact: false,
-    }),
+    paragraph.getByRole('heading', { name: 'Prior requests to check (1)' }),
+  ).toBeVisible();
+  await expect(
+    paragraph
+      .getByText('Request for an independent inspection.', {
+        exact: false,
+      })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    paragraph.getByText(
+      'Check whether each request was rephrased or left out.',
+      { exact: false },
+    ),
   ).toBeVisible();
   await expect(
     paragraph.getByText('Changed wording may be a reformulation.', {

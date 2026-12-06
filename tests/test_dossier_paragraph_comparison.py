@@ -74,6 +74,7 @@ def test_uncited_prior_request_surfaces_while_reorder_is_not_a_difference() -> N
         "count": 1, "items": [{"ordinal": 2, "preview": _OLD_REQUEST, "clipped": False}],
     }
     assert found["current_unmatched"] == {"count": 0, "items": []}
+    assert found["previous_request_wording_to_review"] == found["previous_unmatched"]
     assert "removed" not in found
     assert store.reads == [store.prior_version, store.current]
 
@@ -94,3 +95,28 @@ def test_rephrasing_and_repeated_occurrences_are_wording_differences_not_withdra
     assert result["previous_unmatched"]["count"] == 2
     assert result["current_unmatched"]["count"] == 1
     assert [row["ordinal"] for row in result["previous_unmatched"]["items"]] == [3, 4]
+
+
+@pytest.mark.parametrize(("prior", "reworded", "opponent"), [
+    ("Subsidiairement, le demandeur sollicite une expertise.",
+     "Subsidiairement, le demandeur requiert une expertise judiciaire.",
+     "La d\u00e9fenderesse demande le rejet."),
+    ("Subsidiair verzoekt de eiser een onafhankelijk onderzoek.",
+     "De eiser vordert subsidiair een deskundigenonderzoek.",
+     "De eiser schrijft dat de verweerder een afwijzing vraagt."),
+])
+def test_request_wording_is_a_bounded_subset_not_an_omission_verdict(prior, reworded, opponent):
+    result = compare_paragraphs((opponent, prior), (reworded,))
+    assert result["previous_unmatched"]["count"] == 2
+    assert result["previous_request_wording_to_review"] == {
+        "count": 1, "items": [{"ordinal": 2, "preview": prior, "clipped": False}],
+    }
+    assert compare_paragraphs((prior,), ("New wording.", prior))["previous_request_wording_to_review"] == {
+        "count": 0, "items": [],
+    }
+    assert compare_paragraphs((prior,) * 14, (prior,))["previous_request_wording_to_review"]["count"] == 13
+
+
+def test_request_leads_do_not_treat_negated_request_as_an_explicit_request():
+    result = compare_paragraphs(("Subsidiair verzoekt de eiser niet om een deskundigenonderzoek.",), ())
+    assert result["previous_request_wording_to_review"] == {"count": 0, "items": []}

@@ -218,6 +218,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Paragraph comparison is unavailable for these versions.',
     recheckParagraphPrevious: 'Previous wording without an exact match',
     recheckParagraphCurrent: 'Current wording without an exact match',
+    recheckRequestWording: 'Prior requests to check',
+    recheckRequestWordingLimits:
+      'Their wording has no exact match. Check whether each request was rephrased or left out.',
     recheckParagraphNotShown: 'Additional excerpts not shown',
     recheckExhibitChangesNone:
       'No exhibit versions or file contents changed between these reports.',
@@ -693,6 +696,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'La comparaison des paragraphes n’est pas disponible pour ces versions.',
     recheckParagraphPrevious: 'Texte précédent sans correspondance exacte',
     recheckParagraphCurrent: 'Texte actuel sans correspondance exacte',
+    recheckRequestWording: 'Demandes de la version précédente à vérifier',
+    recheckRequestWordingLimits:
+      'Leur formulation ne réapparaît pas à l’identique. Vérifier si chaque demande a été reformulée ou omise.',
     recheckParagraphNotShown: 'Extraits supplémentaires non affichés',
     recheckExhibitChangesNone:
       'Aucune version de pièce ni aucun contenu de fichier ne diffère entre ces rapports.',
@@ -1180,6 +1186,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Alineavergelijking is niet beschikbaar voor deze versies.',
     recheckParagraphPrevious: 'Vorige tekst zonder exacte overeenkomst',
     recheckParagraphCurrent: 'Huidige tekst zonder exacte overeenkomst',
+    recheckRequestWording: 'Te controleren vorderingen uit de vorige versie',
+    recheckRequestWordingLimits:
+      'Dezelfde formulering staat niet in de nieuwe versie. Controleer of elke vordering is herformuleerd of weggelaten.',
     recheckParagraphNotShown: 'Extra fragmenten niet getoond',
     recheckExhibitChangesNone:
       'De versies en bestandsinhoud van de stukken zijn gelijk in beide rapporten.',

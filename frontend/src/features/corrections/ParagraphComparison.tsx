@@ -103,9 +103,17 @@ export function ParagraphComparison({
       ) {
         throw new Error('Comparison scope mismatch');
       }
+      const previousSide = group(value.previous_unmatched);
+      const requests =
+        value.previous_request_wording_to_review === undefined
+          ? null
+          : group(value.previous_request_wording_to_review);
+      if (requests && requests.count > previousSide.count)
+        throw new Error('Invalid request comparison count');
       return {
-        previous: group(value.previous_unmatched),
+        previous: previousSide,
         current: group(value.current_unmatched),
+        requests,
       };
     },
   });
@@ -128,6 +136,30 @@ export function ParagraphComparison({
       )}
       {opened && comparison.isError && (
         <Notice>{t('recheckParagraphUnavailable')}</Notice>
+      )}
+      {opened && comparison.isSuccess && !!comparison.data.requests?.count && (
+        <section>
+          <h5>
+            {t('recheckRequestWording')} ({comparison.data.requests.count})
+          </h5>
+          <p>{t('recheckRequestWordingLimits')}</p>
+          <ul>
+            {comparison.data.requests.items.map((item) => (
+              <li key={item.ordinal}>
+                {item.ordinal}. {item.preview}
+                {item.clipped ? '…' : ''}
+              </li>
+            ))}
+          </ul>
+          {comparison.data.requests.count >
+            comparison.data.requests.items.length && (
+            <p>
+              {t('recheckParagraphNotShown')}:{' '}
+              {comparison.data.requests.count -
+                comparison.data.requests.items.length}
+            </p>
+          )}
+        </section>
       )}
       {opened &&
         comparison.isSuccess &&

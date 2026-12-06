@@ -1,5 +1,14 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local workspace: prior request wording
+
+- The Word recheck now highlights explicit FR/NL request-like paragraphs
+  from the previous draft whose exact wording is absent from the current
+  draft, even if they have no citation. Reordered exact text remains
+  matched. A differently worded request is not classified as withdrawn.
+- The list uses the two authorized frozen Word originals. It adds no
+  decision, transfer, legal conclusion, or new write permissions.
+
 ## 6 December 2026 - Local workspace: stronger factual exhibit checks
 
 - The evidence search can now recover one sufficiently distinctive literal
