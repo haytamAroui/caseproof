@@ -1,5 +1,17 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local integration: coherent offline legal editions
+
+- New dossier checks abstain when an act's corpus declares multiple editions
+  and no edition was selected. A selected edition never falls back to an
+  article from another version or language; FR/NL reviewer copy explains
+  the difference. Existing signed snapshots and standalone offline replay
+  keep their original interpretation.
+- This is a local integration increment, not a release or a claim that the
+  article governed the facts. See [ADR 0043](adr/0043-coherent-offline-corpus-editions.md).
+  Semantic support, omissions, independently reviewed signed acceptance,
+  and the practitioner pilot are not closed by this change.
+
 ## 6 December 2026 - Pleading assertions, source links and explicit gaps
 
 - The signed, read-only pleading coverage screen prioritizes additional FR/NL

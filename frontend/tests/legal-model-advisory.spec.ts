@@ -395,3 +395,61 @@ test('the adjacent paragraph must be previewed and explicitly selected', async (
   ).toBeVisible();
   expect(calls).toBe(1);
 });
+
+for (const [locale, reason, label] of [
+  [
+    'fr',
+    'several_declared_versions_none_chosen',
+    'Le corpus contient plusieurs versions.',
+  ],
+  [
+    'nl',
+    'requested_version_absent_from_chosen_corpus',
+    'Er is geen andere versie gebruikt.',
+  ],
+] as const) {
+  test(`an unresolved corpus edition does not show a substitute (${locale})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({
+        json: {
+          ...report,
+          legal_check: {
+            ...report.legal_check,
+            rows: report.legal_check.rows.map((row) => ({
+              ...row,
+              reason,
+              article_excerpt: null,
+              corpus_version: null,
+              source_sha256: null,
+            })),
+          },
+        },
+      }),
+    );
+    await page.route('**/dossier/reviews?*', (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-review-ledger-v1',
+          case_id: caseId,
+          brief_id: brief,
+          snapshot_hash: snapshot,
+          decisions: [],
+        },
+      }),
+    );
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
+    await expect(row).toHaveCount(1);
+    await row.click();
+    await expect(row.locator('..')).toContainText(label);
+    await expect(row.locator('..')).not.toContainText(source);
+  });
+}

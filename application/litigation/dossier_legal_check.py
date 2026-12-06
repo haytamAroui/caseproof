@@ -63,6 +63,7 @@ def build_dossier_legal_check(
             strict=True,
             v3=True,
             authority=True,
+            require_consistent_edition=True,
         ):
             if len(result["rows"]) >= _MAX_ROWS:
                 result["omitted_rows"] += 1

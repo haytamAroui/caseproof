@@ -29,6 +29,18 @@ export function DossierLegalCheck({
     | undefined;
 }) {
   const { t, legalStatusLabel } = useLocale();
+  const reasonLabel = (reason: string): string => {
+    switch (reason) {
+      case 'draft_version_not_resolved':
+        return t('dossierLegalVersionUnresolved');
+      case 'several_declared_versions_none_chosen':
+        return t('dossierLegalEditionChoiceRequired');
+      case 'requested_version_absent_from_chosen_corpus':
+        return t('dossierLegalArticleMissingInEdition');
+      default:
+        return reason;
+    }
+  };
   const [selected, setSelected] = useState<string | null>(null);
   const [inspected, setInspected] = useState(false);
   const review = findings.find((finding) => finding.reference_id === selected);
@@ -69,11 +81,7 @@ export function DossierLegalCheck({
                   : ''}
               </summary>
               <p>{row.draft_context}</p>
-              <p>
-                {row.reason === 'draft_version_not_resolved'
-                  ? t('dossierLegalVersionUnresolved')
-                  : row.reason}
-              </p>
+              <p>{reasonLabel(row.reason)}</p>
               {row.semantic_advisory && (
                 <Notice>
                   <strong>{t('dossierPossibleOverstatement')}</strong>

@@ -317,6 +317,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'No supported legal references detected in the checked text.',
     dossierLegalVersionUnresolved:
       'The edition cited in the draft was not verified.',
+    dossierLegalEditionChoiceRequired:
+      'Several editions are in this corpus. Choose one edition for this act before checking the citation.',
+    dossierLegalArticleMissingInEdition:
+      'The cited article in this language is not available in the chosen edition. No other edition was used.',
     dossierLegalExcerpt: 'Excerpt, not the complete article.',
     legalNoCorpus:
       'No corpus is chosen for this matter. No article can be found, so nothing is marked as found.',
@@ -762,6 +766,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Aucune référence juridique prise en charge détectée dans le texte contrôlé.',
     dossierLegalVersionUnresolved:
       'La version citée dans le document n’a pas été vérifiée.',
+    dossierLegalEditionChoiceRequired:
+      'Le corpus contient plusieurs versions. Sélectionnez une version pour ce texte avant de vérifier la citation.',
+    dossierLegalArticleMissingInEdition:
+      'L’article cité n’est pas disponible dans cette langue pour la version choisie. Aucune autre version n’a été utilisée.',
     dossierLegalExcerpt: 'Extrait, pas l’intégralité de l’article.',
     legalNoCorpus:
       'Aucun corpus n’est sélectionné pour ce dossier. Aucun article ne peut être vérifié.',
@@ -1216,6 +1224,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Geen ondersteunde juridische verwijzingen gevonden in de gecontroleerde tekst.',
     dossierLegalVersionUnresolved:
       'De in het ontwerp aangehaalde versie is niet geverifieerd.',
+    dossierLegalEditionChoiceRequired:
+      'Het corpus bevat meerdere versies. Kies één versie van deze wet voordat u de verwijzing controleert.',
+    dossierLegalArticleMissingInEdition:
+      'Het aangehaalde artikel is in deze taal niet beschikbaar in de gekozen versie. Er is geen andere versie gebruikt.',
     dossierLegalExcerpt: 'Fragment, niet het volledige artikel.',
     legalNoCorpus:
       'Er is geen corpus gekozen voor dit dossier. Geen enkel artikel kan worden geverifieerd.',

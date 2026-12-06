@@ -191,13 +191,16 @@ def check_legal_references(
     strict: bool = False,
     v3: bool = False,
     authority: bool = False,
+    require_consistent_edition: bool = False,
 ) -> tuple[LegalReferenceObservation, ...]:
     """Check every cited article of ``text`` against the chosen corpus.
 
     ``act_aliases`` maps the parser's canonical code (for example "C.civ.") to
     the corpus act identity. It is DECLARED by the corpus owner, never guessed.
     ``chosen_versions`` maps a corpus act identity to the declared version to
-    use when several versions are present.
+    use when several versions are present. New dossier runs opt in to an
+    act-wide edition guard: a single article match does not select an edition
+    for an act with multiple versions. Legacy offline replay keeps its rules.
     """
     if not isinstance(text, str):
         raise TypeError("brief text must be a string")
@@ -205,8 +208,11 @@ def check_legal_references(
     # Standalone act citations ("Loi du ...") carry no article: not assessed here.
     article_cites = [c for c in cites if c.citation.article and not _is_act_date(c)]
     by_base: dict[str, list[ArticleRecord]] = {}
+    versions_by_act: dict[str, set[str]] = {}
     for r in records:
         by_base.setdefault(r.base_key, []).append(r)
+        if require_consistent_edition:
+            versions_by_act.setdefault(r.act, set()).add(r.version)
     qre = _QUOTE_V3 if v3 else _QUOTE_STRICT
     out: list[LegalReferenceObservation] = []
     covered: list[tuple[int, int]] = []
@@ -251,7 +257,7 @@ def check_legal_references(
                 continue
             if len(picked) == 1:
                 record = picked[0]
-        elif len(matches) == 1:
+        elif len(matches) == 1 and len(versions_by_act.get(act, ())) <= 1:
             record = matches[0]
         if record is None:
             out.append(LegalReferenceObservation(

@@ -192,3 +192,55 @@ def test_frozen_draft_context_keeps_earlier_qualifiers_or_marks_truncation(tmp_p
     assert first["draft_context_truncated"] is False
     assert second["draft_context_truncated"] is True
     assert second["draft_context"] != clipped
+
+
+def test_signed_dossier_never_assembles_an_unselected_edition_across_fr_nl(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    config = load_corpus_config(corpus(tmp_path))
+    fr = config.records[0]
+    # The FR and NL entries capture the same provision from different editions.
+    # An unpinned dossier must not silently combine these partial versions.
+    nl = replace(fr, language="nl", version="v2")
+    unpinned = replace(config, records=(fr, nl), chosen_versions={})
+    pinned = replace(unpinned, chosen_versions={fr.act: fr.version})
+    regions = {"word/document.xml": (
+        "Article 8.5 du Code civil.\n"
+        "Artikel 8.5 van het Burgerlijk Wetboek.\n"
+        "Article 8.999 du Code civil."
+    )}
+    unresolved = build_dossier_legal_check(regions, unpinned)
+    assert [(row["status"], row["reason"]) for row in unresolved["rows"]] == [
+        ("UNDETERMINED", "several_declared_versions_none_chosen"),
+        ("UNDETERMINED", "several_declared_versions_none_chosen"),
+        ("UNVERIFIED", "article_absent_from_chosen_corpus"),
+    ]
+    assert all(row["source_sha256"] is None for row in unresolved["rows"])
+
+    selected = build_dossier_legal_check(regions, pinned)
+    assert selected["corpus_pack_sha256"] != unresolved["corpus_pack_sha256"]
+    assert selected["rows"][0]["corpus_version"] == fr.version
+    assert selected["rows"][0]["source_sha256"] == fr.derived_sha256
+    assert selected["rows"][1]["reason"] == "requested_version_absent_from_chosen_corpus"
+    assert selected["rows"][1]["source_sha256"] is None
+    assert selected["claim_support"] == "not_assessed"
+
+
+def test_new_dossier_edition_guard_does_not_change_legacy_offline_replay(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from application.litigation.legal_references import check_legal_references
+
+    config = load_corpus_config(corpus(tmp_path))
+    fr = config.records[0]
+    other_article = replace(fr, article="8.6", version="v2")
+    records = (fr, other_article)
+    text = "Article 8.5 du Code civil."
+    legacy, = check_legal_references(text, records, config.act_aliases, strict=True, v3=True, authority=True)
+    assert legacy.corpus_version == "v1"
+    new, = check_legal_references(
+        text, records, config.act_aliases, strict=True, v3=True,
+        authority=True, require_consistent_edition=True,
+    )
+    assert new.reason == "several_declared_versions_none_chosen"
+    assert new.corpus_version is None
