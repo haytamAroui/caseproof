@@ -1,5 +1,19 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local integration: exact paragraph inspection and blind review packet
+
+- The reviewer can reopen one complete bounded paragraph from the authorized
+  original Word file. The API checks the frozen receipt, original bytes and
+  current scope. Changes during the read discard the preview. Inspection
+  is not a recorded lawyer decision, a Word rendering or filing approval.
+- The protected genuine-account harness includes inspection, stale
+  confirmation and revocation tests. It was not run live in this local
+  round. Durable whole-claim review and its export remain open.
+- An eight-dossier FR/NL blind packet generator prepares DOCX, exhibit PDF
+  (including image-only scans), prior drafts and fictional authority captures.
+  Opaque IDs and a digest manifest tie the blank form to the evidence;
+  no independent reviewer has supplied labels or acceptance results.
+
 ## 6 December 2026 - Local integration: coherent offline legal editions
 
 - New dossier checks abstain when an act's corpus declares multiple editions
