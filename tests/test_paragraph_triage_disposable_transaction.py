@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from contextlib import closing, contextmanager
-from dataclasses import replace
+from dataclasses import asdict, replace
 from hashlib import sha256
 from io import BytesIO
 from uuid import UUID, uuid4
@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 from docx import Document
 
+from application.litigation.frozen_paragraph_trace import project_frozen_paragraph_trace
 from application.litigation.paragraph_triage_policy import (
     ParagraphReviewScope,
     ParagraphReviewState,
@@ -216,3 +217,49 @@ def test_failed_audit_rolls_back_decision_and_does_not_poison_retry(database):
             db.execute("UPDATE decision SET actor=?", (str(uuid4()),))
         assert _lookup(db, _KEYS, request.request_id) == request
         assert _counts(db) == (1, 1)
+
+def test_disposable_trace_holds_only_for_the_frozen_selection(database):
+    with closing(_connect(database)) as db:
+        decision = _decision(db)
+        assert _submit(db, _KEYS, REVIEWER, decision) is ParagraphWritePlan.APPEND
+        first = decision.scope
+        second = _scope(db, _KEYS, REVIEWER, 2)
+        assert first.text_sha256 == second.text_sha256
+        selection = (first, second)
+        assert project_frozen_paragraph_trace(selection, None) is None
+        trace_without_decisions = project_frozen_paragraph_trace(selection, ())
+        assert trace_without_decisions.no_decision_recorded == 2
+    with closing(_connect(database)) as fresh:
+        prior = _lookup(fresh, _KEYS, decision.request_id)
+        trace = project_frozen_paragraph_trace(selection, (prior,))
+        assert asdict(trace) == {
+            "snapshot_sha256": first.snapshot_sha256,
+            "selected_paragraphs": 2,
+            "no_material_assertion_recorded": 1,
+            "claim_review_required": 0,
+            "no_decision_recorded": 1,
+            "scope": "selected_paragraphs_only",
+            "purpose": "human_triage_trace_not_claim_support_or_clearance",
+        }
+        fresh_second = replace(
+            prior, request_id=uuid4(), scope=second, disposition=ParagraphTriage.CLAIM_REVIEW_REQUIRED,
+        )
+        assert _submit(fresh, _KEYS, REVIEWER, fresh_second) is ParagraphWritePlan.APPEND
+        read_second = _lookup(fresh, _KEYS, fresh_second.request_id)
+        complete_selection = project_frozen_paragraph_trace(selection, (prior, read_second))
+        assert complete_selection.claim_review_required == 1
+        assert complete_selection.no_decision_recorded == 0
+        assert project_frozen_paragraph_trace(selection, (prior, prior)) is None
+        assert project_frozen_paragraph_trace((first, first), (prior,)) is None
+        assert project_frozen_paragraph_trace((second,), (prior,)) is None
+        assert project_frozen_paragraph_trace(
+            selection, (prior, replace(read_second, request_id=prior.request_id)),
+        ) is None
+        assert project_frozen_paragraph_trace(
+            (first, replace(second, organization_id=uuid4())), (prior,),
+        ) is None
+        with _serialized(fresh):
+            _replace_exhibit(fresh)
+        current = _scope(fresh, _KEYS, REVIEWER, 1)
+        assert project_frozen_paragraph_trace((current,), (prior,)) is None
+        assert project_frozen_paragraph_trace(selection, (prior,)) == trace

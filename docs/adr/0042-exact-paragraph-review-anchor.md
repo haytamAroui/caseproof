@@ -57,3 +57,26 @@ revocation, conflicting reuse of the request ID, and atomic rollback when
 audit insertion fails. This fixture uses modeled grants and a synthetic
 snapshot hash. It does not validate Postgres/Supabase permissions, actual
 replacement, signed grant handling, or a deployable write boundary.
+
+### Candidate frozen trace and remaining acceptance
+
+The unmounted trace projection emits only a snapshot identity and counts
+for an explicitly selected set of verified anchors. It rejects mixed
+scope, duplicate or stale records, and unavailable reads. A row absent
+from a complete, authorized selection read is not a paragraph reviewed
+without an assertion. The trace never emits actor IDs, paragraph text,
+paragraph hashes or per-paragraph locators and does not qualify as claim
+support, document-wide coverage or release clearance. The SQLite
+rehearsal checks the same trace after a cold read and refuses to transfer
+an old decision to the replacement snapshot. No existing export reads it.
+
+For signed acceptance, first agree on who may attest an exact anchor
+and how the transaction verifies that authority. Extend the disposable
+dossier checks in `scripts/verify_dossier_disposable.py` for actual
+PostgreSQL locking and rollback, but keep its injected JWT claims
+classified as policy tests. Separately run an authenticated end-to-end
+test with ephemeral identities against isolated auth and storage. It
+must exercise revocation, unauthorized scope, both commit orders and
+immutable historical readback, proving writer/reader permissions
+separately. The lightweight signed composition rig substitutes its
+transport and is a regression aid, not that acceptance result.
