@@ -16,15 +16,18 @@ _TAIL = r"\.?\Z"
 
 # Whole statements only. Do not silently drop a condition, quotation, negation,
 # disputed attribution, party name or second identifier to force a match.
-_NAMED: tuple[tuple[tuple[str, ...], str, str, str, MilestoneGap], ...] = (
-    (("l['\u2019]avenant", "le contrat"), _ID, "a ete signe", "a ete envoye pour signature", "signature_not_shown"),
+_NAMED: tuple[tuple[tuple[str, ...], str, str, str, MilestoneGap, str], ...] = (
+    (("l['\u2019]avenant", "le contrat"), _ID, "a ete signe", "a ete envoye pour signature", "signature_not_shown",
+     "(?:le fournisseur|le client) a signe {object}"),
     (("het contract", "de overeenkomst"), _ID, "(?:werd|is) ondertekend",
-     "(?:werd|is) ter ondertekening verzonden", "signature_not_shown"),
-    (("le colis", "la commande"), _ID, "a ete livr(?:e|ee)", "a ete expedie(?:e)?", "delivery_not_shown"),
+     "(?:werd|is) ter ondertekening verzonden", "signature_not_shown",
+     "(?:de leverancier|de klant) heeft {object} ondertekend"),
+    (("le colis", "la commande"), _ID, "a ete livr(?:e|ee)", "a ete expedie(?:e)?", "delivery_not_shown", "le transporteur a livre {object}"),
     (("het pakket", "de bestelling"), _ID, "(?:werd|is) geleverd", "(?:werd|is) verzonden",
-     "delivery_not_shown"),
-    (("la facture",), _ID, "a ete payee", "a ete envoyee", "payment_not_shown"),
-    (("de factuur",), _ID, "(?:werd|is) betaald", "(?:werd|is) verzonden", "payment_not_shown"),
+     "delivery_not_shown", "de vervoerder heeft {object} geleverd"),
+    (("la facture",), _ID, "a ete payee", "a ete envoyee", "payment_not_shown", "(?:le client|le debiteur) a paye {object}"),
+    (("de factuur",), _ID, "(?:werd|is) betaald", "(?:werd|is) verzonden", "payment_not_shown",
+     "(?:de klant|de schuldenaar) heeft {object} betaald"),
 )
 
 
@@ -37,8 +40,12 @@ def _pattern(subject: tuple[str, ...], identity: str, event: str, *, claim: bool
 
 
 _RULES: tuple[tuple[re.Pattern[str], re.Pattern[str], MilestoneGap], ...] = tuple(
-    (_pattern(subject, ident, complete, claim=True), _pattern(subject, ident, earlier, claim=False), label)
-    for subject, ident, complete, earlier, label in _NAMED
+    (asserted, _pattern(subject, ident, earlier, claim=False), label)
+    for subject, ident, complete, earlier, label, active in _NAMED
+    for asserted in (
+        _pattern(subject, ident, complete, claim=True),
+        re.compile(active.format(object=r"(?P<subject>" + "|".join(subject) + r") " + ident) + _TAIL),
+    )
 )
 
 

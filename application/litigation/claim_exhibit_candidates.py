@@ -15,10 +15,35 @@ MAX_HITS = 8
 # Structured references such as CT-2026-041. Plain dates and amounts alone
 # are deliberately insufficient: they often recur across unrelated exhibits.
 _IDENTIFIER = re.compile(r"(?<![\w-])[A-Z]{2,12}-[0-9]{2,8}(?:-[0-9]{1,8})?(?![\w-])", re.ASCII | re.IGNORECASE)
-_PASSAGE = re.compile(r"[^\n!?;]+?(?:[!?;]|\.(?=\s|$)|(?=\n|$))")
+_PASSAGE = re.compile(r"[^\n!?;]+?(?:[!?;]|(?<!\bnr)\.(?=\s|$)|(?=\n|$))", re.IGNORECASE)
 _SHA = re.compile(r"[0-9a-f]{64}")
 _QUOTED_TEXT = re.compile(r'\u00ab([^\u00ab\u00bb\r\n]+)\u00bb|\u201c([^\u201c\u201d\r\n]+)\u201d|"([^"\r\n]+)"')
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+# Only an explicitly labeled document number, never a free-standing number.
+# Retain the document kind and leading zeros, and do not coerce it to money,
+# a date, an account number, or a reference to a different document.
+_HSPACE = r"[ \t\u00a0\u202f]"
+_NUMBER_MARKER = r"(?:n[°º]|numéro|numero|nr|nummer)"
+_DOCUMENT_NUMBER: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (
+        kind,
+        re.compile(
+            rf"(?<![\w-])(?:{label})(?:{_HSPACE}*:{_HSPACE}*|{_HSPACE}+)"
+            rf"(?P<number>[0-9]{{5,12}})(?![\w/-]|[.,][0-9]|"
+            rf"{_HSPACE}+(?:[0-9]|EUR\b)|{_HSPACE}*[€%])",
+            re.IGNORECASE,
+        ),
+    )
+    for kind, label in (
+        ("invoice", rf"facture{_HSPACE}+{_NUMBER_MARKER}|factuur(?:nummer|{_HSPACE}+(?:nr\.?|nummer))"),
+        (
+            "order",
+            rf"(?:bon{_HSPACE}+de{_HSPACE}+commande|commande){_HSPACE}+{_NUMBER_MARKER}"
+            rf"|bestel(?:bon)?nummer|bestelling{_HSPACE}+(?:nr\.?|nummer)",
+        ),
+    )
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +76,9 @@ class ExhibitSearch:
 
 
 def _identifiers(text: str) -> frozenset[str]:
-    return frozenset(m.group().upper() for m in _IDENTIFIER.finditer(text))
+    codes = {m.group().upper() for m in _IDENTIFIER.finditer(text)}
+    numbers = {f"@{kind}:{match['number']}" for kind, pattern in _DOCUMENT_NUMBER for match in pattern.finditer(text)}
+    return frozenset(codes | numbers)
 
 
 def _search_quote(claim: str) -> str | None:
@@ -105,6 +132,8 @@ def search_exhibit_passages(
 ) -> ExhibitSearch:
     """Find passages sharing all explicit identifiers or one exact phrase (quoted or reviewer-selected).
 
+    Typed invoice/order numbers can locate differently worded passages. They
+    still identify possible evidence, not the truth of the assertion.
     This is deliberately not free-text relevance, exhaustive retrieval,
     OCR or validation of who signed/received something. The caller must pass
     only authorized page text from validated frozen originals.

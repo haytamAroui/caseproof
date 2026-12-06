@@ -15,13 +15,13 @@ from tests.test_exhibit_coverage import make_pdf
 
 
 class ClaimStore(FixtureStore):
-    def __init__(self, *, uncited: str | None = None) -> None:
+    def __init__(self, *, uncited: str | None = None, exhibit_text: str | None = None) -> None:
         super().__init__()
         draft = docx_without_custom_xml([uncited or "Le contrat CT-2026-041 a été signé par le fournisseur."])
         self.originals = {
             "brief": draft,
             "other": make_pdf("Le contrat CT-2026-042 a ete signe."),
-            "right": make_pdf(uncited or "Le contrat CT-2026-041 a ete envoye pour signature."),
+            "right": make_pdf(exhibit_text or uncited or "Le contrat CT-2026-041 a ete envoye pour signature."),
         }
         self.active_sources = [
             {"document_id": version, "version_id": version, "sha256": hashlib.sha256(raw).hexdigest(),
@@ -103,6 +103,25 @@ def test_reviewers_search_and_reopen_exact_words_from_an_uncited_claim(claim: st
     assert client.get(f"{store.url}&claim_phrase_start=0", headers=_HEADERS).status_code == 422
     assert client.get(f"{store.url}&claim_phrase_start=1&claim_phrase_end={end}", headers=_HEADERS).status_code == 422
     assert client.post(store.preview_url, headers=_HEADERS, json=body | {"claim_phrase": [False, end]}).status_code == 422
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="requires the isolated Linux PDF parser")
+def test_reworded_claim_links_typed_invoice_number_to_exact_pdf_passage() -> None:
+    exhibit_sentence = "Factuur nr. 006517 werd uitsluitend ter goedkeuring doorgestuurd."
+    store = ClaimStore(
+        uncited="Le client a regle la facture numero 006517.",
+        exhibit_text=exhibit_sentence,
+    )
+    client = make_client(store)
+    response = client.get(store.url, headers=_HEADERS)
+    assert response.status_code == 200 and response.json()["status"] == "candidates"
+    (lead,) = response.json()["leads"]
+    assert lead["version_id"] == "right" and lead["excerpt"] == exhibit_sentence
+    assert lead["milestone_gap"] is None
+    body = {key: lead[key] for key in ("version_id", "pdf_page", "page_text_sha256", "start", "end")}
+    preview = client.post(store.preview_url, headers=_HEADERS, json=body | {"snapshot_hash": _SNAPSHOT})
+    assert preview.status_code == 200
+    assert preview.json()["excerpt"] == exhibit_sentence and preview.json()["review_recorded"] is False
 
 
 def test_endpoint_refuses_stale_exhibit_version_even_with_unchanged_word() -> None:
