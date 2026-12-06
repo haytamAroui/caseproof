@@ -45,3 +45,15 @@ anchors, not a transaction implementation or signed evidence. A review of
 the trusted authority, locking, restricted persistence and real disposable
 concurrency is still required. Do not mount this policy as a grant or expose
 its records in an immutable export until those dependencies are proven.
+
+### Disposable transaction rehearsal
+
+The test-only SQLite fixture uses real DOCX originals and two independent
+connections to serialize a decision and a simulated exhibit replacement.
+It reopens the database cold to verify that an old decision remains
+historical without being accepted against the new snapshot, even when Word
+bytes are unchanged. It also checks denial before a retry after grant
+revocation, conflicting reuse of the request ID, and atomic rollback when
+audit insertion fails. This fixture uses modeled grants and a synthetic
+snapshot hash. It does not validate Postgres/Supabase permissions, actual
+replacement, signed grant handling, or a deployable write boundary.
