@@ -29,6 +29,7 @@ from application.litigation.exhibit_reconciliation import build_exhibit_reconcil
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paraphrase_guard import guard_paraphrase
+from application.litigation.pleading_evidence import project_pleading_evidence
 from application.litigation.regional_fidelity import select_visual_assessment
 from application.litigation.report_projection import render_dossier_export
 from application.litigation.review_source_binding import project_review_source_bindings
@@ -1232,7 +1233,12 @@ def create_dossier_router(
         if discovery.original_sha256 != digest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         argument_pairs = build_argument_pairs(discovery.candidates, report)
-        if gate is not None:
+        evidence_links = project_pleading_evidence(discovery.candidates, report)
+        if evidence_links:
+            s.require_current_processing_scope(bearer, report)
+            # The signed snapshot also binds the current inventory confirmation.
+            s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        elif gate is not None:
             gate.require_bundle(
                 bearer=bearer, case_id=case_id,
                 sources=report.get("sources", []), action=Action.PROCESS,
@@ -1242,6 +1248,7 @@ def create_dossier_router(
         response_data = {
             **discovery.response(),
             "argument_pairs": argument_pairs,
+            "evidence_links": evidence_links,
             "case_id": case_id,
             "brief_id": brief_id,
             "snapshot_hash": snapshot_hash,
@@ -1253,6 +1260,14 @@ def create_dossier_router(
             roster = discovery.coverage["paragraph_inventory"]
             roster["rows"] = []
             roster["not_listed"] = roster["encountered"]
+            serialized = canonical(response_data)
+        if len(serialized.encode()) > 750_000:
+            # Preserve the remaining coverage when optional evidence links
+            # alone would push a valid response over its existing size budget.
+            response_data["evidence_links"] = [
+                {"claim_id": row["claim_id"], "links": [], "omitted_links": len(row["links"]) + row["omitted_links"]}
+                for row in evidence_links
+            ]
             serialized = canonical(response_data)
         if len(serialized.encode()) > 750_000:
             raise HTTPException(422, "claim-candidate output budget exceeded")

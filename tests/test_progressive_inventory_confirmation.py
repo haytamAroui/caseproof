@@ -7,6 +7,7 @@ import hashlib
 import io
 import zipfile
 from typing import Any
+from unittest.mock import Mock, patch
 
 import pytest
 from docx import Document
@@ -192,6 +193,14 @@ class _SyntheticRecheckStore(_FakeStore):
         self._inventory = inventory
         self.version = "brief-1"
         self.snapshots: dict[str, str] = {}
+        # Stub transport only: the production scope guard must compare real
+        # report identities against the active synthetic manifest.
+        self.client = Mock(spec=["bundle_manifest"])
+        self.client.bundle_manifest.side_effect = self._manifest
+
+    def _manifest(self, bearer: str, case: str) -> dict[str, Any]:
+        rows, _ = self.sources(bearer, case, inspect_pdf=False)
+        return {"sources": rows}
 
     def current_draft_version(self, bearer: str, case: str) -> str:
         return self.version
@@ -268,6 +277,16 @@ def test_corrected_exhibit_label_does_not_clear_unreviewed_pleading(
     assert old_scope_response.status_code == 200
     assert old_scope_response.headers["cache-control"] == "no-store"
     old_scope = old_scope_response.json()
+    assert any(
+        link["kind"] == "exhibit" and link["target"] is None
+        for row in old_scope["evidence_links"] for link in row["links"]
+    )
+    manifest = store._manifest("synthetic-regression", "synthetic")
+    manifest["sources"][1]["sha256"] = "0" * 64
+    with patch.object(store.client, "bundle_manifest", return_value=manifest):
+        changed = client.get(f"{old_url}/claim-candidates", params={"snapshot_hash": old_hash})
+    assert changed.status_code == 412
+    assert "evidence_links" not in changed.json()
     assert any(
         row["preview"] == alternative_request
         for row in old_scope["coverage"]["paragraph_inventory"]["rows"]

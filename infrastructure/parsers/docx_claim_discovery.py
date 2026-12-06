@@ -40,7 +40,7 @@ _ABBREVIATIONS = frozenset({
 })
 
 
-ReviewCue = Literal["legal_effect", "factual_dispute"]
+ReviewCue = Literal["legal_effect", "factual_dispute", "factual_assertion"]
 # Recognize wording for triage only. Quoted, conditional and negated wording
 # may still be useful to review; none of these matches establishes a fact.
 _LEGAL_EFFECT_CUE = re.compile(
@@ -53,6 +53,8 @@ _LEGAL_EFFECT_CUE = re.compile(
     r"|aansprakelijkheid\s+(?:staat\s+vast|is\s+vastgesteld)"
     r"|(?:opzegging|be[e\u00eb]indiging)\s+(?:heeft\s+uitwerking|treedt\s+in\s+werking)"
     r"|bewijslast"
+    r"|(?:d[\u00e9e]lai|prescription)\s+(?:est|serait)\s+(?:expir[\u00e9e]|acquis)"
+    r"|(?:termijn|verjaring)\s+(?:is|zou\s+zijn)\s+(?:verstreken|verkregen)"
     r")\b",
     re.IGNORECASE,
 )
@@ -65,6 +67,16 @@ _FACTUAL_DISPUTE_CUE = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+_FACTUAL_ASSERTION_CUE = re.compile(
+    r"\b(?:"
+    r"(?:contrat|document|annexe|courrier|lettre|notification|facture|marchandise)\b[^.!?\n]{0,80}"
+    r"\b(?:a\s+[\u00e9e]t[\u00e9e]|n['\u2019]a\s+pas\s+[\u00e9e]t[\u00e9e])\s+"
+    r"(?:sign[\u00e9e]e?|re[\u00e7c]ue?|envoy[\u00e9e]e?|livr[\u00e9e]e?|pay[\u00e9e]e?)"
+    r"|(?:overeenkomst|document|bijlage|brief|kennisgeving|factuur|levering)\b[^.!?\n]{0,80}"
+    r"\b(?:is|werd)\s+(?:niet\s+)?(?:ondertekend|ontvangen|verzonden|geleverd|betaald)"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 def _review_cues(statement: str) -> tuple[ReviewCue, ...]:
@@ -73,6 +85,8 @@ def _review_cues(statement: str) -> tuple[ReviewCue, ...]:
         cues.append("legal_effect")
     if _FACTUAL_DISPUTE_CUE.search(statement):
         cues.append("factual_dispute")
+    elif _FACTUAL_ASSERTION_CUE.search(statement):
+        cues.append("factual_assertion")
     return tuple(cues)
 
 

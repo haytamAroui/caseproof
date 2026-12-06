@@ -28,6 +28,165 @@ const report = {
   ],
 };
 
+for (const mapped of [false, true]) {
+  test(`cited passages preserve the source boundary (mapped exhibit: ${mapped})`, async ({
+    page,
+  }) => {
+    const lawLiteral = 'article 8.5';
+    const law = 'La demande est recevable selon ' + lawLiteral + '.';
+    const exhibit = 'La lettre a été reçue (Pièce 3).';
+    const pdf = mapped
+      ? await readFile('tests/viewer-comparison/generated/fixtures/mixed.pdf')
+      : null;
+    const digest = pdf ? createHash('sha256').update(pdf).digest('hex') : hash;
+    let originalReads = 0;
+    if (pdf) {
+      await page.route('**/sources/exhibit-1/original?*', (route) => {
+        originalReads++;
+        expect(
+          new URL(route.request().url()).searchParams.get('snapshot_hash'),
+        ).toBe(snapshot);
+        return route.fulfill({
+          body: pdf,
+          contentType: 'application/octet-stream',
+          headers: {
+            'X-CaseProof-Snapshot': snapshot,
+            'X-CaseProof-Original-SHA256': digest,
+          },
+        });
+      });
+    }
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({ json: report }),
+    );
+    const withMarker = (
+      text: string,
+      marker: string,
+      index: number,
+      start: number,
+    ) => ({
+      claim_id: 'claim-' + String(index).repeat(24),
+      region: 'word/document.xml',
+      region_sha256: hash,
+      start,
+      end: start + Array.from(text).length,
+      text,
+      nearby_reference_ids: [],
+      review_cues: [],
+      semantic_support: 'not_assessed',
+      claim_classification: 'not_assessed',
+      source_link_status: 'not_searched',
+      reference_hint: 'detected',
+      offset: start + text.indexOf(marker),
+    });
+    const one = withMarker(law, lawLiteral, 1, 0);
+    const two = withMarker(exhibit, 'Pièce 3', 2, law.length + 1);
+    await page.route('**/claim-candidates?*', (route) =>
+      route.fulfill({
+        json: {
+          ...scope,
+          schema: 'caseproof-claim-candidates-v2',
+          original_sha256: hash,
+          segmentation_version: 'nl-fr-conservative-segments-v3',
+          candidates: [one, two],
+          coverage: {
+            scope: 'supported_docx_text_regions_only',
+            status: 'text_scanned',
+            text_coverage_complete: true,
+            omitted_candidate_segments: 0,
+            unscanned_parts: [],
+            claim_semantics_assessed: false,
+            factual_claim_recall_measured: false,
+            claim_review_coverage_measured: false,
+            candidate_count: 2,
+          },
+          evidence_links: [
+            {
+              claim_id: one.claim_id,
+              omitted_links: 0,
+              links: [
+                {
+                  reference_id: 'law-' + 'c'.repeat(64),
+                  kind: 'legal',
+                  literal: lawLiteral,
+                  start: one.offset,
+                  end: one.offset + lawLiteral.length,
+                  target: {
+                    article: '8.5',
+                    version: 'pinned-edition',
+                    sha256: hash,
+                    pack_sha256: snapshot,
+                    excerpt: 'Texte figé dans le dossier.',
+                  },
+                },
+              ],
+            },
+            {
+              claim_id: two.claim_id,
+              omitted_links: 0,
+              links: [
+                {
+                  reference_id: 'ref-0002',
+                  kind: 'exhibit',
+                  literal: 'Pièce 3',
+                  start: two.offset,
+                  end: two.offset + 'Pièce 3'.length,
+                  target: pdf
+                    ? {
+                        version_id: 'exhibit-1',
+                        filename: 'lettre.pdf',
+                        sha256: digest,
+                        pdf_page: 2,
+                        byte_length: pdf.length,
+                      }
+                    : null,
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await page.getByRole('button', { name: 'Find passages to review' }).click();
+    await page
+      .getByText('Passages with references (2)', { exact: true })
+      .click();
+    await expect(page.getByText('Texte figé dans le dossier.')).toBeVisible();
+    const open = page.getByRole('button', {
+      name: 'Open the original PDF page',
+    });
+    expect(originalReads).toBe(0);
+    if (pdf) {
+      await open.click();
+      await expect(
+        page.getByText('Original PDF page 2 rendered.', { exact: false }),
+      ).toBeVisible();
+      expect(originalReads).toBe(1);
+      await page
+        .getByRole('button', { name: 'Close coverage original' })
+        .click();
+      await expect(
+        page.getByRole('img', { name: 'Preserved original PDF page 2' }),
+      ).toHaveCount(0);
+    } else {
+      await expect(
+        page.getByText('Pièce 3: Source not resolved in this snapshot'),
+      ).toBeVisible();
+      await expect(open).toHaveCount(0);
+    }
+    await expect(
+      page.getByText('It does not confirm the assertion is supported.'),
+    ).toBeVisible();
+  });
+}
+
 test('paragraph inventory stays visible with zero assertion candidates', async ({
   page,
 }) => {

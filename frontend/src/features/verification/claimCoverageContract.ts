@@ -11,11 +11,39 @@ type NearbyReference = {
   direction: 'before' | 'after';
 };
 
-type ReviewCue = 'legal_effect' | 'factual_dispute';
+type ReviewCue = 'legal_effect' | 'factual_dispute' | 'factual_assertion';
 
 function isReviewCue(value: unknown): value is ReviewCue {
-  return value === 'legal_effect' || value === 'factual_dispute';
+  return (
+    value === 'legal_effect' ||
+    value === 'factual_dispute' ||
+    value === 'factual_assertion'
+  );
 }
+
+export type EvidenceLink = {
+  id: string;
+  literal: string;
+} & (
+  | {
+      kind: 'legal';
+      target: {
+        article: string;
+        version: string;
+        excerpt: string | null;
+      } | null;
+    }
+  | {
+      kind: 'exhibit';
+      target: {
+        version: string;
+        sha256: string;
+        filename: string;
+        page: number | null;
+        length: number | null;
+      } | null;
+    }
+);
 
 type Passage = {
   id: string;
@@ -24,6 +52,8 @@ type Passage = {
   referenceDetected: boolean;
   nearby: NearbyReference[];
   reviewCues: ReviewCue[];
+  evidence: EvidenceLink[];
+  omittedLinks: number;
 };
 
 type BoundCondition = {
@@ -110,6 +140,129 @@ function record(raw: unknown): Record<string, unknown> | null {
 
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+const digest = (value: unknown) =>
+  typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+
+function boundedText(value: unknown, limit: number): value is string {
+  return (
+    typeof value === 'string' &&
+    !!value.trim() &&
+    Array.from(value).length <= limit
+  );
+}
+
+function parseEvidenceTarget(
+  row: Record<string, unknown>,
+  id: string,
+  literal: string,
+): EvidenceLink {
+  const raw = row.target;
+  const target = record(raw);
+  if (row.kind === 'legal' && /^law-[a-f0-9]{64}$/.test(id)) {
+    if (raw === null) return { id, literal, kind: 'legal', target: null };
+    if (
+      !target ||
+      !boundedText(target.article, 100) ||
+      !boundedText(target.version, 120) ||
+      !digest(target.sha256) ||
+      !digest(target.pack_sha256) ||
+      (target.excerpt !== null && !boundedText(target.excerpt, 480))
+    )
+      throw new Error('Unbound legal source');
+    return {
+      id,
+      literal,
+      kind: 'legal',
+      target: {
+        article: target.article,
+        version: target.version,
+        excerpt: target.excerpt,
+      },
+    };
+  }
+  if (row.kind !== 'exhibit' || !/^ref-[0-9]{4,5}$/.test(id))
+    throw new Error('Unsupported evidence kind');
+  if (raw === null) return { id, literal, kind: 'exhibit', target: null };
+  if (
+    !target ||
+    !boundedText(target.version_id, 128) ||
+    !boundedText(target.filename, 255) ||
+    typeof target.sha256 !== 'string' ||
+    !digest(target.sha256) ||
+    (target.pdf_page !== null &&
+      (!isCount(target.pdf_page) ||
+        target.pdf_page < 1 ||
+        target.pdf_page > 100_000)) ||
+    (target.byte_length !== null &&
+      (!isCount(target.byte_length) ||
+        target.byte_length < 1 ||
+        target.byte_length > 32 * 1024 * 1024))
+  )
+    throw new Error('Unbound exhibit source');
+  return {
+    id,
+    literal,
+    kind: 'exhibit',
+    target: {
+      version: target.version_id,
+      filename: target.filename,
+      sha256: target.sha256,
+      page: target.pdf_page,
+      length: target.byte_length,
+    },
+  };
+}
+
+function parseEvidenceLinks(
+  raw: unknown,
+  passages: Map<string, { start: number; end: number; text: string }>,
+) {
+  const out = new Map<string, { links: EvidenceLink[]; omitted: number }>();
+  if (raw === undefined) return out;
+  if (!Array.isArray(raw) || raw.length > 256)
+    throw new Error('Unsupported evidence links');
+  const knownIds = new Set<string>();
+  for (const value of raw) {
+    const row = record(value);
+    if (
+      !row ||
+      typeof row.claim_id !== 'string' ||
+      out.has(row.claim_id) ||
+      !Array.isArray(row.links) ||
+      row.links.length > 4 ||
+      !isCount(row.omitted_links)
+    ) {
+      throw new Error('Unsupported passage evidence');
+    }
+    const passage = passages.get(row.claim_id);
+    if (!passage) throw new Error('Evidence has no current passage');
+    const text = Array.from(passage.text);
+    const links = row.links.map((item: unknown) => {
+      const link = record(item);
+      if (
+        !link ||
+        typeof link.reference_id !== 'string' ||
+        knownIds.has(link.reference_id) ||
+        !isCount(link.start) ||
+        !isCount(link.end) ||
+        passage.start > link.start ||
+        link.start >= link.end ||
+        link.end > passage.end ||
+        !boundedText(link.literal, 160) ||
+        text
+          .slice(link.start - passage.start, link.end - passage.start)
+          .join('') !== link.literal
+      )
+        throw new Error('Evidence points outside the current passage');
+      knownIds.add(link.reference_id);
+      if (knownIds.size > 192) throw new Error('Evidence link budget exceeded');
+      return parseEvidenceTarget(link, link.reference_id, link.literal);
+    });
+    out.set(row.claim_id, { links, omitted: row.omitted_links });
+  }
+  return out;
 }
 
 function parseParagraphInventory(raw: unknown) {
@@ -251,6 +404,8 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       end: row.end,
     });
   }
+  const byId = new Map(scoped.map((row) => [row.id, row]));
+  const evidence = parseEvidenceLinks(data.evidence_links, byId);
   const passages: Passage[] = scoped.map((row, i) => {
     const nearby: NearbyReference[] = [];
     for (const id of row.nearbyIds) {
@@ -283,14 +438,13 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       referenceDetected: row.referenceDetected,
       nearby,
       reviewCues: row.reviewCues,
+      evidence: evidence.get(row.id)?.links ?? [],
+      omittedLinks: evidence.get(row.id)?.omitted ?? 0,
     };
   });
   return {
     passages,
-    argumentPairs: parseArgumentPairs(
-      data.argument_pairs,
-      new Map(scoped.map((row) => [row.id, row])),
-    ),
+    argumentPairs: parseArgumentPairs(data.argument_pairs, byId),
     partial: coverage.status === 'partial',
     omitted: coverage.omitted_candidate_segments,
     unscanned: coverage.unscanned_parts.length,
