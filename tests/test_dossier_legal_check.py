@@ -244,3 +244,20 @@ def test_new_dossier_edition_guard_does_not_change_legacy_offline_replay(tmp_pat
     )
     assert new.reason == "several_declared_versions_none_chosen"
     assert new.corpus_version is None
+
+
+def test_pinned_quote_and_condition_lead_do_not_establish_legal_support(tmp_path: Path) -> None:
+    quote = "Le juge peut prolonger le délai si les pièces sont indisponibles."
+    source = f"Art. 8.5. {quote}"
+    config = load_corpus_config(corpus(tmp_path, derived=source, page=source, body="Le juge"))
+    assert not config.failures
+    citation = "Article 8.5 du Code civil"
+    claim = "Il en résulte que le juge peut prolonger le délai."
+    draft = f"{citation} : «{quote}»\n{claim}"
+    result = build_dossier_legal_check({"word/document.xml": draft}, config)
+    row, = result["rows"]
+    assert row["status"] == "PASS"
+    assert row["reason"] == "quotation_found_verbatim_in_corpus_article"
+    assert row["semantic_advisory"]["rule_id"] == "quoted_condition_omitted_v1"
+    assert row["semantic_advisory"]["draft_passage"] == claim
+    assert result["claim_support"] == "not_assessed"

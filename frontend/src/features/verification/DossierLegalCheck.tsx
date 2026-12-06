@@ -85,7 +85,15 @@ export function DossierLegalCheck({
               {row.semantic_advisory && (
                 <Notice>
                   <strong>{t('dossierPossibleOverstatement')}</strong>
-                  <p>{t('dossierOverstatementHelp')}</p>
+                  <p>
+                    {row.semantic_advisory.rule_id ===
+                    'quoted_permission_as_obligation_v1'
+                      ? t('dossierQuotedModalHelp')
+                      : row.semantic_advisory.rule_id ===
+                          'quoted_condition_omitted_v1'
+                        ? t('dossierQuotedConditionHelp')
+                        : t('dossierOverstatementHelp')}
+                  </p>
                   <small>{t('legalDraft')}</small>
                   <blockquote>{row.semantic_advisory.draft_passage}</blockquote>
                   <small>{t('legalStored')}</small>

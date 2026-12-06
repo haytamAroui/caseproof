@@ -311,7 +311,11 @@
           "type": "integer"
         },
         "rule_id": {
-          "const": "burden_of_proof_automatic_vs_exceptional_v1",
+          "enum": [
+            "burden_of_proof_automatic_vs_exceptional_v1",
+            "quoted_permission_as_obligation_v1",
+            "quoted_condition_omitted_v1"
+          ],
           "title": "Rule Id",
           "type": "string"
         },

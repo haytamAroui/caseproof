@@ -158,6 +158,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierPossibleOverstatement: 'Possible overstatement',
     dossierOverstatementHelp:
       'The draft describes an automatic shift in the burden of proof. The cited text gives the judge discretion in exceptional circumstances. A lawyer must assess applicability.',
+    dossierQuotedModalHelp:
+      'The draft turns a permission into an obligation. Review the exact rule and whether it applies.',
+    dossierQuotedConditionHelp:
+      'A condition or exception in the cited sentence does not appear in this conclusion. Check it in context before relying on the conclusion.',
     dossierLegalReview: 'Review this legal finding',
     dossierLegalInspected:
       'I inspected the frozen citation and its evidence or stated limitation.',
@@ -601,6 +605,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierPossibleOverstatement: 'Règle possiblement exagérée',
     dossierOverstatementHelp:
       'Le projet présente le déplacement de la charge de la preuve comme automatique. Le texte cité confère un pouvoir au juge dans des circonstances exceptionnelles. L’applicabilité reste à vérifier par un juriste.',
+    dossierQuotedModalHelp:
+      'Le projet présente une faculté comme une obligation. Vérifiez le texte exact et son applicabilité.',
+    dossierQuotedConditionHelp:
+      'Une condition ou une exception de la phrase citée n’apparaît pas dans cette conclusion. Vérifiez-la dans son contexte avant de vous appuyer sur la conclusion.',
     dossierLegalReview: 'Examiner ce constat juridique',
     dossierLegalInspected:
       'J’ai examiné la citation figée et sa source ou la limite indiquée.',
@@ -1056,6 +1064,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierPossibleOverstatement: 'Mogelijke overdrijving van de regel',
     dossierOverstatementHelp:
       'Het ontwerp stelt dat de bewijslast automatisch verschuift. De aangehaalde tekst geeft de rechter een bevoegdheid in uitzonderlijke omstandigheden. Een jurist moet de toepasselijkheid beoordelen.',
+    dossierQuotedModalHelp:
+      'Het ontwerp stelt een bevoegdheid voor als een verplichting. Controleer de exacte regel en of die van toepassing is.',
+    dossierQuotedConditionHelp:
+      'Een voorwaarde of uitzondering uit de aangehaalde zin ontbreekt in deze conclusie. Controleer de context voordat u op de conclusie vertrouwt.',
     dossierLegalReview: 'Deze juridische bevinding beoordelen',
     dossierLegalInspected:
       'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from application.litigation.legal_semantic_advisory import burden_modality_advisory
+from application.litigation.legal_semantic_advisory import burden_modality_advisory, quoted_scope_advisory
 
 _FR = (
     "Le juge peut, dans des circonstances exceptionnelles, désigner la partie qui supporte "
@@ -83,3 +83,47 @@ def test_advisory_points_at_both_exact_passages(text: str, source: str, expected
         assert advisory["disposition"] == "possible_overstatement"
         assert document[advisory["draft_start"] : advisory["draft_end"]] == advisory["draft_passage"]
         assert source_text[advisory["source_start"] : advisory["source_end"]] == advisory["source_passage"]
+
+
+@pytest.mark.parametrize(
+    ("quote", "claim", "expected"),
+    [
+        ("Le juge peut prolonger le délai.", "Il en résulte que le juge doit prolonger le délai.",
+         "quoted_permission_as_obligation_v1"),
+        ("De rechter kan de termijn verlengen.", "Daaruit volgt dat de rechter de termijn moet verlengen.",
+         "quoted_permission_as_obligation_v1"),
+        ("De rechter kan de termijn verlengen.", "Daaruit volgt dat de rechter moet de termijn verlengen.", None),
+        ("Le juge peut prolonger le délai si les pièces sont indisponibles.",
+         "Il en résulte que le juge peut prolonger le délai.", "quoted_condition_omitted_v1"),
+        ("De rechter kan de termijn verlengen als de stukken ontbreken.",
+         "Daaruit volgt dat de rechter de termijn kan verlengen.", "quoted_condition_omitted_v1"),
+        ("Le juge peut prolonger le délai, sauf si le jugement est définitif.",
+         "Il en résulte que le juge peut prolonger le délai.", "quoted_condition_omitted_v1"),
+        ("Le juge peut prolonger le délai si les pièces sont indisponibles.",
+         "Il en résulte que le juge peut prolonger le délai si les pièces sont indisponibles.", None),
+        ("Le juge peut prolonger le délai si les pièces sont indisponibles.",
+         "Il en résulte que le juge doit prolonger le délai si une partie est malade.", None),
+        ("Le juge peut prolonger le délai.", "Il en résulte que la juridiction doit prolonger le délai.", None),
+        ("Le juge peut prolonger le délai.", "Il en résulte que le juge doit suspendre le délai.", None),
+        ("Le juge peut prolonger le délai.", "Il en résulte que le juge ne doit pas prolonger le délai.", None),
+        ("Le juge peut prolonger le délai.", "La partie adverse soutient que le juge doit prolonger le délai.", None),
+        ("Le juge doit prolonger le délai si les pièces sont indisponibles.",
+         "Il en résulte que le juge peut prolonger le délai.", None),
+    ],
+)
+def test_quoted_scope_needs_same_actor_and_action(quote: str, claim: str, expected: str | None) -> None:
+    citation = "Article 8.5 du Code civil"
+    draft = f"Titre\n{citation} : «{quote}»\n{claim}\nSuite."
+    article = f"Article 8.5. {quote}"
+    start = len("Titre\n")
+    lead = quoted_scope_advisory(draft, start=start, end=start + len(citation), article_text=article, quote=quote)
+    if expected is None:
+        assert lead is None
+        return
+    assert lead is not None and lead["rule_id"] == expected
+    assert lead["disposition"] == "possible_overstatement"
+    assert draft[lead["draft_start"]:lead["draft_end"]] == claim
+    assert article[lead["source_start"]:lead["source_end"]] == quote
+    assert quoted_scope_advisory(
+        draft, start=start, end=start + len(citation), article_text=article + quote, quote=quote,
+    ) is None

@@ -12,6 +12,16 @@
   Semantic support, omissions, independently reviewed signed acceptance,
   and the practitioner pilot are not closed by this change.
 
+## 6 December 2026 - Local integration: exact quotation versus conclusion
+
+- New FR/NL advisory leads compare one uniquely matched full quotation with
+  the explicitly linked next-paragraph conclusion. The reviewer sees the exact
+  passages for a possible omitted condition or permission turned into an
+  obligation. Different predicates, unpinned versions and ambiguous wording
+  abstain; no lead can mark support or filing readiness.
+- [ADR 0044](adr/0044-direct-quotation-inference-leads.md) records the bounded
+  rule and its limits. Independent review and the pilot remain open.
+
 ## 6 December 2026 - Pleading assertions, source links and explicit gaps
 
 - The signed, read-only pleading coverage screen prioritizes additional FR/NL

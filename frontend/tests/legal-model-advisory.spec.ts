@@ -223,19 +223,30 @@ for (const scenario of [
   });
 }
 
-for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
-  ['en', 'Quote matches the stored text', 'Argument not checked', null],
+for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
+  [
+    'en',
+    'Quote matches the stored text',
+    'Argument not checked',
+    null,
+    null,
+    null,
+  ],
   [
     'fr',
     'Citation conforme au texte conservé',
     'Argument non vérifié',
     'Règle possiblement exagérée',
+    'quoted_condition_omitted_v1',
+    'Une condition ou une exception de la phrase citée',
   ],
   [
     'nl',
     'Citaat komt overeen met de bewaarde tekst',
     'Argument niet gecontroleerd',
     'Mogelijke overdrijving van de regel',
+    'quoted_permission_as_obligation_v1',
+    'Het ontwerp stelt een bevoegdheid voor als een verplichting.',
   ],
 ] as const) {
   test(`exact quotation is not legal clearance (${locale})`, async ({
@@ -243,12 +254,12 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
   }) => {
     const quotedPassage =
       locale === 'nl'
-        ? 'De rechter kan in uitzonderlijke omstandigheden bepalen wie de bewijslast draagt.'
-        : 'Le juge peut, dans des circonstances exceptionnelles, désigner la partie qui doit prouver.';
+        ? 'De rechter kan de termijn verlengen.'
+        : 'Le juge peut prolonger le délai si les pièces sont indisponibles.';
     const conclusion =
       locale === 'nl'
-        ? 'Daaruit volgt dat de bewijslast automatisch omgekeerd wordt.'
-        : 'Il en résulte que le défaut renverse automatiquement la charge de la preuve.';
+        ? 'Daaruit volgt dat de rechter de termijn moet verlengen.'
+        : 'Il en résulte que le juge peut prolonger le délai.';
     const legalRow = {
       ...report.legal_check.rows[0]!,
       quote: quotedPassage,
@@ -256,8 +267,8 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
       draft_context: `Article 8.4 : « ${quotedPassage} »`,
       status: 'PASS',
       reason: 'quotation_found_verbatim_in_corpus_article',
-      semantic_advisory: leadLabel && {
-        rule_id: 'burden_of_proof_automatic_vs_exceptional_v1',
+      semantic_advisory: rule && {
+        rule_id: rule,
         disposition: 'possible_overstatement',
         draft_start: 150,
         draft_end: 150 + conclusion.length,
@@ -303,6 +314,7 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
       await row.click();
       const evidence = row.locator('..').locator('blockquote');
       await expect(evidence).toHaveText([conclusion, quotedPassage]);
+      if (help) await expect(row.locator('..')).toContainText(help);
     }
   });
 }

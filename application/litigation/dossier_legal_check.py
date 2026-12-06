@@ -11,6 +11,7 @@ from application.litigation.legal_references import LegalCorpusConfig, check_leg
 from application.litigation.legal_semantic_advisory import (
     burden_modality_advisory,
     quoted_burden_modality_advisory,
+    quoted_scope_advisory,
 )
 
 _MAX_ROWS = 200
@@ -93,6 +94,10 @@ def build_dossier_legal_check(
                 advisory = quoted_burden_modality_advisory(
                     text, start=obs.start, end=obs.end, article_text=record.derived_text, quote=obs.quote,
                 )
+                if advisory is None:
+                    advisory = quoted_scope_advisory(
+                        text, start=obs.start, end=obs.end, article_text=record.derived_text, quote=obs.quote,
+                    )
             result["rows"].append(
                 {
                     "region": part,
