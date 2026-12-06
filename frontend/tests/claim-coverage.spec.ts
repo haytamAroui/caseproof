@@ -651,6 +651,7 @@ for (const scenario of [
   'wrong digest',
   'stale preview',
   'wrong preview version',
+  'wrong preview cue',
 ] as const) {
   test(`on-demand exhibit leads: ${scenario}`, async ({ page }) => {
     if (scenario === 'original mobile')
@@ -700,6 +701,10 @@ for (const scenario of [
             original_sha256: digest,
             fingerprint: 'd'.repeat(64),
             excerpt: candidate,
+            milestone_gap:
+              scenario === 'wrong preview cue'
+                ? 'payment_not_shown'
+                : 'signature_not_shown',
             review_recorded: false,
           },
         });
@@ -789,6 +794,7 @@ for (const scenario of [
                 end: selection.end,
                 source_byte_length: pdf.length,
                 source_filename: 'Supplier contract.pdf',
+                milestone_gap: 'signature_not_shown',
                 excerpt: candidate,
               },
             ],
@@ -809,6 +815,10 @@ for (const scenario of [
     await page.getByRole('button', { name: 'Search exhibit passages' }).click();
     if (pdf) {
       await expect(page.getByText(candidate, { exact: true })).toBeVisible();
+      const cue = page.getByText(
+        'This passage shows that the contract was sent for signature, not that it was signed. Check for later evidence.',
+      );
+      await expect(cue).toBeVisible();
       expect(originalReads).toBe(0);
       expect(previews).toBe(0);
       await page
@@ -819,6 +829,7 @@ for (const scenario of [
       const canvas = page.locator('canvas[aria-label="Open PDF page"]');
       if (scenario === 'original' || scenario === 'original mobile') {
         await expect(canvas).toBeVisible();
+        await expect(cue).toBeVisible();
         const comparison = page.getByRole('region', {
           name: 'Compare the assertion and the evidence',
         });
@@ -848,10 +859,13 @@ for (const scenario of [
           ),
         ).toBeVisible();
         await expect(canvas).toBeHidden();
+        await expect(cue).toBeHidden();
       }
       expect(previews).toBe(1);
       expect(originalReads).toBe(
-        scenario === 'stale preview' || scenario === 'wrong preview version'
+        scenario === 'stale preview' ||
+          scenario === 'wrong preview version' ||
+          scenario === 'wrong preview cue'
           ? 0
           : 1,
       );

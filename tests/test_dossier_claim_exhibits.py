@@ -71,6 +71,7 @@ def test_endpoint_reads_real_exhibit_text_without_promoting_support() -> None:
     assert lead["source_filename"] == "right.pdf"
     assert lead["original_sha256"] == hashlib.sha256(store.originals["right"]).hexdigest()
     assert lead["excerpt"] == "Le contrat CT-2026-041 a ete envoye pour signature."
+    assert lead["milestone_gap"] == "signature_not_shown"
     assert "decision" not in result and "support" not in result
     assert client.get(store.url).status_code == 401
 
@@ -109,6 +110,7 @@ def test_preview_reopens_only_selected_bytes_and_never_records_a_decision() -> N
     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
     payload = response.json()
     assert payload["review_recorded"] is False
+    assert payload["milestone_gap"] == lead["milestone_gap"] == "signature_not_shown"
     assert payload["snapshot_hash"] == _SNAPSHOT and payload["original_sha256"] == lead["original_sha256"]
     assert payload["excerpt"] == lead["excerpt"] and len(payload["fingerprint"]) == 64
     assert store.read_versions == ["brief", "right"]

@@ -25,6 +25,7 @@ from application.litigation.argument_review import build_argument_pairs
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.exhibit_milestone_gap import compare_exhibit_milestone
 from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_references import LegalCorpusConfig
@@ -1375,6 +1376,8 @@ def create_dossier_router(
             raise HTTPException(404, "claim candidate not found")
         result = search_verified_exhibits(claim.text, report["sources"], originals)
         s.require_current_processing_scope(bearer, report)
+        # Source confirmation may have changed without changing original bytes.
+        s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
         filenames = {row["version_id"]: row["filename"] for row in report["sources"] if row["role"] == "exhibit"}
         return Response(
             canonical({
@@ -1383,7 +1386,8 @@ def create_dossier_router(
                 "claim_id": claim_id,
                 **asdict(result),
                 "leads": [{**asdict(lead), "source_byte_length": len(originals[lead.version_id]),
-                           "source_filename": filenames[lead.version_id]}
+                           "source_filename": filenames[lead.version_id],
+                           "milestone_gap": compare_exhibit_milestone(claim.text, lead.excerpt)}
                           for lead in result.leads],
             }),
             media_type="application/json",
@@ -1452,6 +1456,7 @@ def create_dossier_router(
                 **coordinates,
                 "fingerprint": binding.fingerprint,
                 "excerpt": lead.excerpt,
+                "milestone_gap": compare_exhibit_milestone(claim.text, lead.excerpt),
                 "review_recorded": False,
             }),
             media_type="application/json",

@@ -188,14 +188,20 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentManual: 'Mark a missed assertion',
     exhibitLeadSearch: 'Search exhibit passages',
     exhibitLeadScope:
-      'Passages in PDF text that share the claim’s reference codes. These are leads, not proof.',
+      'PDF passages with the same reference codes or an exact quoted phrase. These are leads, not proof.',
     exhibitLeadNoIdentifier:
-      'No supported reference code in this passage. No exhibit search ran.',
+      'No supported reference code or sufficiently long quote. No exhibit search ran.',
     exhibitLeadNone:
-      'No passage with the same reference codes was found in the pages searched.',
+      'No exact reference or quoted phrase matched in the pages searched.',
     exhibitLeadPartial:
       'Search was incomplete. Some pages, files or results may be missing.',
     exhibitLeadPage: 'Open PDF page',
+    exhibitGapSignature:
+      'This passage shows that the contract was sent for signature, not that it was signed. Check for later evidence.',
+    exhibitGapDelivery:
+      'This passage shows dispatch, not delivery. Check for proof of delivery.',
+    exhibitGapPayment:
+      'This passage shows that the invoice was sent, not that it was paid. Check for proof of payment.',
     exhibitLeadCompare: 'Compare the assertion and the evidence',
     exhibitLeadClaim: 'Assertion in the brief',
     exhibitLeadExcerpt: 'Selected exhibit passage',
@@ -657,14 +663,20 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentManual: 'Signaler une affirmation omise',
     exhibitLeadSearch: 'Chercher des passages dans les pièces',
     exhibitLeadScope:
-      'Passages du texte PDF contenant les mêmes codes de référence. Ce sont des pistes, pas des preuves.',
+      'Passages PDF qui reprennent les mêmes références ou une citation textuelle exacte. Ce sont des pistes, pas des preuves.',
     exhibitLeadNoIdentifier:
-      'Aucun code de référence pris en charge dans ce passage. Aucune recherche dans les pièces.',
+      'Ni référence reconnue ni citation assez longue. Aucune recherche dans les pièces.',
     exhibitLeadNone:
-      'Aucun passage contenant les mêmes codes dans les pages parcourues.',
+      'Aucune référence ni citation exacte retrouvée dans les pages parcourues.',
     exhibitLeadPartial:
       'Recherche incomplète. Des pages, fichiers ou résultats peuvent manquer.',
     exhibitLeadPage: 'Ouvrir la page PDF',
+    exhibitGapSignature:
+      'Ce passage montre un envoi pour signature, pas une signature. Chercher une preuve ultérieure.',
+    exhibitGapDelivery:
+      'Ce passage montre un envoi, pas une livraison. Chercher une preuve de livraison.',
+    exhibitGapPayment:
+      'Ce passage montre l’envoi de la facture, pas son paiement. Chercher une preuve de paiement.',
     exhibitLeadCompare: 'Comparer l’affirmation et la pièce',
     exhibitLeadClaim: 'Affirmation dans les conclusions',
     exhibitLeadExcerpt: 'Passage sélectionné dans la pièce',
@@ -1137,14 +1149,20 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentManual: 'Een gemiste bewering markeren',
     exhibitLeadSearch: 'Zoek passages in de stukken',
     exhibitLeadScope:
-      'Passages in de pdf-tekst met dezelfde referentiecodes. Dit zijn aanwijzingen, geen bewijs.',
+      'Passages in de pdf met dezelfde referentiecodes of een letterlijk citaat. Dit zijn aanwijzingen, geen bewijs.',
     exhibitLeadNoIdentifier:
-      'Geen ondersteunde referentiecode in deze passage. Er is niet gezocht in de stukken.',
+      'Geen ondersteunde referentiecode of voldoende lang citaat. Er is niet gezocht in de stukken.',
     exhibitLeadNone:
-      'Geen passage met dezelfde referentiecodes in de doorzochte pagina’s.',
+      'Geen exacte referentie of citaat gevonden op de doorzochte pagina’s.',
     exhibitLeadPartial:
       'De zoekopdracht was onvolledig. Mogelijk ontbreken pagina’s, bestanden of resultaten.',
     exhibitLeadPage: 'Open pdf-pagina',
+    exhibitGapSignature:
+      'Deze passage toont verzending ter ondertekening, niet dat het contract is ondertekend. Zoek naar later bewijs.',
+    exhibitGapDelivery:
+      'Deze passage toont verzending, geen levering. Zoek naar een leveringsbewijs.',
+    exhibitGapPayment:
+      'Deze passage toont dat de factuur is verzonden, niet dat ze is betaald. Zoek naar een betalingsbewijs.',
     exhibitLeadCompare: 'Vergelijk de bewering met het bewijsstuk',
     exhibitLeadClaim: 'Bewering in de conclusie',
     exhibitLeadExcerpt: 'Geselecteerde passage uit het bewijsstuk',

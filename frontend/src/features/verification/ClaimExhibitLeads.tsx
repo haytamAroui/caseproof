@@ -8,6 +8,22 @@ import { Button, Notice } from '../../shared/ui';
 import type { ClaimCoverageScope } from './claimCoverageContract';
 
 const SHA = /^[a-f0-9]{64}$/;
+const milestoneLabels = {
+  signature_not_shown: 'exhibitGapSignature',
+  delivery_not_shown: 'exhibitGapDelivery',
+  payment_not_shown: 'exhibitGapPayment',
+} as const;
+type MilestoneGap = keyof typeof milestoneLabels;
+function readMilestone(value: unknown): MilestoneGap | null {
+  if (value === undefined || value === null) return null;
+  if (
+    value === 'signature_not_shown' ||
+    value === 'delivery_not_shown' ||
+    value === 'payment_not_shown'
+  )
+    return value;
+  throw new Error('Unrecognized exhibit cue');
+}
 type Lead = {
   version: string;
   hash: string;
@@ -18,6 +34,7 @@ type Lead = {
   pageTextHash: string;
   start: number;
   end: number;
+  milestone: MilestoneGap | null;
 };
 
 function object(value: unknown): Record<string, unknown> {
@@ -86,6 +103,7 @@ function decode(value: unknown, snapshot: string, claim: string) {
       pageTextHash: item.page_text_sha256,
       start: item.start,
       end: item.end,
+      milestone: readMilestone(item.milestone_gap),
     };
   });
   if ((row.status === 'candidates') !== leads.length > 0)
@@ -114,6 +132,7 @@ function checkPreview(
     row.start !== lead.start ||
     row.end !== lead.end ||
     row.excerpt !== lead.text ||
+    readMilestone(row.milestone_gap) !== lead.milestone ||
     row.review_recorded !== false ||
     typeof row.fingerprint !== 'string' ||
     !SHA.test(row.fingerprint)
@@ -190,6 +209,9 @@ function ExhibitOriginal({
     <div className="viewer-page">
       {state === 'loading' && <p role="status">{t('claimCoverageLoading')}</p>}
       {state === 'error' && <Notice>{t('exhibitLeadError')}</Notice>}
+      {state === 'open' && lead.milestone && (
+        <Notice>{t(milestoneLabels[lead.milestone])}</Notice>
+      )}
       <canvas
         ref={canvas}
         hidden={state !== 'open'}
@@ -267,6 +289,9 @@ export function ClaimExhibitLeads({
           {displayed.leads.map((lead, index) => (
             <div key={index}>
               <blockquote>{lead.text}</blockquote>
+              {lead.milestone && opened !== index && (
+                <Notice>{t(milestoneLabels[lead.milestone])}</Notice>
+              )}
               <Button
                 onClick={() => setOpened(opened === index ? null : index)}
                 aria-expanded={opened === index}

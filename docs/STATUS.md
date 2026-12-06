@@ -1,5 +1,19 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local workspace: stronger factual exhibit checks
+
+- The evidence search can now recover one sufficiently distinctive literal
+  quote without a reference code. If an explicit code exists, search still
+  requires that code. Look-alike text, multiple quoted phrases, and unreadable
+  scans must not be presented as found proof.
+- On the same named object and exact identifier, narrow FR/NL rules flag
+  materially different milestones: sent for signature versus signed,
+  dispatched versus delivered, or invoice sent versus paid. The original
+  on-demand preview rechecks the same cue from the preserved bytes. A warning
+  points to the gap in that one passage, not a finding about the whole case.
+- Claims that do not match these specific patterns remain unassessed. No
+  legal rule applicability, human decision, or export status is inferred.
+
 ## 6 December 2026 - Local workspace: assertion and source together
 
 - Opening an exhibit lead now keeps the questioned assertion, the selected
