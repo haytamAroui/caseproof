@@ -7,6 +7,8 @@ import { useSession } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
 import type { ClaimCoverageScope } from './claimCoverageContract';
 
+type PhraseSpan = readonly [number, number];
+
 const SHA = /^[a-f0-9]{64}$/;
 const milestoneLabels = {
   signature_not_shown: 'exhibitGapSignature',
@@ -43,12 +45,18 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function decode(value: unknown, snapshot: string, claim: string) {
+function decode(
+  value: unknown,
+  snapshot: string,
+  claim: string,
+  phrase: PhraseSpan | null,
+) {
   const row = object(value);
   if (
     row.schema !== 'caseproof-claim-exhibit-leads-v1' ||
     row.snapshot_hash !== snapshot ||
     row.claim_id !== claim ||
+    JSON.stringify(row.claim_phrase ?? null) !== JSON.stringify(phrase) ||
     typeof row.partial !== 'boolean' ||
     !Array.isArray(row.leads) ||
     row.leads.length > 8 ||
@@ -116,6 +124,7 @@ function checkPreview(
   scope: ClaimCoverageScope,
   claim: string,
   lead: Lead,
+  phrase: PhraseSpan | null,
 ) {
   const row = object(value);
   if (
@@ -125,6 +134,7 @@ function checkPreview(
     row.snapshot_hash !== scope.snapshot ||
     row.draft_sha256 !== scope.draftHash ||
     row.claim_id !== claim ||
+    JSON.stringify(row.claim_phrase ?? null) !== JSON.stringify(phrase) ||
     row.version_id !== lead.version ||
     row.original_sha256 !== lead.hash ||
     row.pdf_page !== lead.page ||
@@ -146,12 +156,14 @@ function ExhibitOriginal({
   scope,
   claim,
   lead,
+  phrase,
 }: {
   api: ApiClient;
   base: string;
   scope: ClaimCoverageScope;
   claim: string;
   lead: Lead;
+  phrase: PhraseSpan | null;
 }) {
   const { t } = useLocale();
   const { snapshot, draftHash, caseId, briefId } = scope;
@@ -173,6 +185,7 @@ function ExhibitOriginal({
             page_text_sha256: lead.pageTextHash,
             start: lead.start,
             end: lead.end,
+            ...(phrase ? { claim_phrase: phrase } : {}),
           },
           controller.signal,
           { snapshot },
@@ -183,6 +196,7 @@ function ExhibitOriginal({
           { snapshot, draftHash, caseId, briefId },
           claim,
           lead,
+          phrase,
         );
         const bytes = await api.preservedOriginal(
           `${base}/sources/${encodeURIComponent(lead.version)}/original?snapshot_hash=${encodeURIComponent(snapshot)}`,
@@ -204,7 +218,7 @@ function ExhibitOriginal({
       controller.abort();
       void inspection?.close();
     };
-  }, [api, base, snapshot, draftHash, caseId, briefId, claim, lead]);
+  }, [api, base, snapshot, draftHash, caseId, briefId, claim, lead, phrase]);
   return (
     <div className="viewer-page">
       {state === 'loading' && <p role="status">{t('claimCoverageLoading')}</p>}
@@ -234,6 +248,9 @@ export function ClaimExhibitLeads({
 }) {
   const { t } = useLocale();
   const session = useSession();
+  const [phrase, setPhrase] = useState<PhraseSpan | null>(null);
+  const [phraseError, setPhraseError] = useState(false);
+  const selection = useRef<HTMLTextAreaElement>(null);
   const [requested, setRequested] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
   const inspectionId = useId();
@@ -246,6 +263,7 @@ export function ClaimExhibitLeads({
       scope.briefId,
       scope.snapshot,
       claim,
+      phrase,
     ],
     enabled: requested && session.connected,
     retry: false,
@@ -255,11 +273,12 @@ export function ClaimExhibitLeads({
     queryFn: async ({ signal }) =>
       decode(
         await api.get(
-          `${base}/claim-candidates/${encodeURIComponent(claim)}/exhibit-passages?snapshot_hash=${encodeURIComponent(scope.snapshot)}`,
+          `${base}/claim-candidates/${encodeURIComponent(claim)}/exhibit-passages?snapshot_hash=${encodeURIComponent(scope.snapshot)}${phrase ? `&claim_phrase_start=${phrase[0]}&claim_phrase_end=${phrase[1]}` : ''}`,
           signal,
         ),
         scope.snapshot,
         claim,
+        phrase,
       ),
   });
   if (!session.connected) return null;
@@ -275,11 +294,67 @@ export function ClaimExhibitLeads({
         <p role="status">{t('claimCoverageLoading')}</p>
       )}
       {requested && query.isError && <Notice>{t('exhibitLeadError')}</Notice>}
+      {phrase && (
+        <Button
+          onClick={() => {
+            setOpened(null);
+            setPhrase(null);
+          }}
+        >
+          {t('exhibitLeadChangePhrase')}
+        </Button>
+      )}
       {displayed && (
         <>
           <p>{t('exhibitLeadScope')}</p>
           {displayed.status === 'needs_search_identifier' && (
-            <p>{t('exhibitLeadNoIdentifier')}</p>
+            <div>
+              <p>{t('exhibitLeadNoIdentifier')}</p>
+              <label>
+                {t('exhibitLeadSelectPhrase')}
+                <textarea ref={selection} readOnly value={claimText} rows={3} />
+              </label>
+              <Button
+                onClick={() => {
+                  const input = selection.current;
+                  if (!input) return;
+                  const raw = input.value.slice(
+                    input.selectionStart,
+                    input.selectionEnd,
+                  );
+                  const text = raw.trim();
+                  const start =
+                    input.selectionStart + raw.length - raw.trimStart().length;
+                  const end = start + text.length;
+                  const span = [
+                    Array.from(input.value.slice(0, start)).length,
+                    Array.from(input.value.slice(0, end)).length,
+                  ] as const;
+                  const valid =
+                    span[1] - span[0] >= 24 &&
+                    span[1] - span[0] <= 200 &&
+                    (text.match(/\p{L}+/gu)?.length ?? 0) >= 5 &&
+                    !/[.!?;\r\n]/u.test(text.replace(/[.!?;]+$/u, '')) &&
+                    !(
+                      /\p{L}|\p{N}/u.test(
+                        input.value.slice(start - 1, start),
+                      ) && /^[\p{L}\p{N}]/u.test(text)
+                    ) &&
+                    !(
+                      /\p{L}|\p{N}/u.test(input.value.slice(end, end + 1)) &&
+                      /[\p{L}\p{N}]$/u.test(text)
+                    );
+                  setPhraseError(!valid);
+                  if (valid) {
+                    setOpened(null);
+                    setPhrase(span);
+                  }
+                }}
+              >
+                {t('exhibitLeadSearchPhrase')}
+              </Button>
+              {phraseError && <Notice>{t('exhibitLeadPhraseInvalid')}</Notice>}
+            </div>
           )}
           {displayed.status === 'none_found' && <p>{t('exhibitLeadNone')}</p>}
           {displayed.partial &&
@@ -338,6 +413,7 @@ export function ClaimExhibitLeads({
                         scope={scope}
                         claim={claim}
                         lead={lead}
+                        phrase={phrase}
                       />
                     </div>
                   </div>

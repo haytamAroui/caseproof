@@ -238,7 +238,7 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
     'Argument non vérifié',
     'Règle possiblement exagérée',
     'quoted_condition_omitted_v1',
-    'Une condition ou une exception de la phrase citée',
+    'Une condition ou une exception du texte cité',
   ],
   [
     'nl',
@@ -255,7 +255,12 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
     const quotedPassage =
       locale === 'nl'
         ? 'De rechter kan de termijn verlengen.'
-        : 'Le juge peut prolonger le délai si les pièces sont indisponibles.';
+        : 'Le juge peut prolonger le délai.';
+    const preservedPassage =
+      locale === 'fr'
+        ? quotedPassage +
+          ' Cette règle ne s’applique pas si le jugement est définitif.'
+        : quotedPassage;
     const conclusion =
       locale === 'nl'
         ? 'Daaruit volgt dat de rechter de termijn moet verlengen.'
@@ -263,7 +268,7 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
     const legalRow = {
       ...report.legal_check.rows[0]!,
       quote: quotedPassage,
-      article_excerpt: quotedPassage,
+      article_excerpt: preservedPassage,
       draft_context: `Article 8.4 : « ${quotedPassage} »`,
       status: 'PASS',
       reason: 'quotation_found_verbatim_in_corpus_article',
@@ -274,8 +279,8 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
         draft_end: 150 + conclusion.length,
         draft_passage: conclusion,
         source_start: 0,
-        source_end: quotedPassage.length,
-        source_passage: quotedPassage,
+        source_end: preservedPassage.length,
+        source_passage: preservedPassage,
       },
     };
     await page.addInitScript(() => {
@@ -313,7 +318,7 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
       await expect(row).toContainText(leadLabel);
       await row.click();
       const evidence = row.locator('..').locator('blockquote');
-      await expect(evidence).toHaveText([conclusion, quotedPassage]);
+      await expect(evidence).toHaveText([conclusion, preservedPassage]);
       if (help) await expect(row.locator('..')).toContainText(help);
     }
   });

@@ -127,3 +127,30 @@ def test_quoted_scope_needs_same_actor_and_action(quote: str, claim: str, expect
     assert quoted_scope_advisory(
         draft, start=start, end=start + len(citation), article_text=article + quote, quote=quote,
     ) is None
+
+
+@pytest.mark.parametrize(("quote", "claim", "exception"), [
+    ("Le juge peut prolonger le délai.", "Il en résulte que le juge peut prolonger le délai.",
+     "Cette règle ne s’applique pas si le jugement est définitif."),
+    ("De rechter kan de termijn verlengen.", "Daaruit volgt dat de rechter de termijn kan verlengen.",
+     "Deze regel geldt niet indien het vonnis definitief is."),
+])
+def test_exact_quote_omits_explicit_adjacent_exception(quote: str, claim: str, exception: str) -> None:
+    citation = "Article 8.5 du Code civil"
+    draft = f"{citation} : «{quote}»\n{claim}"
+    article = f"Art. 8.5. {quote} {exception}"
+    lead = quoted_scope_advisory(draft, start=0, end=len(citation), article_text=article, quote=quote)
+    assert lead is not None
+    assert lead["rule_id"] == "quoted_condition_omitted_v1"
+    assert lead["source_passage"] == f"{quote} {exception}"
+    assert article[lead["source_start"]:lead["source_end"]] == lead["source_passage"]
+    split_exception = exception.replace(' si ', ' si \n').replace(' indien ', ' indien \n')
+    for ambiguous_source in (
+        f"{quote}\n\n{exception}",
+        f"{quote} Autre règle. {exception}",
+        f"Introduction : {quote} {exception}",
+        f"{quote} {split_exception}",
+    ):
+        assert quoted_scope_advisory(
+            draft, start=0, end=len(citation), article_text=ambiguous_source, quote=quote,
+        ) is None

@@ -652,12 +652,19 @@ for (const scenario of [
   'stale preview',
   'wrong preview version',
   'wrong preview cue',
+  'selected phrase',
 ] as const) {
   test(`on-demand exhibit leads: ${scenario}`, async ({ page }) => {
     if (scenario === 'original mobile')
       await page.setViewportSize({ width: 390, height: 844 });
     const claimId = 'claim-' + '3'.repeat(24);
-    const text = 'Het contract CT-2026-041 werd ondertekend.';
+    const phrase =
+      'De leverancier heeft de documenten aan de vervoerder gegeven';
+    const manual = scenario === 'selected phrase';
+    const text = manual
+      ? `📎 ${phrase}.`
+      : 'Het contract CT-2026-041 werd ondertekend.';
+    const phraseSpan = [2, 2 + phrase.length];
     const pdf =
       scenario === 'stale'
         ? null
@@ -665,8 +672,9 @@ for (const scenario of [
             'tests/viewer-comparison/generated/fixtures/mixed.pdf',
           );
     const digest = pdf ? createHash('sha256').update(pdf).digest('hex') : '';
-    const candidate =
-      'Het contract CT-2026-041 werd ter ondertekening verzonden.';
+    const candidate = manual
+      ? `${phrase}.`
+      : 'Het contract CT-2026-041 werd ter ondertekening verzonden.';
     const pageTextHash = 'f'.repeat(64);
     const start = 10;
     const selection = {
@@ -676,6 +684,7 @@ for (const scenario of [
       page_text_sha256: pageTextHash,
       start,
       end: start + Array.from(candidate).length,
+      ...(manual ? { claim_phrase: phraseSpan } : {}),
     };
     let previews = 0;
     let originalReads = 0;
@@ -704,7 +713,9 @@ for (const scenario of [
             milestone_gap:
               scenario === 'wrong preview cue'
                 ? 'payment_not_shown'
-                : 'signature_not_shown',
+                : manual
+                  ? null
+                  : 'signature_not_shown',
             review_recorded: false,
           },
         });
@@ -756,7 +767,7 @@ for (const scenario of [
               claim_id: claimId,
               text,
               start: 0,
-              end: text.length,
+              end: Array.from(text).length,
               region: 'word/document.xml',
               region_sha256: 'c'.repeat(64),
               nearby_reference_ids: [],
@@ -776,12 +787,31 @@ for (const scenario of [
         new URL(route.request().url()).searchParams.get('snapshot_hash'),
       ).toBe(snapshot);
       expect(route.request().url()).toContain(claimId);
+      const params = new URL(route.request().url()).searchParams;
+      if (manual) {
+        expect(params.has('claim_phrase_start')).toBe(searches > 1);
+        if (searches === 1)
+          return route.fulfill({
+            json: {
+              schema: 'caseproof-claim-exhibit-leads-v1',
+              snapshot_hash: snapshot,
+              claim_id: claimId,
+              status: 'needs_search_identifier',
+              partial: true,
+              leads: [],
+            },
+          });
+        expect(params.get('claim_phrase_start')).toBe(String(phraseSpan[0]));
+        expect(params.get('claim_phrase_end')).toBe(String(phraseSpan[1]));
+        expect(params.size).toBe(3);
+      }
       if (pdf)
         return route.fulfill({
           json: {
             schema: 'caseproof-claim-exhibit-leads-v1',
             snapshot_hash: snapshot,
             claim_id: claimId,
+            ...(manual ? { claim_phrase: phraseSpan } : {}),
             status: 'candidates',
             partial: false,
             leads: [
@@ -794,7 +824,7 @@ for (const scenario of [
                 end: selection.end,
                 source_byte_length: pdf.length,
                 source_filename: 'Supplier contract.pdf',
-                milestone_gap: 'signature_not_shown',
+                milestone_gap: manual ? null : 'signature_not_shown',
                 excerpt: candidate,
               },
             ],
@@ -814,11 +844,31 @@ for (const scenario of [
     expect(searches).toBe(0);
     await page.getByRole('button', { name: 'Search exhibit passages' }).click();
     if (pdf) {
+      if (manual) {
+        const field = page.getByRole('textbox', {
+          name: 'Select an exact phrase from the conclusion below.',
+        });
+        await expect(field).toBeVisible();
+        await page
+          .getByRole('button', { name: 'Search selected phrase' })
+          .click();
+        await expect(
+          page.getByText('Select 5 or more complete words', { exact: false }),
+        ).toBeVisible();
+        expect(searches).toBe(1);
+        await field.evaluate((el: HTMLTextAreaElement) =>
+          el.setSelectionRange(3, el.value.length - 1),
+        );
+        await page
+          .getByRole('button', { name: 'Search selected phrase' })
+          .click();
+      }
       await expect(page.getByText(candidate, { exact: true })).toBeVisible();
       const cue = page.getByText(
         'This passage shows that the contract was sent for signature, not that it was signed. Check for later evidence.',
       );
-      await expect(cue).toBeVisible();
+      if (manual) await expect(cue).toHaveCount(0);
+      else await expect(cue).toBeVisible();
       expect(originalReads).toBe(0);
       expect(previews).toBe(0);
       await page
@@ -827,9 +877,9 @@ for (const scenario of [
         })
         .click();
       const canvas = page.locator('canvas[aria-label="Open PDF page"]');
-      if (scenario === 'original' || scenario === 'original mobile') {
+      if (scenario === 'original' || scenario === 'original mobile' || manual) {
         await expect(canvas).toBeVisible();
-        await expect(cue).toBeVisible();
+        if (!manual) await expect(cue).toBeVisible();
         const comparison = page.getByRole('region', {
           name: 'Compare the assertion and the evidence',
         });
@@ -869,7 +919,7 @@ for (const scenario of [
           ? 0
           : 1,
       );
-      expect(searches).toBe(1);
+      expect(searches).toBe(manual ? 2 : 1);
       return;
     }
 

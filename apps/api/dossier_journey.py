@@ -22,6 +22,7 @@ from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
 from application.litigation.argument_review import build_argument_pairs
+from application.litigation.claim_exhibit_candidates import InvalidClaimPhrase
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
@@ -1362,6 +1363,8 @@ def create_dossier_router(
         claim_id: str,
         snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
         authorization: str | None = Header(default=None),
+        claim_phrase_start: int | None = Query(default=None, ge=0, le=1200),
+        claim_phrase_end: int | None = Query(default=None, ge=0, le=1200),
     ) -> Response:
         """Advisory text leads in the current signed bundle; no review write."""
         if not re.fullmatch(r"claim-[0-9a-f]{24}", claim_id):
@@ -1374,7 +1377,15 @@ def create_dossier_router(
         claim = next((item for item in discovery.candidates if item.claim_id == claim_id), None)
         if claim is None:
             raise HTTPException(404, "claim candidate not found")
-        result = search_verified_exhibits(claim.text, report["sources"], originals)
+        span = None
+        if claim_phrase_start is not None or claim_phrase_end is not None:
+            if claim_phrase_start is None or claim_phrase_end is None:
+                raise HTTPException(422, "invalid claim phrase")
+            span = (claim_phrase_start, claim_phrase_end)
+        try:
+            result = search_verified_exhibits(claim.text, report["sources"], originals, phrase_span=span)
+        except InvalidClaimPhrase:
+            raise HTTPException(422, "invalid claim phrase") from None
         s.require_current_processing_scope(bearer, report)
         # Source confirmation may have changed without changing original bytes.
         s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
@@ -1384,6 +1395,7 @@ def create_dossier_router(
                 "schema": "caseproof-claim-exhibit-leads-v1",
                 "snapshot_hash": snapshot_hash,
                 "claim_id": claim_id,
+                **({"claim_phrase": span} if span is not None else {}),
                 **asdict(result),
                 "leads": [{**asdict(lead), "source_byte_length": len(originals[lead.version_id]),
                            "source_filename": filenames[lead.version_id],
@@ -1455,6 +1467,7 @@ def create_dossier_router(
                 "snapshot_hash": binding.snapshot,
                 **coordinates,
                 "fingerprint": binding.fingerprint,
+                **({"claim_phrase": body.claim_phrase} if body.claim_phrase is not None else {}),
                 "excerpt": lead.excerpt,
                 "milestone_gap": compare_exhibit_milestone(claim.text, lead.excerpt),
                 "review_recorded": False,

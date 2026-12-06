@@ -79,10 +79,31 @@ def _contains_quote(excerpt: str, quote: str) -> bool:
     return False
 
 
+class InvalidClaimPhrase(ValueError):
+    """The selected span is not eligible for literal exhibit search."""
+
+
+def selected_claim_phrase(claim: str, span: tuple[int, int]) -> str:
+    """Resolve reviewer-selected code-point offsets against the frozen claim."""
+    start, end = span
+    if not 0 <= start < end <= len(claim) <= 1200 or not 24 <= end - start <= 200:
+        raise InvalidClaimPhrase("invalid claim phrase")
+    phrase = claim[start:end]
+    if (
+        phrase != phrase.strip() or len(_WORD.findall(phrase)) < 5
+        or re.search(r"[.!?;\r\n]", phrase.rstrip(".!?;"))
+        or (start > 0 and claim[start - 1].isalnum() and phrase[0].isalnum())
+        or (end < len(claim) and claim[end].isalnum() and phrase[-1].isalnum())
+    ):
+        raise InvalidClaimPhrase("invalid claim phrase")
+    return phrase
+
+
 def search_exhibit_passages(
-    claim: str, pages: Iterable[ExhibitPage], *, scope_partial: bool = False
+    claim: str, pages: Iterable[ExhibitPage], *, scope_partial: bool = False,
+    phrase_span: tuple[int, int] | None = None,
 ) -> ExhibitSearch:
-    """Find passages sharing all explicit identifiers or one sufficiently long literal quote.
+    """Find passages sharing all explicit identifiers or one exact phrase (quoted or reviewer-selected).
 
     This is deliberately not free-text relevance, exhaustive retrieval,
     OCR or validation of who signed/received something. The caller must pass
@@ -90,6 +111,10 @@ def search_exhibit_passages(
     """
     required = _identifiers(claim) if len(claim) <= 1200 else frozenset()
     quote = _search_quote(claim) if not required and len(claim) <= 1200 else None
+    if phrase_span is not None:
+        if required or quote:
+            raise InvalidClaimPhrase("an explicit reference or quote takes precedence")
+        quote = selected_claim_phrase(claim, phrase_span)
     if (not required and not quote) or len(required) > 4:
         return ExhibitSearch("needs_search_identifier", 0, 0, True)
     first_hits: dict[str, PassageLead] = {}

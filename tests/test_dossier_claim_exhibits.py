@@ -15,13 +15,13 @@ from tests.test_exhibit_coverage import make_pdf
 
 
 class ClaimStore(FixtureStore):
-    def __init__(self) -> None:
+    def __init__(self, *, uncited: str | None = None) -> None:
         super().__init__()
-        draft = docx_without_custom_xml(["Le contrat CT-2026-041 a été signé par le fournisseur."])
+        draft = docx_without_custom_xml([uncited or "Le contrat CT-2026-041 a été signé par le fournisseur."])
         self.originals = {
             "brief": draft,
             "other": make_pdf("Le contrat CT-2026-042 a ete signe."),
-            "right": make_pdf("Le contrat CT-2026-041 a ete envoye pour signature."),
+            "right": make_pdf(uncited or "Le contrat CT-2026-041 a ete envoye pour signature."),
         }
         self.active_sources = [
             {"document_id": version, "version_id": version, "sha256": hashlib.sha256(raw).hexdigest(),
@@ -76,6 +76,35 @@ def test_endpoint_reads_real_exhibit_text_without_promoting_support() -> None:
     assert client.get(store.url).status_code == 401
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="requires the isolated Linux PDF parser")
+@pytest.mark.parametrize("claim", [
+    "Le fournisseur a remis les documents au transporteur.",
+    "De leverancier heeft de documenten aan de vervoerder gegeven.",
+])
+def test_reviewers_search_and_reopen_exact_words_from_an_uncited_claim(claim: str) -> None:
+    store = ClaimStore(uncited=claim)
+    client = make_client(store)
+    assert client.get(store.url, headers=_HEADERS).json()["status"] == "needs_search_identifier"
+    end = len(claim) - 1
+    url = f"{store.url}&claim_phrase_start=0&claim_phrase_end={end}"
+    response = client.get(url, headers=_HEADERS)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    found = response.json()
+    assert found["claim_phrase"] == [0, end]
+    (lead,) = found["leads"]
+    assert lead["excerpt"] == claim and lead["version_id"] == "right" and lead["milestone_gap"] is None
+    body = {key: lead[key] for key in ("version_id", "pdf_page", "page_text_sha256", "start", "end")}
+    body["snapshot_hash"] = _SNAPSHOT
+    assert client.post(store.preview_url, headers=_HEADERS, json=body).status_code == 412
+    body["claim_phrase"] = [0, end]
+    preview = client.post(store.preview_url, headers=_HEADERS, json=body)
+    assert preview.status_code == 200 and preview.json()["claim_phrase"] == [0, end]
+    assert preview.json()["review_recorded"] is False
+    assert client.get(f"{store.url}&claim_phrase_start=0", headers=_HEADERS).status_code == 422
+    assert client.get(f"{store.url}&claim_phrase_start=1&claim_phrase_end={end}", headers=_HEADERS).status_code == 422
+    assert client.post(store.preview_url, headers=_HEADERS, json=body | {"claim_phrase": [False, end]}).status_code == 422
+
+
 def test_endpoint_refuses_stale_exhibit_version_even_with_unchanged_word() -> None:
     store = ClaimStore()
     store.active_sources[2]["version_id"] = "replacement"
@@ -89,8 +118,8 @@ def test_endpoint_rechecks_signed_scope_after_search(monkeypatch: pytest.MonkeyP
     store = ClaimStore()
     real = dossier_journey.search_verified_exhibits
 
-    def replaced(*args: Any) -> Any:
-        result = real(*args)
+    def replaced(*args: Any, **kwargs: Any) -> Any:
+        result = real(*args, **kwargs)
         store.active_sources[2]["sha256"] = "f" * 64
         return result
 

@@ -161,7 +161,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierQuotedModalHelp:
       'The draft turns a permission into an obligation. Review the exact rule and whether it applies.',
     dossierQuotedConditionHelp:
-      'A condition or exception in the cited sentence does not appear in this conclusion. Check it in context before relying on the conclusion.',
+      'A condition or exception in the cited text does not appear in this conclusion. Check it in context before relying on the conclusion.',
     dossierLegalReview: 'Review this legal finding',
     dossierLegalInspected:
       'I inspected the frozen citation and its evidence or stated limitation.',
@@ -187,12 +187,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Possible conflict with a notice condition in the cited text',
     argumentManual: 'Mark a missed assertion',
     exhibitLeadSearch: 'Search exhibit passages',
+    exhibitLeadSelectPhrase:
+      'Select an exact phrase from the conclusion below.',
+    exhibitLeadSearchPhrase: 'Search selected phrase',
+    exhibitLeadChangePhrase: 'Choose another phrase',
+    exhibitLeadPhraseInvalid:
+      'Select 5 or more complete words, 24–200 characters, from one sentence.',
     exhibitLeadScope:
-      'PDF passages with the same reference codes or an exact quoted phrase. These are leads, not proof.',
+      'PDF passages with the same reference codes or an exact phrase. These are leads, not proof.',
     exhibitLeadNoIdentifier:
       'No supported reference code or sufficiently long quote. No exhibit search ran.',
     exhibitLeadNone:
-      'No exact reference or quoted phrase matched in the pages searched.',
+      'No exact reference or phrase matched in the pages searched.',
     exhibitLeadPartial:
       'Search was incomplete. Some pages, files or results may be missing.',
     exhibitLeadPage: 'Open PDF page',
@@ -638,7 +644,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierQuotedModalHelp:
       'Le projet présente une faculté comme une obligation. Vérifiez le texte exact et son applicabilité.',
     dossierQuotedConditionHelp:
-      'Une condition ou une exception de la phrase citée n’apparaît pas dans cette conclusion. Vérifiez-la dans son contexte avant de vous appuyer sur la conclusion.',
+      'Une condition ou une exception du texte cité n’apparaît pas dans cette conclusion. Vérifiez-la dans son contexte avant de vous appuyer sur la conclusion.',
     dossierLegalReview: 'Examiner ce constat juridique',
     dossierLegalInspected:
       'J’ai examiné la citation figée et sa source ou la limite indiquée.',
@@ -665,12 +671,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflit possible avec une condition de préavis dans le texte cité',
     argumentManual: 'Signaler une affirmation omise',
     exhibitLeadSearch: 'Chercher des passages dans les pièces',
+    exhibitLeadSelectPhrase:
+      'Sélectionnez un passage exact dans le texte ci-dessous.',
+    exhibitLeadSearchPhrase: 'Chercher la sélection',
+    exhibitLeadChangePhrase: 'Choisir un autre passage',
+    exhibitLeadPhraseInvalid:
+      'Sélectionnez au moins 5 mots entiers, de 24 à 200 caractères, dans une seule phrase.',
     exhibitLeadScope:
-      'Passages PDF qui reprennent les mêmes références ou une citation textuelle exacte. Ce sont des pistes, pas des preuves.',
+      'Passages PDF qui reprennent les mêmes références ou un passage textuel exact. Ce sont des pistes, pas des preuves.',
     exhibitLeadNoIdentifier:
       'Ni référence reconnue ni citation assez longue. Aucune recherche dans les pièces.',
     exhibitLeadNone:
-      'Aucune référence ni citation exacte retrouvée dans les pages parcourues.',
+      'Aucune référence ni passage exact retrouvé dans les pages parcourues.',
     exhibitLeadPartial:
       'Recherche incomplète. Des pages, fichiers ou résultats peuvent manquer.',
     exhibitLeadPage: 'Ouvrir la page PDF',
@@ -1127,7 +1139,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierQuotedModalHelp:
       'Het ontwerp stelt een bevoegdheid voor als een verplichting. Controleer de exacte regel en of die van toepassing is.',
     dossierQuotedConditionHelp:
-      'Een voorwaarde of uitzondering uit de aangehaalde zin ontbreekt in deze conclusie. Controleer de context voordat u op de conclusie vertrouwt.',
+      'Een voorwaarde of uitzondering uit de aangehaalde tekst ontbreekt in deze conclusie. Controleer de context voordat u op de conclusie vertrouwt.',
     dossierLegalReview: 'Deze juridische bevinding beoordelen',
     dossierLegalInspected:
       'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
@@ -1154,12 +1166,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Mogelijk conflict met een opzegvoorwaarde in de aangehaalde tekst',
     argumentManual: 'Een gemiste bewering markeren',
     exhibitLeadSearch: 'Zoek passages in de stukken',
+    exhibitLeadSelectPhrase:
+      'Selecteer hieronder een letterlijke passage uit de conclusie.',
+    exhibitLeadSearchPhrase: 'Zoek de selectie',
+    exhibitLeadChangePhrase: 'Kies een andere passage',
+    exhibitLeadPhraseInvalid:
+      'Selecteer minstens 5 volledige woorden, 24–200 tekens, uit één zin.',
     exhibitLeadScope:
-      'Passages in de pdf met dezelfde referentiecodes of een letterlijk citaat. Dit zijn aanwijzingen, geen bewijs.',
+      'Passages in de pdf met dezelfde referentiecodes of een letterlijke passage. Dit zijn aanwijzingen, geen bewijs.',
     exhibitLeadNoIdentifier:
       'Geen ondersteunde referentiecode of voldoende lang citaat. Er is niet gezocht in de stukken.',
     exhibitLeadNone:
-      'Geen exacte referentie of citaat gevonden op de doorzochte pagina’s.',
+      'Geen exacte referentie of passage gevonden op de doorzochte pagina’s.',
     exhibitLeadPartial:
       'De zoekopdracht was onvolledig. Mogelijk ontbreken pagina’s, bestanden of resultaten.',
     exhibitLeadPage: 'Open pdf-pagina',

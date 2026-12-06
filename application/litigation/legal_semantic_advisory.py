@@ -1,4 +1,4 @@
-"""One bounded bilingual comparison rule; findings are leads, not verdicts."""
+"""Bounded bilingual comparisons; findings are leads, not verdicts."""
 
 from __future__ import annotations
 
@@ -158,6 +158,28 @@ _DUTCH_INFERENCE_CLAUSE = re.compile(
 )
 
 
+_ADJACENT_EXCEPTION = {
+    "peut": re.compile(
+        r"[ \t]+Cette règle ne s['’]applique pas (?:si|lorsque)[ \t]+[^.\r\n;!?]{8,175}\.",
+        re.IGNORECASE,
+    ),
+    "kan": re.compile(
+        r"[ \t]+Deze regel geldt niet (?:als|indien|wanneer)[ \t]+[^.\r\n;!?]{8,175}\.",
+        re.IGNORECASE,
+    ),
+}
+
+
+def _adjacent_exception_end(article: str, start: int, end: int, language_modal: str) -> int | None:
+    # Must follow the complete quoted rule in the same paragraph. Do not bind
+    # exceptions after another clause or in a different paragraph or item.
+    before = article[:start].rstrip(" \t")
+    if before and before[-1] not in ".!?\r\n":
+        return None
+    match = _ADJACENT_EXCEPTION[language_modal].match(article, end)
+    return match.end() if match else None
+
+
 def quoted_scope_advisory(
     draft: str, *, start: int, end: int, article_text: str, quote: str,
 ) -> dict[str, Any] | None:
@@ -210,7 +232,16 @@ def quoted_scope_advisory(
             and conclusion["modal"].casefold() == obligatory
         )
         same_modal = source["modal"].casefold() == conclusion["modal"].casefold()
-        if source["condition"] and not conclusion["condition"] and (same_modal or strengthened):
+        source_start = article_text.index(quote)
+        quote_end = source_start + len(quote)
+        source_end = quote_end
+        exception_end = None
+        if not conclusion["condition"] and (same_modal or strengthened):
+            exception_end = _adjacent_exception_end(article_text, source_start, quote_end, permissive)
+        if exception_end is not None:
+            rule_id = "quoted_condition_omitted_v1"
+            source_end = exception_end
+        elif source["condition"] and not conclusion["condition"] and (same_modal or strengthened):
             rule_id = "quoted_condition_omitted_v1"
         elif (
             strengthened
@@ -219,7 +250,6 @@ def quoted_scope_advisory(
             rule_id = "quoted_permission_as_obligation_v1"
         else:
             continue
-        source_start = article_text.index(quote)
         return {
             "rule_id": rule_id,
             "disposition": "possible_overstatement",
@@ -227,7 +257,7 @@ def quoted_scope_advisory(
             "draft_end": claim_end,
             "draft_passage": claim,
             "source_start": source_start,
-            "source_end": source_start + len(quote),
-            "source_passage": quote,
+            "source_end": source_end,
+            "source_passage": article_text[source_start:source_end],
         }
     return None
