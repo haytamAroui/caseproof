@@ -146,8 +146,8 @@ def project_pleading_evidence(
             continue
         if finding.get("finding_kind") == "legal" and reference.startswith("law-"):
             kind = "legal"
-            rows = legal_by_id[reference]
-            row = rows[0] if len(rows) == 1 else {}
+            legal_rows = legal_by_id[reference]
+            row = legal_rows[0] if len(legal_rows) == 1 else {}
             target = (
                 _legal_target(row, legal.get("corpus_pack_sha256"))
                 if (row.get("region"), row.get("start"), row.get("end")) == (region, start, end)
