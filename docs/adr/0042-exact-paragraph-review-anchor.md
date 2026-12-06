@@ -23,3 +23,60 @@ share the matter lock, grant/currentness checks and auditable attestation bounda
 in ADR 0040. Snapshot or draft change invalidates prior eligibility even if the
 visible text survives. No change to release or export completeness before a
 separate reviewed design and signed acceptance.
+
+### Unmounted triage policy
+
+A proposed human paragraph disposition is either `no_material_assertion`
+or `claim_review_required`. The latter cannot complete the underlying
+assertion review. No row, a machine miss, a blank paragraph and an unknown
+locator are not affirmative decisions. The policy records no prose and does
+not add semantic support, release approval or paragraph-coverage counts.
+
+The draft planner accepts only exact matter, organization, snapshot, Word
+version, source digest, paragraph and extraction profile matches. The frozen
+snapshot identity includes the source universe. A same-matter snapshot
+change requires fresh review, even when the Word bytes did not change.
+Another tenant, matter, or paragraph is not a comparable read. In a future
+transaction the app must prove grants and currentness before returning an
+idempotent retry; same-request conflicting input must never append a record.
+
+This is a deterministic application policy evaluated with synthetic Word
+anchors, not a transaction implementation or signed evidence. A review of
+the trusted authority, locking, restricted persistence and real disposable
+concurrency is still required. Do not mount this policy as a grant or expose
+its records in an immutable export until those dependencies are proven.
+
+### Disposable transaction rehearsal
+
+The test-only SQLite fixture uses real DOCX originals and two independent
+connections to serialize a decision and a simulated exhibit replacement.
+It reopens the database cold to verify that an old decision remains
+historical without being accepted against the new snapshot, even when Word
+bytes are unchanged. It also checks denial before a retry after grant
+revocation, conflicting reuse of the request ID, and atomic rollback when
+audit insertion fails. This fixture uses modeled grants and a synthetic
+snapshot hash. It does not validate Postgres/Supabase permissions, actual
+replacement, signed grant handling, or a deployable write boundary.
+
+### Candidate frozen trace and remaining acceptance
+
+The unmounted trace projection emits only a snapshot identity and counts
+for an explicitly selected set of verified anchors. It rejects mixed
+scope, duplicate or stale records, and unavailable reads. A row absent
+from a complete, authorized selection read is not a paragraph reviewed
+without an assertion. The trace never emits actor IDs, paragraph text,
+paragraph hashes or per-paragraph locators and does not qualify as claim
+support, document-wide coverage or release clearance. The SQLite
+rehearsal checks the same trace after a cold read and refuses to transfer
+an old decision to the replacement snapshot. No existing export reads it.
+
+For signed acceptance, first agree on who may attest an exact anchor
+and how the transaction verifies that authority. Extend the disposable
+dossier checks in `scripts/verify_dossier_disposable.py` for actual
+PostgreSQL locking and rollback, but keep its injected JWT claims
+classified as policy tests. Separately run an authenticated end-to-end
+test with ephemeral identities against isolated auth and storage. It
+must exercise revocation, unauthorized scope, both commit orders and
+immutable historical readback, proving writer/reader permissions
+separately. The lightweight signed composition rig substitutes its
+transport and is a regression aid, not that acceptance result.

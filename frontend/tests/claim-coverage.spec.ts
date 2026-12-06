@@ -12,7 +12,9 @@ const scope = { case_id: caseId, brief_id: brief, snapshot_hash: snapshot };
 const report = {
   schema: 'caseproof-dossier-v1',
   ...scope,
-  coverage: {},
+  coverage: {
+    word_paragraph_scan: { paragraphs_encountered: 3, partial: true },
+  },
   findings: [],
   sources: [
     {
@@ -78,6 +80,15 @@ test('paragraph inventory stays visible with zero assertion candidates', async (
     `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByText('Paragraphs encountered in scanned Word regions: 3'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Some Word regions were not scanned.', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('These counts do not record lawyer review.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Find passages to review' }).click();
   await page.getByText('Paragraph inventory (3)').click();
   await expect(page.getByText('Geen tekeningen gecontroleerd.')).toBeVisible();

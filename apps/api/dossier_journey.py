@@ -778,7 +778,8 @@ class DossierStore:
             raise HTTPException(422, "language source outside authorized bundle")
         raw = originals[brief]
         discovery = discover_docx_references(raw)
-        regions = {r.part: r.text for r in extract_docx_text_regions(raw).regions}
+        extraction = extract_docx_text_regions(raw, count_paragraphs=True)
+        regions = {r.part: r.text for r in extraction.regions}
         confirmation = context.get("confirmation")
         inventory = next((x for x in sources if x["role"] == "inventory"), None)
         inventory_readable = False
@@ -977,6 +978,13 @@ class DossierStore:
             len(confirmation["payload"].get("exceptions", [])) if confirmation else 0
         )
         add_report_contract(report, discovery.region_manifest, languages)
+        # Freeze metadata only. Paragraph text, candidate IDs and any disposition
+        # belong to their own authorized review surfaces, not this observation.
+        if "word/document.xml" in regions:
+            report["coverage"]["word_paragraph_scan"] = {
+                "paragraphs_encountered": extraction.paragraphs_encountered,
+                "partial": not extraction.coverage_complete,
+            }
         corpus_provider = getattr(self, "legal_corpus_for", None)
         report["legal_check"] = build_dossier_legal_check(
             regions, corpus_provider(case) if corpus_provider is not None else None,
