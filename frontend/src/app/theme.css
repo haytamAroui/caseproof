@@ -2416,3 +2416,48 @@ section[aria-labelledby='legal-title'] code,
     --dur-moderate: 0ms;
   }
 }
+
+.claim-exhibit-comparison {
+  margin-block: 0.75rem 1rem;
+  padding: clamp(0.75rem, 3vw, 1rem);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.claim-exhibit-comparison h3,
+.claim-exhibit-comparison h4 {
+  margin: 0 0 0.5rem;
+}
+
+.claim-exhibit-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.claim-exhibit-comparison-grid > * {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+}
+
+.claim-exhibit-comparison-context blockquote {
+  margin: 0 0 1rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--line);
+}
+
+.claim-exhibit-comparison-context p,
+.claim-exhibit-comparison-original p {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+.claim-exhibit-comparison-original .viewer-page {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+}

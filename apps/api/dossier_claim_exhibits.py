@@ -36,6 +36,16 @@ class ClaimExhibitPreviewBody(BaseModel):
     start: int = Field(ge=0, lt=MAX_PAGE_CHARS)
     end: int = Field(gt=0, le=MAX_PAGE_CHARS)
 
+    claim_phrase: tuple[int, int] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def parse_phrase(cls, data: Any) -> Any:
+        # JSON arrays become tuples; strict validation still checks each integer.
+        if isinstance(data, dict) and isinstance(data.get("claim_phrase"), list):
+            return {**data, "claim_phrase": tuple(data["claim_phrase"])}
+        return data
+
     @model_validator(mode="after")
     def valid_span(self) -> ClaimExhibitPreviewBody:
         if not 0 < self.end - self.start <= 600:
@@ -80,7 +90,7 @@ def preview_verified_exhibit_selection(
     page = next((p for p in pages if p.version_id == selection.version_id
                  and p.pdf_page == selection.pdf_page), None)
     if page is not None:
-        for lead in search_exhibit_passages(claim_text, (page,)).leads:
+        for lead in search_exhibit_passages(claim_text, (page,), phrase_span=selection.claim_phrase).leads:
             if (lead.page_text_sha256, lead.start, lead.end) == (
                 selection.page_text_sha256, selection.start, selection.end,
             ):
@@ -95,9 +105,10 @@ def search_verified_exhibits(
     claim: str,
     sources: Sequence[Mapping[str, Any]],
     originals: Mapping[str, bytes],
+    *, phrase_span: tuple[int, int] | None = None,
 ) -> ExhibitSearch:
     # Avoid PDF extraction altogether for a claim that cannot be searched by this method.
-    preliminary = search_exhibit_passages(claim, ())
+    preliminary = search_exhibit_passages(claim, (), phrase_span=phrase_span)
     if preliminary.status == "needs_search_identifier":
         return preliminary
     pages: list[ExhibitPage] = []
@@ -124,4 +135,6 @@ def search_verified_exhibits(
         room = MAX_PAGES - len(pages)
         partial = partial or incomplete or len(extracted) > room
         pages.extend(extracted[:room])
-    return search_exhibit_passages(claim, pages, scope_partial=partial or len(exhibits) > MAX_EXHIBITS)
+    return search_exhibit_passages(
+        claim, pages, scope_partial=partial or len(exhibits) > MAX_EXHIBITS, phrase_span=phrase_span,
+    )

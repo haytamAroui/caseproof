@@ -6,9 +6,11 @@ import { useSession } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
 import { ArgumentReview } from './ArgumentReview';
 import { ClaimExhibitLeads } from './ClaimExhibitLeads';
+import { ParagraphInspection } from './ParagraphInspection';
 import { PleadingEvidence } from './PleadingEvidence';
 import {
   parseClaimCoverage,
+  passageRegionKey,
   type ClaimCoverageScope,
 } from './claimCoverageContract';
 
@@ -26,6 +28,17 @@ export function ClaimCoverage({
   const [opened, setOpened] = useState(false);
   const [page, setPage] = useState(0);
   const [paragraphPage, setParagraphPage] = useState(0);
+  const [openParagraph, setOpenParagraph] = useState<string | null>(null);
+  const paragraphKey = (ordinal: number) =>
+    JSON.stringify([
+      session.epoch,
+      scope.caseId,
+      scope.briefId,
+      scope.snapshot,
+      scope.draftHash,
+      ordinal,
+    ]);
+
   const review = useQuery({
     queryKey: [
       'claim-coverage',
@@ -48,9 +61,13 @@ export function ClaimCoverage({
   });
   const result =
     session.connected && opened && review.isSuccess ? review.data : null;
-  const gaps = (
-    result?.passages.filter((p) => !p.referenceDetected) ?? []
-  ).sort(
+  const hasReference = (p: {
+    referenceDetected: boolean;
+    evidence: unknown[];
+    omittedLinks: number;
+  }) => p.referenceDetected || p.evidence.length > 0 || p.omittedLinks > 0;
+  const referenced = result?.passages.filter(hasReference) ?? [];
+  const gaps = (result?.passages.filter((p) => !hasReference(p)) ?? []).sort(
     (a, b) =>
       Number(b.reviewCues.length > 0) - Number(a.reviewCues.length > 0) ||
       Number(a.nearby.length > 0) - Number(b.nearby.length > 0),
@@ -78,23 +95,17 @@ export function ClaimCoverage({
             <details
               key={scope.snapshot}
               onToggle={(event) => {
-                if (!event.currentTarget.open) setParagraphPage(0);
+                if (!event.currentTarget.open) {
+                  setParagraphPage(0);
+                  setOpenParagraph(null);
+                }
               }}
             >
               <summary>
                 {t('paragraphInventoryTitle')} ({inventory.encountered})
               </summary>
               <p>{t('paragraphInventoryScope')}</p>
-              {result.unscannedParts.length > 0 && (
-                <>
-                  <p>{t('claimCoverageUnscanned')}</p>
-                  <ul>
-                    {result.unscannedParts.map((part) => (
-                      <li key={part}>{part}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
+
               {inventory.notListed > 0 && (
                 <Notice>
                   {t('paragraphInventoryNotListed')}: {inventory.notListed}
@@ -116,6 +127,25 @@ export function ClaimCoverage({
                         {row.preview || t('paragraphInventoryNoText')}
                         {row.clipped ? '…' : ''}
                       </p>
+                      {row.part === 'word/document.xml' &&
+                        !!row.preview.trim() &&
+                        (openParagraph === paragraphKey(row.ordinal) ? (
+                          <ParagraphInspection
+                            key={openParagraph}
+                            api={api}
+                            row={row}
+                            scope={scope}
+                            onClose={() => setOpenParagraph(null)}
+                          />
+                        ) : (
+                          <Button
+                            onClick={() =>
+                              setOpenParagraph(paragraphKey(row.ordinal))
+                            }
+                          >
+                            {t('paragraphInspectionOpen')}
+                          </Button>
+                        ))}
                     </li>
                   ))}
               </ol>
@@ -123,7 +153,10 @@ export function ClaimCoverage({
                 <div>
                   <Button
                     disabled={paragraphPage === 0}
-                    onClick={() => setParagraphPage((p) => p - 1)}
+                    onClick={() => {
+                      setOpenParagraph(null);
+                      setParagraphPage((p) => p - 1);
+                    }}
                   >
                     {t('claimCoveragePrevious')}
                   </Button>
@@ -131,7 +164,10 @@ export function ClaimCoverage({
                     disabled={
                       (paragraphPage + 1) * PAGE_SIZE >= inventory.rows.length
                     }
-                    onClick={() => setParagraphPage((p) => p + 1)}
+                    onClick={() => {
+                      setOpenParagraph(null);
+                      setParagraphPage((p) => p + 1);
+                    }}
                   >
                     {t('claimCoverageNext')}
                   </Button>
@@ -159,6 +195,10 @@ export function ClaimCoverage({
               <dd>{result.passages.length}</dd>
             </div>
             <div className="dimension">
+              <dt>{t('claimCoverageReferenced')}</dt>
+              <dd>{referenced.length}</dd>
+            </div>
+            <div className="dimension">
               <dt>{t('claimCoverageMissing')}</dt>
               <dd>{gaps.length}</dd>
             </div>
@@ -180,6 +220,13 @@ export function ClaimCoverage({
                 </li>
                 <li>
                   {t('claimCoverageUnscanned')}: {result.unscanned}
+                  {result.unscannedParts.length > 0 && (
+                    <ul>
+                      {result.unscannedParts.map((part) => (
+                        <li key={part}>{part}</li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               </ul>
             </Notice>
@@ -190,6 +237,10 @@ export function ClaimCoverage({
             <ol start={page * PAGE_SIZE + 1}>
               {visible.map((row) => (
                 <li key={row.id}>
+                  <small>
+                    {t(passageRegionKey(row.region))} ·{' '}
+                    {t('claimCoverageSupportUnknown')}
+                  </small>
                   {row.reviewCues.length > 0 && (
                     <small>
                       {row.reviewCues
@@ -211,6 +262,7 @@ export function ClaimCoverage({
                     api={api}
                     scope={scope}
                     claim={row.id}
+                    claimText={row.text}
                   />
                   {row.nearby.length > 0 && (
                     <details>
@@ -267,9 +319,7 @@ export function ClaimCoverage({
             ])}
             api={api}
             scope={scope}
-            passages={result.passages.filter(
-              (p) => p.referenceDetected || p.evidence.length > 0,
-            )}
+            passages={referenced}
           />
         </>
       )}

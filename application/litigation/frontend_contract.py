@@ -55,7 +55,11 @@ class FindingView(BaseModel):
 
 class LegalSemanticAdvisoryView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    rule_id: Literal["burden_of_proof_automatic_vs_exceptional_v1"]
+    rule_id: Literal[
+        "burden_of_proof_automatic_vs_exceptional_v1",
+        "quoted_permission_as_obligation_v1",
+        "quoted_condition_omitted_v1",
+    ]
     disposition: Literal["possible_overstatement"]
     draft_start: int = Field(ge=0)
     draft_end: int = Field(ge=0)

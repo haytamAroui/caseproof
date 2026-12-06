@@ -93,3 +93,74 @@ def test_replacement_does_not_inherit_anchor_and_invalid_inputs_fail_closed() ->
         search_exhibit_passages("CT-2026-041", [page, page])
     with pytest.raises(ValueError, match="unbound"):
         search_exhibit_passages("CT-2026-041", [replace(page, original_sha256="invalid")])
+
+
+@pytest.mark.parametrize(("draft", "quote", "different"), [
+    ("Le fournisseur indique : \u00ab la livraison aura lieu apr\u00e8s r\u00e9ception du bon \u00bb.",
+     "la livraison aura lieu apr\u00e8s r\u00e9ception du bon",
+     "la livraison aura lieu avant r\u00e9ception du bon"),
+    ('De leverancier schrijft: "de goederen worden pas na bevestiging geleverd".',
+     "de goederen worden pas na bevestiging geleverd",
+     "de goederen worden onmiddellijk na bevestiging geleverd"),
+])
+def test_literal_quote_without_id_finds_only_exact_exhibit_span(draft: str, quote: str, different: str) -> None:
+    layer = f"Explication.   {quote}.\nNote"
+    result = search_exhibit_passages(draft, [
+        ExhibitPage("different", "a" * 64, 1, different),
+        ExhibitPage("matched", "b" * 64, 4, layer),
+    ])
+    assert result.status == "candidates"
+    (lead,) = result.leads
+    assert (lead.version_id, lead.pdf_page) == ("matched", 4)
+    assert quote in lead.excerpt and layer[lead.start:lead.end] == lead.excerpt
+    assert search_exhibit_passages(draft, [
+        ExhibitPage("other", "c" * 64, 1, quote + "suffix"),
+    ]).status == "none_found"
+    assert search_exhibit_passages(draft, [ExhibitPage("scan", "c" * 64, 1, None)]).status == "incomplete"
+    assert search_exhibit_passages(f'{draft} "autre formulation compl\u00e8te de cette clause"', ()).status == (
+        "needs_search_identifier"
+    )
+
+
+def test_literal_quote_never_overrides_an_explicit_reference_or_searches_numbers_alone() -> None:
+    quote = "de goederen worden pas na bevestiging geleverd"
+    layer = ExhibitPage("src", "a" * 64, 7, quote)
+    assert search_exhibit_passages(f'BF-2026-88: "{quote}"', [layer]).status == "none_found"
+    assert search_exhibit_passages('"2026 10 03 en 1.250 euro"', [layer]).status == "needs_search_identifier"
+
+
+@pytest.mark.parametrize(("draft", "relevant", "wrong_kind", "nearby"), [
+    (
+        "Le client a réglé la facture n° 006517.",
+        "Factuur nr. 006517 werd uitsluitend ter goedkeuring doorgestuurd.",
+        "Bestelnummer: 006517 werd door beide partijen bevestigd.",
+        "Factuurnummer: 006518 werd betaald.",
+    ),
+    (
+        "De leverancier bevestigde bestelbonnummer 004818.",
+        "Le bon de commande numéro 004818 est encore au statut brouillon.",
+        "La facture n° 004818 est déjà réglée.",
+        "La commande n° 04818 est encore au statut brouillon.",
+    ),
+])
+def test_named_document_numbers_find_reworded_passage_without_aliasing_other_documents(
+    draft: str, relevant: str, wrong_kind: str, nearby: str,
+) -> None:
+    result = search_exhibit_passages(draft, [
+        ExhibitPage("bare", "a" * 64, 1, "Le montant de 006517 euros a été réglé."),
+        ExhibitPage("nearby", "b" * 64, 1, nearby),
+        ExhibitPage("wrong-kind", "c" * 64, 1, wrong_kind),
+        ExhibitPage("expected", "d" * 64, 3, f"Note.   {relevant}"),
+    ])
+    assert result.status == "candidates"
+    (lead,) = result.leads
+    assert (lead.version_id, lead.pdf_page, lead.excerpt) == ("expected", 3, relevant)
+
+
+@pytest.mark.parametrize("text", [
+    "Facture n° 2026.", "Facture n° 202612/06.", "Facture n° 65178,50 EUR.",
+    "Facture n° 65178 €.", "Facture n° 65178 901.", "Facture 65178 a été réglée.",
+    "Bestelnummer 202612-06 werd bevestigd.",
+])
+def test_bare_amount_dates_or_substrings_never_trigger_typed_document_search(text: str) -> None:
+    assert search_exhibit_passages(text, ()).status == "needs_search_identifier"

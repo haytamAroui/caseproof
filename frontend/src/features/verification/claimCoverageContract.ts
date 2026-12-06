@@ -45,10 +45,18 @@ export type EvidenceLink = {
     }
 );
 
+export function passageRegionKey(region: string) {
+  if (region === 'word/document.xml') return 'claimCoverageBody';
+  if (region === 'word/footnotes.xml') return 'claimCoverageFootnotes';
+  if (region === 'word/endnotes.xml') return 'claimCoverageEndnotes';
+  return 'claimCoverageOtherPart';
+}
+
 type Passage = {
   id: string;
   text: string;
   start: number;
+  region: string;
   referenceDetected: boolean;
   nearby: NearbyReference[];
   reviewCues: ReviewCue[];
@@ -435,6 +443,7 @@ export function parseClaimCoverage(raw: unknown, scope: ClaimCoverageScope) {
       id: row.id,
       text: row.text,
       start: row.start,
+      region: row.region,
       referenceDetected: row.referenceDetected,
       nearby,
       reviewCues: row.reviewCues,

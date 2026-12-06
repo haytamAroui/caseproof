@@ -2,12 +2,18 @@ import { useState } from 'react';
 import type { ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice } from '../../shared/ui';
-import type { ClaimCoverageScope, EvidenceLink } from './claimCoverageContract';
+import {
+  passageRegionKey,
+  type ClaimCoverageScope,
+  type EvidenceLink,
+} from './claimCoverageContract';
+import { ClaimExhibitLeads } from './ClaimExhibitLeads';
 import { CoverageSource } from './CoverageSource';
 
 type ReferencedPassage = {
   id: string;
   text: string;
+  region: string;
   evidence: EvidenceLink[];
   omittedLinks: number;
 };
@@ -50,6 +56,10 @@ export function PleadingEvidence({
               .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
               .map((passage) => (
                 <li key={passage.id}>
+                  <small>
+                    {t(passageRegionKey(passage.region))} ·{' '}
+                    {t('claimCoverageSupportUnknown')}
+                  </small>
                   <blockquote>{passage.text}</blockquote>
                   {!passage.evidence.length && (
                     <p>{t('pleadingEvidenceNoLink')}</p>
@@ -115,6 +125,12 @@ export function PleadingEvidence({
                       );
                     })}
                   </ul>
+                  <ClaimExhibitLeads
+                    api={api}
+                    scope={scope}
+                    claim={passage.id}
+                    claimText={passage.text}
+                  />
                 </li>
               ))}
           </ol>

@@ -223,19 +223,30 @@ for (const scenario of [
   });
 }
 
-for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
-  ['en', 'Quote matches the stored text', 'Argument not checked', null],
+for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
+  [
+    'en',
+    'Quote matches the stored text',
+    'Argument not checked',
+    null,
+    null,
+    null,
+  ],
   [
     'fr',
     'Citation conforme au texte conservé',
     'Argument non vérifié',
     'Règle possiblement exagérée',
+    'quoted_condition_omitted_v1',
+    'Une condition ou une exception du texte cité',
   ],
   [
     'nl',
     'Citaat komt overeen met de bewaarde tekst',
     'Argument niet gecontroleerd',
     'Mogelijke overdrijving van de regel',
+    'quoted_permission_as_obligation_v1',
+    'Het ontwerp stelt een bevoegdheid voor als een verplichting.',
   ],
 ] as const) {
   test(`exact quotation is not legal clearance (${locale})`, async ({
@@ -243,28 +254,33 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
   }) => {
     const quotedPassage =
       locale === 'nl'
-        ? 'De rechter kan in uitzonderlijke omstandigheden bepalen wie de bewijslast draagt.'
-        : 'Le juge peut, dans des circonstances exceptionnelles, désigner la partie qui doit prouver.';
+        ? 'De rechter kan de termijn verlengen.'
+        : 'Le juge peut prolonger le délai.';
+    const preservedPassage =
+      locale === 'fr'
+        ? quotedPassage +
+          ' Cette règle ne s’applique pas si le jugement est définitif.'
+        : quotedPassage;
     const conclusion =
       locale === 'nl'
-        ? 'Daaruit volgt dat de bewijslast automatisch omgekeerd wordt.'
-        : 'Il en résulte que le défaut renverse automatiquement la charge de la preuve.';
+        ? 'Daaruit volgt dat de rechter de termijn moet verlengen.'
+        : 'Il en résulte que le juge peut prolonger le délai.';
     const legalRow = {
       ...report.legal_check.rows[0]!,
       quote: quotedPassage,
-      article_excerpt: quotedPassage,
+      article_excerpt: preservedPassage,
       draft_context: `Article 8.4 : « ${quotedPassage} »`,
       status: 'PASS',
       reason: 'quotation_found_verbatim_in_corpus_article',
-      semantic_advisory: leadLabel && {
-        rule_id: 'burden_of_proof_automatic_vs_exceptional_v1',
+      semantic_advisory: rule && {
+        rule_id: rule,
         disposition: 'possible_overstatement',
         draft_start: 150,
         draft_end: 150 + conclusion.length,
         draft_passage: conclusion,
         source_start: 0,
-        source_end: quotedPassage.length,
-        source_passage: quotedPassage,
+        source_end: preservedPassage.length,
+        source_passage: preservedPassage,
       },
     };
     await page.addInitScript(() => {
@@ -302,7 +318,8 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel] of [
       await expect(row).toContainText(leadLabel);
       await row.click();
       const evidence = row.locator('..').locator('blockquote');
-      await expect(evidence).toHaveText([conclusion, quotedPassage]);
+      await expect(evidence).toHaveText([conclusion, preservedPassage]);
+      if (help) await expect(row.locator('..')).toContainText(help);
     }
   });
 }
@@ -395,3 +412,61 @@ test('the adjacent paragraph must be previewed and explicitly selected', async (
   ).toBeVisible();
   expect(calls).toBe(1);
 });
+
+for (const [locale, reason, label] of [
+  [
+    'fr',
+    'several_declared_versions_none_chosen',
+    'Le corpus contient plusieurs versions.',
+  ],
+  [
+    'nl',
+    'requested_version_absent_from_chosen_corpus',
+    'Er is geen andere versie gebruikt.',
+  ],
+] as const) {
+  test(`an unresolved corpus edition does not show a substitute (${locale})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({
+        json: {
+          ...report,
+          legal_check: {
+            ...report.legal_check,
+            rows: report.legal_check.rows.map((row) => ({
+              ...row,
+              reason,
+              article_excerpt: null,
+              corpus_version: null,
+              source_sha256: null,
+            })),
+          },
+        },
+      }),
+    );
+    await page.route('**/dossier/reviews?*', (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-review-ledger-v1',
+          case_id: caseId,
+          brief_id: brief,
+          snapshot_hash: snapshot,
+          decisions: [],
+        },
+      }),
+    );
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
+    await expect(row).toHaveCount(1);
+    await row.click();
+    await expect(row.locator('..')).toContainText(label);
+    await expect(row.locator('..')).not.toContainText(source);
+  });
+}

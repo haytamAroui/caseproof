@@ -38,7 +38,8 @@ export type Disposition = "possible_overstatement";
 export type DraftEnd = number;
 export type DraftPassage = string;
 export type DraftStart = number;
-export type RuleId = "burden_of_proof_automatic_vs_exceptional_v1";
+export type RuleId =
+  "burden_of_proof_automatic_vs_exceptional_v1" | "quoted_permission_as_obligation_v1" | "quoted_condition_omitted_v1";
 export type SourceEnd = number;
 export type SourcePassage = string;
 export type SourceStart = number;

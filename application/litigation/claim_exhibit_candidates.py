@@ -15,8 +15,35 @@ MAX_HITS = 8
 # Structured references such as CT-2026-041. Plain dates and amounts alone
 # are deliberately insufficient: they often recur across unrelated exhibits.
 _IDENTIFIER = re.compile(r"(?<![\w-])[A-Z]{2,12}-[0-9]{2,8}(?:-[0-9]{1,8})?(?![\w-])", re.ASCII | re.IGNORECASE)
-_PASSAGE = re.compile(r"[^\n!?;]+?(?:[!?;]|\.(?=\s|$)|(?=\n|$))")
+_PASSAGE = re.compile(r"[^\n!?;]+?(?:[!?;]|(?<!\bnr)\.(?=\s|$)|(?=\n|$))", re.IGNORECASE)
 _SHA = re.compile(r"[0-9a-f]{64}")
+_QUOTED_TEXT = re.compile(r'\u00ab([^\u00ab\u00bb\r\n]+)\u00bb|\u201c([^\u201c\u201d\r\n]+)\u201d|"([^"\r\n]+)"')
+_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+# Only an explicitly labeled document number, never a free-standing number.
+# Retain the document kind and leading zeros, and do not coerce it to money,
+# a date, an account number, or a reference to a different document.
+_HSPACE = r"[ \t\u00a0\u202f]"
+_NUMBER_MARKER = r"(?:n[°º]|numéro|numero|nr|nummer)"
+_DOCUMENT_NUMBER: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (
+        kind,
+        re.compile(
+            rf"(?<![\w-])(?:{label})(?:{_HSPACE}*:{_HSPACE}*|{_HSPACE}+)"
+            rf"(?P<number>[0-9]{{5,12}})(?![\w/-]|[.,][0-9]|"
+            rf"{_HSPACE}+(?:[0-9]|EUR\b)|{_HSPACE}*[€%])",
+            re.IGNORECASE,
+        ),
+    )
+    for kind, label in (
+        ("invoice", rf"facture{_HSPACE}+{_NUMBER_MARKER}|factuur(?:nummer|{_HSPACE}+(?:nr\.?|nummer))"),
+        (
+            "order",
+            rf"(?:bon{_HSPACE}+de{_HSPACE}+commande|commande){_HSPACE}+{_NUMBER_MARKER}"
+            rf"|bestel(?:bon)?nummer|bestelling{_HSPACE}+(?:nr\.?|nummer)",
+        ),
+    )
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,20 +76,75 @@ class ExhibitSearch:
 
 
 def _identifiers(text: str) -> frozenset[str]:
-    return frozenset(m.group().upper() for m in _IDENTIFIER.finditer(text))
+    codes = {m.group().upper() for m in _IDENTIFIER.finditer(text)}
+    numbers = {f"@{kind}:{match['number']}" for kind, pattern in _DOCUMENT_NUMBER for match in pattern.finditer(text)}
+    return frozenset(codes | numbers)
+
+
+def _search_quote(claim: str) -> str | None:
+    quotes = list(_QUOTED_TEXT.finditer(claim))
+    if len(quotes) != 1:
+        return None
+    hit = quotes[0]
+    quote = next(group for group in hit.groups() if group is not None).strip()
+    if not 24 <= len(quote) <= 200 or len(_WORD.findall(quote)) < 5:
+        return None
+    # One distinctive contiguous phrase, not numbers or multi-sentence prose.
+    if re.search(r"[.!?;]", quote.rstrip(".!?;")):
+        return None
+    return quote
+
+
+def _contains_quote(excerpt: str, quote: str) -> bool:
+    # Search literal text (not a paraphrase); avoid a word-fragment hit.
+    for match in re.finditer(re.escape(quote), excerpt):
+        start, end = match.span()
+        if (start == 0 or not (excerpt[start - 1].isalnum() and quote[0].isalnum())) and (
+            end == len(excerpt) or not (excerpt[end].isalnum() and quote[-1].isalnum())
+        ):
+            return True
+    return False
+
+
+class InvalidClaimPhrase(ValueError):
+    """The selected span is not eligible for literal exhibit search."""
+
+
+def selected_claim_phrase(claim: str, span: tuple[int, int]) -> str:
+    """Resolve reviewer-selected code-point offsets against the frozen claim."""
+    start, end = span
+    if not 0 <= start < end <= len(claim) <= 1200 or not 24 <= end - start <= 200:
+        raise InvalidClaimPhrase("invalid claim phrase")
+    phrase = claim[start:end]
+    if (
+        phrase != phrase.strip() or len(_WORD.findall(phrase)) < 5
+        or re.search(r"[.!?;\r\n]", phrase.rstrip(".!?;"))
+        or (start > 0 and claim[start - 1].isalnum() and phrase[0].isalnum())
+        or (end < len(claim) and claim[end].isalnum() and phrase[-1].isalnum())
+    ):
+        raise InvalidClaimPhrase("invalid claim phrase")
+    return phrase
 
 
 def search_exhibit_passages(
-    claim: str, pages: Iterable[ExhibitPage], *, scope_partial: bool = False
+    claim: str, pages: Iterable[ExhibitPage], *, scope_partial: bool = False,
+    phrase_span: tuple[int, int] | None = None,
 ) -> ExhibitSearch:
-    """Find passages sharing all explicit identifiers, preserving exact source offsets.
+    """Find passages sharing all explicit identifiers or one exact phrase (quoted or reviewer-selected).
 
+    Typed invoice/order numbers can locate differently worded passages. They
+    still identify possible evidence, not the truth of the assertion.
     This is deliberately not free-text relevance, exhaustive retrieval,
     OCR or validation of who signed/received something. The caller must pass
     only authorized page text from validated frozen originals.
     """
     required = _identifiers(claim) if len(claim) <= 1200 else frozenset()
-    if not required or len(required) > 4:
+    quote = _search_quote(claim) if not required and len(claim) <= 1200 else None
+    if phrase_span is not None:
+        if required or quote:
+            raise InvalidClaimPhrase("an explicit reference or quote takes precedence")
+        quote = selected_claim_phrase(claim, phrase_span)
+    if (not required and not quote) or len(required) > 4:
         return ExhibitSearch("needs_search_identifier", 0, 0, True)
     first_hits: dict[str, PassageLead] = {}
     repeat_hits: list[PassageLead] = []
@@ -93,7 +175,10 @@ def search_exhibit_passages(
         for match in _PASSAGE.finditer(layer):
             raw = match.group()
             excerpt = raw.strip()
-            if not excerpt or not required.issubset(_identifiers(excerpt)):
+            if not excerpt:
+                continue
+            matches = _contains_quote(excerpt, quote) if quote else required.issubset(_identifiers(excerpt))
+            if not matches:
                 continue
             if len(excerpt) > 600:
                 partial = True

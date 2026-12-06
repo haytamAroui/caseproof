@@ -95,10 +95,10 @@ def output_tail(output: str, limit: int = 2500) -> str:
 
 
 def first_failing_file(output: str) -> str | None:
-    matches = APPLY_PATTERN.findall(output)
+    matches = [match.group(1) for match in APPLY_PATTERN.finditer(output)]
     if matches:
         return matches[-1]
-    files = FILE_PATTERN.findall(output)
+    files = [match.group(1) for match in FILE_PATTERN.finditer(output)]
     return files[-1] if files else None
 
 

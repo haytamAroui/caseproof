@@ -148,3 +148,104 @@ organization + matter
   evaluate activated versus historical visibility, both commit orderings and
   an injected audit failure, with actual roles. The pure tests do not satisfy
   this acceptance.
+
+### Offline issuer/verifier rehearsal (unmounted)
+
+The candidate v1 statement binds organization, matter, reviewer, request,
+confirmation, draft version/digest, server-resolved claim ID, exhibit document
+and immutable version/digest, PDF page, text digest and range, and a lifetime
+of at most 120 seconds. It contains no claim text, excerpt, rationale or
+disposition. Its canonical bytes have a separate purpose from dossier and
+export receipts. The disposable adapter uses Ed25519 so a public verifier
+does not receive an issuing key. Its test key does not configure any API,
+runtime, database role or shared secret.
+
+This is not approval of a database verification mechanism. An issuer must
+derive the signed actor from Auth, independently reopen the frozen report
+and exact originals, re-derive the claim ID and passage, and recheck
+authorization. A verifier must use a pinned issuer key (never a key supplied
+by the browser), a trusted clock, and fresh matter/rights/confirmation
+inputs inside the transaction. The database must independently bind the
+active source set and append the decision and audit atomically. Until
+reviewers approve how that is enforced, no new route may issue or accept
+this statement. There is no contract for persisting an attestation from a
+browser or signing caller-supplied snapshot metadata.
+
+Tests use ephemeral keys and check separation of issuer keys, lifetime,
+and mismatch or tampering of each scope/evidence field. They do not prove
+key custody, database verification, actual source replacement, genuine
+signed reviewer acceptance or immutable export.
+
+### Decision and trace rehearsal (unmounted)
+
+The candidate composition reads current authorization and evidence while
+holding a transaction, before looking up an existing request. The same
+request and intent can recover the original record with a fresh proof;
+changing the intent is a conflict. An inconsistent current source or
+confirmation prevents replay. The adapter is responsible for committing
+both the decision and audit before acknowledging success.
+
+A cold SQLite test reconnects to an append-only-by-contract fixture and
+demonstrates rollback on audit failure, unchanged retry after proof
+renewal, denial after loss of access, and isolation of a modeled replacement
+from older decisions. The selected-snapshot trace includes the human's
+passage disposition and exact exhibit locator; it excludes rationale and
+actor identity. Neither a missing read nor an old-snapshot record can
+become an empty or current review. It does not report legal sufficiency,
+whole-document coverage, release checks, or an immutable export.
+
+The SQLite fixture supplies modeled grants and current evidence, not actual
+signed Auth, Storage, PostgreSQL locking or a real exhibit replacement.
+The installed dossier export and persistence are unchanged.
+
+### Database review packet: single active exhibit set (not installed)
+
+The current manifest at migration 20261031234906 calls the original
+manifest RPC and overlays active **draft** versions. The current-signature
+function independently scans document versions and excludes reserved drafts
+and their superseded parents. Appending a new exhibit version before both
+consumers share one checked selection could change one side without the
+other. No exhibit insert is proposed as an independent first deployment.
+
+Candidate relationships and key review:
+
+    cases (org_id, case_id)
+      -> documents (org_id, case_id, document_id)
+        -> document_versions (org_id, document_id, version_id)
+        -> exhibit_head (org_id, case_id, document_id, active_version_id)
+        -> exhibit_reservation (org_id, case_id, request_id, actor_id)
+      -> dossier_confirmation (org_id, case_id, request_id)
+      -> dossier_snapshot (org_id, case_id, snapshot_hash)
+        -> claim_review (org_id, case_id, request_id)
+      -> existing audit_events (same transaction)
+
+- Add composite uniqueness only where required for a foreign key proving
+  the correct document and matter. The existing tenant/version key alone
+  does not prevent an active pointer from moving to another document in the
+  same tenant. Confirm any additional unique index and prefix coverage on
+  a disposable database before it is proposed for deployment.
+- Cut over the manifest and signature together within one reviewed change.
+  Both must consume one internal active-source projection with unchanged
+  metadata and ordering for existing matters. No fallback to "latest
+  version" if pointer data is missing or ambiguous. Historical exact
+  version reads remain separately authorized and never use this projection.
+- Reservation, activation, confirmation and review use the existing case
+  row lock. After the lock, re-read grants, current or historical processing
+  rights as appropriate, the current bundle and latest confirmation; only
+  activate a previously reserved/read-back original with its distinct
+  server-only purpose. Recheck the same state before returning an
+  idempotent write result. Audit failure aborts all state changes.
+- No direct table mutation or general bypass role for the API, verifier or
+  browser. Retention and legal holds follow the existing matter lifecycle.
+  Start with bounded reads by the primary keys and measure before adding
+  a history index. Role/extension choice for verifying attestations inside
+  the transaction remains an independent review decision.
+- Preflight every existing exhibit for unambiguous active selection. Verify
+  signatures and manifest parity before enabling reservations. Rollback
+  disables new writes while keeping exact-version reads and old audit;
+  dropping pointers while replacement versions exist is not a safe fallback.
+
+The repository's isolated Supabase CLI profile now has an option to
+exercise its existing GoTrue/Storage fixture over loopback. This is a
+precursor only. It has not been run with the actual container stack on
+this branch, and it does not install or exercise this database proposal.
