@@ -144,7 +144,7 @@ def run_fresh_profile(*, signed_storage: bool = False) -> dict[str, object]:
                 workdir, env, 720,
             )
             output = reset.stdout + "\n" + reset.stderr
-            observed = APPLY.findall(output)
+            observed = [match.group(1) for match in APPLY.finditer(output)]
             if reset.returncode == 0:
                 if len(observed) != len(aliases) or set(observed) != set(by_alias):
                     return report | {
@@ -171,7 +171,7 @@ def run_fresh_profile(*, signed_storage: bool = False) -> dict[str, object]:
             return report | {
                 "status": "FRESH_PROFILE_FULL_CLI_BLOCKED",
                 "observed_apply_count": len(observed),
-                "first_failed_source": by_alias.get(failed),
+                "first_failed_source": by_alias.get(failed) if failed is not None else None,
                 "error_category": error_category(output),
                 "cli_output_tail": output_tail(output),
                 "source_layout_sha256": digest,
