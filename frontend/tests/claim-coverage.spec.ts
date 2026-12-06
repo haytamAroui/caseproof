@@ -647,11 +647,14 @@ for (const scenario of [
 for (const scenario of [
   'stale',
   'original',
+  'original mobile',
   'wrong digest',
   'stale preview',
   'wrong preview version',
 ] as const) {
   test(`on-demand exhibit leads: ${scenario}`, async ({ page }) => {
+    if (scenario === 'original mobile')
+      await page.setViewportSize({ width: 390, height: 844 });
     const claimId = 'claim-' + '3'.repeat(24);
     const text = 'Het contract CT-2026-041 werd ondertekend.';
     const pdf =
@@ -814,8 +817,30 @@ for (const scenario of [
         })
         .click();
       const canvas = page.locator('canvas[aria-label="Open PDF page"]');
-      if (scenario === 'original') {
+      if (scenario === 'original' || scenario === 'original mobile') {
         await expect(canvas).toBeVisible();
+        const comparison = page.getByRole('region', {
+          name: 'Compare the assertion and the evidence',
+        });
+        await expect(comparison.getByText(text, { exact: true })).toBeVisible();
+        await expect(
+          comparison.getByText(candidate, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          comparison.getByRole('heading', { name: 'Original PDF page 2' }),
+        ).toBeVisible();
+        await expect(
+          comparison.getByText(
+            'Inspection only. No review decision has been recorded.',
+          ),
+        ).toBeVisible();
+        const columns = await comparison
+          .locator('.claim-exhibit-comparison-grid')
+          .evaluate(
+            (element) =>
+              getComputedStyle(element).gridTemplateColumns.split(' ').length,
+          );
+        if (scenario === 'original mobile') expect(columns).toBe(1);
       } else {
         await expect(
           page.getByText(

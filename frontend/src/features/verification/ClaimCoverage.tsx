@@ -251,6 +251,7 @@ export function ClaimCoverage({
                     api={api}
                     scope={scope}
                     claim={row.id}
+                    claimText={row.text}
                   />
                   {row.nearby.length > 0 && (
                     <details>

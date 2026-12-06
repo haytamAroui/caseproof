@@ -1,5 +1,15 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local workspace: assertion and source together
+
+- Opening an exhibit lead now keeps the questioned assertion, the selected
+  excerpt, and the exact original PDF page together in the official review
+  workspace. The comparison stacks on narrow screens. It does not record a
+  decision or give the exhibit binding legal authority.
+- Every page render still requires exact snapshot and private original
+  readback. The Chrome fixture suite passed 19 cases including desktop
+  and mobile comparison, stale snapshots and wrong PDF digests.
+
 ## 6 December 2026 - Local integration: isolated signed Storage harness
 
 - An opt-in probe for the existing disposable CLI fresh-profile runner

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
@@ -203,15 +203,18 @@ export function ClaimExhibitLeads({
   api,
   scope,
   claim,
+  claimText,
 }: {
   api: ApiClient;
   scope: ClaimCoverageScope;
   claim: string;
+  claimText: string;
 }) {
   const { t } = useLocale();
   const session = useSession();
   const [requested, setRequested] = useState(false);
   const [opened, setOpened] = useState<number | null>(null);
+  const inspectionId = useId();
   const base = `/v2/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(scope.briefId)}/dossier`;
   const query = useQuery({
     queryKey: [
@@ -267,17 +270,53 @@ export function ClaimExhibitLeads({
               <Button
                 onClick={() => setOpened(opened === index ? null : index)}
                 aria-expanded={opened === index}
+                aria-controls={opened === index ? inspectionId : undefined}
               >
                 {t('exhibitLeadPage')} {lead.page} · <bdi>{lead.filename}</bdi>
               </Button>
               {opened === index && (
-                <ExhibitOriginal
-                  api={api}
-                  base={base}
-                  scope={scope}
-                  claim={claim}
-                  lead={lead}
-                />
+                <section
+                  id={inspectionId}
+                  className="claim-exhibit-comparison"
+                  aria-labelledby={inspectionId + '-title'}
+                >
+                  <h3 id={inspectionId + '-title'}>
+                    {t('exhibitLeadCompare')}
+                  </h3>
+                  <div className="claim-exhibit-comparison-grid">
+                    <div className="claim-exhibit-comparison-context">
+                      <h4>{t('exhibitLeadClaim')}</h4>
+                      <blockquote>{claimText}</blockquote>
+                      <h4>{t('exhibitLeadExcerpt')}</h4>
+                      <blockquote>{lead.text}</blockquote>
+                      <p>{t('exhibitLeadNoDecision')}</p>
+                    </div>
+                    <div className="claim-exhibit-comparison-original">
+                      <h4>
+                        {t('exhibitLeadOriginalTitle')} {lead.page}
+                      </h4>
+                      <p>
+                        <bdi>{lead.filename}</bdi>
+                      </p>
+                      <ExhibitOriginal
+                        key={JSON.stringify([
+                          scope.snapshot,
+                          claim,
+                          lead.version,
+                          lead.hash,
+                          lead.page,
+                          lead.start,
+                          lead.end,
+                        ])}
+                        api={api}
+                        base={base}
+                        scope={scope}
+                        claim={claim}
+                        lead={lead}
+                      />
+                    </div>
+                  </div>
+                </section>
               )}
             </div>
           ))}

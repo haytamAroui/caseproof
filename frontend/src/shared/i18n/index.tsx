@@ -196,6 +196,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPartial:
       'Search was incomplete. Some pages, files or results may be missing.',
     exhibitLeadPage: 'Open PDF page',
+    exhibitLeadCompare: 'Compare the assertion and the evidence',
+    exhibitLeadClaim: 'Assertion in the brief',
+    exhibitLeadExcerpt: 'Selected exhibit passage',
+    exhibitLeadOriginalTitle: 'Original PDF page',
+    exhibitLeadNoDecision:
+      'Inspection only. No review decision has been recorded.',
     recheckExhibitChanges: 'Exhibit changes between reports',
     recheckExhibitChangesUnavailable: 'Exhibit changes could not be compared.',
     recheckParagraphCompare: 'Paragraph wording',
@@ -659,6 +665,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPartial:
       'Recherche incomplète. Des pages, fichiers ou résultats peuvent manquer.',
     exhibitLeadPage: 'Ouvrir la page PDF',
+    exhibitLeadCompare: 'Comparer l’affirmation et la pièce',
+    exhibitLeadClaim: 'Affirmation dans les conclusions',
+    exhibitLeadExcerpt: 'Passage sélectionné dans la pièce',
+    exhibitLeadOriginalTitle: 'Page du PDF original',
+    exhibitLeadNoDecision:
+      'Consultation uniquement. Aucune décision de revue n’a été enregistrée.',
     recheckExhibitChanges: 'Évolution des pièces entre les rapports',
     recheckExhibitChangesUnavailable: 'Impossible de comparer les pièces.',
     recheckParagraphCompare: 'Texte des paragraphes',
@@ -1133,6 +1145,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPartial:
       'De zoekopdracht was onvolledig. Mogelijk ontbreken pagina’s, bestanden of resultaten.',
     exhibitLeadPage: 'Open pdf-pagina',
+    exhibitLeadCompare: 'Vergelijk de bewering met het bewijsstuk',
+    exhibitLeadClaim: 'Bewering in de conclusie',
+    exhibitLeadExcerpt: 'Geselecteerde passage uit het bewijsstuk',
+    exhibitLeadOriginalTitle: 'Originele pdf-pagina',
+    exhibitLeadNoDecision:
+      'Alleen inzage. Er is geen beoordelingsbeslissing vastgelegd.',
     recheckExhibitChanges: 'Wijzigingen aan stukken tussen rapporten',
     recheckExhibitChangesUnavailable:
       'De stukken konden niet worden vergeleken.',
