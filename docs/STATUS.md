@@ -1,5 +1,15 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local integration: candidate claim-evidence statement
+
+- Offline-only rehearsal for one reviewer/request, confirmation, Word version,
+  and exact exhibit passage. No route, migration, key configuration or human
+  decision write. The issuer authority, atomic persistence and signed export
+  are still open. See [ADR 0040](adr/0040-version-bound-claim-review.md).
+- Prior exact local head b91d320: locked WSL Python suite 3,176 passed,
+  18 skipped; browser review and claim coverage 38 passed on fixtures.
+  Neither run is cloud CI or genuine signed-user acceptance.
+
 ## 6 December 2026 - Local integration: exact paragraph inspection and blind review packet
 
 - The reviewer can reopen one complete bounded paragraph from the authorized

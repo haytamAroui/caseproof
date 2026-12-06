@@ -148,3 +148,30 @@ organization + matter
   evaluate activated versus historical visibility, both commit orderings and
   an injected audit failure, with actual roles. The pure tests do not satisfy
   this acceptance.
+
+### Offline issuer/verifier rehearsal (unmounted)
+
+The candidate v1 statement binds organization, matter, reviewer, request,
+confirmation, draft version/digest, server-resolved claim ID, exhibit document
+and immutable version/digest, PDF page, text digest and range, and a lifetime
+of at most 120 seconds. It contains no claim text, excerpt, rationale or
+disposition. Its canonical bytes have a separate purpose from dossier and
+export receipts. The disposable adapter uses Ed25519 so a public verifier
+does not receive an issuing key. Its test key does not configure any API,
+runtime, database role or shared secret.
+
+This is not approval of a database verification mechanism. An issuer must
+derive the signed actor from Auth, independently reopen the frozen report
+and exact originals, re-derive the claim ID and passage, and recheck
+authorization. A verifier must use a pinned issuer key (never a key supplied
+by the browser), a trusted clock, and fresh matter/rights/confirmation
+inputs inside the transaction. The database must independently bind the
+active source set and append the decision and audit atomically. Until
+reviewers approve how that is enforced, no new route may issue or accept
+this statement. There is no contract for persisting an attestation from a
+browser or signing caller-supplied snapshot metadata.
+
+Tests use ephemeral keys and check separation of issuer keys, lifetime,
+and mismatch or tampering of each scope/evidence field. They do not prove
+key custody, database verification, actual source replacement, genuine
+signed reviewer acceptance or immutable export.
