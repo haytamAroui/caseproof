@@ -240,6 +240,7 @@ async function checkCorrectionAfterLostAck(
   let commits = 0;
   let rechecks = 0;
   let comparisons = 0;
+  let paragraphComparisons = 0;
   let operation = '';
   await page.route('**/correction-operations', (route) =>
     route.fulfill({
@@ -345,6 +346,36 @@ async function checkCorrectionAfterLostAck(
       json: { mode: 'historical_read_only', report: previous },
     });
   });
+  await page.route('**/paragraph-comparison?*', (route) => {
+    paragraphComparisons++;
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('current_brief_id')).toBe(nextBrief);
+    expect(url.searchParams.get('current_snapshot_hash')).toBe('e'.repeat(64));
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-paragraph-drift-v1',
+        case_id: caseId,
+        previous_brief_id: brief,
+        previous_snapshot_hash: snapshot,
+        current_brief_id: nextBrief,
+        current_snapshot_hash:
+          paragraphComparisons === 1 ? 'e'.repeat(64) : 'f'.repeat(64),
+        scope: 'exact_main_body_text_only',
+        review_transfer: 'never',
+        previous_unmatched: {
+          count: 1,
+          items: [
+            {
+              ordinal: 2,
+              preview: 'Request for an independent inspection.',
+              clipped: false,
+            },
+          ],
+        },
+        current_unmatched: { count: 0, items: [] },
+      },
+    });
+  });
   await page.route('**/comparison?*', (route) => {
     comparisons++;
     return route.fulfill({
@@ -446,6 +477,38 @@ async function checkCorrectionAfterLostAck(
     expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
     return;
   }
+  expect(paragraphComparisons).toBe(0);
+  const paragraph = correction.getByRole('region', {
+    name: 'Paragraph wording',
+  });
+  await paragraph
+    .getByRole('button', { name: 'Compare Word paragraphs' })
+    .click();
+  await expect(
+    paragraph.getByText('Request for an independent inspection.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    paragraph.getByText('Changed wording may be a reformulation.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await paragraph.getByRole('button', { name: 'Close paragraph' }).click();
+  await paragraph
+    .getByRole('button', { name: 'Compare Word paragraphs' })
+    .click();
+  await expect(
+    paragraph.getByText(
+      'Paragraph comparison is unavailable for these versions.',
+    ),
+  ).toBeVisible();
+  await expect(
+    paragraph.getByText('Request for an independent inspection.', {
+      exact: false,
+    }),
+  ).toHaveCount(0);
+  expect(paragraphComparisons).toBe(2);
   await expect(
     correction.getByRole('heading', { name: 'Previous report', exact: true }),
   ).toBeVisible();

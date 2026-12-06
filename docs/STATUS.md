@@ -13,6 +13,9 @@
   (including image-only scans), prior drafts and fictional authority captures.
   Opaque IDs and a digest manifest tie the blank form to the evidence;
   no independent reviewer has supplied labels or acceptance results.
+- Recheck can compare exact main-body paragraph wording in the two authorized
+  originals, including uncited text. Unmatched text may be a reformulation;
+  the comparison neither infers omission nor transfers review.
 
 ## 6 December 2026 - Local integration: coherent offline legal editions
 

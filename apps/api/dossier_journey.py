@@ -28,6 +28,7 @@ from application.litigation.dossier_legal_findings import reviewable_legal_findi
 from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_references import LegalCorpusConfig
+from application.litigation.paragraph_drift import compare_paragraphs
 from application.litigation.paraphrase_guard import guard_paraphrase
 from application.litigation.pleading_evidence import project_pleading_evidence
 from application.litigation.regional_fidelity import select_visual_assessment
@@ -58,7 +59,7 @@ from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 from domains.disputes.reference_detection import detect_exhibit_references
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.docx_correction_anchor import bound_locator, correction_anchor
-from infrastructure.parsers.docx_paragraph_review_anchor import inspect_paragraph
+from infrastructure.parsers.docx_paragraph_review_anchor import comparable_main_paragraphs, inspect_paragraph
 from infrastructure.parsers.docx_reference_discovery import discover_docx_references
 from infrastructure.parsers.docx_text_regions import MAX_PARAGRAPH_ROWS, extract_docx_text_regions
 from infrastructure.parsers.dossier_docx_export import annotated_docx, corrected_docx_preview
@@ -1051,6 +1052,34 @@ def create_dossier_router(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return store, _token(header)
 
+    def frozen_draft_bytes(
+        s: DossierStore, bearer: str, case_id: str, version: str, report: dict[str, Any],
+    ) -> bytes:
+        drafts = [
+            row for row in report.get("sources", [])
+            if row.get("role") == "draft" and row.get("version_id") == version
+        ]
+        if len(drafts) != 1:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        draft = drafts[0]
+        gate = getattr(s, "rights_gate", None)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case_id, sources=drafts, action=Action.PROCESS)
+        try:
+            raw = s.client.library.read(
+                bearer=bearer, case_id=case_id, document_id=draft["document_id"], version_id=version,
+            )
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        if (
+            not isinstance(raw, bytes) or len(raw) != draft.get("byte_length")
+            or hashlib.sha256(raw).hexdigest() != draft["sha256"]
+        ):
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case_id, sources=drafts, action=Action.PROCESS)
+        return raw
+
     if model_advisor is not None:
         advisor = model_advisor
 
@@ -1296,27 +1325,13 @@ def create_dossier_router(
         version = str(brief_id)
         report = s.frozen_report(bearer, case_id, version, snapshot_hash)
         s.require_current_processing_scope(bearer, report)
-        drafts = [
-            row for row in report.get("sources", [])
-            if row.get("role") == "draft" and row.get("version_id") == version
-        ]
-        if len(drafts) != 1:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        draft = drafts[0]
-        try:
-            raw = s.client.library.read(
-                bearer=bearer, case_id=case_id, document_id=draft["document_id"], version_id=version,
-            )
-        except PrivateStorageFailure:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-        if not isinstance(raw, bytes) or len(raw) != draft.get("byte_length"):
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        if hashlib.sha256(raw).hexdigest() != draft["sha256"]:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        raw = frozen_draft_bytes(s, bearer, case_id, version, report)
+        # frozen_draft_bytes has already matched these bytes to the signed draft.
+        digest = hashlib.sha256(raw).hexdigest()
         try:
             anchor, content = inspect_paragraph(
                 raw, snapshot_sha256=snapshot_hash, draft_version_id=brief_id,
-                expected_draft_sha256=draft["sha256"], ordinal=ordinal,
+                expected_draft_sha256=digest, ordinal=ordinal,
             )
         except ValueError:
             raise HTTPException(422, "paragraph inspection unavailable") from None
@@ -1506,6 +1521,45 @@ def create_dossier_router(
             return explain_finding_drift(old, new)
         except ValueError:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+
+    @router.get(base + "/history/{snapshot_hash}/paragraph-comparison")
+    def compare_frozen_paragraphs(
+        case_id: str, brief_id: UUID, snapshot_hash: str, current_brief_id: UUID,
+        current_snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        """Compare authorized current and archived drafts on explicit request."""
+        s, bearer = active(authorization)
+        if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
+            raise HTTPException(422, "invalid snapshot identity")
+        prior_version, next_version = str(brief_id), str(current_brief_id)
+        old = s.frozen_report(bearer, case_id, prior_version, snapshot_hash, historical=True)
+        new = s.frozen_report(bearer, case_id, next_version, current_snapshot_hash)
+        s.require_current_processing_scope(bearer, new)
+        before = frozen_draft_bytes(s, bearer, case_id, prior_version, old)
+        after = frozen_draft_bytes(s, bearer, case_id, next_version, new)
+        try:
+            diff = compare_paragraphs(comparable_main_paragraphs(before), comparable_main_paragraphs(after))
+        except ValueError:
+            raise HTTPException(422, "paragraph comparison unavailable") from None
+        s.frozen_report(bearer, case_id, prior_version, snapshot_hash, historical=True)
+        gate = getattr(s, "rights_gate", None)
+        if gate is not None:
+            for frozen, version in ((old, prior_version), (new, next_version)):
+                selected = [row for row in frozen["sources"] if row["version_id"] == version]
+                gate.require_bundle(bearer=bearer, case_id=case_id, sources=selected, action=Action.PROCESS)
+        s.require_current_processing_scope(bearer, new)
+        s.frozen_report(bearer, case_id, next_version, current_snapshot_hash)
+        return Response(canonical({
+            "schema": "caseproof-paragraph-drift-v1", "case_id": case_id,
+            "previous_brief_id": prior_version, "previous_snapshot_hash": snapshot_hash,
+            "current_brief_id": next_version, "current_snapshot_hash": current_snapshot_hash,
+            "scope": "exact_main_body_text_only", "review_transfer": "never", **diff,
+        }), media_type="application/json", headers={
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            "Referrer-Policy": "no-referrer",
+        })
 
     @router.get(base + "/history/{snapshot_hash}/sources/{version_id}/original")
     def historical_original(

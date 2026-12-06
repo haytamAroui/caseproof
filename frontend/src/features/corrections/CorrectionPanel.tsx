@@ -9,6 +9,7 @@ import { Button, Notice, UnsavedChanges } from '../../shared/ui';
 import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
+import { ParagraphComparison } from './ParagraphComparison';
 import { comparisonCounts, findingReasons } from './comparison';
 import { boundedRedline } from './boundedRedline';
 
@@ -669,6 +670,16 @@ export function CorrectionPanel({
             current={comparison.current}
           />
           <ExhibitScopeChanges value={drift?.exhibit_changes} />
+          <ParagraphComparison
+            key={
+              comparison.old.snapshot_hash +
+              ':' +
+              comparison.current.snapshot_hash
+            }
+            api={api}
+            previous={comparison.old}
+            current={comparison.current}
+          />
           {drift ? (
             <section aria-label="Exhibit reference drift">
               <h4>Reference drift explanations</h4>

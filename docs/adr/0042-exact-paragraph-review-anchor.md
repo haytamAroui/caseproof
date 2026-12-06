@@ -100,3 +100,16 @@ acceptance harness now includes real-account checks for cold reopen, stale
 confirmation, denied users and revocation when run in authorized development.
 It has not been run as part of this local change. The write and export
 requirements above remain open.
+
+### Read-only wording comparison on recheck
+
+On explicit request, compare full, bounded simple main-body text from the
+authorized historic and current drafts. Reopen exact draft bytes only; refuse
+incomplete/unsupported bodies, excessive paragraphs and changed current
+scope. Display at most twelve unmatched excerpts per side and the complete
+counts within that supported scope. Match literal text across reordered
+positions with occurrence counts; a sample ordinal does not identify which
+copy of repeated wording changed. A reformulation can appear on both sides.
+This is not a finding of withdrawal, materiality, claim equivalence or
+approval. Historical processing rights are checked independently of the
+current bundle and no prior decision transfers.

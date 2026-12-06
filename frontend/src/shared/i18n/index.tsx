@@ -198,6 +198,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPage: 'Open PDF page',
     recheckExhibitChanges: 'Exhibit changes between reports',
     recheckExhibitChangesUnavailable: 'Exhibit changes could not be compared.',
+    recheckParagraphCompare: 'Paragraph wording',
+    recheckParagraphRun: 'Compare Word paragraphs',
+    recheckParagraphLimits:
+      'Exact wording in the main body only. Changed wording may be a reformulation. No review decision is carried forward.',
+    recheckParagraphUnavailable:
+      'Paragraph comparison is unavailable for these versions.',
+    recheckParagraphPrevious: 'Previous wording without an exact match',
+    recheckParagraphCurrent: 'Current wording without an exact match',
+    recheckParagraphNotShown: 'Additional excerpts not shown',
     recheckExhibitChangesNone:
       'No exhibit versions or file contents changed between these reports.',
     recheckExhibitChangesScope:
@@ -652,6 +661,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     exhibitLeadPage: 'Ouvrir la page PDF',
     recheckExhibitChanges: 'Évolution des pièces entre les rapports',
     recheckExhibitChangesUnavailable: 'Impossible de comparer les pièces.',
+    recheckParagraphCompare: 'Texte des paragraphes',
+    recheckParagraphRun: 'Comparer les paragraphes Word',
+    recheckParagraphLimits:
+      'Comparaison mot à mot du corps du document. Un texte différent peut être une reformulation. Aucune décision de revue n’est reprise.',
+    recheckParagraphUnavailable:
+      'La comparaison des paragraphes n’est pas disponible pour ces versions.',
+    recheckParagraphPrevious: 'Texte précédent sans correspondance exacte',
+    recheckParagraphCurrent: 'Texte actuel sans correspondance exacte',
+    recheckParagraphNotShown: 'Extraits supplémentaires non affichés',
     recheckExhibitChangesNone:
       'Aucune version de pièce ni aucun contenu de fichier ne diffère entre ces rapports.',
     recheckExhibitChangesScope:
@@ -1118,6 +1136,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     recheckExhibitChanges: 'Wijzigingen aan stukken tussen rapporten',
     recheckExhibitChangesUnavailable:
       'De stukken konden niet worden vergeleken.',
+    recheckParagraphCompare: 'Tekst van de alinea’s',
+    recheckParagraphRun: 'Word-alinea’s vergelijken',
+    recheckParagraphLimits:
+      'Alleen de letterlijke hoofdtekst. Gewijzigde tekst kan een herformulering zijn. Beoordelingen worden niet overgenomen.',
+    recheckParagraphUnavailable:
+      'Alineavergelijking is niet beschikbaar voor deze versies.',
+    recheckParagraphPrevious: 'Vorige tekst zonder exacte overeenkomst',
+    recheckParagraphCurrent: 'Huidige tekst zonder exacte overeenkomst',
+    recheckParagraphNotShown: 'Extra fragmenten niet getoond',
     recheckExhibitChangesNone:
       'De versies en bestandsinhoud van de stukken zijn gelijk in beide rapporten.',
     recheckExhibitChangesScope:
