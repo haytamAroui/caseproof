@@ -84,6 +84,23 @@ for (const mapped of [false, true]) {
     });
     const one = withMarker(law, lawLiteral, 1, 0);
     const two = withMarker(exhibit, 'Pièce 3', 2, law.length + 1);
+    let searches = 0;
+    await page.route('**/exhibit-passages?*', (route) => {
+      searches++;
+      const url = new URL(route.request().url());
+      expect(url.pathname).toContain(one.claim_id);
+      expect(url.searchParams.get('snapshot_hash')).toBe(snapshot);
+      return route.fulfill({
+        json: {
+          schema: 'caseproof-claim-exhibit-leads-v1',
+          snapshot_hash: snapshot,
+          claim_id: one.claim_id,
+          status: 'needs_search_identifier',
+          partial: true,
+          leads: [],
+        },
+      });
+    });
     await page.route('**/claim-candidates?*', (route) =>
       route.fulfill({
         json: {
@@ -155,9 +172,39 @@ for (const mapped of [false, true]) {
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     await page.getByRole('button', { name: 'Find passages to review' }).click();
+    const coverage = page.getByRole('region', { name: 'Pleading coverage' });
+    await expect(
+      coverage
+        .getByText('Passages listed', { exact: true })
+        .locator('..')
+        .locator('dd'),
+    ).toHaveText('2');
+    await expect(
+      coverage
+        .getByText('Reference detected or linked', { exact: true })
+        .locator('..')
+        .locator('dd'),
+    ).toHaveText('2');
+    await expect(
+      coverage
+        .getByText('No reference detected in passage', { exact: true })
+        .locator('..')
+        .locator('dd'),
+    ).toHaveText('0');
+    await expect(
+      coverage.getByText('Assertion support not assessed', { exact: false }),
+    ).toHaveCount(0);
     await page
       .getByText('Passages with references (2)', { exact: true })
       .click();
+    await expect(
+      coverage.getByText('Main text · Assertion support not assessed', {
+        exact: true,
+      }),
+    ).toHaveCount(2);
+    await expect(
+      coverage.getByRole('button', { name: 'Search exhibit passages' }),
+    ).toHaveCount(2);
     await expect(page.getByText('Texte figé dans le dossier.')).toBeVisible();
     const open = page.getByRole('button', {
       name: 'Open the original PDF page',
@@ -184,6 +231,17 @@ for (const mapped of [false, true]) {
     await expect(
       page.getByText('It does not confirm the assertion is supported.'),
     ).toBeVisible();
+    expect(searches).toBe(0);
+    await coverage
+      .getByRole('button', { name: 'Search exhibit passages' })
+      .first()
+      .click();
+    await expect(
+      coverage.getByRole('textbox', {
+        name: 'Select an exact phrase from the conclusion below.',
+      }),
+    ).toBeVisible();
+    expect(searches).toBe(1);
   });
 }
 
@@ -597,6 +655,13 @@ for (const scenario of [
       scenario === 'priority'
     ) {
       await expect(coverage.getByText(bare, { exact: true })).toBeVisible();
+      await expect(
+        coverage
+          .getByText('Main text · Assertion support not assessed', {
+            exact: true,
+          })
+          .first(),
+      ).toBeVisible();
       await expect(
         coverage.getByText('Scan incomplete.', { exact: false }),
       ).toBeVisible();

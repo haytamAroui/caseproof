@@ -27,6 +27,31 @@ _VERSION = re.compile(
 )
 
 
+# Explicit time qualifiers attached to a citation or its attached quotation.
+# A dated contract or a date inside quoted legislation is not a request for
+# a historical edition. The date itself does not establish applicability.
+_TEMPORAL_QUALIFIER = re.compile(
+    r"[ \t,(\u00a0]*(?:(?:tel(?:le)?\s+qu['’]il(?:\s+(?:est|était))?|zoals)\s+)?"
+    r"(?:"
+    r"(?:(?:en\s+vigueur|applicable)\s+(?:au|le|du)|van\s+kracht\s+(?:op|van)|geldend\s+(?:op|vanaf))"
+    r"\s+\d{1,4}(?=[\s./-]|er\b|$)"
+    r"|(?:en\s+vigueur\s+)?à\s+la\s+date\s+des\s+faits\b"
+    r"|(?:van\s+kracht\s+)?ten\s+tijde\s+van\s+de\s+feiten\b"
+    r")",
+    re.IGNORECASE,
+)
+_ATTACHED_QUOTE = re.compile(
+    r'[ \t\u00a0:,(]*(?:«[^»]+»|“[^”]+”|„[^“”]+[“”]|"[^"]+")',
+)
+
+
+def _requests_dated_edition(text: str, *, start: int, end: int, has_bound_quote: bool) -> bool:
+    if _TEMPORAL_QUALIFIER.match(text, start, end):
+        return True
+    quoted = _ATTACHED_QUOTE.match(text, start, end) if has_bound_quote else None
+    return bool(quoted and _TEMPORAL_QUALIFIER.match(text, quoted.end(), end))
+
+
 def build_dossier_legal_check(
     regions: Mapping[str, str],
     config: LegalCorpusConfig | None,
@@ -78,7 +103,10 @@ def build_dossier_legal_check(
                 context = text[lo:hi]
             else:
                 context = text[start:end]
-            explicit_version = obs.article is not None and _VERSION.search(text, start, end) is not None
+            explicit_version = obs.article is not None and (
+                _VERSION.search(text, start, end) is not None
+                or _requests_dated_edition(text, start=obs.end, end=end, has_bound_quote=obs.quote is not None)
+            )
             record = records.get(obs.corpus_key) if obs.corpus_key and not explicit_version else None
             advisory = None
             if record and obs.quote is None and (

@@ -249,7 +249,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentInvalid:
       'The exact excerpt must occur once in the selected passage.',
     claimCoverageScope:
-      'Find passages without a detected reference in the supported Word text. A nearby citation may apply. This check does not assess whether claims are true or legally supported.',
+      'Lists passages found in the supported Word text, with and without references. A reference can point to evidence; it does not verify the assertion.',
     wordParagraphScanCount: 'Paragraphs encountered in scanned Word regions',
     wordParagraphScanUnavailable:
       'This report has no recorded paragraph count.',
@@ -298,7 +298,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     claimCoverageLoading: 'Scanning the preserved draft.',
     claimCoverageError:
       'This draft could not be scanned. Open the latest checked version and try again.',
-    claimCoveragePassages: 'Passages scanned',
+    claimCoveragePassages: 'Passages listed',
+    claimCoverageReferenced: 'Reference detected or linked',
+    claimCoverageSupportUnknown: 'Assertion support not assessed',
+    claimCoverageBody: 'Main text',
+    claimCoverageFootnotes: 'Footnotes',
+    claimCoverageEndnotes: 'Endnotes',
+    claimCoverageOtherPart: 'Other Word text',
     claimCoverageMissing: 'No reference detected in passage',
     claimCoveragePartial: 'Scan incomplete. Other passages may require review.',
     claimCoverageOmitted: 'Passages not returned',
@@ -734,7 +740,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentInvalid:
       "L'extrait exact doit apparaître une seule fois dans le passage sélectionné.",
     claimCoverageScope:
-      'Repère les passages du texte Word pris en charge où aucun renvoi n’est détecté. Un renvoi voisin peut s’appliquer. Ce contrôle n’évalue ni la véracité ni le fondement juridique des affirmations.',
+      'Liste les passages repérés dans le texte Word pris en charge, avec ou sans renvoi. Un renvoi aide à trouver une source, mais ne valide pas l’affirmation.',
     wordParagraphScanCount: 'Paragraphes repérés dans les zones Word lues',
     wordParagraphScanUnavailable:
       'Ce rapport ne contient aucun décompte de paragraphes.',
@@ -785,7 +791,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     claimCoverageLoading: 'Analyse de la version conservée.',
     claimCoverageError:
       'Impossible d’analyser cette version. Ouvrez la dernière version contrôlée et réessayez.',
-    claimCoveragePassages: 'Passages analysés',
+    claimCoveragePassages: 'Passages listés',
+    claimCoverageReferenced: 'Renvoi détecté ou relié à une source',
+    claimCoverageSupportUnknown: 'Affirmation non vérifiée sur le fond',
+    claimCoverageBody: 'Texte principal',
+    claimCoverageFootnotes: 'Notes de bas de page',
+    claimCoverageEndnotes: 'Notes de fin',
+    claimCoverageOtherPart: 'Autre texte Word',
     claimCoverageMissing: 'Aucun renvoi détecté dans le passage',
     claimCoveragePartial:
       'Analyse incomplète. D’autres passages peuvent nécessiter une relecture.',
@@ -1229,7 +1241,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     argumentInvalid:
       'Het exacte fragment moet één keer in de gekozen passage voorkomen.',
     claimCoverageScope:
-      'Vind passages in de ondersteunde Word-tekst waarin geen verwijzing is gevonden. Een verwijzing in de omgeving kan van toepassing zijn. Deze controle beoordeelt niet of beweringen juist of juridisch onderbouwd zijn.',
+      'Toont de gevonden passages in de ondersteunde Word-tekst, met en zonder verwijzing. Een verwijzing helpt een bron te vinden, maar verifieert de bewering niet.',
     wordParagraphScanCount: 'Alinea’s aangetroffen in gelezen Word-onderdelen',
     wordParagraphScanUnavailable:
       'Dit rapport bevat geen geregistreerd aantal alinea’s.',
@@ -1282,7 +1294,13 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     claimCoverageLoading: 'De bewaarde versie wordt gescand.',
     claimCoverageError:
       'Deze versie kon niet worden gescand. Open de laatst gecontroleerde versie en probeer opnieuw.',
-    claimCoveragePassages: 'Gescande passages',
+    claimCoveragePassages: 'Weergegeven passages',
+    claimCoverageReferenced: 'Verwijzing gevonden of gekoppeld',
+    claimCoverageSupportUnknown: 'Onderbouwing van de bewering niet beoordeeld',
+    claimCoverageBody: 'Hoofdtekst',
+    claimCoverageFootnotes: 'Voetnoten',
+    claimCoverageEndnotes: 'Eindnoten',
+    claimCoverageOtherPart: 'Andere Word-tekst',
     claimCoverageMissing: 'Geen verwijzing gevonden in de passage',
     claimCoveragePartial:
       'Onvolledige scan. Ook andere passages kunnen nazicht vereisen.',
