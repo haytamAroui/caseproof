@@ -1,5 +1,14 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local integration: blind-holdout scoring
+
+- An offline [FR/NL scoring procedure](WHOLE_PLEADING_HOLDOUT.md) ties the
+  original packet to a frozen output roster, prior blind baseline, and
+  separately adjudicated labels. It reports missed issues, wrong evidence,
+  overclaims, abstentions, false alerts and timing separately by language.
+- This is a measurement tool, not a result. No labels, pilot metrics,
+  independently verified reviewer identities, or signed acceptance exist.
+
 ## 6 December 2026 - Local integration: decision persistence rehearsal
 
 - The unmounted claim-review composition evaluates current evidence before
