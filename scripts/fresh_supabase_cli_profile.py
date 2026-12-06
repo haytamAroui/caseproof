@@ -17,6 +17,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scripts.disposable_replay_candidate import PLAN, replay_plan
+from scripts.local_signed_original_acceptance import (
+    LocalSignedAcceptanceFailure,
+    LocalStackEndpoint,
+    exercise_local_signed_original,
+)
 from scripts.probe_supabase_cli_local import (
     CLI_VERSION,
     assert_offline_cli_environment,
@@ -89,7 +94,7 @@ def copy_exact_sources(folder: Path, aliases: list[tuple[Path, str]]) -> str:
     return lineage_digest.hexdigest()
 
 
-def run_fresh_profile() -> dict[str, object]:
+def run_fresh_profile(*, signed_storage: bool = False) -> dict[str, object]:
     env = dict(os.environ)
     validate_environment(env)
     version = subprocess.run(
@@ -146,6 +151,16 @@ def run_fresh_profile() -> dict[str, object]:
                         "status": "RESET_SUCCEEDED_BUT_APPLY_COUNT_UNPROVEN",
                         "observed_apply_count": len(observed),
                     }
+                if signed_storage:
+                    # Do not log status stdout: it includes local credentials.
+                    status = execute(["supabase", "status", "--output", "json"], workdir, env, 45)
+                    if status.returncode:
+                        return report | {"status": "SIGNED_STORAGE_PROFILE_STATUS_FAILED"}
+                    try:
+                        endpoint = LocalStackEndpoint.from_owned_cli_status(json.loads(status.stdout))
+                        report["signed_storage_checks"] = exercise_local_signed_original(endpoint)
+                    except (LocalSignedAcceptanceFailure, ValueError, TypeError):
+                        return report | {"status": "SIGNED_STORAGE_ACCEPTANCE_FAILED"}
                 return report | {
                     "status": "FRESH_PROFILE_FULL_CLI_PASS",
                     "applied_count": len(observed),
@@ -162,14 +177,19 @@ def run_fresh_profile() -> dict[str, object]:
                 "source_layout_sha256": digest,
             }
         finally:
-            execute(["supabase", "stop", "--no-backup"], workdir, env, 180)
+            stopped = execute(["supabase", "stop", "--no-backup"], workdir, env, 180)
+            if signed_storage and stopped.returncode:
+                raise RuntimeError("Disposable signed Storage profile cleanup did not complete")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--signed-storage", action="store_true", help=(
+        "Also test signed private-original access in the same disposable CI stack"
+    ))
     args = parser.parse_args()
-    report = run_fresh_profile()
+    report = run_fresh_profile(signed_storage=args.signed_storage)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))

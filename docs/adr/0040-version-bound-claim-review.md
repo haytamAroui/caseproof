@@ -197,3 +197,55 @@ whole-document coverage, release checks, or an immutable export.
 The SQLite fixture supplies modeled grants and current evidence, not actual
 signed Auth, Storage, PostgreSQL locking or a real exhibit replacement.
 The installed dossier export and persistence are unchanged.
+
+### Database review packet: single active exhibit set (not installed)
+
+The current manifest at migration 20261031234906 calls the original
+manifest RPC and overlays active **draft** versions. The current-signature
+function independently scans document versions and excludes reserved drafts
+and their superseded parents. Appending a new exhibit version before both
+consumers share one checked selection could change one side without the
+other. No exhibit insert is proposed as an independent first deployment.
+
+Candidate relationships and key review:
+
+    cases (org_id, case_id)
+      -> documents (org_id, case_id, document_id)
+        -> document_versions (org_id, document_id, version_id)
+        -> exhibit_head (org_id, case_id, document_id, active_version_id)
+        -> exhibit_reservation (org_id, case_id, request_id, actor_id)
+      -> dossier_confirmation (org_id, case_id, request_id)
+      -> dossier_snapshot (org_id, case_id, snapshot_hash)
+        -> claim_review (org_id, case_id, request_id)
+      -> existing audit_events (same transaction)
+
+- Add composite uniqueness only where required for a foreign key proving
+  the correct document and matter. The existing tenant/version key alone
+  does not prevent an active pointer from moving to another document in the
+  same tenant. Confirm any additional unique index and prefix coverage on
+  a disposable database before it is proposed for deployment.
+- Cut over the manifest and signature together within one reviewed change.
+  Both must consume one internal active-source projection with unchanged
+  metadata and ordering for existing matters. No fallback to "latest
+  version" if pointer data is missing or ambiguous. Historical exact
+  version reads remain separately authorized and never use this projection.
+- Reservation, activation, confirmation and review use the existing case
+  row lock. After the lock, re-read grants, current or historical processing
+  rights as appropriate, the current bundle and latest confirmation; only
+  activate a previously reserved/read-back original with its distinct
+  server-only purpose. Recheck the same state before returning an
+  idempotent write result. Audit failure aborts all state changes.
+- No direct table mutation or general bypass role for the API, verifier or
+  browser. Retention and legal holds follow the existing matter lifecycle.
+  Start with bounded reads by the primary keys and measure before adding
+  a history index. Role/extension choice for verifying attestations inside
+  the transaction remains an independent review decision.
+- Preflight every existing exhibit for unambiguous active selection. Verify
+  signatures and manifest parity before enabling reservations. Rollback
+  disables new writes while keeping exact-version reads and old audit;
+  dropping pointers while replacement versions exist is not a safe fallback.
+
+The repository's isolated Supabase CLI profile now has an option to
+exercise its existing GoTrue/Storage fixture over loopback. This is a
+precursor only. It has not been run with the actual container stack on
+this branch, and it does not install or exercise this database proposal.

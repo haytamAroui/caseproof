@@ -1,5 +1,16 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local integration: isolated signed Storage harness
+
+- An opt-in probe for the existing disposable CLI fresh-profile runner
+  uses the profile's own loopback API and synthetic GoTrue identities.
+  It exercises signed original upload/hash readback, denied outsider access
+  and post-revocation denial. It logs no credentials or provider responses.
+- The runner still requires its isolated CI context and stops only the
+  temporary unlinked profile. The new probe was tested with substituted
+  transport; the genuine Supabase container run was not performed. This
+  does not verify exhibit replacement, claim persistence or signed export.
+
 ## 6 December 2026 - Local integration: blind-holdout scoring
 
 - An offline [FR/NL scoring procedure](WHOLE_PLEADING_HOLDOUT.md) ties the
