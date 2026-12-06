@@ -233,6 +233,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     paragraphInventoryNotListed: 'Paragraphs not listed',
     paragraphInventoryUnreviewed: 'Not reviewed',
     paragraphInventoryNoText: 'No text extracted',
+    paragraphInspectionOpen: 'Inspect full paragraph',
+    paragraphInspectionClose: 'Close paragraph',
+    paragraphInspectionScope:
+      'Text extracted from the preserved Word file. This is not a Word rendering or a saved review.',
+    paragraphInspectionUnavailable:
+      'This paragraph cannot be inspected on the current snapshot. It remains unreviewed.',
     reconciliationTitle: 'Exhibit reconciliation',
     reconciliationScope:
       'Compares detected pleading labels, detected list entries and uploaded exhibits. Detection can miss citations. This does not check the content of any exhibit.',
@@ -683,6 +689,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     paragraphInventoryNotListed: 'Paragraphes non affichés',
     paragraphInventoryUnreviewed: 'Non relu',
     paragraphInventoryNoText: 'Aucun texte extrait',
+    paragraphInspectionOpen: 'Examiner le paragraphe entier',
+    paragraphInspectionClose: 'Fermer le paragraphe',
+    paragraphInspectionScope:
+      'Texte extrait du Word conservé. Ce n’est ni le rendu Word ni une décision enregistrée.',
+    paragraphInspectionUnavailable:
+      'Impossible d’examiner ce paragraphe sur cette version. Il reste non vérifié.',
     reconciliationTitle: 'Rapprochement des pièces',
     reconciliationScope:
       'Compare les renvois détectés dans les conclusions, les entrées détectées dans le bordereau et les pièces déposées. Certains renvois peuvent passer inaperçus. Le contenu des pièces n’est pas contrôlé.',
@@ -1142,6 +1154,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     paragraphInventoryNotListed: 'Niet getoonde alinea’s',
     paragraphInventoryUnreviewed: 'Niet nagekeken',
     paragraphInventoryNoText: 'Geen tekst uitgelezen',
+    paragraphInspectionOpen: 'Volledige alinea bekijken',
+    paragraphInspectionClose: 'Alinea sluiten',
+    paragraphInspectionScope:
+      'Tekst uit het bewaarde Word-bestand. Dit is geen Word-weergave of opgeslagen beoordeling.',
+    paragraphInspectionUnavailable:
+      'Deze alinea is niet beschikbaar in deze versie. Ze blijft onbeoordeeld.',
     reconciliationTitle: 'Afstemming van stukken',
     reconciliationScope:
       'Vergelijkt gedetecteerde verwijzingen in de conclusies, gedetecteerde vermeldingen op de stukkenlijst en geüploade stukken. De detectie kan verwijzingen missen. De inhoud van stukken wordt niet gecontroleerd.',

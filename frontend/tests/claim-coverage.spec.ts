@@ -190,6 +190,29 @@ for (const mapped of [false, true]) {
 test('paragraph inventory stays visible with zero assertion candidates', async ({
   page,
 }) => {
+  const full = 'Geen tekeningen gecontroleerd. '.repeat(5) + 'Slotzin.';
+  const preview = full.slice(0, 96);
+  let inspections = 0;
+  let changed = false;
+  await page.route('**/paragraphs/inspection?*', (route) => {
+    inspections += 1;
+    const url = new URL(route.request().url());
+    expect(route.request().method()).toBe('GET');
+    expect(url.searchParams.get('ordinal')).toBe('1');
+    expect(url.searchParams.get('snapshot_hash')).toBe(snapshot);
+    return route.fulfill({
+      json: {
+        ...scope,
+        schema: 'caseproof-paragraph-inspection-v1',
+        original_sha256: changed ? 'f'.repeat(64) : hash,
+        part: 'word/document.xml',
+        ordinal: 1,
+        text: full,
+        review_recorded: false,
+      },
+    });
+  });
+
   await page.addInitScript(() => {
     window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
   });
@@ -220,8 +243,8 @@ test('paragraph inventory stays visible with zero assertion candidates', async (
               {
                 part: 'word/document.xml',
                 ordinal: 1,
-                preview: 'Geen tekeningen gecontroleerd.',
-                clipped: false,
+                preview,
+                clipped: true,
               },
               {
                 part: 'word/document.xml',
@@ -250,7 +273,29 @@ test('paragraph inventory stays visible with zero assertion candidates', async (
   ).toBeVisible();
   await page.getByRole('button', { name: 'Find passages to review' }).click();
   await page.getByText('Paragraph inventory (3)').click();
-  await expect(page.getByText('Geen tekeningen gecontroleerd.')).toBeVisible();
+  await expect(page.getByText(preview, { exact: false })).toBeVisible();
+  expect(inspections).toBe(0);
+  await page.getByRole('button', { name: 'Inspect full paragraph' }).click();
+  await expect(
+    page.locator('blockquote').filter({ hasText: full }),
+  ).toBeVisible();
+  await expect(page.getByText('Not reviewed')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Close paragraph' }).click();
+  await expect(
+    page.locator('blockquote').filter({ hasText: full }),
+  ).toHaveCount(0);
+  changed = true;
+  await page.getByRole('button', { name: 'Inspect full paragraph' }).click();
+  await expect(
+    page.getByText(
+      'This paragraph cannot be inspected on the current snapshot.',
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.locator('blockquote').filter({ hasText: full }),
+  ).toHaveCount(0);
+  expect(inspections).toBe(2);
   await expect(page.getByText('No text extracted')).toBeVisible();
   await expect(page.getByText('Not reviewed')).toHaveCount(2);
   await expect(page.getByText('Paragraphs not listed: 1')).toBeVisible();

@@ -6,6 +6,7 @@ import { useSession } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
 import { ArgumentReview } from './ArgumentReview';
 import { ClaimExhibitLeads } from './ClaimExhibitLeads';
+import { ParagraphInspection } from './ParagraphInspection';
 import { PleadingEvidence } from './PleadingEvidence';
 import {
   parseClaimCoverage,
@@ -26,6 +27,17 @@ export function ClaimCoverage({
   const [opened, setOpened] = useState(false);
   const [page, setPage] = useState(0);
   const [paragraphPage, setParagraphPage] = useState(0);
+  const [openParagraph, setOpenParagraph] = useState<string | null>(null);
+  const paragraphKey = (ordinal: number) =>
+    JSON.stringify([
+      session.epoch,
+      scope.caseId,
+      scope.briefId,
+      scope.snapshot,
+      scope.draftHash,
+      ordinal,
+    ]);
+
   const review = useQuery({
     queryKey: [
       'claim-coverage',
@@ -78,7 +90,10 @@ export function ClaimCoverage({
             <details
               key={scope.snapshot}
               onToggle={(event) => {
-                if (!event.currentTarget.open) setParagraphPage(0);
+                if (!event.currentTarget.open) {
+                  setParagraphPage(0);
+                  setOpenParagraph(null);
+                }
               }}
             >
               <summary>
@@ -116,6 +131,25 @@ export function ClaimCoverage({
                         {row.preview || t('paragraphInventoryNoText')}
                         {row.clipped ? '…' : ''}
                       </p>
+                      {row.part === 'word/document.xml' &&
+                        !!row.preview.trim() &&
+                        (openParagraph === paragraphKey(row.ordinal) ? (
+                          <ParagraphInspection
+                            key={openParagraph}
+                            api={api}
+                            row={row}
+                            scope={scope}
+                            onClose={() => setOpenParagraph(null)}
+                          />
+                        ) : (
+                          <Button
+                            onClick={() =>
+                              setOpenParagraph(paragraphKey(row.ordinal))
+                            }
+                          >
+                            {t('paragraphInspectionOpen')}
+                          </Button>
+                        ))}
                     </li>
                   ))}
               </ol>
@@ -123,7 +157,10 @@ export function ClaimCoverage({
                 <div>
                   <Button
                     disabled={paragraphPage === 0}
-                    onClick={() => setParagraphPage((p) => p - 1)}
+                    onClick={() => {
+                      setOpenParagraph(null);
+                      setParagraphPage((p) => p - 1);
+                    }}
                   >
                     {t('claimCoveragePrevious')}
                   </Button>
@@ -131,7 +168,10 @@ export function ClaimCoverage({
                     disabled={
                       (paragraphPage + 1) * PAGE_SIZE >= inventory.rows.length
                     }
-                    onClick={() => setParagraphPage((p) => p + 1)}
+                    onClick={() => {
+                      setOpenParagraph(null);
+                      setParagraphPage((p) => p + 1);
+                    }}
                   >
                     {t('claimCoverageNext')}
                   </Button>

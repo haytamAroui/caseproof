@@ -46,11 +46,35 @@ def resolve_paragraph_review_anchor(
     expected_draft_sha256: str,
     ordinal: int,
 ) -> ParagraphReviewAnchor:
-    """Reconstruct a roster row from exact draft bytes verified by the caller.
+    """Reconstruct metadata for one exact roster row; never return text."""
+    anchor, _ = _resolve_paragraph(original, snapshot_sha256=snapshot_sha256,
+                                   draft_version_id=draft_version_id, expected_draft_sha256=expected_draft_sha256,
+                                   ordinal=ordinal)
+    return anchor
 
-    This slice covers only simple direct body paragraphs. It returns no
-    content, persists nothing and does not check actor, matter or rights.
-    """
+
+MAX_INSPECTION_CHARS = 4_096
+
+
+def inspect_paragraph(
+    original: bytes, *, snapshot_sha256: str, draft_version_id: UUID,
+    expected_draft_sha256: str, ordinal: int,
+) -> tuple[ParagraphReviewAnchor, str]:
+    """Preview a bounded complete derived paragraph, not a Word rendering or decision."""
+    anchor, paragraph = _resolve_paragraph(
+        original, snapshot_sha256=snapshot_sha256, draft_version_id=draft_version_id,
+        expected_draft_sha256=expected_draft_sha256, ordinal=ordinal,
+    )
+    if not paragraph.strip() or len(paragraph) > MAX_INSPECTION_CHARS:
+        raise ValueError("paragraph unavailable for inspection")
+    return anchor, paragraph
+
+
+def _resolve_paragraph(
+    original: bytes, *, snapshot_sha256: str, draft_version_id: UUID,
+    expected_draft_sha256: str, ordinal: int,
+) -> tuple[ParagraphReviewAnchor, str]:
+    """Only simple direct body paragraphs in the exact original bytes."""
     if (
         not isinstance(draft_version_id, UUID)
         or not _HEX_SHA256.fullmatch(snapshot_sha256)
@@ -108,4 +132,4 @@ def resolve_paragraph_review_anchor(
     return ParagraphReviewAnchor(
         snapshot_sha256, draft_version_id, draft_sha256, MAIN_PART, ordinal,
         hashlib.sha256(text.encode("utf-8")).hexdigest(),
-    )
+    ), text

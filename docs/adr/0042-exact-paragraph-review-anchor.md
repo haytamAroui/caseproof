@@ -1,6 +1,6 @@
 # ADR 0042 - Exact paragraph locators before any durable paragraph review
 
-**Status:** Proposed, no route, database write, authority or deployment.
+**Status:** Bounded inspection route implemented as a local candidate. No review write, approval authority or deployment.
 Companion to [ADR 0040](0040-version-bound-claim-review.md).
 
 The roster is independent of candidate detection. A preview is not an anchor:
@@ -80,3 +80,23 @@ must exercise revocation, unauthorized scope, both commit orders and
 immutable historical readback, proving writer/reader permissions
 separately. The lightweight signed composition rig substitutes its
 transport and is a regression aid, not that acceptance result.
+
+
+### Read-only inspection in the signed workspace
+
+The current dossier can reopen one simple main-body paragraph from the
+exact preserved Word bytes on demand. The endpoint trusts neither a client
+preview nor a client locator hash as approval. It checks the signed snapshot,
+manifest and processing grant before reading only the draft, matches byte
+length and digest, reconstructs the ordinal, and rechecks scope and
+confirmation before returning bounded complete derived text. Blank, truncated
+or unsupported passages return unavailable rather than a partial “full”
+paragraph. The UI distinguishes the extract from a Word rendering and never
+records a decision. A scope mismatch in the browser discards the response.
+
+The local HTTP regression uses real Word bytes and verifies the server
+receipt; its Auth/Storage are synthetic transports. The protected signed
+acceptance harness now includes real-account checks for cold reopen, stale
+confirmation, denied users and revocation when run in authorized development.
+It has not been run as part of this local change. The write and export
+requirements above remain open.

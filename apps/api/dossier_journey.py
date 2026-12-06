@@ -58,8 +58,9 @@ from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 from domains.disputes.reference_detection import detect_exhibit_references
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.docx_correction_anchor import bound_locator, correction_anchor
+from infrastructure.parsers.docx_paragraph_review_anchor import inspect_paragraph
 from infrastructure.parsers.docx_reference_discovery import discover_docx_references
-from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
+from infrastructure.parsers.docx_text_regions import MAX_PARAGRAPH_ROWS, extract_docx_text_regions
 from infrastructure.parsers.dossier_docx_export import annotated_docx, corrected_docx_preview
 from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
@@ -1277,6 +1278,61 @@ def create_dossier_router(
             headers={
                 "Cache-Control": "no-store",
                 "Pragma": "no-cache",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @router.get(base + "/paragraphs/inspection")
+    def paragraph_inspection(
+        case_id: str, brief_id: UUID,
+        ordinal: int = Query(ge=1, le=MAX_PARAGRAPH_ROWS),
+        snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        """Read just one bounded derived paragraph from the authorized original."""
+        s, bearer = active(authorization)
+        version = str(brief_id)
+        report = s.frozen_report(bearer, case_id, version, snapshot_hash)
+        s.require_current_processing_scope(bearer, report)
+        drafts = [
+            row for row in report.get("sources", [])
+            if row.get("role") == "draft" and row.get("version_id") == version
+        ]
+        if len(drafts) != 1:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        draft = drafts[0]
+        try:
+            raw = s.client.library.read(
+                bearer=bearer, case_id=case_id, document_id=draft["document_id"], version_id=version,
+            )
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        if not isinstance(raw, bytes) or len(raw) != draft.get("byte_length"):
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        if hashlib.sha256(raw).hexdigest() != draft["sha256"]:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        try:
+            anchor, content = inspect_paragraph(
+                raw, snapshot_sha256=snapshot_hash, draft_version_id=brief_id,
+                expected_draft_sha256=draft["sha256"], ordinal=ordinal,
+            )
+        except ValueError:
+            raise HTTPException(422, "paragraph inspection unavailable") from None
+        # Both source changes and a new confirmation make the selection stale.
+        s.require_current_processing_scope(bearer, report)
+        s.frozen_report(bearer, case_id, version, snapshot_hash)
+        return Response(
+            canonical({
+                "schema": "caseproof-paragraph-inspection-v1",
+                "case_id": case_id, "brief_id": version, "snapshot_hash": snapshot_hash,
+                "original_sha256": anchor.draft_sha256, "part": anchor.part,
+                "ordinal": anchor.ordinal, "text": content, "review_recorded": False,
+            }),
+            media_type="application/json",
+            headers={
+                "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",
                 "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
                 "Referrer-Policy": "no-referrer",
