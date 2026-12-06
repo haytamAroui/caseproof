@@ -6,6 +6,7 @@ import { useSession } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
 import { ArgumentReview } from './ArgumentReview';
 import { ClaimExhibitLeads } from './ClaimExhibitLeads';
+import { PleadingEvidence } from './PleadingEvidence';
 import {
   parseClaimCoverage,
   type ClaimCoverageScope,
@@ -196,7 +197,9 @@ export function ClaimCoverage({
                           t(
                             cue === 'legal_effect'
                               ? 'claimCoverageLegalCue'
-                              : 'claimCoverageDisputeCue',
+                              : cue === 'factual_dispute'
+                                ? 'claimCoverageDisputeCue'
+                                : 'pleadingEvidenceFactCue',
                           ),
                         )
                         .join(' / ')}
@@ -254,6 +257,20 @@ export function ClaimCoverage({
               </p>
             </div>
           )}
+          <PleadingEvidence
+            key={JSON.stringify([
+              session.epoch,
+              scope.caseId,
+              scope.briefId,
+              scope.snapshot,
+              scope.draftHash,
+            ])}
+            api={api}
+            scope={scope}
+            passages={result.passages.filter(
+              (p) => p.referenceDetected || p.evidence.length > 0,
+            )}
+          />
         </>
       )}
     </section>

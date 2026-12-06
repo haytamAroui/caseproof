@@ -1,5 +1,21 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Pleading assertions, source links and explicit gaps
+
+- The signed, read-only pleading coverage screen prioritizes additional FR/NL
+  factual and legal wording cues, including uncited receipt and signature
+  assertions. These are candidates, not an exhaustive claim inventory.
+- Cited passages get a separate review queue. Direct links require exact
+  reference offsets and matching text in the preserved draft. Legal links
+  point to the existing pinned corpus version; mapped exhibits can open
+  the authorized, digest-checked original PDF page. Weakly tracked
+  references, unmapped pages, and omitted links remain visible.
+- Existing signed report and source grants remain the authority. This
+  work does not record signed claim decisions, assess semantic support,
+  add a corpus resolver or change filing status. The merged #263 rehearsal
+  did not close genuine signed review acceptance. No deployment, client
+  data or external model calls are part of this change.
+
 ## 5 December 2026 - Combined review, recheck and export candidate (CP-09 to CP-11)
 
 Newly computed frozen reports keep the number of paragraphs encountered in

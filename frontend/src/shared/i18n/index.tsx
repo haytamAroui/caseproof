@@ -162,6 +162,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalInspected:
       'I inspected the frozen citation and its evidence or stated limitation.',
     claimCoverageTitle: 'Pleading coverage',
+    pleadingEvidenceTitle: 'Passages with references',
+    pleadingEvidenceCaution:
+      'A source link shows where to look. It does not confirm the assertion is supported.',
+    pleadingEvidenceNoLink:
+      'A reference was detected, but no exact source link was established.',
+    pleadingEvidenceUnresolved: 'Source not resolved in this snapshot',
+    pleadingEvidenceOmitted: 'Additional links not shown',
+    pleadingEvidenceNoPage: 'No verified PDF page mapping',
+    pleadingEvidenceOpenPage: 'Open the original PDF page',
+    pleadingEvidenceFactCue: 'Possible factual assertion',
     argumentReviewTitle: 'Review individual assertions',
     argumentReviewScope:
       'Limited wording patterns only. No finding here establishes a fact, legal support or complete coverage.',
@@ -591,6 +601,17 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalInspected:
       'J’ai examiné la citation figée et sa source ou la limite indiquée.',
     claimCoverageTitle: 'Couverture des conclusions',
+    pleadingEvidenceTitle: 'Passages avec renvois',
+    pleadingEvidenceCaution:
+      'Le lien indique où chercher. Il ne confirme pas que la source étaye l’affirmation.',
+    pleadingEvidenceNoLink:
+      'Un renvoi a été détecté, mais aucun lien exact n’a pu être établi.',
+    pleadingEvidenceUnresolved:
+      'Source non résolue dans cette version du dossier',
+    pleadingEvidenceOmitted: 'Autres liens non affichés',
+    pleadingEvidenceNoPage: 'Page PDF non vérifiée',
+    pleadingEvidenceOpenPage: 'Ouvrir la page du PDF original',
+    pleadingEvidenceFactCue: 'Affirmation factuelle possible',
     argumentReviewTitle: 'Relire les affirmations séparément',
     argumentReviewScope:
       'Repérage limité à certaines formulations. Aucun résultat ne confirme un fait, un fondement juridique ou une couverture complète.',
@@ -1031,6 +1052,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     dossierLegalInspected:
       'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
     claimCoverageTitle: 'Dekking van de conclusies',
+    pleadingEvidenceTitle: 'Passages met verwijzingen',
+    pleadingEvidenceCaution:
+      'Een bronverwijzing toont waar je kunt kijken. Ze bevestigt niet dat de bron de bewering staaft.',
+    pleadingEvidenceNoLink:
+      'Er is een verwijzing gevonden, maar geen exacte bronkoppeling.',
+    pleadingEvidenceUnresolved: 'Bron niet gevonden in deze dossierversie',
+    pleadingEvidenceOmitted: 'Andere links niet getoond',
+    pleadingEvidenceNoPage: 'Geen geverifieerde PDF-paginakoppeling',
+    pleadingEvidenceOpenPage: 'Open de pagina van de originele pdf',
+    pleadingEvidenceFactCue: 'Mogelijke feitelijke bewering',
     argumentReviewTitle: 'Beweringen afzonderlijk nakijken',
     argumentReviewScope:
       'Beperkt tot bepaalde formuleringen. Geen enkele melding bevestigt een feit, juridische onderbouwing of volledige dekking.',
