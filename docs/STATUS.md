@@ -1,5 +1,15 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local integration: decision persistence rehearsal
+
+- The unmounted claim-review composition evaluates current evidence before
+  accepting a retry, separates the human disposition from the attestation,
+  and requires the adapter to write the decision and audit transactionally.
+- Cold SQLite coverage demonstrates rollback, unchanged retries, and history
+  isolation after modeled replacement. A candidate trace retains the exact
+  exhibit locator without rationale or actor identity. No installed route,
+  migration, genuine signed-user acceptance, or signed export has changed.
+
 ## 6 December 2026 - Local integration: candidate claim-evidence statement
 
 - Offline-only rehearsal for one reviewer/request, confirmation, Word version,

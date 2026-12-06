@@ -175,3 +175,25 @@ Tests use ephemeral keys and check separation of issuer keys, lifetime,
 and mismatch or tampering of each scope/evidence field. They do not prove
 key custody, database verification, actual source replacement, genuine
 signed reviewer acceptance or immutable export.
+
+### Decision and trace rehearsal (unmounted)
+
+The candidate composition reads current authorization and evidence while
+holding a transaction, before looking up an existing request. The same
+request and intent can recover the original record with a fresh proof;
+changing the intent is a conflict. An inconsistent current source or
+confirmation prevents replay. The adapter is responsible for committing
+both the decision and audit before acknowledging success.
+
+A cold SQLite test reconnects to an append-only-by-contract fixture and
+demonstrates rollback on audit failure, unchanged retry after proof
+renewal, denial after loss of access, and isolation of a modeled replacement
+from older decisions. The selected-snapshot trace includes the human's
+passage disposition and exact exhibit locator; it excludes rationale and
+actor identity. Neither a missing read nor an old-snapshot record can
+become an empty or current review. It does not report legal sufficiency,
+whole-document coverage, release checks, or an immutable export.
+
+The SQLite fixture supplies modeled grants and current evidence, not actual
+signed Auth, Storage, PostgreSQL locking or a real exhibit replacement.
+The installed dossier export and persistence are unchanged.
