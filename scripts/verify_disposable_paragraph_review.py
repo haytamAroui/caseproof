@@ -14,6 +14,9 @@ from scripts.verify_s2_002_database import _cmd, _env, _run
 DDL = """
 create schema paragraph_review_rehearsal;
 revoke all on schema paragraph_review_rehearsal from public;
+create table paragraph_review_rehearsal.current_scope (
+ matter uuid primary key references caseproof.cases(id), snapshot text not null
+);
 create table paragraph_review_rehearsal.anchor (
  matter uuid references caseproof.cases(id),
  snapshot text, bundle_signature text not null, ordinal integer check (ordinal between 1 and 256),
@@ -55,6 +58,9 @@ begin
  end if;
  active_signature:=caseproof.dossier_current_signature(org,p_matter);
  if active_signature is null or not exists (
+   select 1 from paragraph_review_rehearsal.current_scope
+   where matter=p_matter and snapshot=p_snapshot
+ ) or not exists (
    select 1 from paragraph_review_rehearsal.anchor
    where matter=p_matter and snapshot=p_snapshot and ordinal=p_ordinal
      and bundle_signature=active_signature
@@ -126,6 +132,7 @@ def main() -> None:
         id,org_id,document_id,version_number,original_sha256_hex,byte_length,media_type,bundle_role
       ) values('{version}','{org}','{draft}',1,repeat('c',64),30,
          'application/vnd.openxmlformats-officedocument.wordprocessingml.document','draft');
+      insert into {scope}.current_scope values ('{matter}','{old}');
       insert into {scope}.anchor values
         ('{matter}','{old}',caseproof.dossier_current_signature('{org}','{matter}'),1);
     COMMIT;""", env)
@@ -177,6 +184,7 @@ def main() -> None:
                 f") values('{additional}','{org}','{exhibit}',1,repeat('d',64),30,'application/pdf','exhibit');\n"
                 f"insert into {scope}.anchor values "
                 f"('{matter}','{new}',caseproof.dossier_current_signature('{org}','{matter}'),1);\n"
+                f"update {scope}.current_scope set snapshot='{new}' where matter='{matter}';\n"
                 "select 'paragraph_fixture_lock_held';\n"
             )
             editor.stdin.flush()
