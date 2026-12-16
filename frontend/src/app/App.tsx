@@ -362,7 +362,6 @@ function Workspace({ api }: { api: ApiClient }) {
 }
 function Connect() {
   const controller = useSessionController();
-  const { t } = useLocale();
   const [message, setMessage] = useState('');
   return (
     <div className="signin-connect-row">
@@ -378,7 +377,7 @@ function Connect() {
           controller.connect(window.caseproofSession);
         }}
       >
-        {t('connectSessionBtn')}
+        Connect session
       </Button>
       {message && <Notice>{message}</Notice>}
     </div>
