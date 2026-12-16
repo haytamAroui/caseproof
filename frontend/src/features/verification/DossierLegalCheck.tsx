@@ -1,0 +1,176 @@
+import { useState, type ReactNode } from 'react';
+import type { ApiClient, DossierView, FindingView } from '../../shared/api';
+import { useLocale } from '../../shared/i18n';
+import { LegalModelAdvisory } from './LegalModelAdvisory';
+import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
+import type { ModelAdvisoryScope } from './modelAdvisoryContract';
+import { Notice } from '../../shared/ui';
+
+export function DossierLegalCheck({
+  check,
+  api,
+  scope,
+  findings,
+  historical,
+  renderReview,
+}: {
+  check: DossierView['legal_check'];
+  api: ApiClient;
+  scope: Omit<ModelAdvisoryScope, 'corpusHash'>;
+  findings: FindingView[];
+  historical: boolean;
+  renderReview?:
+    | ((
+        finding: FindingView,
+        historical: boolean,
+        inspected: boolean,
+        onNext: (() => void) | undefined,
+      ) => ReactNode)
+    | undefined;
+}) {
+  const { t, legalStatusLabel } = useLocale();
+  const reasonLabel = (reason: string): string => {
+    switch (reason) {
+      case 'draft_version_not_resolved':
+        return t('dossierLegalVersionUnresolved');
+      case 'several_declared_versions_none_chosen':
+        return t('dossierLegalEditionChoiceRequired');
+      case 'requested_version_absent_from_chosen_corpus':
+        return t('dossierLegalArticleMissingInEdition');
+      default:
+        return reason;
+    }
+  };
+  const [selected, setSelected] = useState<string | null>(null);
+  const [inspected, setInspected] = useState(false);
+  const review = findings.find((finding) => finding.reference_id === selected);
+  if (!check) return null;
+  const rows = [...check.rows].sort(
+    (a, b) =>
+      Number(Boolean(b.semantic_advisory)) -
+        Number(Boolean(a.semantic_advisory)) ||
+      Number(a.status === 'PASS') - Number(b.status === 'PASS'),
+  );
+  return (
+    <section className="draft-context" aria-labelledby="dossier-legal-heading">
+      <h2 id="dossier-legal-heading">{t('legalTitle')}</h2>
+      <p>{t('dossierLegalScope')}</p>
+      {check.status === 'not_configured' ? (
+        <Notice>{t('legalNoCorpus')}</Notice>
+      ) : check.status === 'corpus_unavailable' ? (
+        <Notice>{t('dossierLegalUnavailable')}</Notice>
+      ) : (
+        <>
+          {check.status === 'partial_scope' && (
+            <Notice>{t('dossierLegalPartial')}</Notice>
+          )}
+          {rows.length === 0 && <p>{t('dossierLegalNoRows')}</p>}
+          {rows.map((row) => (
+            <details key={row.region + ':' + row.reference_id}>
+              <summary>
+                {row.citation} ·{' '}
+                {row.status === 'PASS' &&
+                row.reason === 'quotation_found_verbatim_in_corpus_article'
+                  ? t('legalPassReference')
+                  : legalStatusLabel(row.status)}
+                {check.claim_support === 'not_assessed'
+                  ? ` · ${t('legalArgumentNotChecked')}`
+                  : ''}
+                {row.semantic_advisory
+                  ? ` · ${t('dossierPossibleOverstatement')}`
+                  : ''}
+              </summary>
+              <p>{row.draft_context}</p>
+              <p>{reasonLabel(row.reason)}</p>
+              {row.semantic_advisory && (
+                <Notice>
+                  <strong>{t('dossierPossibleOverstatement')}</strong>
+                  <p>
+                    {row.semantic_advisory.rule_id ===
+                    'quoted_permission_as_obligation_v1'
+                      ? t('dossierQuotedModalHelp')
+                      : row.semantic_advisory.rule_id ===
+                          'quoted_condition_omitted_v1'
+                        ? t('dossierQuotedConditionHelp')
+                        : t('dossierOverstatementHelp')}
+                  </p>
+                  <small>{t('legalDraft')}</small>
+                  <blockquote>{row.semantic_advisory.draft_passage}</blockquote>
+                  <small>{t('legalStored')}</small>
+                  <blockquote>
+                    {row.semantic_advisory.source_passage}
+                  </blockquote>
+                </Notice>
+              )}
+              {row.article_excerpt && (
+                <div>
+                  <h3>{t('legalStored')}</h3>
+                  <p>{row.article_excerpt}</p>
+                  {row.article_excerpt_truncated && (
+                    <small>{t('dossierLegalExcerpt')}</small>
+                  )}
+                  <p>{row.corpus_version}</p>
+                  <small>{row.source_uri}</small>
+                </div>
+              )}
+              {findings.some(
+                (finding) => finding.reference_id === row.reference_id,
+              ) &&
+                !historical &&
+                renderReview && (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => {
+                      setSelected(row.reference_id);
+                      setInspected(false);
+                    }}
+                  >
+                    {t('dossierLegalReview')}
+                  </button>
+                )}
+              {review?.reference_id === row.reference_id && renderReview && (
+                <>
+                  {!historical && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={inspected}
+                        onChange={(event) => setInspected(event.target.checked)}
+                      />
+                      {t('dossierLegalInspected')}
+                    </label>
+                  )}
+                  {!historical &&
+                    check.corpus_pack_sha256 &&
+                    row.article_excerpt &&
+                    !row.article_excerpt_truncated && (
+                      <div key={scope.snapshot + ':' + row.reference_id}>
+                        <LegalModelAdvisory
+                          api={api}
+                          scope={{
+                            ...scope,
+                            corpusHash: check.corpus_pack_sha256,
+                          }}
+                          row={row}
+                        />
+                        <SelectedClaimAdvisory
+                          api={api}
+                          scope={{
+                            ...scope,
+                            corpusHash: check.corpus_pack_sha256,
+                          }}
+                          row={row}
+                        />
+                      </div>
+                    )}
+                  {renderReview(review, historical, inspected, undefined)}
+                </>
+              )}
+            </details>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

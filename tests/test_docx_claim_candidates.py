@@ -80,6 +80,64 @@ def test_legal_abbreviations_do_not_split_the_claim_mid_entity() -> None:
     assert first.candidates[0].claim_id != changed.candidates[0].claim_id
 
 
+def test_reference_hints_are_passage_local_and_do_not_establish_support() -> None:
+    result = discover_docx_claim_candidates(_docx(
+        "La r\u00e9siliation a pris effet. Art. 8.4 du Code civil est invoqu\u00e9.",
+        "De verwerking was rechtmatig. Volgens Stuk 3 werd de brief verzonden.",
+        "4. Exhibit A is mentioned.",
+    ))
+    assert [row.reference_hint for row in result.candidates] == [
+        "not_detected", "detected", "not_detected", "detected", "detected",
+    ]
+    assert result.candidates[-1].text == "4. Exhibit A is mentioned."
+    assert all(row.semantic_support == "not_assessed" for row in result.candidates)
+    assert all(row.source_link_status == "not_searched" for row in result.candidates)
+
+
+def test_adjacent_reference_context_preserves_both_options_without_selecting_one() -> None:
+    result = discover_docx_claim_candidates(_docx(
+        "Selon la pi\u00e8ce 1, le courrier a \u00e9t\u00e9 envoy\u00e9. La r\u00e9siliation a pris effet. Art. 8.4 du Code civil est invoqu\u00e9.",
+        "Cette autre affirmation est dans un nouveau paragraphe.",
+        "De termijn liep af. Volgens Stuk 3 werd de brief verstuurd.",
+    ))
+    before, claim, after, separate, dutch, dutch_after = result.candidates
+    assert claim.nearby_reference_ids == (before.claim_id, after.claim_id)
+    assert dutch.nearby_reference_ids == (dutch_after.claim_id,)
+    assert claim.reference_hint == "not_detected"
+    assert claim.semantic_support == "not_assessed" and claim.source_link_status == "not_searched"
+    assert not any(row.nearby_reference_ids for row in (before, after, separate, dutch_after))
+
+
+def test_nearby_context_never_skips_an_omitted_or_intervening_passage() -> None:
+    result = discover_docx_claim_candidates(_docx(
+        "La r\u00e9siliation a pris effet. " + "X" * 1201 + ". Selon la pi\u00e8ce 1, le courrier est parti.",
+        "La demande est recevable. Une autre question se pose. Stuk 2 wordt aangehaald.",
+    ))
+    first, _cited, other, adjacent, cited = result.candidates
+    assert result.coverage["omitted_candidate_segments"] == 1
+    assert first.nearby_reference_ids == ()
+    assert other.nearby_reference_ids == ()
+    assert adjacent.nearby_reference_ids == (cited.claim_id,)
+
+
+def test_review_cues_are_bilingual_wording_hints_not_claim_facts() -> None:
+    result = discover_docx_claim_candidates(_docx(
+        "La demande est irrecevable.",
+        "La d\u00e9fenderesse conteste que le courrier ait \u00e9t\u00e9 re\u00e7u.",
+        "De opzegging heeft uitwerking.",
+        "De betaling wordt betwist.",
+        "Le dossier est joint.",
+        "De vordering is ontvankelijk, maar de levering is betwist.",
+        "Pi\u00e8ce 1 est cit\u00e9e.",
+    ))
+    assert [row.review_cues for row in result.candidates] == [
+        ("legal_effect",), ("factual_dispute",), ("legal_effect",),
+        ("factual_dispute",), (), ("legal_effect", "factual_dispute"), (),
+    ]
+    assert all(row.semantic_support == "not_assessed" for row in result.candidates)
+    assert all(row.claim_classification == "not_assessed" for row in result.candidates)
+
+
 def test_unprocessed_docx_regions_cannot_claim_completeness() -> None:
     result = discover_docx_claim_candidates(_docx("Stuk 1 is relevant.", unknown_story=True))
     assert len(result.candidates) == 1
@@ -95,6 +153,32 @@ def test_oversized_or_excessive_candidates_are_explicitly_omitted() -> None:
     assert len(many.candidates) == 256
     assert many.coverage["omitted_candidate_segments"] == 14
     assert many.coverage["status"] == "partial"
+
+
+def test_paragraph_inventory_does_not_depend_on_candidate_selection() -> None:
+    original = _docx("Art. 8.5 est invoqu\u00e9. Une phrase suit.", "", "x" * 1201, "Stuk 7.")
+    baseline = discover_docx_claim_candidates(original)
+    result = discover_docx_claim_candidates(original, include_paragraphs=True)
+    assert result.candidates == baseline.candidates
+    roster = result.coverage["paragraph_inventory"]
+    assert roster["encountered"] == 4 and roster["not_listed"] == 0
+    assert [row["ordinal"] for row in roster["rows"]] == [1, 2, 3, 4]
+    assert roster["rows"][1]["preview"] == ""
+    assert roster["rows"][2]["preview"] == "x" * 96
+    assert roster["rows"][2]["clipped"] is True
+    assert result.coverage["omitted_candidate_segments"] == 1
+    assert result.coverage["claim_review_coverage_measured"] is False
+
+
+def test_paragraph_inventory_limit_and_unscanned_story_do_not_disappear() -> None:
+    result = discover_docx_claim_candidates(
+        _docx(*(" " for _ in range(270)), unknown_story=True), include_paragraphs=True,
+    )
+    roster = result.coverage["paragraph_inventory"]
+    assert not result.candidates
+    assert roster["encountered"] == 270
+    assert len(roster["rows"]) == 256 and roster["not_listed"] == 14
+    assert "word/customStory.xml" in result.coverage["unscanned_parts"]
 
 
 def test_prompt_injection_text_is_not_interpreted_as_an_instruction() -> None:
@@ -180,7 +264,15 @@ def test_frozen_candidate_read_requires_auth_snapshot_and_does_not_write() -> No
     assert response.headers["content-security-policy"] == "default-src 'none'; frame-ancestors 'none'"
     assert response.json()["snapshot_hash"] == SNAPSHOT
     assert response.json()["candidates"][0]["source_link_status"] == "not_searched"
+    assert response.json()["candidates"][0]["reference_hint"] == "detected"
+    assert response.json()["candidates"][0]["nearby_reference_ids"] == []
     assert response.json()["coverage"]["claim_review_coverage_measured"] is False
+    roster = response.json()["coverage"]["paragraph_inventory"]
+    assert roster["encountered"] == 1 and roster["not_listed"] == 0
+    assert roster["rows"] == [{
+        "part": "word/document.xml", "ordinal": 1,
+        "preview": "Stuk 2 vermeldt een bedrag van 120 EUR.", "clipped": False,
+    }]
     assert "verified" not in response.json()["candidates"][0]
     assert store.reads >= 4 and store.writes == 0
 
@@ -201,6 +293,7 @@ def test_replaced_original_or_stale_draft_never_returns_claims() -> None:
     store.bad_hash = True
     response = client.get(_url(), headers=_headers())
     assert response.status_code == 503 and "Stuk 2" not in response.text
+    assert "paragraph_inventory" not in response.text
     store.bad_hash = False
     store.superseded = True
     assert client.get(_url(), headers=_headers()).status_code == 409

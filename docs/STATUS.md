@@ -1,5 +1,362 @@
 # CaseProof — engineering state and dated evidence
 
+## 6 December 2026 - Local workspace: prior request wording
+
+- The Word recheck now highlights explicit FR/NL request-like paragraphs
+  from the previous draft whose exact wording is absent from the current
+  draft, even if they have no citation. Reordered exact text remains
+  matched. A differently worded request is not classified as withdrawn.
+- The list uses the two authorized frozen Word originals. It adds no
+  decision, transfer, legal conclusion, or new write permissions.
+
+## 6 December 2026 - Local workspace: stronger factual exhibit checks
+
+- The evidence search can now recover one sufficiently distinctive literal
+  quote without a reference code. If an explicit code exists, search still
+  requires that code. Look-alike text, multiple quoted phrases, and unreadable
+  scans must not be presented as found proof.
+- On the same named object and exact identifier, narrow FR/NL rules flag
+  materially different milestones: sent for signature versus signed,
+  dispatched versus delivered, or invoice sent versus paid. The original
+  on-demand preview rechecks the same cue from the preserved bytes. A warning
+  points to the gap in that one passage, not a finding about the whole case.
+- Claims that do not match these specific patterns remain unassessed. No
+  legal rule applicability, human decision, or export status is inferred.
+
+## 6 December 2026 - Local workspace: assertion and source together
+
+- Opening an exhibit lead now keeps the questioned assertion, the selected
+  excerpt, and the exact original PDF page together in the official review
+  workspace. The comparison stacks on narrow screens. It does not record a
+  decision or give the exhibit binding legal authority.
+- Every page render still requires exact snapshot and private original
+  readback. The Chrome fixture suite passed 19 cases including desktop
+  and mobile comparison, stale snapshots and wrong PDF digests.
+
+## 6 December 2026 - Local integration: isolated signed Storage harness
+
+- An opt-in probe for the existing disposable CLI fresh-profile runner
+  uses the profile's own loopback API and synthetic GoTrue identities.
+  It exercises signed original upload/hash readback, denied outsider access
+  and post-revocation denial. It logs no credentials or provider responses.
+- The runner still requires its isolated CI context and stops only the
+  temporary unlinked profile. The new probe was tested with substituted
+  transport; the genuine Supabase container run was not performed. This
+  does not verify exhibit replacement, claim persistence or signed export.
+
+## 6 December 2026 - Local integration: blind-holdout scoring
+
+- An offline [FR/NL scoring procedure](WHOLE_PLEADING_HOLDOUT.md) ties the
+  original packet to a frozen output roster, prior blind baseline, and
+  separately adjudicated labels. It reports missed issues, wrong evidence,
+  overclaims, abstentions, false alerts and timing separately by language.
+- This is a measurement tool, not a result. No labels, pilot metrics,
+  independently verified reviewer identities, or signed acceptance exist.
+
+## 6 December 2026 - Local integration: decision persistence rehearsal
+
+- The unmounted claim-review composition evaluates current evidence before
+  accepting a retry, separates the human disposition from the attestation,
+  and requires the adapter to write the decision and audit transactionally.
+- Cold SQLite coverage demonstrates rollback, unchanged retries, and history
+  isolation after modeled replacement. A candidate trace retains the exact
+  exhibit locator without rationale or actor identity. No installed route,
+  migration, genuine signed-user acceptance, or signed export has changed.
+
+## 6 December 2026 - Local integration: candidate claim-evidence statement
+
+- Offline-only rehearsal for one reviewer/request, confirmation, Word version,
+  and exact exhibit passage. No route, migration, key configuration or human
+  decision write. The issuer authority, atomic persistence and signed export
+  are still open. See [ADR 0040](adr/0040-version-bound-claim-review.md).
+- Prior exact local head b91d320: locked WSL Python suite 3,176 passed,
+  18 skipped; browser review and claim coverage 38 passed on fixtures.
+  Neither run is cloud CI or genuine signed-user acceptance.
+
+## 6 December 2026 - Local integration: exact paragraph inspection and blind review packet
+
+- The reviewer can reopen one complete bounded paragraph from the authorized
+  original Word file. The API checks the frozen receipt, original bytes and
+  current scope. Changes during the read discard the preview. Inspection
+  is not a recorded lawyer decision, a Word rendering or filing approval.
+- The protected genuine-account harness includes inspection, stale
+  confirmation and revocation tests. It was not run live in this local
+  round. Durable whole-claim review and its export remain open.
+- An eight-dossier FR/NL blind packet generator prepares DOCX, exhibit PDF
+  (including image-only scans), prior drafts and fictional authority captures.
+  Opaque IDs and a digest manifest tie the blank form to the evidence;
+  no independent reviewer has supplied labels or acceptance results.
+- Recheck can compare exact main-body paragraph wording in the two authorized
+  originals, including uncited text. Unmatched text may be a reformulation;
+  the comparison neither infers omission nor transfers review.
+
+## 6 December 2026 - Local integration: coherent offline legal editions
+
+- New dossier checks abstain when an act's corpus declares multiple editions
+  and no edition was selected. A selected edition never falls back to an
+  article from another version or language; FR/NL reviewer copy explains
+  the difference. Existing signed snapshots and standalone offline replay
+  keep their original interpretation.
+- This is a local integration increment, not a release or a claim that the
+  article governed the facts. See [ADR 0043](adr/0043-coherent-offline-corpus-editions.md).
+  Semantic support, omissions, independently reviewed signed acceptance,
+  and the practitioner pilot are not closed by this change.
+
+## 6 December 2026 - Local integration: exact quotation versus conclusion
+
+- New FR/NL advisory leads compare one uniquely matched full quotation with
+  the explicitly linked next-paragraph conclusion. The reviewer sees the exact
+  passages for a possible omitted condition or permission turned into an
+  obligation. Different predicates, unpinned versions and ambiguous wording
+  abstain; no lead can mark support or filing readiness.
+- [ADR 0044](adr/0044-direct-quotation-inference-leads.md) records the bounded
+  rule and its limits. Independent review and the pilot remain open.
+
+## 6 December 2026 - Pleading assertions, source links and explicit gaps
+
+- The signed, read-only pleading coverage screen prioritizes additional FR/NL
+  factual and legal wording cues, including uncited receipt and signature
+  assertions. These are candidates, not an exhaustive claim inventory.
+- Cited passages get a separate review queue. Direct links require exact
+  reference offsets and matching text in the preserved draft. Legal links
+  point to the existing pinned corpus version; mapped exhibits can open
+  the authorized, digest-checked original PDF page. Weakly tracked
+  references, unmapped pages, and omitted links remain visible.
+- Existing signed report and source grants remain the authority. This
+  work does not record signed claim decisions, assess semantic support,
+  add a corpus resolver or change filing status. The merged #263 rehearsal
+  did not close genuine signed review acceptance. No deployment, client
+  data or external model calls are part of this change.
+
+## 5 December 2026 - Combined review, recheck and export candidate (CP-09 to CP-11)
+
+Newly computed frozen reports keep the number of paragraphs encountered in
+scanned Word regions, independently of reference hits or candidate extraction.
+The workspace, recheck comparison and release preview use that same read-only
+scope; new Markdown and Word exports repeat the limitation upfront. Older
+reports without the count remain readable and released bytes are not rebuilt.
+Counts do not identify deleted assertions, carry prior review, or record a
+paragraph decision. Durable paragraph attestation and currentness under a
+reviewed transaction remain separate acceptance work within this track.
+
+## 5 December 2026 - Exhibit changes between frozen report versions
+
+The existing correction comparison identifies exhibits added, absent, or
+changed between the two preserved reports, even when no reference points to
+that exhibit. Matching uses the stable document identity, never the filename.
+A different version is visible even when the file digest stayed the same.
+Missing or ambiguous source manifests produce "could not be compared".
+
+This is a read-only comparison. It does not activate a replacement exhibit,
+establish which report is current, or record or carry forward a claim decision.
+
+## 5 December 2026 - Roadmap candidate: identifier-anchored exhibit passages
+
+The current dossier can request local, identifier-based exhibit passage leads
+for an exact Word claim candidate. Search compares structured reference codes
+rather than dates or amounts alone. It uses bounded, authorized PDF text and
+binds each result to the original digest, source version, physical page and
+exact derived text offsets. The reviewer can open the same preserved PDF page.
+Each matched exhibit gets one result before repeat passages can use remaining
+slots; each page action identifies its source filename. The order is not a
+ranking of evidential strength.
+Sources whose text is unavailable or outside processing limits leave an
+incomplete search, never an assertion that evidence does not exist.
+
+The read is rejected when exhibit versions are replaced, even with unchanged
+Word, and authorization and source identity are rechecked before return.
+This is advisory only. Durable claim-level human decisions, atomic exhibit
+dependency guards on new writes, wider retrieval and blinded evaluation are
+not delivered by this slice. No provider, client data, migration, or deployment.
+
+## 5 December 2026 - Separate factual assertions and legal conclusions
+
+The current signed-dossier coverage read now returns independent Word
+subspans for a bounded French/Dutch notice-to-immediate-termination inference.
+The factual reference hint stays separate from the legal one. An explicitly
+cited pinned source with a recognized prior-notice condition can produce a
+review lead; the exact text digest must match the frozen source. No source
+search, factual proof check or general legal support assessment is implied.
+The coverage panel can also mark an exact substring of a returned passage
+for this browser session; it does not persist, export, or authorize a decision.
+
+## 5 December 2026 - Integrated Word review and offline overstatement lead
+
+The local integration combines the legal-verifier fixes, neutral quotation
+labels, selected-paragraph advice and detached-original export verification.
+A bounded offline rule now compares a complete matched quotation about a
+judge's exceptional discretion on the burden of proof with an explicitly
+linked inference in the next main-body paragraph. If the inference makes
+that change automatic, the review shows both anchored passages as a possible
+overstatement while the literal quote match remains intact. Negated,
+qualified or unlinked statements do not trigger this adjacent rule.
+Claim support remains unassessed; absence of a lead is not clearance.
+
+The focused fixtures use fictional French and Dutch Word documents. They
+exercise the parser, pinned article comparison and review contract. Separate
+Edge tests verify that both passages and the unassessed label are displayed.
+This is not general argument verification or a real model recall measurement.
+
+## 5 December 2026 - Explicit next-paragraph model advice (isolated candidate)
+
+The current signed dossier review can preview one complete next extracted
+main-body paragraph beside the pinned article. The reviewer must explicitly
+send that exact paragraph. The request accepts a selection ID, not text, and
+the host must grant the derived scope rather than reuse a citation-only
+release. Case, draft snapshot, original DOCX digest, text offsets, selected
+text, and pinned corpus identity bind the selection. Changed source versions
+block dispatch; preview alone sends nothing to a provider. Neither the signed
+report nor the legal review ledger is modified by this advisory.
+
+In 24 synthetic FR/NL Word fixtures, all 24 previews showed the intended
+paragraph. 21 reached the mock verifier with the exact selected claim alone
+(including seven planted wrong conclusions); three stopped at the existing
+missing-source check. This measures input delivery, not model accuracy.
+Public/default composition remains model-off. No live model or client data.
+
+## 5 December 2026 - Export scope and detached Word verification (local candidate)
+
+Coverage in the offline HTML, Markdown and annotated DOCX exports now explains
+that citation checks do not assess whether a source supports an argument and do
+not establish recall of every material claim. New offline packs record the
+HTML reading-view version in the checkpointed payload; the current verifier
+still reopens older packs without rewriting the preserved HTML.
+
+For a separate original Word file, use
+`python -m scripts.verify_offline_legal_pack review.zip --expected-sha256 <trusted-checkpoint> --original-docx original.docx`.
+This compares file bytes to the recorded snapshot binding. It does not certify
+authorship, applicability or whether the argument is correct. Without the
+original file, the CLI reports its integrity as not checked; no original DOCX
+is added to the pack.
+
+Local validation: 156 tests passed; three historical-verifier tests skipped
+because their specific commits are unavailable. Ruff and mypy passed. A pack
+generated by the previous checkout reopened and matched its detached DOCX.
+No model calls, cloud acceptance or deployment.
+
+## 4 December 2026 - Missing-source handling and legal advisory boundary audit
+
+The fresh-v1 [replay](LEGAL_REVIEW_BENCHMARK.md) matched 12/12 after the
+evidence policy fix, with an unchanged model rubric. The original, untuned
+fresh score remains 9/12. Hardened the frozen-input and advisory boundaries
+against malformed or incomplete responses and tested provider downtime,
+unavailable evidence and genuine disagreement separately. 368 selected
+Windows-compatible backend tests, 145 web unit tests, 12 browser tests, build
+and affected lint passed. No push, staging or deployment.
+
+## 4 December 2026 - Fresh bilingual verifier benchmark (local feature branch)
+
+The unchanged v4 verifier on 12 newly frozen synthetic excerpts matched
+[9/12 exactly](LEGAL_REVIEW_BENCHMARK.md): all six planted warnings and all
+three faithful controls. The three missing-context cases were routed to
+manual review with a generic explanation, not the expected precise diagnosis.
+No false clearance or false warning was returned in this run. 24 EU provider
+calls, no retries or client files; 60 focused tests and Ruff passed. This is
+not practitioner or whole-dossier acceptance. No push or deployment.
+
+## 4 December 2026 - Verifier v4 source selection (local feature branch)
+
+At `ce0268e2`, the evidence question now explicitly includes confirmation
+of faithful paraphrases and rejects unrelated transactions. The guard still
+requires both source selections to agree. The fixed synthetic challenge
+[matched 12/12](LEGAL_REVIEW_BENCHMARK.md) on one live run (prior v3: 10/12);
+three missing sources still abstained locally. 18 EU provider calls, no
+retries or client files. 352 selected Windows-compatible regressions and
+affected Ruff passed. Not an independent or repeated accuracy measurement.
+No push or deployment.
+
+## 4 December 2026 - Verifier v3 calibration (local feature branch)
+
+At `bc373ae7`, Decision-1 now distinguishes normative scope from the scope of
+factual evidence and targets the source paragraph containing the decisive
+exception, condition or evidence limit. The existing disagreement guard is
+unchanged. [The live rerun](LEGAL_REVIEW_BENCHMARK.md) matched 10/12 on the
+same authored fixtures, up from 9/12. All three original misses recovered;
+two different cases now abstain rather than returning an ungrounded result.
+18 existing EU model requests, no retries or client files. Locked Ubuntu WSL:
+361 selected regressions passed; focused Windows: 58 tests and Ruff passed.
+No push or deployment; the reused challenge is not independent validation.
+
+## 4 December 2026 - Bilingual benchmark rerun (local feature branch)
+
+Two distinct measurements on the application code at `da0cb1d7`:
+
+- [Live selected-reference challenge](LEGAL_REVIEW_BENCHMARK.md): 9/12 exact
+  matches (earlier pre-hardening run 7/12), 18 EU provider calls, no private
+  text. Four of six adverse cases received anchored warnings; two were sent to
+  manual review. Three faithful controls produced no warnings and all three
+  incomplete-source cases abstained locally.
+- [Offline Word review ranking](PLEADING_TRIAGE_BENCHMARK.md): eight synthetic
+  DOCX, 56 labelled paragraphs, register frozen at `df1a4d2b`. At three slots
+  per dossier, priority order found 12/16 seeded gaps versus 8/16 in document
+  order. Four lower-ranked gaps remain visible in the full queue. The result
+  is not independent practitioner validation or a measurement of time saved.
+
+Locked Ubuntu WSL run: 356 selected regressions passed, including the nine
+resource-limited parser tests that require Linux. Ruff and the benchmark
+script's mypy check passed. No push, staging or deployment.
+
+## 4 December 2026 - Wording cues for pleading review (local feature branch)
+
+The coverage panel prioritizes passages without an inline reference when
+their FR/NL wording signals a possible legal conclusion or a factual dispute.
+Within each tier, passages with no nearby reference come first. Unflagged
+passages remain in the queue. An allowlisted cue is not a finding about truth,
+materiality, applicable law or source support; detection quality has not been
+measured on practitioner documents. No model calls, writes to review decisions,
+push or deployment. Local Windows: 238 focused pytest tests, 145 Vitest tests,
+10 synthetic Edge regressions, affected lint and compiled build passed.
+
+## 4 December 2026 - Nearby citation context (local feature branch)
+
+The pleading coverage panel lists passages without a close reference first.
+For a passage without its own detected marker, the scanner can show the
+immediately previous or next citation-bearing passage in the same derived Word
+paragraph. It never jumps across an omitted passage, paragraph or DOCX part,
+and it shows both candidates instead of silently choosing one. The browser
+checks scope, adjacency, offsets and region identity before rendering context.
+This is navigation to draft text only, not a finding of support, applicability
+or even a validated citation. No model or decision writes. Local Windows:
+237 focused pytest tests, 145 Vitest tests, eight synthetic Edge regressions,
+affected lint and compiled build passed. No push, staging or cloud CI.
+
+## 4 December 2026 - Pleading coverage triage (local feature branch)
+
+The official review screen can now run the existing read-only claim-candidate
+endpoint on demand for the exact current DOCX snapshot. The FR/NL/EN panel
+shows derived passages with no article or exhibit marker detected in that
+passage, counts omitted segments and unscanned parts, and rejects stale or
+mismatched responses. A marker is not a verified citation; a missing marker
+is not an unsupported claim and could be covered by nearby context. The
+conservative segmentation version is v3 (numbered list prefixes stay with
+their passage). No models or report/decision writes are required.
+
+Local Windows evidence: 235 focused Python tests, 145 Vitest tests, six Edge
+regressions, compiled build, changed-file lint and a compiled-browser run
+against the real synthetic loopback demo and DOCX. No push, staging or cloud
+CI. Recall and claim materiality are unmeasured; neighboring-context mapping,
+missing evidence search and full semantic coverage remain open.
+
+## 4 December 2026 - Optional legal review, local feature branch only
+
+On `caseproof-legal-verification`, explicit gaps in the pinned legal extract
+abstain locally before either provider can receive text. Immediately before
+each remaining call the development dossier route rechecks the signed active
+bundle, any enforced processing rights and the separate destination release.
+A changed bundle blocks the next call or discards the response if a call
+already started. These point-in-time checks cannot recall sent data.
+The author-labelled challenge uses 18 simulated requests for 12 fixtures;
+three abstentions require no provider and score no draft anchor. This is not a
+new live accuracy result. Local Windows: 217 focused regressions, Ruff and diff
+check pass. No cloud CI or staging rollout on this branch change.
+
+**Open:** The existing signed data-rights ledger does not authorize an external
+model processor. Before client activation, review a tenant-scoped destination
+grant and atomic stage reservation under real database privileges. Keep the
+advisor off by default. Whole-document extraction, independent coverage and
+missed-evidence recovery remain separate product work; this advisor checks a
+selected legal reference and never issues a filing decision.
+
 ## 24–25 November 2026 — Pre-filing truth-audit Waves 1–3 merged (`main` `44824863`); M5 & SEC gates remain OPEN
 
 **Strategy & UI lock:** [Product Strategy (24 Nov 2026)](PRODUCT_STRATEGY_2026-11-24.md) and [ADR 0038](adr/0038-pre-filing-truth-layer-and-competitive-strategy.md) align CaseProof as **Step 3 — Independent Pre-Filing Truth Audit** downstream of drafting/bundling and upstream of court filing, with `frontend/` (React + strict TypeScript + `pdfjs-dist`, FR/NL/EN) locked as the sole official UI and 0% LLM in the Pilot Core verdict path.

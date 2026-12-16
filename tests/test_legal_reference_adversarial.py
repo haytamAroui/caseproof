@@ -24,12 +24,13 @@ DERIVED = "Art. 8.5. Règle générale - preuve certaine " + ARTICLE
 def corpus(tmp_path: Path, derived: str = DERIVED, page: str = PAGE, body: str = "Hormis les cas") -> Path:
     d = tmp_path / "c"
     d.mkdir(exist_ok=True)
-    (d / "capture.txt").write_text(page)
-    (d / "art.txt").write_text(derived)
+    capture = page.encode("utf-8")
+    (d / "capture.txt").write_bytes(capture)
+    (d / "art.txt").write_bytes(derived.encode("utf-8"))
     entry = {"act": "be-civ", "article": "8.5", "language": "fr", "version": "v1",
              "source_uri": "urn:synthetic:capture", "acquired_at": "2026-11-23", "consolidated": True,
              "original_file": "capture.txt", "derived_file": "art.txt",
-             "original_sha256": hashlib.sha256(page.encode()).hexdigest(), "body_start": body,
+             "original_sha256": hashlib.sha256(capture).hexdigest(), "body_start": body,
              "source_artifact_kind": "official_text_capture"}
     lines = ["format = " + json.dumps(CORPUS_FORMAT_VERSION), "[[publication]]"]
     lines += [k + " = " + (str(v).lower() if isinstance(v, bool) else json.dumps(v)) for k, v in entry.items()]
@@ -282,9 +283,10 @@ def pdf_corpus(tmp_path: Path, layer: str = LAYER, *, extra: str = "", layer_sha
     d.mkdir(exist_ok=True)
     pdf = make_pdf(pdf_text)
     (d / "a.pdf").write_bytes(pdf)
-    (d / "layer.txt").write_text(layer)
-    (d / "art.txt").write_text(PDF_DERIVED)
-    sha = layer_sha or hashlib.sha256(layer.encode()).hexdigest()
+    layer_bytes = layer.encode("utf-8")
+    (d / "layer.txt").write_bytes(layer_bytes)
+    (d / "art.txt").write_bytes(PDF_DERIVED.encode("utf-8"))
+    sha = layer_sha or hashlib.sha256(layer_bytes).hexdigest()
     entry = {"act": "be-civ", "article": "8.5", "language": "fr", "version": "v1",
              "source_uri": "urn:synthetic:pdf", "acquired_at": "2026-11-23", "consolidated": True,
              "original_file": "a.pdf", "derived_file": "art.txt",

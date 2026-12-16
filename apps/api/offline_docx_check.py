@@ -22,7 +22,12 @@ from application.litigation.legal_references import (
     load_corpus_config,
 )
 from application.litigation.legal_review_decisions import FINGERPRINT_SCHEME, carry, occurrence_fingerprints
-from application.litigation.offline_legal_pack import build_legal_pack, observe, verify_legal_pack
+from application.litigation.offline_legal_pack import (
+    MAX_OFFLINE_DOCX_BYTES,
+    build_legal_pack,
+    observe,
+    verify_legal_pack,
+)
 from application.litigation.unified_review import LegalObservation
 from infrastructure.parsers.engines import parse_docx
 
@@ -46,8 +51,9 @@ def check_offline_docx(*, docx: Path, corpus: Path | LegalCorpusConfig,
     """
     from dataclasses import replace
 
-    raw = docx.read_bytes()
-    if not 0 < len(raw) <= 8 * 1024 * 1024:
+    with docx.open("rb") as stream:
+        raw = stream.read(MAX_OFFLINE_DOCX_BYTES + 1)
+    if not 0 < len(raw) <= MAX_OFFLINE_DOCX_BYTES:
         raise CorpusError("bounded Word input required")
     artifact = parse_docx(raw)
     warnings = set(artifact["warnings"]) - {"docx_layout_page_numbers_unverified"}

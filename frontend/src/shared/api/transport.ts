@@ -493,12 +493,19 @@ export class ApiClient {
         const editorBoundary = /\/dossier\/editor(?:\/|$)/.test(
           new URL(path, 'https://caseproof.invalid').pathname,
         );
+        // Optional capability reads can be masked even for a valid dossier reader.
+        const optionalModelRead =
+          body === undefined &&
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/references\/law-[0-9a-f]{64}\/model-advisory(?:\/selected-claim)?$/.test(
+            new URL(path, 'https://caseproof.invalid').pathname,
+          );
         if (
           response.status === 401 ||
           ((response.status === 403 || response.status === 404) &&
             !recoveryRead &&
             !exportGrantBoundary &&
-            !editorBoundary)
+            !editorBoundary &&
+            !optionalModelRead)
         )
           this.session.clear();
         if (

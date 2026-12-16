@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
@@ -224,11 +224,23 @@ test('historical read-only snapshot never renders reviewer save controls', async
   ).toHaveCount(0);
 });
 
-test('correction preview, lost commit acknowledgement, durable reconciliation and independent report comparison', async ({
-  page,
-}) => {
+const historyScenarios = [
+  'available',
+  'temporarily unavailable',
+  'masked',
+  'wrong scope',
+  'wrong recheck',
+] as const;
+
+async function checkCorrectionAfterLostAck(
+  page: Page,
+  history: (typeof historyScenarios)[number],
+) {
   const nextBrief = '33333333-3333-4333-8333-333333333333';
   let commits = 0;
+  let rechecks = 0;
+  let comparisons = 0;
+  let paragraphComparisons = 0;
   let operation = '';
   await page.route('**/correction-operations', (route) =>
     route.fulfill({
@@ -298,12 +310,17 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
     });
   });
   await page.route('**/dossier/recheck', (route) => {
+    rechecks++;
     expect(route.request().url()).toContain(`/briefs/${nextBrief}/`);
     return route.fulfill({
       json: {
         ...report,
         brief_id: nextBrief,
-        snapshot_hash: 'e'.repeat(64),
+        snapshot_hash: history === 'wrong recheck' ? snapshot : 'e'.repeat(64),
+        coverage: {
+          ...report.coverage,
+          word_paragraph_scan: { paragraphs_encountered: 2, partial: true },
+        },
         findings: [
           {
             ...finding,
@@ -317,9 +334,87 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
       },
     });
   });
-  await page.route('**/dossier/history/*', (route) =>
-    route.fulfill({ json: { mode: 'historical_read_only', report } }),
-  );
+  await page.route('**/dossier/history/*', (route) => {
+    if (history === 'temporarily unavailable')
+      return route.fulfill({ status: 503 });
+    if (history === 'masked') return route.fulfill({ status: 404 });
+    const previous =
+      history === 'wrong scope'
+        ? { ...report, snapshot_hash: 'f'.repeat(64) }
+        : report;
+    return route.fulfill({
+      json: { mode: 'historical_read_only', report: previous },
+    });
+  });
+  await page.route('**/paragraph-comparison?*', (route) => {
+    paragraphComparisons++;
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('current_brief_id')).toBe(nextBrief);
+    expect(url.searchParams.get('current_snapshot_hash')).toBe('e'.repeat(64));
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-paragraph-drift-v1',
+        case_id: caseId,
+        previous_brief_id: brief,
+        previous_snapshot_hash: snapshot,
+        current_brief_id: nextBrief,
+        current_snapshot_hash:
+          paragraphComparisons === 1 ? 'e'.repeat(64) : 'f'.repeat(64),
+        scope: 'exact_main_body_text_only',
+        review_transfer: 'never',
+        previous_unmatched: {
+          count: 1,
+          items: [
+            {
+              ordinal: 2,
+              preview: 'Request for an independent inspection.',
+              clipped: false,
+            },
+          ],
+        },
+        current_unmatched: { count: 0, items: [] },
+        previous_request_wording_to_review: {
+          count: 1,
+          items: [
+            {
+              ordinal: 2,
+              preview: 'Request for an independent inspection.',
+              clipped: false,
+            },
+          ],
+        },
+      },
+    });
+  });
+  await page.route('**/comparison?*', (route) => {
+    comparisons++;
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-finding-drift-v1',
+        case_id: caseId,
+        previous_brief_id: brief,
+        previous_snapshot_hash: snapshot,
+        current_brief_id: nextBrief,
+        current_snapshot_hash: 'e'.repeat(64),
+        correspondence_basis:
+          'unique_region_and_start_offset_candidate_not_identity_proof',
+        review_transfer: 'never',
+        rows: [],
+        exhibit_changes: {
+          status: 'compared',
+          items: [
+            {
+              status: 'changed',
+              previous_version_id: 'exhibit-v1',
+              current_version_id: 'exhibit-v2',
+              previous_filename: 'Supplier contract.pdf',
+              current_filename: 'Supplier contract.pdf',
+            },
+          ],
+        },
+      },
+    });
+  });
   await page.goto(scope);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const correction = page.getByRole('region', {
@@ -342,15 +437,128 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
   await correction
     .getByRole('button', { name: 'Recheck activated draft', exact: true })
     .click();
+  if (history === 'masked') {
+    await expect(
+      page.getByRole('heading', { name: 'Connect your workspace session' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Open rechecked report', exact: true }),
+    ).toHaveCount(0);
+    expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
+    return;
+  }
+  if (history === 'wrong recheck') {
+    await expect(
+      correction.getByText('Recheck could not be confirmed.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(
+      correction.getByRole('button', {
+        name: 'Open rechecked report',
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
+    return;
+  }
+  await expect(
+    correction.getByRole('button', {
+      name: 'Recheck activated draft',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  if (history !== 'available') {
+    await expect(
+      correction.getByText(
+        'The previous report could not be opened for comparison.',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(
+      correction.getByRole('region', { name: 'Report comparison' }),
+    ).toHaveCount(0);
+    await correction
+      .getByRole('button', { name: 'Open rechecked report', exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/briefs/${nextBrief}\\?snapshot=${'e'.repeat(64)}`),
+    );
+    expect([commits, rechecks, comparisons]).toEqual([1, 1, 0]);
+    return;
+  }
+  expect(paragraphComparisons).toBe(0);
+  const paragraph = correction.getByRole('region', {
+    name: 'Paragraph wording',
+  });
+  await paragraph
+    .getByRole('button', { name: 'Compare Word paragraphs' })
+    .click();
+  await expect(
+    paragraph.getByRole('heading', { name: 'Prior requests to check (1)' }),
+  ).toBeVisible();
+  await expect(
+    paragraph
+      .getByText('Request for an independent inspection.', {
+        exact: false,
+      })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    paragraph.getByText(
+      'Check whether each request was rephrased or left out.',
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(
+    paragraph.getByText('Changed wording may be a reformulation.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await paragraph.getByRole('button', { name: 'Close paragraph' }).click();
+  await paragraph
+    .getByRole('button', { name: 'Compare Word paragraphs' })
+    .click();
+  await expect(
+    paragraph.getByText(
+      'Paragraph comparison is unavailable for these versions.',
+    ),
+  ).toBeVisible();
+  await expect(
+    paragraph.getByText('Request for an independent inspection.', {
+      exact: false,
+    }),
+  ).toHaveCount(0);
+  expect(paragraphComparisons).toBe(2);
   await expect(
     correction.getByRole('heading', { name: 'Previous report', exact: true }),
   ).toBeVisible();
   await expect(
-    correction.getByRole('heading', { name: 'Rechecked report', exact: true }),
+    correction.getByRole('heading', {
+      name: 'Rechecked report',
+      exact: true,
+    }),
   ).toBeVisible();
+  await expect(
+    correction.getByRole('region', {
+      name: 'Exhibit changes between reports',
+    }),
+  ).toContainText('Different version or contents: Supplier contract.pdf');
   const counts = correction.getByRole('region', {
     name: 'Comparison of check counts',
   });
+  const comparison = correction.getByRole('region', {
+    name: 'Report comparison',
+  });
+  await expect(
+    comparison.getByText('This report has no recorded paragraph count.'),
+  ).toBeVisible();
+  await expect(
+    comparison.getByText('Paragraphs encountered in scanned Word regions: 2'),
+  ).toBeVisible();
+  await expect(
+    counts.getByText('No review is transferred.', { exact: false }),
+  ).toBeVisible();
   await expect(
     counts.getByRole('row', { name: 'OCR unreliable 1 1' }),
   ).toBeVisible();
@@ -361,15 +569,25 @@ test('correction preview, lost commit acknowledgement, durable reconciliation an
     correction.getByText('Visual assessment: source_scan_ocr_unavailable'),
   ).toBeVisible();
   await expect(
-    correction.getByRole('button', { name: 'Open ref-one in previous report' }),
+    correction.getByRole('button', {
+      name: 'Open ref-one in previous report',
+    }),
   ).toBeVisible();
   await expect(
     correction.getByRole('button', {
       name: 'Open ref-one in rechecked report',
     }),
   ).toBeVisible();
-  expect(commits).toBe(1);
-});
+  expect([commits, rechecks, comparisons]).toEqual([1, 1, 1]);
+}
+
+for (const history of historyScenarios) {
+  test(`correction reconciles lost commit acknowledgement and keeps recheck separate: ${history}`, async ({
+    page,
+  }) => {
+    await checkCorrectionAfterLostAck(page, history);
+  });
+}
 
 test('correction commit is blocked without a durable actor-scoped review receipt', async ({
   page,

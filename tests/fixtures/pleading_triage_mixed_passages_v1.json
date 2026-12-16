@@ -1,0 +1,42 @@
+[
+  {
+    "id": "fr-mixed-pleading-split",
+    "lang": "fr",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "material_gap",
+        "text": "La charge de la preuve est rappel\u00e9e ici. Le d\u00e9lai commence le lendemain du courriel. La pi\u00e8ce 3 contient un accus\u00e9 de r\u00e9ception.",
+        "target_text": "Le d\u00e9lai commence le lendemain du courriel.",
+        "rationale": "The material timing proposition is not the neighboring general statement or exhibit reference."
+      },
+      {
+        "id": "p2",
+        "label": "material_gap",
+        "text": "Les dates figurent dans le dossier. D'apr\u00e8s la pi\u00e8ce 4, la lettre a \u00e9t\u00e9 envoy\u00e9e, de sorte que le recours doit \u00eatre rejet\u00e9.",
+        "target_text": "le recours doit \u00eatre rejet\u00e9",
+        "rationale": "The existing citation-gap queue does not isolate a separate legal conclusion inside a cited span."
+      }
+    ]
+  },
+  {
+    "id": "nl-mixed-pleading-split",
+    "lang": "nl",
+    "paragraphs": [
+      {
+        "id": "p1",
+        "label": "material_gap",
+        "text": "De bewijslast wordt hier in algemene zin genoemd. De termijn eindigde op de dag van het gesprek. Stuk 3 bevat uitsluitend de uitnodiging.",
+        "target_text": "De termijn eindigde op de dag van het gesprek.",
+        "rationale": "The timing claim is distinct from the introductory language and the exhibit description."
+      },
+      {
+        "id": "p2",
+        "label": "material_gap",
+        "text": "Het dossier is chronologisch geordend. Stuk 4 bevat de afdruk van de e-mail, zodat het beroep onontvankelijk is.",
+        "target_text": "het beroep onontvankelijk is",
+        "rationale": "An exhibit marker in the same span does not substantiate its legal conclusion; the parser does not isolate it."
+      }
+    ]
+  }
+]

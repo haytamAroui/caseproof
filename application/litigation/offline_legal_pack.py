@@ -49,6 +49,18 @@ from application.litigation.unified_review import LegalObservation
 
 MAX_BYTES = 40 * 1024 * 1024
 SCHEMA = "caseproof-offline-legal-review-v1"
+READING_VIEW_VERSION = 2
+MAX_OFFLINE_DOCX_BYTES = 8 * 1024 * 1024
+_COVERAGE_SCOPE = (
+    "Le soutien des arguments n'a pas été évalué automatiquement. "
+    "Une citation identique ne prouve pas que le texte soutient la conclusion. "
+    "Les chiffres ci-dessus, lorsqu'ils sont présents, comptent des citations et des "
+    "références, pas les arguments ni les affirmations sans référence."
+)
+_DOCX_SCOPE = (
+    "Le DOCX original n'est pas inclus dans le pack. Le rejeu seul ne vérifie pas "
+    "ses octets. Si une empreinte est enregistrée, comparez le fichier original séparément."
+)
 SHARED_FORMAT = "shared-originals-v1"  # optional: identical originals and text layers stored once per export
 NOTE = ("Corpus presence and quotation integrity only. Applicability, interpretation and claim support "
         "are not assessed. Lawyer decision required. This is the legal-reference review slice, "
@@ -159,6 +171,11 @@ def _report(body: dict[str, Any]) -> bytes:
                   "l'applicabilité restent à l'avocat.</p><h2>Couverture</h2><p>Citations entre guillemets dans le Word : ", str(len(quotes)),
                   ". Citations avec un constat visible ci-dessous : ", str(accounted), ". Références d'article : ",
                   str(sum(1 for o in body["references"] if o["act_code"] is not None)), ".</p>"]
+    scoped_view = body.get("reading_view_version") == READING_VIEW_VERSION
+    if scoped_view:
+        if not strict:
+            parts += ["<h2>Couverture</h2>"]
+        parts += ["<p class='note'>", esc(_COVERAGE_SCOPE), "</p><p>", esc(_DOCX_SCOPE), "</p>"]
     if "exhibits" in body:
         cov = exhibit_coverage(body["brief_text"], body["exhibits"])
         parts += ["<h2>Pièces : résolution des renvois et octets lus</h2><p class='note'>Ce contrôle résout les renvois « Pièce » / « Stuk » ",
@@ -181,6 +198,8 @@ def _report(body: dict[str, Any]) -> bytes:
                   "</strong> · ", esc(obs["reason"]), "<pre>", esc(obs["quote"] or "Aucune citation liée"), "</pre>"]
         if strict and obs["reason"] in _SCOPE:
             parts += ["<p>", esc(_SCOPE[obs["reason"]]), "</p>"]
+        if scoped_view and obs["act_code"] is not None:
+            parts += ["<p><strong>Contrôle automatisé :</strong> argument non vérifié.</p>"]
         row = by_key.get(obs["corpus_key"])
         if row is not None:
             parts += [f"<a href='#article-{row['index']}'>Rouvrir le passage exact du pack figé</a>"]
@@ -394,6 +413,7 @@ def build_legal_pack(*, config: LegalCorpusConfig, run: LegalRun,
                 layers.setdefault(row["original_text_layer_sha256"], row.pop("original_text_layer"))
         shared_body = {"format": SHARED_FORMAT, "blobs": blobs, "layers": layers}
     body = {"schema": SCHEMA, "note": NOTE, "snapshot_hash": run.snapshot_hash,
+            "reading_view_version": READING_VIEW_VERSION,
             "corpus_pack_sha256": config.pack_sha256, "brief_text": brief_text,
             "brief_representation_sha256": run.representation_sha256,
             "act_aliases": dict(config.act_aliases), "chosen_versions": dict(config.chosen_versions),
@@ -435,8 +455,27 @@ def build_legal_pack(*, config: LegalCorpusConfig, run: LegalRun,
     return raw, checkpoint
 
 
-def verify_legal_pack(raw: bytes, *, expected_sha256: str) -> dict[str, Any]:
-    """Cold replay from bytes only, no database, installed corpus or Internet."""
+def _verify_original_docx(body: dict[str, Any], docx: bytes) -> None:
+    if type(docx) is not bytes or not 0 < len(docx) <= MAX_OFFLINE_DOCX_BYTES:
+        raise CorpusError("bounded original Word bytes required")
+    binding = body["review"].get("input_binding")
+    if not isinstance(binding, dict) or binding.get("engine") != "caseproof-offline-docx-legal-v1":
+        raise CorpusError("this export does not bind an original Word file")
+    if (
+        binding.get("representation_sha256") != body["brief_representation_sha256"]
+        or binding.get("corpus_pack_sha256") != body["corpus_pack_sha256"]
+        or binding.get("legal_observations") != body["references"]
+        or _hash(_encode(binding)) != body["snapshot_hash"]
+    ):
+        raise CorpusError("original Word binding does not match the reviewed snapshot")
+    if _hash(docx) != binding.get("input_sha256"):
+        raise CorpusError("original Word bytes do not match the recorded SHA-256")
+
+
+def verify_legal_pack(
+    raw: bytes, *, expected_sha256: str, original_docx: bytes | None = None,
+) -> dict[str, Any]:
+    """Cold replay; optionally match separately supplied Word bytes to the committed snapshot."""
     if type(raw) is not bytes or not 0 < len(raw) <= MAX_BYTES:
         raise CorpusError("offline pack size invalid")
     try:
@@ -454,6 +493,10 @@ def verify_legal_pack(raw: bytes, *, expected_sha256: str) -> dict[str, Any]:
             raise CorpusError("offline review must be an object")
         if body["schema"] != SCHEMA or body["note"] != NOTE:
             raise CorpusError("unknown offline review schema")
+        if "reading_view_version" in body and (
+            type(body["reading_view_version"]) is not int or body["reading_view_version"] != READING_VIEW_VERSION
+        ):
+            raise CorpusError("unknown offline reading view version")
         config = _config(body)
         if config.pack_sha256 != body["corpus_pack_sha256"]:
             raise CorpusError("chosen corpus selection changed")
@@ -497,6 +540,8 @@ def verify_legal_pack(raw: bytes, *, expected_sha256: str) -> dict[str, Any]:
         validate_review(body["review"], body_fingerprints(body))
         if report != _report(body):
             raise CorpusError("offline reading view changed")
+        if original_docx is not None:
+            _verify_original_docx(body, original_docx)
         return body
     except (BadZipFile, UnicodeError, KeyError, TypeError, ValueError, OSError) as exc:
         raise CorpusError("offline legal review rejected") from exc

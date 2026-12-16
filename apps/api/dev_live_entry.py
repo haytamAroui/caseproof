@@ -5,7 +5,7 @@ from pathlib import Path
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.data_rights_signed import SignedRightsPolicyReader
 from apps.api.litigation_development_app import create_litigation_development_app
-from apps.api.signed_live_composition import signed_dev_app_ports
+from apps.api.signed_live_composition import legal_corpus_provider, signed_dev_app_ports
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_headless_matter_store import SupabaseHeadlessMatterStore
@@ -28,6 +28,7 @@ _previous_hmac_raw = os.environ.get("CASEPROOF_RECEIPT_HMAC_PREVIOUS_SECRETS", "
 _previous_hmac_secrets = tuple(s.strip() for s in _previous_hmac_raw.split(",") if s.strip())
 app = create_litigation_development_app(
     publishable_key=key,
+    legal_corpus_for=legal_corpus_provider(os.environ) if key else None,
     rights_gate=SignedRightsGate(SignedRightsPolicyReader(key))
     if key and enforce_rights else None,
     signed_originals=_originals,

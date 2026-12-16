@@ -85,6 +85,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     catImpossible: 'Check impossible',
     catAppreciation: 'Appraisal required',
     legalPass: 'Found in the stored text',
+    legalArgumentNotChecked: 'Argument not checked',
+    legalPassReference: 'Quote matches the stored text',
     legalFail: 'Does not match the stored text',
     legalUnverified: 'Not in the chosen corpus',
     legalUndetermined: 'Cannot be decided',
@@ -153,6 +155,219 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'articles, pack',
     legalCorpusDisclaimer:
       'No applicability or currency claim is made about it.',
+    dossierPossibleOverstatement: 'Possible overstatement',
+    dossierOverstatementHelp:
+      'The draft describes an automatic shift in the burden of proof. The cited text gives the judge discretion in exceptional circumstances. A lawyer must assess applicability.',
+    dossierQuotedModalHelp:
+      'The draft turns a permission into an obligation. Review the exact rule and whether it applies.',
+    dossierQuotedConditionHelp:
+      'A condition or exception in the cited text does not appear in this conclusion. Check it in context before relying on the conclusion.',
+    dossierLegalReview: 'Review this legal finding',
+    dossierLegalInspected:
+      'I inspected the frozen citation and its evidence or stated limitation.',
+    claimCoverageTitle: 'Pleading coverage',
+    pleadingEvidenceTitle: 'Passages with references',
+    pleadingEvidenceCaution:
+      'A source link shows where to look. It does not confirm the assertion is supported.',
+    pleadingEvidenceNoLink:
+      'A reference was detected, but no exact source link was established.',
+    pleadingEvidenceUnresolved: 'Source not resolved in this snapshot',
+    pleadingEvidenceOmitted: 'Additional links not shown',
+    pleadingEvidenceNoPage: 'No verified PDF page mapping',
+    pleadingEvidenceOpenPage: 'Open the original PDF page',
+    pleadingEvidenceFactCue: 'Possible factual assertion',
+    argumentReviewTitle: 'Review individual assertions',
+    argumentReviewScope:
+      'Limited wording patterns only. No finding here establishes a fact, legal support or complete coverage.',
+    argumentFact: 'Factual assertion',
+    argumentConclusion: 'Legal conclusion',
+    argumentNoReference: 'No reference detected in this assertion',
+    argumentFactUnverified: 'Reference detected; factual support not checked',
+    argumentConditionConflict:
+      'Possible conflict with a notice condition in the cited text',
+    argumentManual: 'Mark a missed assertion',
+    exhibitLeadSearch: 'Search exhibit passages',
+    exhibitLeadSelectPhrase:
+      'Select an exact phrase from the conclusion below.',
+    exhibitLeadSearchPhrase: 'Search selected phrase',
+    exhibitLeadChangePhrase: 'Choose another phrase',
+    exhibitLeadPhraseInvalid:
+      'Select 5 or more complete words, 24–200 characters, from one sentence.',
+    exhibitLeadScope:
+      'PDF passages with the same reference codes or an exact phrase. These are leads, not proof.',
+    exhibitLeadNoIdentifier:
+      'No supported reference code or sufficiently long quote. No exhibit search ran.',
+    exhibitLeadNone:
+      'No exact reference or phrase matched in the pages searched.',
+    exhibitLeadPartial:
+      'Search was incomplete. Some pages, files or results may be missing.',
+    exhibitLeadPage: 'Open PDF page',
+    exhibitGapSignature:
+      'This passage shows that the contract was sent for signature, not that it was signed. Check for later evidence.',
+    exhibitGapDelivery:
+      'This passage shows dispatch, not delivery. Check for proof of delivery.',
+    exhibitGapPayment:
+      'This passage shows that the invoice was sent, not that it was paid. Check for proof of payment.',
+    exhibitLeadCompare: 'Compare the assertion and the evidence',
+    exhibitLeadClaim: 'Assertion in the brief',
+    exhibitLeadExcerpt: 'Selected exhibit passage',
+    exhibitLeadOriginalTitle: 'Original PDF page',
+    exhibitLeadNoDecision:
+      'Inspection only. No review decision has been recorded.',
+    recheckExhibitChanges: 'Exhibit changes between reports',
+    recheckExhibitChangesUnavailable: 'Exhibit changes could not be compared.',
+    recheckParagraphCompare: 'Paragraph wording',
+    recheckParagraphRun: 'Compare Word paragraphs',
+    recheckParagraphLimits:
+      'Exact wording in the main body only. Changed wording may be a reformulation. No review decision is carried forward.',
+    recheckParagraphUnavailable:
+      'Paragraph comparison is unavailable for these versions.',
+    recheckParagraphPrevious: 'Previous wording without an exact match',
+    recheckParagraphCurrent: 'Current wording without an exact match',
+    recheckRequestWording: 'Prior requests to check',
+    recheckRequestWordingLimits:
+      'Their wording has no exact match. Check whether each request was rephrased or left out.',
+    recheckParagraphNotShown: 'Additional excerpts not shown',
+    recheckExhibitChangesNone:
+      'No exhibit versions or file contents changed between these reports.',
+    recheckExhibitChangesScope:
+      'These changes compare the files in the two reports. They do not transfer any prior review.',
+    recheckExhibitChanged: 'Different version or contents',
+    recheckExhibitAdded: 'Added to this report',
+    recheckExhibitRemoved: 'Absent from this report',
+    exhibitLeadError:
+      'Could not open this evidence. If the dossier changed, rerun verification.',
+    argumentManualScope:
+      'Mark an exact excerpt for this session only. It is not saved or exported.',
+    argumentPassage: 'Word passage',
+    argumentSelectedPassage: 'Full selected passage',
+    argumentUseSelection: 'Use highlighted text',
+    argumentSelectText: 'Highlight text in the full passage first.',
+    argumentChoose: 'Choose a passage',
+    argumentExactExcerpt: 'Exact excerpt from the selected passage',
+    argumentAdd: 'Mark excerpt',
+    argumentInvalid:
+      'The exact excerpt must occur once in the selected passage.',
+    claimCoverageScope:
+      'Lists passages found in the supported Word text, with and without references. A reference can point to evidence; it does not verify the assertion.',
+    wordParagraphScanCount: 'Paragraphs encountered in scanned Word regions',
+    wordParagraphScanUnavailable:
+      'This report has no recorded paragraph count.',
+    wordParagraphScanPartial: 'Some Word regions were not scanned.',
+    wordParagraphScanLimit: 'These counts do not record lawyer review.',
+    wordParagraphScanComparison:
+      'Equal counts do not mean the drafts have the same paragraphs. No review is transferred.',
+    paragraphInventoryTitle: 'Paragraph inventory',
+    paragraphInventoryScope:
+      'These previews are from supported Word text, including table text when extracted. They do not show page layout, complete content, or assertion review. Check the original.',
+    paragraphInventoryNotListed: 'Paragraphs not listed',
+    paragraphInventoryUnreviewed: 'Not reviewed',
+    paragraphInventoryNoText: 'No text extracted',
+    paragraphInspectionOpen: 'Inspect full paragraph',
+    paragraphInspectionClose: 'Close paragraph',
+    paragraphInspectionScope:
+      'Text extracted from the preserved Word file. This is not a Word rendering or a saved review.',
+    paragraphInspectionUnavailable:
+      'This paragraph cannot be inspected on the current snapshot. It remains unreviewed.',
+    reconciliationTitle: 'Exhibit reconciliation',
+    reconciliationScope:
+      'Compares detected pleading labels, detected list entries and uploaded exhibits. Detection can miss citations. This does not check the content of any exhibit.',
+    reconciliationDetected: 'Detected pleading labels',
+    reconciliationListed: 'Detected inventory entries',
+    reconciliationUploaded: 'Uploaded exhibits',
+    reconciliationNeedsBinding:
+      'The upload-to-list comparison needs a readable list and confirmed mappings.',
+    reconciliationUnavailable: 'Not available',
+    reconciliationOmitted: 'Other issues not shown',
+    reconciliationNoRows:
+      'No differences were found in the available comparison. This is not clearance.',
+    reconciliationCitedNotListed: 'Detected citation not found in the list',
+    reconciliationLabelDiffers: 'Different label for the same number',
+    reconciliationNotationDiffers: 'Different numbering notation',
+    reconciliationAmbiguous: 'Conflicting bindings for this entry',
+    reconciliationUnbound: 'Listed entry has no confirmed upload link',
+    reconciliationMissingUpload: 'Linked upload not in this dossier',
+    reconciliationUploadUnlabelled: 'Upload has no confirmed list label',
+    reconciliationNotDetected: 'Upload not detected in the scanned pleading',
+    reconciliationGroupedReview:
+      'These possible grouped citations need manual review. CaseProof does not report uploads as undetected while these groups are unresolved.',
+    reconciliationGroupedOmitted: 'Other groups not shown',
+    reconciliationUnscanned:
+      'The main Word text was not scanned. CaseProof cannot report uploads as not detected in the pleading.',
+    claimCoverageRun: 'Find passages to review',
+    claimCoverageLoading: 'Scanning the preserved draft.',
+    claimCoverageError:
+      'This draft could not be scanned. Open the latest checked version and try again.',
+    claimCoveragePassages: 'Passages listed',
+    claimCoverageReferenced: 'Reference detected or linked',
+    claimCoverageSupportUnknown: 'Assertion support not assessed',
+    claimCoverageBody: 'Main text',
+    claimCoverageFootnotes: 'Footnotes',
+    claimCoverageEndnotes: 'Endnotes',
+    claimCoverageOtherPart: 'Other Word text',
+    claimCoverageMissing: 'No reference detected in passage',
+    claimCoveragePartial: 'Scan incomplete. Other passages may require review.',
+    claimCoverageOmitted: 'Passages not returned',
+    claimCoverageUnscanned: 'Unscanned document parts',
+    claimCoverageNoGaps:
+      'No such passages listed. This does not mean every claim was checked.',
+    claimCoveragePrevious: 'Previous passages',
+    claimCoverageNext: 'Next passages',
+    claimCoveragePriority: 'Prioritized by wording',
+    claimCoveragePriorityCaution:
+      'These cues are based on wording only. They are not findings, and other passages may still matter.',
+    claimCoverageLegalCue: 'Possible legal conclusion',
+    claimCoverageDisputeCue: 'Wording that disputes a fact',
+    claimCoverageNoNearby: 'No nearby reference detected',
+    claimCoverageNearby: 'Nearby reference context',
+    claimCoverageNearbyCaution:
+      'These passages are adjacent in the draft. CaseProof has not established which reference applies or whether it supports the claim.',
+    claimCoverageBefore: 'Previous passage',
+    claimCoverageAfter: 'Following passage',
+    modelAdviceTitle: 'Independent model advice',
+    modelAdviceDisclosure:
+      'Run this check only if you intend to send the selected draft excerpt and pinned legal text to',
+    modelAdviceNonAuthoritative:
+      'Advice only. It does not change this report, record a decision, or approve release.',
+    modelAdviceRun: 'Request model advice',
+    modelClaimPreview: 'Preview next extracted paragraph',
+    modelClaimCaution:
+      'Review the exact claim and source before sending. Proximity does not prove that the citation applies.',
+    modelClaimUnavailable: 'No eligible following paragraph is available.',
+    modelClaimNoConsent:
+      'This exact paragraph is not authorized for model review.',
+    modelClaimRun: 'Send this paragraph and check',
+    modelAdvicePending: 'Checking exact excerpts…',
+    modelAdviceUnavailable:
+      'No model advice could be verified. No retry was sent automatically.',
+    modelAdviceMissing_annex:
+      'An annex is missing from this extract. Review it before assessing the claim.',
+    modelAdviceMissing_receipt:
+      'A receipt is missing from this extract. Review it before assessing the claim.',
+    modelAdviceMissing_definition:
+      'A definition is missing from this extract. Review it before assessing the claim.',
+    modelAdviceUncertainRelevance:
+      'The verifier could not reliably identify a relevant source passage. Compare the claim with the source manually.',
+    modelAdvice_possible_overstatement: 'Possible overstatement',
+    modelAdvice_possibly_unsupported: 'The source may not establish this claim',
+    modelAdviceInsufficientSource:
+      'No relevant passage was identified in the supplied text. Check that the right source is attached before assessing this claim.',
+    modelAdvice_no_issue_suggested:
+      'No issue suggested; not a legal verification',
+    dossierLegalScope:
+      'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
+    dossierLegalUnavailable: 'The configured corpus could not be checked.',
+    dossierLegalPartial:
+      'Legal coverage is partial; some passages or findings were omitted.',
+    dossierLegalNoRows:
+      'No supported legal references detected in the checked text.',
+    dossierLegalVersionUnresolved:
+      'The edition cited in the draft was not verified.',
+    dossierLegalEditionChoiceRequired:
+      'Several editions are in this corpus. Choose one edition for this act before checking the citation.',
+    dossierLegalArticleMissingInEdition:
+      'The cited article in this language is not available in the chosen edition. No other edition was used.',
+    dossierLegalExcerpt: 'Excerpt, not the complete article.',
     legalNoCorpus:
       'No corpus is chosen for this matter. No article can be found, so nothing is marked as found.',
     legalReasonLabelPrefix: 'Reason:',
@@ -446,6 +661,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     catImpossible: 'Contrôle impossible',
     catAppreciation: 'Appréciation requise',
     legalPass: 'Correspondance constatée',
+    legalArgumentNotChecked: 'Argument non vérifié',
+    legalPassReference: 'Citation conforme au texte conservé',
     legalFail: 'Écart constaté',
     legalUnverified: 'Absent du corpus choisi',
     legalUndetermined: 'Indéterminé (à examiner)',
@@ -515,6 +732,225 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'articles, pack',
     legalCorpusDisclaimer:
       'Aucune garantie d’applicabilité ni de vigueur actuelle n’est émise.',
+    dossierPossibleOverstatement: 'Règle possiblement exagérée',
+    dossierOverstatementHelp:
+      'Le projet présente le déplacement de la charge de la preuve comme automatique. Le texte cité confère un pouvoir au juge dans des circonstances exceptionnelles. L’applicabilité reste à vérifier par un juriste.',
+    dossierQuotedModalHelp:
+      'Le projet présente une faculté comme une obligation. Vérifiez le texte exact et son applicabilité.',
+    dossierQuotedConditionHelp:
+      'Une condition ou une exception du texte cité n’apparaît pas dans cette conclusion. Vérifiez-la dans son contexte avant de vous appuyer sur la conclusion.',
+    dossierLegalReview: 'Examiner ce constat juridique',
+    dossierLegalInspected:
+      'J’ai examiné la citation figée et sa source ou la limite indiquée.',
+    claimCoverageTitle: 'Couverture des conclusions',
+    pleadingEvidenceTitle: 'Passages avec renvois',
+    pleadingEvidenceCaution:
+      'Le lien indique où chercher. Il ne confirme pas que la source étaye l’affirmation.',
+    pleadingEvidenceNoLink:
+      'Un renvoi a été détecté, mais aucun lien exact n’a pu être établi.',
+    pleadingEvidenceUnresolved:
+      'Source non résolue dans cette version du dossier',
+    pleadingEvidenceOmitted: 'Autres liens non affichés',
+    pleadingEvidenceNoPage: 'Page PDF non vérifiée',
+    pleadingEvidenceOpenPage: 'Ouvrir la page du PDF original',
+    pleadingEvidenceFactCue: 'Affirmation factuelle possible',
+    argumentReviewTitle: 'Relire les affirmations séparément',
+    argumentReviewScope:
+      'Repérage limité à certaines formulations. Aucun résultat ne confirme un fait, un fondement juridique ou une couverture complète.',
+    argumentFact: 'Affirmation factuelle',
+    argumentConclusion: 'Conclusion juridique',
+    argumentNoReference: 'Aucun renvoi détecté dans cette affirmation',
+    argumentFactUnverified: 'Renvoi détecté ; preuve du fait non vérifiée',
+    argumentConditionConflict:
+      'Conflit possible avec une condition de préavis dans le texte cité',
+    argumentManual: 'Signaler une affirmation omise',
+    exhibitLeadSearch: 'Chercher des passages dans les pièces',
+    exhibitLeadSelectPhrase:
+      'Sélectionnez un passage exact dans le texte ci-dessous.',
+    exhibitLeadSearchPhrase: 'Chercher la sélection',
+    exhibitLeadChangePhrase: 'Choisir un autre passage',
+    exhibitLeadPhraseInvalid:
+      'Sélectionnez au moins 5 mots entiers, de 24 à 200 caractères, dans une seule phrase.',
+    exhibitLeadScope:
+      'Passages PDF qui reprennent les mêmes références ou un passage textuel exact. Ce sont des pistes, pas des preuves.',
+    exhibitLeadNoIdentifier:
+      'Ni référence reconnue ni citation assez longue. Aucune recherche dans les pièces.',
+    exhibitLeadNone:
+      'Aucune référence ni passage exact retrouvé dans les pages parcourues.',
+    exhibitLeadPartial:
+      'Recherche incomplète. Des pages, fichiers ou résultats peuvent manquer.',
+    exhibitLeadPage: 'Ouvrir la page PDF',
+    exhibitGapSignature:
+      'Ce passage montre un envoi pour signature, pas une signature. Chercher une preuve ultérieure.',
+    exhibitGapDelivery:
+      'Ce passage montre un envoi, pas une livraison. Chercher une preuve de livraison.',
+    exhibitGapPayment:
+      'Ce passage montre l’envoi de la facture, pas son paiement. Chercher une preuve de paiement.',
+    exhibitLeadCompare: 'Comparer l’affirmation et la pièce',
+    exhibitLeadClaim: 'Affirmation dans les conclusions',
+    exhibitLeadExcerpt: 'Passage sélectionné dans la pièce',
+    exhibitLeadOriginalTitle: 'Page du PDF original',
+    exhibitLeadNoDecision:
+      'Consultation uniquement. Aucune décision de revue n’a été enregistrée.',
+    recheckExhibitChanges: 'Évolution des pièces entre les rapports',
+    recheckExhibitChangesUnavailable: 'Impossible de comparer les pièces.',
+    recheckParagraphCompare: 'Texte des paragraphes',
+    recheckParagraphRun: 'Comparer les paragraphes Word',
+    recheckParagraphLimits:
+      'Comparaison mot à mot du corps du document. Un texte différent peut être une reformulation. Aucune décision de revue n’est reprise.',
+    recheckParagraphUnavailable:
+      'La comparaison des paragraphes n’est pas disponible pour ces versions.',
+    recheckParagraphPrevious: 'Texte précédent sans correspondance exacte',
+    recheckParagraphCurrent: 'Texte actuel sans correspondance exacte',
+    recheckRequestWording: 'Demandes de la version précédente à vérifier',
+    recheckRequestWordingLimits:
+      'Leur formulation ne réapparaît pas à l’identique. Vérifier si chaque demande a été reformulée ou omise.',
+    recheckParagraphNotShown: 'Extraits supplémentaires non affichés',
+    recheckExhibitChangesNone:
+      'Aucune version de pièce ni aucun contenu de fichier ne diffère entre ces rapports.',
+    recheckExhibitChangesScope:
+      'Cette comparaison porte sur les fichiers des deux rapports. Elle ne reporte aucune validation antérieure.',
+    recheckExhibitChanged: 'Version ou contenu différent',
+    recheckExhibitAdded: 'Ajoutée dans ce rapport',
+    recheckExhibitRemoved: 'Absente de ce rapport',
+    exhibitLeadError:
+      'Impossible d’ouvrir cet élément. Si le dossier a changé, relancez la vérification.',
+    argumentManualScope:
+      'Marquez un extrait exact pour cette session uniquement. Il ne sera ni enregistré ni exporté.',
+    argumentPassage: 'Passage Word',
+    argumentSelectedPassage: 'Passage sélectionné en entier',
+    argumentUseSelection: 'Utiliser le texte sélectionné',
+    argumentSelectText:
+      'Sélectionnez d’abord du texte dans le passage complet.',
+    argumentChoose: 'Choisir un passage',
+    argumentExactExcerpt: 'Extrait exact du passage sélectionné',
+    argumentAdd: 'Marquer un extrait',
+    argumentInvalid:
+      "L'extrait exact doit apparaître une seule fois dans le passage sélectionné.",
+    claimCoverageScope:
+      'Liste les passages repérés dans le texte Word pris en charge, avec ou sans renvoi. Un renvoi aide à trouver une source, mais ne valide pas l’affirmation.',
+    wordParagraphScanCount: 'Paragraphes repérés dans les zones Word lues',
+    wordParagraphScanUnavailable:
+      'Ce rapport ne contient aucun décompte de paragraphes.',
+    wordParagraphScanPartial: 'Certaines zones Word n’ont pas été lues.',
+    wordParagraphScanLimit:
+      'Ce décompte ne constitue pas une relecture par un avocat.',
+    wordParagraphScanComparison:
+      'Des nombres identiques ne prouvent pas que les paragraphes sont les mêmes. Aucune décision n’est reportée.',
+    paragraphInventoryTitle: 'Inventaire des paragraphes',
+    paragraphInventoryScope:
+      'Ces aperçus proviennent du texte Word pris en charge, y compris le texte extrait des tableaux. Ils ne montrent ni la mise en page, ni tout le contenu, ni le contrôle des affirmations. Consultez l’original.',
+    paragraphInventoryNotListed: 'Paragraphes non affichés',
+    paragraphInventoryUnreviewed: 'Non relu',
+    paragraphInventoryNoText: 'Aucun texte extrait',
+    paragraphInspectionOpen: 'Examiner le paragraphe entier',
+    paragraphInspectionClose: 'Fermer le paragraphe',
+    paragraphInspectionScope:
+      'Texte extrait du Word conservé. Ce n’est ni le rendu Word ni une décision enregistrée.',
+    paragraphInspectionUnavailable:
+      'Impossible d’examiner ce paragraphe sur cette version. Il reste non vérifié.',
+    reconciliationTitle: 'Rapprochement des pièces',
+    reconciliationScope:
+      'Compare les renvois détectés dans les conclusions, les entrées détectées dans le bordereau et les pièces déposées. Certains renvois peuvent passer inaperçus. Le contenu des pièces n’est pas contrôlé.',
+    reconciliationDetected: 'Renvois distincts détectés',
+    reconciliationListed: 'Entrées détectées dans le bordereau',
+    reconciliationUploaded: 'Pièces déposées',
+    reconciliationNeedsBinding:
+      'Le rapprochement des pièces nécessite un bordereau lisible et des liens confirmés.',
+    reconciliationUnavailable: 'Non disponible',
+    reconciliationOmitted: 'Autres écarts non affichés',
+    reconciliationNoRows:
+      'Aucun écart détecté dans le périmètre disponible. Cela ne vaut pas validation.',
+    reconciliationCitedNotListed: 'Renvoi détecté absent du bordereau analysé',
+    reconciliationLabelDiffers: 'Libellé différent pour le même numéro',
+    reconciliationNotationDiffers: 'Notation du numéro différente',
+    reconciliationAmbiguous: 'Liens contradictoires pour cette entrée',
+    reconciliationUnbound: 'Entrée sans lien confirmé vers une pièce déposée',
+    reconciliationMissingUpload: 'Pièce liée absente de ce dossier',
+    reconciliationUploadUnlabelled: 'Pièce déposée sans libellé confirmé',
+    reconciliationNotDetected:
+      'Pièce non repérée dans les conclusions analysées',
+    reconciliationGroupedReview:
+      'Vérifiez ces références qui semblent groupées. En attendant, CaseProof ne signale pas de pièces téléversées comme non détectées.',
+    reconciliationGroupedOmitted: 'Autres groupes non affichés',
+    reconciliationUnscanned:
+      'Le texte principal des conclusions n’a pas été analysé. CaseProof ne peut pas signaler de pièces non repérées dans les conclusions.',
+    claimCoverageRun: 'Repérer les passages à relire',
+    claimCoverageLoading: 'Analyse de la version conservée.',
+    claimCoverageError:
+      'Impossible d’analyser cette version. Ouvrez la dernière version contrôlée et réessayez.',
+    claimCoveragePassages: 'Passages listés',
+    claimCoverageReferenced: 'Renvoi détecté ou relié à une source',
+    claimCoverageSupportUnknown: 'Affirmation non vérifiée sur le fond',
+    claimCoverageBody: 'Texte principal',
+    claimCoverageFootnotes: 'Notes de bas de page',
+    claimCoverageEndnotes: 'Notes de fin',
+    claimCoverageOtherPart: 'Autre texte Word',
+    claimCoverageMissing: 'Aucun renvoi détecté dans le passage',
+    claimCoveragePartial:
+      'Analyse incomplète. D’autres passages peuvent nécessiter une relecture.',
+    claimCoverageOmitted: 'Passages non affichés',
+    claimCoverageUnscanned: 'Parties du document non analysées',
+    claimCoverageNoGaps:
+      'Aucun passage de ce type n’est affiché. Cela ne signifie pas que toutes les affirmations ont été contrôlées.',
+    claimCoveragePrevious: 'Passages précédents',
+    claimCoverageNext: 'Passages suivants',
+    claimCoveragePriority: 'Passages prioritaires selon leur formulation',
+    claimCoveragePriorityCaution:
+      'Ces indices reposent uniquement sur la formulation. Ce ne sont pas des constats, et d’autres passages peuvent rester importants.',
+    claimCoverageLegalCue: 'Conclusion juridique possible',
+    claimCoverageDisputeCue: 'Formulation contestant un fait',
+    claimCoverageNoNearby: 'Aucun renvoi proche détecté',
+    claimCoverageNearby: 'Renvois dans les passages voisins',
+    claimCoverageNearbyCaution:
+      'Ces passages sont voisins dans le projet. CaseProof n’a pas établi quel renvoi s’applique ni s’il étaye l’affirmation.',
+    claimCoverageBefore: 'Passage précédent',
+    claimCoverageAfter: 'Passage suivant',
+    modelAdviceTitle: 'Avis indépendant du modèle',
+    modelAdviceDisclosure:
+      'Lancez ce contrôle uniquement si vous souhaitez transmettre l’extrait du projet et le texte juridique figé à',
+    modelAdviceNonAuthoritative:
+      'Avis uniquement. Il ne modifie pas le rapport, n’enregistre aucune décision et n’autorise pas sa diffusion.',
+    modelAdviceRun: 'Demander un avis au modèle',
+    modelClaimPreview: 'Voir le paragraphe suivant extrait',
+    modelClaimCaution:
+      'Relisez le passage exact et la source avant l’envoi. La proximité ne prouve pas que la citation s’applique.',
+    modelClaimUnavailable: 'Aucun paragraphe suivant admissible.',
+    modelClaimNoConsent:
+      'Ce paragraphe précis n’est pas autorisé pour le contrôle par modèle.',
+    modelClaimRun: 'Envoyer ce paragraphe pour contrôle',
+    modelAdvicePending: 'Contrôle des extraits exacts…',
+    modelAdviceUnavailable:
+      'Aucun avis du modèle n’a pu être vérifié. Aucun nouvel essai automatique.',
+    modelAdviceMissing_annex:
+      'Une annexe manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
+    modelAdviceMissing_receipt:
+      'Un récépissé manque dans cet extrait. Consultez-le avant d’évaluer l’affirmation.',
+    modelAdviceMissing_definition:
+      'Une définition manque dans cet extrait. Consultez-la avant d’évaluer l’affirmation.',
+    modelAdviceUncertainRelevance:
+      'Le modèle n’a pas pu identifier de passage pertinent de façon fiable. Comparez l’affirmation à la source.',
+    modelAdvice_possible_overstatement: 'Possible exagération de la règle',
+    modelAdvice_possibly_unsupported:
+      'La source n’établit peut-être pas cette affirmation',
+    modelAdviceInsufficientSource:
+      'Aucun passage pertinent n’a été identifié dans le texte fourni. Vérifiez que la bonne source est jointe avant d’évaluer cette affirmation.',
+    modelAdvice_no_issue_suggested:
+      'Aucun problème signalé ; ce n’est pas une validation juridique',
+    dossierLegalScope:
+      'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
+    dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
+    dossierLegalPartial:
+      'La couverture juridique est partielle : certains passages ou constats ont été omis.',
+    dossierLegalNoRows:
+      'Aucune référence juridique prise en charge détectée dans le texte contrôlé.',
+    dossierLegalVersionUnresolved:
+      'La version citée dans le document n’a pas été vérifiée.',
+    dossierLegalEditionChoiceRequired:
+      'Le corpus contient plusieurs versions. Sélectionnez une version pour ce texte avant de vérifier la citation.',
+    dossierLegalArticleMissingInEdition:
+      'L’article cité n’est pas disponible dans cette langue pour la version choisie. Aucune autre version n’a été utilisée.',
+    dossierLegalExcerpt: 'Extrait, pas l’intégralité de l’article.',
     legalNoCorpus:
       'Aucun corpus n’est sélectionné pour ce dossier. Aucun article ne peut être vérifié.',
     legalReasonLabelPrefix: 'Motif :',
@@ -818,6 +1254,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     catImpossible: 'Controle onmogelijk',
     catAppreciation: 'Beoordeling vereist',
     legalPass: 'Overeenstemming vastgesteld',
+    legalArgumentNotChecked: 'Argument niet gecontroleerd',
+    legalPassReference: 'Citaat komt overeen met de bewaarde tekst',
     legalFail: 'Afwijking vastgesteld',
     legalUnverified: 'Niet in het gekozen corpus',
     legalUndetermined: 'Niet te bepalen (te beoordelen)',
@@ -887,6 +1325,228 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCorpusArticles: 'artikelen, pakket',
     legalCorpusDisclaimer:
       'Geen garantie inzake toepasselijkheid of actuele geldigheid.',
+    dossierPossibleOverstatement: 'Mogelijke overdrijving van de regel',
+    dossierOverstatementHelp:
+      'Het ontwerp stelt dat de bewijslast automatisch verschuift. De aangehaalde tekst geeft de rechter een bevoegdheid in uitzonderlijke omstandigheden. Een jurist moet de toepasselijkheid beoordelen.',
+    dossierQuotedModalHelp:
+      'Het ontwerp stelt een bevoegdheid voor als een verplichting. Controleer de exacte regel en of die van toepassing is.',
+    dossierQuotedConditionHelp:
+      'Een voorwaarde of uitzondering uit de aangehaalde tekst ontbreekt in deze conclusie. Controleer de context voordat u op de conclusie vertrouwt.',
+    dossierLegalReview: 'Deze juridische bevinding beoordelen',
+    dossierLegalInspected:
+      'Ik heb de vastgelegde verwijzing en de bron of gemelde beperking bekeken.',
+    claimCoverageTitle: 'Dekking van de conclusies',
+    pleadingEvidenceTitle: 'Passages met verwijzingen',
+    pleadingEvidenceCaution:
+      'Een bronverwijzing toont waar je kunt kijken. Ze bevestigt niet dat de bron de bewering staaft.',
+    pleadingEvidenceNoLink:
+      'Er is een verwijzing gevonden, maar geen exacte bronkoppeling.',
+    pleadingEvidenceUnresolved: 'Bron niet gevonden in deze dossierversie',
+    pleadingEvidenceOmitted: 'Andere links niet getoond',
+    pleadingEvidenceNoPage: 'Geen geverifieerde PDF-paginakoppeling',
+    pleadingEvidenceOpenPage: 'Open de pagina van de originele pdf',
+    pleadingEvidenceFactCue: 'Mogelijke feitelijke bewering',
+    argumentReviewTitle: 'Beweringen afzonderlijk nakijken',
+    argumentReviewScope:
+      'Beperkt tot bepaalde formuleringen. Geen enkele melding bevestigt een feit, juridische onderbouwing of volledige dekking.',
+    argumentFact: 'Feitelijke bewering',
+    argumentConclusion: 'Juridische conclusie',
+    argumentNoReference: 'Geen verwijzing gevonden in deze bewering',
+    argumentFactUnverified:
+      'Verwijzing gevonden; feitelijke onderbouwing niet getoetst',
+    argumentConditionConflict:
+      'Mogelijk conflict met een opzegvoorwaarde in de aangehaalde tekst',
+    argumentManual: 'Een gemiste bewering markeren',
+    exhibitLeadSearch: 'Zoek passages in de stukken',
+    exhibitLeadSelectPhrase:
+      'Selecteer hieronder een letterlijke passage uit de conclusie.',
+    exhibitLeadSearchPhrase: 'Zoek de selectie',
+    exhibitLeadChangePhrase: 'Kies een andere passage',
+    exhibitLeadPhraseInvalid:
+      'Selecteer minstens 5 volledige woorden, 24–200 tekens, uit één zin.',
+    exhibitLeadScope:
+      'Passages in de pdf met dezelfde referentiecodes of een letterlijke passage. Dit zijn aanwijzingen, geen bewijs.',
+    exhibitLeadNoIdentifier:
+      'Geen ondersteunde referentiecode of voldoende lang citaat. Er is niet gezocht in de stukken.',
+    exhibitLeadNone:
+      'Geen exacte referentie of passage gevonden op de doorzochte pagina’s.',
+    exhibitLeadPartial:
+      'De zoekopdracht was onvolledig. Mogelijk ontbreken pagina’s, bestanden of resultaten.',
+    exhibitLeadPage: 'Open pdf-pagina',
+    exhibitGapSignature:
+      'Deze passage toont verzending ter ondertekening, niet dat het contract is ondertekend. Zoek naar later bewijs.',
+    exhibitGapDelivery:
+      'Deze passage toont verzending, geen levering. Zoek naar een leveringsbewijs.',
+    exhibitGapPayment:
+      'Deze passage toont dat de factuur is verzonden, niet dat ze is betaald. Zoek naar een betalingsbewijs.',
+    exhibitLeadCompare: 'Vergelijk de bewering met het bewijsstuk',
+    exhibitLeadClaim: 'Bewering in de conclusie',
+    exhibitLeadExcerpt: 'Geselecteerde passage uit het bewijsstuk',
+    exhibitLeadOriginalTitle: 'Originele pdf-pagina',
+    exhibitLeadNoDecision:
+      'Alleen inzage. Er is geen beoordelingsbeslissing vastgelegd.',
+    recheckExhibitChanges: 'Wijzigingen aan stukken tussen rapporten',
+    recheckExhibitChangesUnavailable:
+      'De stukken konden niet worden vergeleken.',
+    recheckParagraphCompare: 'Tekst van de alinea’s',
+    recheckParagraphRun: 'Word-alinea’s vergelijken',
+    recheckParagraphLimits:
+      'Alleen de letterlijke hoofdtekst. Gewijzigde tekst kan een herformulering zijn. Beoordelingen worden niet overgenomen.',
+    recheckParagraphUnavailable:
+      'Alineavergelijking is niet beschikbaar voor deze versies.',
+    recheckParagraphPrevious: 'Vorige tekst zonder exacte overeenkomst',
+    recheckParagraphCurrent: 'Huidige tekst zonder exacte overeenkomst',
+    recheckRequestWording: 'Te controleren vorderingen uit de vorige versie',
+    recheckRequestWordingLimits:
+      'Dezelfde formulering staat niet in de nieuwe versie. Controleer of elke vordering is herformuleerd of weggelaten.',
+    recheckParagraphNotShown: 'Extra fragmenten niet getoond',
+    recheckExhibitChangesNone:
+      'De versies en bestandsinhoud van de stukken zijn gelijk in beide rapporten.',
+    recheckExhibitChangesScope:
+      'Deze vergelijking betreft de bestanden in beide rapporten. Eerdere beoordelingen worden niet overgenomen.',
+    recheckExhibitChanged: 'Andere versie of inhoud',
+    recheckExhibitAdded: 'Toegevoegd aan dit rapport',
+    recheckExhibitRemoved: 'Ontbreekt in dit rapport',
+    exhibitLeadError:
+      'Kon dit bewijsstuk niet openen. Start de controle opnieuw als het dossier is gewijzigd.',
+    argumentManualScope:
+      'Markeer een exact fragment voor deze sessie. Het wordt niet opgeslagen of geëxporteerd.',
+    argumentPassage: 'Word-passage',
+    argumentSelectedPassage: 'Volledige gekozen passage',
+    argumentUseSelection: 'Geselecteerde tekst gebruiken',
+    argumentSelectText: 'Selecteer eerst tekst in de volledige passage.',
+    argumentChoose: 'Kies een passage',
+    argumentExactExcerpt: 'Exact fragment uit de gekozen passage',
+    argumentAdd: 'Fragment markeren',
+    argumentInvalid:
+      'Het exacte fragment moet één keer in de gekozen passage voorkomen.',
+    claimCoverageScope:
+      'Toont de gevonden passages in de ondersteunde Word-tekst, met en zonder verwijzing. Een verwijzing helpt een bron te vinden, maar verifieert de bewering niet.',
+    wordParagraphScanCount: 'Alinea’s aangetroffen in gelezen Word-onderdelen',
+    wordParagraphScanUnavailable:
+      'Dit rapport bevat geen geregistreerd aantal alinea’s.',
+    wordParagraphScanPartial: 'Sommige Word-onderdelen zijn niet gelezen.',
+    wordParagraphScanLimit:
+      'Dit aantal legt geen beoordeling door een advocaat vast.',
+    wordParagraphScanComparison:
+      'Gelijke aantallen betekenen niet dat de alinea’s dezelfde zijn. Er worden geen beslissingen overgenomen.',
+    paragraphInventoryTitle: 'Alineaoverzicht',
+    paragraphInventoryScope:
+      'Deze voorbeelden komen uit ondersteunde Word-tekst, inclusief uitgelezen tabeltekst. Ze tonen niet de pagina-indeling, de volledige inhoud of de beoordeling van beweringen. Raadpleeg het origineel.',
+    paragraphInventoryNotListed: 'Niet getoonde alinea’s',
+    paragraphInventoryUnreviewed: 'Niet nagekeken',
+    paragraphInventoryNoText: 'Geen tekst uitgelezen',
+    paragraphInspectionOpen: 'Volledige alinea bekijken',
+    paragraphInspectionClose: 'Alinea sluiten',
+    paragraphInspectionScope:
+      'Tekst uit het bewaarde Word-bestand. Dit is geen Word-weergave of opgeslagen beoordeling.',
+    paragraphInspectionUnavailable:
+      'Deze alinea is niet beschikbaar in deze versie. Ze blijft onbeoordeeld.',
+    reconciliationTitle: 'Afstemming van stukken',
+    reconciliationScope:
+      'Vergelijkt gedetecteerde verwijzingen in de conclusies, gedetecteerde vermeldingen op de stukkenlijst en geüploade stukken. De detectie kan verwijzingen missen. De inhoud van stukken wordt niet gecontroleerd.',
+    reconciliationDetected: 'Gedetecteerde verwijzingen',
+    reconciliationListed: 'Gedetecteerde vermeldingen op de stukkenlijst',
+    reconciliationUploaded: 'Geüploade stukken',
+    reconciliationNeedsBinding:
+      'Voor de vergelijking van uploads met de stukkenlijst zijn een leesbare lijst en bevestigde koppelingen nodig.',
+    reconciliationUnavailable: 'Niet beschikbaar',
+    reconciliationOmitted: 'Andere afwijkingen niet getoond',
+    reconciliationNoRows:
+      'Geen afwijkingen gevonden binnen de beschikbare vergelijking. Dit is geen goedkeuring.',
+    reconciliationCitedNotListed:
+      'Gedetecteerde verwijzing niet op de uitgelezen lijst',
+    reconciliationLabelDiffers: 'Ander label bij hetzelfde nummer',
+    reconciliationNotationDiffers: 'Andere nummernotatie',
+    reconciliationAmbiguous: 'Conflicterende koppelingen voor deze vermelding',
+    reconciliationUnbound:
+      'Vermelding zonder bevestigde koppeling met een upload',
+    reconciliationMissingUpload: 'Gekoppelde upload ontbreekt in dit dossier',
+    reconciliationUploadUnlabelled: 'Upload zonder bevestigd lijstlabel',
+    reconciliationNotDetected:
+      'Upload niet gedetecteerd in de gescande conclusies',
+    reconciliationGroupedReview:
+      'Controleer deze mogelijk gegroepeerde verwijzingen handmatig. Zolang ze onopgelost zijn, meldt CaseProof geen uploads als niet gedetecteerd.',
+    reconciliationGroupedOmitted: 'Andere groepen niet getoond',
+    reconciliationUnscanned:
+      'De hoofdtekst van de conclusies is niet gescand. CaseProof kan niet aangeven welke uploads niet in de conclusies zijn gedetecteerd.',
+    claimCoverageRun: 'Passages voor nazicht zoeken',
+    claimCoverageLoading: 'De bewaarde versie wordt gescand.',
+    claimCoverageError:
+      'Deze versie kon niet worden gescand. Open de laatst gecontroleerde versie en probeer opnieuw.',
+    claimCoveragePassages: 'Weergegeven passages',
+    claimCoverageReferenced: 'Verwijzing gevonden of gekoppeld',
+    claimCoverageSupportUnknown: 'Onderbouwing van de bewering niet beoordeeld',
+    claimCoverageBody: 'Hoofdtekst',
+    claimCoverageFootnotes: 'Voetnoten',
+    claimCoverageEndnotes: 'Eindnoten',
+    claimCoverageOtherPart: 'Andere Word-tekst',
+    claimCoverageMissing: 'Geen verwijzing gevonden in de passage',
+    claimCoveragePartial:
+      'Onvolledige scan. Ook andere passages kunnen nazicht vereisen.',
+    claimCoverageOmitted: 'Niet-getoonde passages',
+    claimCoverageUnscanned: 'Niet-gescande documentonderdelen',
+    claimCoverageNoGaps:
+      'Er staan geen dergelijke passages in de lijst. Dat betekent niet dat alle beweringen zijn gecontroleerd.',
+    claimCoveragePrevious: 'Vorige passages',
+    claimCoverageNext: 'Volgende passages',
+    claimCoveragePriority: 'Voorrang op basis van formulering',
+    claimCoveragePriorityCaution:
+      'Deze signalen zijn alleen gebaseerd op de formulering. Het zijn geen bevindingen en ook andere passages kunnen belangrijk zijn.',
+    claimCoverageLegalCue: 'Mogelijke juridische conclusie',
+    claimCoverageDisputeCue: 'Formulering die een feit betwist',
+    claimCoverageNoNearby: 'Geen verwijzing in de directe omgeving gevonden',
+    claimCoverageNearby: 'Verwijzingen in aangrenzende passages',
+    claimCoverageNearbyCaution:
+      'Deze passages grenzen aan elkaar in het ontwerp. CaseProof heeft niet vastgesteld welke verwijzing van toepassing is of de bewering ondersteunt.',
+    claimCoverageBefore: 'Vorige passage',
+    claimCoverageAfter: 'Volgende passage',
+    modelAdviceTitle: 'Onafhankelijk modeladvies',
+    modelAdviceDisclosure:
+      'Start deze controle alleen als u het geselecteerde conceptfragment en de vastgelegde wettekst wilt versturen naar',
+    modelAdviceNonAuthoritative:
+      'Alleen advies. Het wijzigt dit rapport niet, legt geen beslissing vast en geeft geen vrijgave.',
+    modelAdviceRun: 'Vraag modeladvies',
+    modelClaimPreview: 'Volgende uitgelezen alinea bekijken',
+    modelClaimCaution:
+      'Lees de exacte passage en bron vóór verzending. Nabijheid bewijst niet dat de verwijzing van toepassing is.',
+    modelClaimUnavailable: 'Er is geen geschikte volgende alinea.',
+    modelClaimNoConsent:
+      'Deze exacte alinea is niet vrijgegeven voor modelcontrole.',
+    modelClaimRun: 'Stuur deze alinea voor controle',
+    modelAdvicePending: 'Exacte fragmenten worden gecontroleerd…',
+    modelAdviceUnavailable:
+      'Geen modeladvies geverifieerd. Er is niet automatisch opnieuw geprobeerd.',
+    modelAdviceMissing_annex:
+      'Een bijlage ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
+    modelAdviceMissing_receipt:
+      'Een ontvangstbewijs ontbreekt in dit fragment. Raadpleeg het voordat u de bewering beoordeelt.',
+    modelAdviceMissing_definition:
+      'Een definitie ontbreekt in dit fragment. Raadpleeg ze voordat u de bewering beoordeelt.',
+    modelAdviceUncertainRelevance:
+      'Het model kon geen betrouwbaar relevant bronfragment aanwijzen. Vergelijk de bewering zelf met de bron.',
+    modelAdvice_possible_overstatement: 'Mogelijke overdrijving van de regel',
+    modelAdvice_possibly_unsupported:
+      'De bron onderbouwt deze bewering mogelijk niet',
+    modelAdviceInsufficientSource:
+      'In de aangeleverde tekst is geen relevante passage gevonden. Controleer of de juiste bron is toegevoegd voordat u deze bewering beoordeelt.',
+    modelAdvice_no_issue_suggested:
+      'Geen probleem gesignaleerd; geen juridische verificatie',
+    dossierLegalScope:
+      'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
+    dossierLegalUnavailable:
+      'Het ingestelde corpus kon niet worden gecontroleerd.',
+    dossierLegalPartial:
+      'De juridische dekking is onvolledig: sommige passages of bevindingen ontbreken.',
+    dossierLegalNoRows:
+      'Geen ondersteunde juridische verwijzingen gevonden in de gecontroleerde tekst.',
+    dossierLegalVersionUnresolved:
+      'De in het ontwerp aangehaalde versie is niet geverifieerd.',
+    dossierLegalEditionChoiceRequired:
+      'Het corpus bevat meerdere versies. Kies één versie van deze wet voordat u de verwijzing controleert.',
+    dossierLegalArticleMissingInEdition:
+      'Het aangehaalde artikel is in deze taal niet beschikbaar in de gekozen versie. Er is geen andere versie gebruikt.',
+    dossierLegalExcerpt: 'Fragment, niet het volledige artikel.',
     legalNoCorpus:
       'Er is geen corpus gekozen voor dit dossier. Geen enkel artikel kan worden geverifieerd.',
     legalReasonLabelPrefix: 'Reden:',

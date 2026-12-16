@@ -238,6 +238,21 @@ def main():
         review = {'snapshot_hash': report['snapshot_hash'], 'reference_id': scanned['reference_id'],
                   'request_id': str(uuid4()), 'decision': 'CONFIRMED_SUPPORTED',
                   'rationale': 'Signed synthetic reviewer inspected original scan, printed label and OCR uncertainty'}
+        paragraph_path = base + '/paragraphs/inspection?ordinal=1&snapshot_hash=' + report['snapshot_hash']
+        paragraph = json_request(token, 'GET', paragraph_path)
+        if (
+            paragraph.get('schema') != 'caseproof-paragraph-inspection-v1'
+            or paragraph.get('brief_id') != versions['draft']
+            or paragraph.get('snapshot_hash') != report['snapshot_hash']
+            or paragraph.get('original_sha256') != bundle[0].sha256
+            or paragraph.get('text') != 'Zie Stuk 1, PDF p. 1.'
+            or paragraph.get('review_recorded') is not False
+        ):
+            raise RuntimeError('DOSSIER_PARAGRAPH_INSPECTION_SCOPE_MISMATCH')
+        for role in ('ungranted', 'foreign'):
+            status, _ = request(sessions[role].access_token, 'GET', paragraph_path)
+            if status not in (403, 404):
+                raise RuntimeError('DOSSIER_PARAGRAPH_INSPECTION_ACCESS_NOT_DENIED')
         json_request(token, 'POST', base + '/reviews', review)
         exported = json_request(token, 'GET', base + '/export?snapshot_hash=' + report['snapshot_hash'])
         if len(exported['human_decisions']) != 1 or exported['human_decisions'][0]['request_id'] != review['request_id']:
@@ -304,6 +319,8 @@ def main():
         reopened = json_request(token, 'GET', base + '/export?snapshot_hash=' + report['snapshot_hash'])
         if reopened != exported:
             raise RuntimeError('DOSSIER_COLD_RESTART_CHANGED_SOURCES_FINDINGS_OR_DECISIONS')
+        if json_request(token, 'GET', paragraph_path) != paragraph:
+            raise RuntimeError('DOSSIER_COLD_RESTART_CHANGED_PARAGRAPH_INSPECTION')
         print('DOSSIER_COLD_RESTART_FRESH_SIGNIN_IDENTICAL_REPORT_PASSED', flush=True)
         if os.getenv('CASEPROOF_F1_BROWSER_LIVE') == 'YES':
             from scripts.workspace_browser_live import WorkspaceBrowserAcceptance
@@ -317,6 +334,9 @@ def main():
         json_request(token, 'POST', base + '/confirmation', body)
         stale, _ = request(token, 'POST', base + '/reviews', review)
         old_export, _ = request(token, 'GET', base + '/export?snapshot_hash=' + report['snapshot_hash'])
+        stale_paragraph, _ = request(token, 'GET', paragraph_path)
+        if stale_paragraph not in (403, 404, 409, 412):
+            raise RuntimeError('DOSSIER_STALE_PARAGRAPH_INSPECTION_NOT_INVALIDATED')
         if old_export not in (403, 404, 409):
             raise RuntimeError('DOSSIER_STALE_EXPORT_NOT_INVALIDATED')
         current = json_request(token, 'GET', base + '/export')
@@ -377,6 +397,9 @@ def main():
             status, _ = request(token, 'GET', base + suffix)
             if status not in (403, 404):
                 raise RuntimeError('DOSSIER_REVOKED_ACCESS_NOT_DENIED')
+        status, _ = request(token, 'GET', paragraph_path)
+        if status not in (403, 404):
+            raise RuntimeError('DOSSIER_REVOKED_PARAGRAPH_INSPECTION_NOT_DENIED')
         status, _ = request(token, 'POST', f'/dev/live/matters/{case}/sources/{scan["document_id"]}/{scan["version_id"]}/crop', crop)
         if status not in (403, 404):
             raise RuntimeError('DOSSIER_REVOKED_CROP_NOT_DENIED')

@@ -55,6 +55,7 @@ def test_appendix_is_readable_keeps_original_structure_and_zip_members():
     assert 'Preserved brief' in text
     assert 'CaseProof — scoped review annotations' in text
     assert 'Coverage / dekking / couverture' in text
+    assert 'automated legal claim support was not assessed' in text
     assert 'Checked: 1' in text
     assert 'ocr_unreliable' in text
     assert 'Review timestamp: 2026-11-04T10:00:00Z' in text

@@ -9,6 +9,8 @@ import http.client
 import io
 import json
 import re
+from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any, Literal
 from uuid import UUID
 
@@ -19,15 +21,31 @@ from pypdf import PdfReader, PdfWriter
 from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
+from application.litigation.argument_review import build_argument_pairs
+from application.litigation.claim_exhibit_candidates import InvalidClaimPhrase
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
+from application.litigation.dossier_legal_check import build_dossier_legal_check
+from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.exhibit_milestone_gap import compare_exhibit_milestone
+from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
+from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
+from application.litigation.legal_references import LegalCorpusConfig
+from application.litigation.paragraph_drift import compare_paragraphs
 from application.litigation.paraphrase_guard import guard_paraphrase
+from application.litigation.pleading_evidence import project_pleading_evidence
 from application.litigation.regional_fidelity import select_visual_assessment
 from application.litigation.report_projection import render_dossier_export
 from application.litigation.review_source_binding import project_review_source_bindings
 from application.litigation.workspace_contract import DraftExcerptView, ReviewLedgerView
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
+from apps.api.dossier_claim_exhibits import (
+    ClaimExhibitPreviewBody,
+    preview_verified_exhibit_selection,
+    search_verified_exhibits,
+)
 from apps.api.dossier_draft_revisions import DraftRevisionClient, stale_snapshot_conflict
+from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
 from apps.api.litigation_live_journey import HOST, JourneyClient
@@ -43,8 +61,9 @@ from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 from domains.disputes.reference_detection import detect_exhibit_references
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.docx_correction_anchor import bound_locator, correction_anchor
+from infrastructure.parsers.docx_paragraph_review_anchor import comparable_main_paragraphs, inspect_paragraph
 from infrastructure.parsers.docx_reference_discovery import discover_docx_references
-from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
+from infrastructure.parsers.docx_text_regions import MAX_PARAGRAPH_ROWS, extract_docx_text_regions
 from infrastructure.parsers.dossier_docx_export import annotated_docx, corrected_docx_preview
 from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
@@ -150,6 +169,11 @@ class CorrectionPreviewBody(BaseModel):
     after: str = Field(max_length=4000)
 
 
+class SelectedClaimBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    selection_id: str = Field(pattern=r"^law-[a-f0-9]{64}$")
+
+
 class StaleDossierConflict(HTTPException):
     def __init__(self) -> None:
         super().__init__(409, "snapshot is stale")
@@ -219,12 +243,14 @@ class DossierStore:
         rights_gate: SignedRightsGate | None = None,
         hmac_secret: str | None = None,
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
+        legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     ):
         self.key = key
         self.client = JourneyClient(key, rights_gate=rights_gate)
         self.rights_gate = rights_gate
         self.revisions = DraftRevisionClient(key, receipt_secret)
         self.visual = PDFVisualFidelity()
+        self.legal_corpus_for = legal_corpus_for
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
         # strictly separated from the Supabase admin/service key and rejects
@@ -590,6 +616,43 @@ class DossierStore:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return drafts[0]
 
+    def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
+        self.require_current_processing_scope(bearer, report)
+
+    def require_current_processing_scope(self, bearer: str, report: dict[str, Any]) -> None:
+        """Recheck signed bundle identities and processing rights before returning data."""
+        case = report["case_id"]
+        entries = self.client.bundle_manifest(bearer, case).get("sources")
+        recorded = report.get("sources")
+
+        def signatures(rows: object) -> set[tuple[str, ...]]:
+            keys = ("document_id", "version_id", "sha256", "role")
+            if not isinstance(rows, list) or not rows:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            seen: set[str] = set()
+            result: set[tuple[str, ...]] = set()
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                values: list[str] = []
+                for key in keys:
+                    value = row.get(key)
+                    if not isinstance(value, str) or not value:
+                        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                    values.append(value)
+                if values[1] in seen:
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                seen.add(values[1])
+                result.add(tuple(values))
+            return result
+
+        active, baseline = signatures(entries), signatures(recorded)
+        if active != baseline or {row[1] for row in active if row[3] == "draft"} != {report["brief_id"]}:
+            raise HTTPException(412, "source snapshot changed")
+        gate = getattr(self, "rights_gate", None)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case, sources=entries, action=Action.PROCESS)
+
     def receipt(self, payload: dict[str, Any]) -> str:
         key = getattr(self, "receipt_key", None)
         if not key:
@@ -720,7 +783,8 @@ class DossierStore:
             raise HTTPException(422, "language source outside authorized bundle")
         raw = originals[brief]
         discovery = discover_docx_references(raw)
-        regions = {r.part: r.text for r in extract_docx_text_regions(raw).regions}
+        extraction = extract_docx_text_regions(raw, count_paragraphs=True)
+        regions = {r.part: r.text for r in extraction.regions}
         confirmation = context.get("confirmation")
         inventory = next((x for x in sources if x["role"] == "inventory"), None)
         inventory_readable = False
@@ -885,6 +949,15 @@ class DossierStore:
             if inventory_status == InventoryStatus.UNCONFIRMED
             else "unconfirmed"
         )
+        found["coverage"]["exhibit_reconciliation"] = build_exhibit_reconciliation(
+            discovery.references,
+            inventory_identities=inventory_identities,
+            inventory_readable=inventory_readable,
+            main_body_scanned="word/document.xml" in regions,
+            confirmed_entries=confirmation["payload"]["entries"] if confirmation else None,
+            sources=sources,
+            draft_regions=regions,
+        )
         found["coverage"]["visual_findings_not_assessed"] = sum(
             f["visual_assessment"]["state"] == "not_assessed" for f in found["findings"]
         )
@@ -910,6 +983,25 @@ class DossierStore:
             len(confirmation["payload"].get("exceptions", [])) if confirmation else 0
         )
         add_report_contract(report, discovery.region_manifest, languages)
+        # Freeze metadata only. Paragraph text, candidate IDs and any disposition
+        # belong to their own authorized review surfaces, not this observation.
+        if "word/document.xml" in regions:
+            report["coverage"]["word_paragraph_scan"] = {
+                "paragraphs_encountered": extraction.paragraphs_encountered,
+                "partial": not extraction.coverage_complete,
+            }
+        corpus_provider = getattr(self, "legal_corpus_for", None)
+        report["legal_check"] = build_dossier_legal_check(
+            regions, corpus_provider(case) if corpus_provider is not None else None,
+        )
+        legal_findings = reviewable_legal_findings(report["legal_check"], regions)
+        report["coverage"]["legal_findings_for_review"] = len(legal_findings)
+        report["coverage"]["legal_check_scope"] = report["legal_check"]["status"]
+        if len(report["findings"]) + len(legal_findings) > 10_000:
+            raise HTTPException(422, "dossier finding budget exceeded")
+        # Keep exhibit coverage denominators unchanged. The signed ledger and
+        # release completeness now include both kinds of findings.
+        report["findings"].extend(legal_findings)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 1_900_000:
@@ -951,7 +1043,9 @@ def read_dossier_report(
     return report, original
 
 
-def create_dossier_router(store: DossierStore | None) -> APIRouter:
+def create_dossier_router(
+    store: DossierStore | None, *, model_advisor: DossierModelAdvisor | None = None,
+) -> APIRouter:
     router = APIRouter()
     base = "/v2/matters/{case_id}/briefs/{brief_id}/dossier"
 
@@ -959,6 +1053,180 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
         if store is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return store, _token(header)
+
+    def frozen_draft_bytes(
+        s: DossierStore, bearer: str, case_id: str, version: str, report: dict[str, Any],
+    ) -> bytes:
+        drafts = [
+            row for row in report.get("sources", [])
+            if row.get("role") == "draft" and row.get("version_id") == version
+        ]
+        if len(drafts) != 1:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        draft = drafts[0]
+        gate = getattr(s, "rights_gate", None)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case_id, sources=drafts, action=Action.PROCESS)
+        try:
+            raw = s.client.library.read(
+                bearer=bearer, case_id=case_id, document_id=draft["document_id"], version_id=version,
+            )
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        if (
+            not isinstance(raw, bytes) or len(raw) != draft.get("byte_length")
+            or hashlib.sha256(raw).hexdigest() != draft["sha256"]
+        ):
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        if gate is not None:
+            gate.require_bundle(bearer=bearer, case_id=case_id, sources=drafts, action=Action.PROCESS)
+        return raw
+
+    if model_advisor is not None:
+        advisor = model_advisor
+
+        model_path = base + "/snapshots/{snapshot_hash}/references/{reference_id}/model-advisory"
+
+        def current_legal_scope(
+            s: DossierStore, bearer: str, case_id: str, brief_id: str,
+            snapshot_hash: str, reference_id: str,
+        ) -> tuple[dict[str, Any], bytes]:
+            if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
+                raise HTTPException(422, "invalid snapshot")
+            if not re.fullmatch(r"law-[a-f0-9]{64}", reference_id):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            report, original = reopen_for_mutation(s, bearer, case_id, brief_id, snapshot_hash)
+            if (report.get("snapshot_hash") != snapshot_hash
+                    or s.current_draft_version(bearer, case_id) != brief_id):
+                raise HTTPException(412, "draft superseded")
+            if not any(
+                f.get("finding_kind") == "legal" and f.get("reference_id") == reference_id
+                for f in report.get("findings", [])
+            ):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return report, original
+
+        def model_response(data: dict[str, Any]) -> Response:
+            return Response(
+                canonical(data),
+                media_type="application/json",
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+
+        @router.get(model_path)
+        def model_advisory_capability(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str,
+            authorization: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            report, _ = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            return model_response({
+                "schema": "caseproof-dossier-model-capability-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": reference_id,
+                **advisor.capability(report=report, bearer=bearer, reference_id=reference_id),
+            })
+
+        @router.post(model_path)
+        def legal_model_advisory(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str,
+            authorization: str | None = Header(default=None),
+            if_match: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            if if_match != "snapshot_id:" + snapshot_hash:
+                raise HTTPException(412, "snapshot precondition required")
+            report, _ = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            result = advisor.review(
+                report=report,
+                bearer=bearer,
+                reference_id=reference_id,
+                require_current_scope=lambda: s.require_current_model_scope(bearer, report),
+            )
+            current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            return model_response({
+                "schema": "caseproof-dossier-model-advisory-response-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": reference_id,
+                **result,
+            })
+
+        claim_path = model_path + "/selected-claim"
+
+        def current_claim(
+            s: DossierStore, bearer: str, case_id: str, brief_id: str,
+            snapshot_hash: str, reference_id: str,
+        ) -> LegalClaimSelection | None:
+            report, original = current_legal_scope(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            digest = hashlib.sha256(original).hexdigest()
+            drafts = [r for r in report.get("sources", []) if r.get("role") == "draft"]
+            if (report.get("case_id") != case_id or report.get("brief_id") != brief_id
+                    or len(drafts) != 1 or drafts[0].get("version_id") != brief_id
+                    or drafts[0].get("sha256") != digest):
+                raise HTTPException(412, "draft binding changed")
+            main = next(
+                (r.text for r in extract_docx_text_regions(original).regions if r.part == "word/document.xml"),
+                None,
+            )
+            s.require_current_model_scope(bearer, report)
+            return select_next_claim(report, reference_id, main, digest) if main is not None else None
+
+        @router.get(claim_path)
+        def preview_selected_claim(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str,
+            authorization: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            candidate = current_claim(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            data: dict[str, Any] = {
+                "schema": "caseproof-dossier-model-claim-preview-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": reference_id,
+                "candidate": None,
+            }
+            if candidate is not None:
+                try:
+                    consent = advisor.capability(
+                        report=candidate.report, bearer=bearer, reference_id=candidate.selection_id,
+                    )
+                except AccessRejected as exc:
+                    if exc.code != AccessFailure.RESOURCE_MASKED:
+                        raise
+                    consent = {"available": False}
+                data["candidate"] = {
+                    "selection_id": candidate.selection_id,
+                    "text": candidate.text,
+                    "destination": consent.get("destination") if consent.get("available") is True else None,
+                }
+            return model_response(data)
+
+        @router.post(claim_path)
+        def check_selected_claim(
+            case_id: str, brief_id: str, snapshot_hash: str, reference_id: str, body: SelectedClaimBody,
+            authorization: str | None = Header(default=None),
+            if_match: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            if if_match != "snapshot_id:" + snapshot_hash:
+                raise HTTPException(412, "snapshot precondition required")
+            candidate = current_claim(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            if candidate is None or not hmac.compare_digest(candidate.selection_id, body.selection_id):
+                raise HTTPException(412, "claim selection changed")
+            result = advisor.review(
+                report=candidate.report,
+                bearer=bearer,
+                reference_id=candidate.selection_id,
+                require_current_scope=lambda: s.require_current_model_scope(bearer, candidate.report),
+            )
+            confirmed = current_claim(s, bearer, case_id, brief_id, snapshot_hash, reference_id)
+            if confirmed is None or confirmed.selection_id != candidate.selection_id:
+                raise HTTPException(412, "claim selection changed")
+            return model_response({
+                "schema": "caseproof-dossier-model-advisory-response-v1",
+                "snapshot_hash": snapshot_hash,
+                "reference_id": candidate.selection_id,
+                **result,
+            })
 
     @router.get(base + "/claim-candidates")
     def claim_candidates(
@@ -993,22 +1261,46 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
                 or report.get("case_id") != case_id or report.get("brief_id") != brief_id
                 or report.get("snapshot_hash") != snapshot_hash):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        discovery = discover_docx_claim_candidates(original)
+        discovery = discover_docx_claim_candidates(original, include_paragraphs=True)
         if discovery.original_sha256 != digest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        if gate is not None:
+        argument_pairs = build_argument_pairs(discovery.candidates, report)
+        evidence_links = project_pleading_evidence(discovery.candidates, report)
+        if evidence_links:
+            s.require_current_processing_scope(bearer, report)
+            # The signed snapshot also binds the current inventory confirmation.
+            s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        elif gate is not None:
             gate.require_bundle(
                 bearer=bearer, case_id=case_id,
                 sources=report.get("sources", []), action=Action.PROCESS,
             )
         if s.current_draft_version(bearer, case_id) != brief_id:
             raise HTTPException(409, "draft superseded during read")
-        serialized = canonical({
+        response_data = {
             **discovery.response(),
+            "argument_pairs": argument_pairs,
+            "evidence_links": evidence_links,
             "case_id": case_id,
             "brief_id": brief_id,
             "snapshot_hash": snapshot_hash,
-        })
+        }
+        serialized = canonical(response_data)
+        if len(serialized.encode()) > 750_000:
+            # Do not make an otherwise valid candidate response unavailable
+            # just to add paragraph previews. Keep their omission visible.
+            roster = discovery.coverage["paragraph_inventory"]
+            roster["rows"] = []
+            roster["not_listed"] = roster["encountered"]
+            serialized = canonical(response_data)
+        if len(serialized.encode()) > 750_000:
+            # Preserve the remaining coverage when optional evidence links
+            # alone would push a valid response over its existing size budget.
+            response_data["evidence_links"] = [
+                {"claim_id": row["claim_id"], "links": [], "omitted_links": len(row["links"]) + row["omitted_links"]}
+                for row in evidence_links
+            ]
+            serialized = canonical(response_data)
         if len(serialized.encode()) > 750_000:
             raise HTTPException(422, "claim-candidate output budget exceeded")
         return Response(
@@ -1019,6 +1311,171 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
                 "Pragma": "no-cache",
                 "X-Content-Type-Options": "nosniff",
                 "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @router.get(base + "/paragraphs/inspection")
+    def paragraph_inspection(
+        case_id: str, brief_id: UUID,
+        ordinal: int = Query(ge=1, le=MAX_PARAGRAPH_ROWS),
+        snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        """Read just one bounded derived paragraph from the authorized original."""
+        s, bearer = active(authorization)
+        version = str(brief_id)
+        report = s.frozen_report(bearer, case_id, version, snapshot_hash)
+        s.require_current_processing_scope(bearer, report)
+        raw = frozen_draft_bytes(s, bearer, case_id, version, report)
+        # frozen_draft_bytes has already matched these bytes to the signed draft.
+        digest = hashlib.sha256(raw).hexdigest()
+        try:
+            anchor, content = inspect_paragraph(
+                raw, snapshot_sha256=snapshot_hash, draft_version_id=brief_id,
+                expected_draft_sha256=digest, ordinal=ordinal,
+            )
+        except ValueError:
+            raise HTTPException(422, "paragraph inspection unavailable") from None
+        # Both source changes and a new confirmation make the selection stale.
+        s.require_current_processing_scope(bearer, report)
+        s.frozen_report(bearer, case_id, version, snapshot_hash)
+        return Response(
+            canonical({
+                "schema": "caseproof-paragraph-inspection-v1",
+                "case_id": case_id, "brief_id": version, "snapshot_hash": snapshot_hash,
+                "original_sha256": anchor.draft_sha256, "part": anchor.part,
+                "ordinal": anchor.ordinal, "text": content, "review_recorded": False,
+            }),
+            media_type="application/json",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @router.get(base + "/claim-candidates/{claim_id}/exhibit-passages")
+    def claim_exhibit_passages(
+        case_id: str,
+        brief_id: str,
+        claim_id: str,
+        snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+        authorization: str | None = Header(default=None),
+        claim_phrase_start: int | None = Query(default=None, ge=0, le=1200),
+        claim_phrase_end: int | None = Query(default=None, ge=0, le=1200),
+    ) -> Response:
+        """Advisory text leads in the current signed bundle; no review write."""
+        if not re.fullmatch(r"claim-[0-9a-f]{24}", claim_id):
+            raise HTTPException(422, "invalid claim candidate")
+        s, bearer = active(authorization)
+        frozen = s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        s.require_current_processing_scope(bearer, frozen)
+        report, originals = s.reopen_originals(bearer, case_id, brief_id, snapshot_hash)
+        discovery = discover_docx_claim_candidates(originals[brief_id])
+        claim = next((item for item in discovery.candidates if item.claim_id == claim_id), None)
+        if claim is None:
+            raise HTTPException(404, "claim candidate not found")
+        span = None
+        if claim_phrase_start is not None or claim_phrase_end is not None:
+            if claim_phrase_start is None or claim_phrase_end is None:
+                raise HTTPException(422, "invalid claim phrase")
+            span = (claim_phrase_start, claim_phrase_end)
+        try:
+            result = search_verified_exhibits(claim.text, report["sources"], originals, phrase_span=span)
+        except InvalidClaimPhrase:
+            raise HTTPException(422, "invalid claim phrase") from None
+        s.require_current_processing_scope(bearer, report)
+        # Source confirmation may have changed without changing original bytes.
+        s.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        filenames = {row["version_id"]: row["filename"] for row in report["sources"] if row["role"] == "exhibit"}
+        return Response(
+            canonical({
+                "schema": "caseproof-claim-exhibit-leads-v1",
+                "snapshot_hash": snapshot_hash,
+                "claim_id": claim_id,
+                **({"claim_phrase": span} if span is not None else {}),
+                **asdict(result),
+                "leads": [{**asdict(lead), "source_byte_length": len(originals[lead.version_id]),
+                           "source_filename": filenames[lead.version_id],
+                           "milestone_gap": compare_exhibit_milestone(claim.text, lead.excerpt)}
+                          for lead in result.leads],
+            }),
+            media_type="application/json",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+
+    @router.post(base + "/claim-candidates/{claim_id}/exhibit-passages/preview")
+    def claim_exhibit_preview(
+        case_id: str, brief_id: str, claim_id: str, body: ClaimExhibitPreviewBody,
+        authorization: str | None = Header(default=None), if_match: str | None = Header(default=None),
+    ) -> Response:
+        """Validate one evidence input for future review; never write a decision."""
+        s, bearer = active(authorization)
+        if not re.fullmatch(r"claim-[0-9a-f]{24}", claim_id):
+            raise HTTPException(422, "invalid claim candidate")
+        if if_match != f"snapshot_id:{body.snapshot_hash}":
+            raise HTTPException(412, "snapshot precondition required")
+        report = s.frozen_report(bearer, case_id, brief_id, body.snapshot_hash)
+        s.require_current_processing_scope(bearer, report)
+        sources = {row["version_id"]: row for row in report["sources"]}
+        exhibit = sources.get(body.version_id)
+        draft = sources.get(brief_id)
+        if exhibit is None or exhibit["role"] != "exhibit" or draft is None or draft["role"] != "draft":
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+
+        def exact_original(row: dict[str, Any]) -> bytes:
+            try:
+                raw = s.client.library.read(
+                    bearer=bearer, case_id=case_id, document_id=row["document_id"], version_id=row["version_id"],
+                )
+            except PrivateStorageFailure:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+            if hashlib.sha256(raw).hexdigest() != row["sha256"]:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            return raw
+
+        discovery = discover_docx_claim_candidates(exact_original(draft))
+        claim = next((item for item in discovery.candidates if item.claim_id == claim_id), None)
+        if claim is None:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        raw = exact_original(exhibit)
+        try:
+            binding, lead = preview_verified_exhibit_selection(
+                selection=body, draft_sha256=discovery.original_sha256, claim_id=claim_id, claim_text=claim.text,
+                source=exhibit, raw=raw,
+            )
+        except ValueError:
+            raise HTTPException(412, "exhibit passage changed or is unavailable") from None
+        s.require_current_processing_scope(bearer, report)
+        # The snapshot RPC also checks the latest inventory confirmation;
+        # changing only confirmation can stale a preview without new source bytes.
+        s.frozen_report(bearer, case_id, brief_id, body.snapshot_hash)
+        coordinates = asdict(binding)
+        del coordinates["snapshot"]
+        return Response(
+            canonical({
+                "schema": "caseproof-claim-exhibit-preview-v1",
+                "case_id": case_id,
+                "brief_id": brief_id,
+                "snapshot_hash": binding.snapshot,
+                **coordinates,
+                "fingerprint": binding.fingerprint,
+                **({"claim_phrase": body.claim_phrase} if body.claim_phrase is not None else {}),
+                "excerpt": lead.excerpt,
+                "milestone_gap": compare_exhibit_milestone(claim.text, lead.excerpt),
+                "review_recorded": False,
+            }),
+            media_type="application/json",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer",
             },
         )
@@ -1082,6 +1539,45 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
             return explain_finding_drift(old, new)
         except ValueError:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+
+    @router.get(base + "/history/{snapshot_hash}/paragraph-comparison")
+    def compare_frozen_paragraphs(
+        case_id: str, brief_id: UUID, snapshot_hash: str, current_brief_id: UUID,
+        current_snapshot_hash: str = Query(pattern=r"^[0-9a-f]{64}$"),
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        """Compare authorized current and archived drafts on explicit request."""
+        s, bearer = active(authorization)
+        if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
+            raise HTTPException(422, "invalid snapshot identity")
+        prior_version, next_version = str(brief_id), str(current_brief_id)
+        old = s.frozen_report(bearer, case_id, prior_version, snapshot_hash, historical=True)
+        new = s.frozen_report(bearer, case_id, next_version, current_snapshot_hash)
+        s.require_current_processing_scope(bearer, new)
+        before = frozen_draft_bytes(s, bearer, case_id, prior_version, old)
+        after = frozen_draft_bytes(s, bearer, case_id, next_version, new)
+        try:
+            diff = compare_paragraphs(comparable_main_paragraphs(before), comparable_main_paragraphs(after))
+        except ValueError:
+            raise HTTPException(422, "paragraph comparison unavailable") from None
+        s.frozen_report(bearer, case_id, prior_version, snapshot_hash, historical=True)
+        gate = getattr(s, "rights_gate", None)
+        if gate is not None:
+            for frozen, version in ((old, prior_version), (new, next_version)):
+                selected = [row for row in frozen["sources"] if row["version_id"] == version]
+                gate.require_bundle(bearer=bearer, case_id=case_id, sources=selected, action=Action.PROCESS)
+        s.require_current_processing_scope(bearer, new)
+        s.frozen_report(bearer, case_id, next_version, current_snapshot_hash)
+        return Response(canonical({
+            "schema": "caseproof-paragraph-drift-v1", "case_id": case_id,
+            "previous_brief_id": prior_version, "previous_snapshot_hash": snapshot_hash,
+            "current_brief_id": next_version, "current_snapshot_hash": current_snapshot_hash,
+            "scope": "exact_main_body_text_only", "review_transfer": "never", **diff,
+        }), media_type="application/json", headers={
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            "Referrer-Policy": "no-referrer",
+        })
 
     @router.get(base + "/history/{snapshot_hash}/sources/{version_id}/original")
     def historical_original(
@@ -1463,6 +1959,11 @@ def create_dossier_router(store: DossierStore | None) -> APIRouter:
             raise HTTPException(412, "snapshot is stale")
         if finding is None:
             raise HTTPException(409, "stale or unknown finding")
+        if finding.get("finding_kind") == "legal":
+            if s.current_draft_version(bearer, case_id) != brief_id:
+                raise HTTPException(412, "legal finding belongs to a superseded draft")
+            if body.decision == "CONFIRMED_SUPPORTED":
+                raise HTTPException(409, "legal findings do not authorize a support certification")
         if body.decision == "CONFIRMED_SUPPORTED" and finding["technical_check"] != "checked":
             raise HTTPException(409, "resolve identity and pinpoint before confirming support")
         required = {r["region_id"] for r in finding.get("visual_assessment", {}).get("regions", [])}

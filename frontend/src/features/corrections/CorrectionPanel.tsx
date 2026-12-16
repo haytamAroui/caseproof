@@ -6,8 +6,10 @@ import { ApiError, parseDossier } from '../../shared/api';
 import validateLocator from '../../shared/api/docx-locator-v1-generated-validator';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
+import { ParagraphComparison } from './ParagraphComparison';
 import { comparisonCounts, findingReasons } from './comparison';
 import { boundedRedline } from './boundedRedline';
 
@@ -102,7 +104,88 @@ type Drift = {
   correspondence_basis: string;
   review_transfer: 'never';
   rows: DriftRow[];
+  exhibit_changes?: unknown;
 };
+
+function ExhibitScopeChanges({ value }: { value: unknown }) {
+  const { t } = useLocale();
+  const title = t('recheckExhibitChanges');
+  let items: Array<{
+    state: 'changed' | 'added' | 'removed';
+    before: string | null;
+    after: string | null;
+  }> | null = null;
+  try {
+    const data = record(value);
+    if (
+      data.status === 'compared' &&
+      Array.isArray(data.items) &&
+      data.items.length <= 1024
+    ) {
+      items = data.items.map((item: unknown) => {
+        const row = record(item);
+        const state = row.status;
+        const read = (field: string): string | null => {
+          const value = row[field];
+          if (value === null) return null;
+          if (
+            typeof value !== 'string' ||
+            !value.trim() ||
+            Array.from(value).length > 128
+          )
+            throw Error('Invalid exhibit change');
+          return value;
+        };
+        const before = read('previous_filename');
+        const after = read('current_filename');
+        const oldVersion = read('previous_version_id');
+        const newVersion = read('current_version_id');
+        if (
+          (state !== 'changed' && state !== 'added' && state !== 'removed') ||
+          Boolean(before) !== (state !== 'added') ||
+          Boolean(oldVersion) !== Boolean(before) ||
+          Boolean(after) !== (state !== 'removed') ||
+          Boolean(newVersion) !== Boolean(after)
+        )
+          throw Error('Invalid exhibit change');
+        return { state, before, after };
+      });
+    }
+  } catch {
+    // Older reports and malformed comparisons cannot establish unchanged scope.
+  }
+  return (
+    <section aria-label={title}>
+      <h4>{title}</h4>
+      {items === null ? (
+        <p>{t('recheckExhibitChangesUnavailable')}</p>
+      ) : items.length === 0 ? (
+        <p>{t('recheckExhibitChangesNone')}</p>
+      ) : (
+        <>
+          <Notice>{t('recheckExhibitChangesScope')}</Notice>
+          <ul>
+            {items.map(({ state, before, after }, index) => (
+              <li key={index}>
+                {t(
+                  state === 'changed'
+                    ? 'recheckExhibitChanged'
+                    : state === 'added'
+                      ? 'recheckExhibitAdded'
+                      : 'recheckExhibitRemoved',
+                )}
+                {': '}
+                {before && <bdi>{before}</bdi>}
+                {before && after && before !== after && ' → '}
+                {after && before !== after && <bdi>{after}</bdi>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
 
 function parseDrift(
   response: unknown,
@@ -180,6 +263,7 @@ export function CorrectionPanel({
   const [resumeId, setResumeId] = useState<string | null>(null);
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [drift, setDrift] = useState<Drift | null>(null);
+  const [rechecked, setRechecked] = useState<DossierView | null>(null);
   const [comparison, setComparison] = useState<{
     old: DossierView;
     current: DossierView;
@@ -390,7 +474,7 @@ export function CorrectionPanel({
     }
   }
   async function recheck() {
-    if (!receipt || busy) return;
+    if (!receipt || busy || rechecked) return;
     setBusy(true);
     try {
       const current = parseDossier(
@@ -402,20 +486,34 @@ export function CorrectionPanel({
       if (
         current.case_id !== scope.caseId ||
         current.brief_id !== receipt.version_id ||
-        !sha.test(current.snapshot_hash)
+        !sha.test(current.snapshot_hash) ||
+        current.snapshot_hash === scope.snapshot
       )
         throw Error('Recheck binding mismatch');
-      const historical = record(
-        await api.get(`${base}/history/${encodeURIComponent(scope.snapshot)}`),
-      );
-      const old = parseDossier(historical.report);
-      if (
-        historical.mode !== 'historical_read_only' ||
-        old.case_id !== scope.caseId ||
-        old.brief_id !== scope.briefId ||
-        old.snapshot_hash !== scope.snapshot
-      )
-        throw Error('Historical report binding mismatch');
+      setRechecked(current);
+      let old: DossierView;
+      try {
+        const historical = record(
+          await api.get(
+            `${base}/history/${encodeURIComponent(scope.snapshot)}`,
+          ),
+        );
+        old = parseDossier(historical.report);
+        if (
+          historical.mode !== 'historical_read_only' ||
+          old.case_id !== scope.caseId ||
+          old.brief_id !== scope.briefId ||
+          old.snapshot_hash !== scope.snapshot
+        )
+          throw Error('Historical report binding mismatch');
+      } catch {
+        // A separate history failure does not invalidate a current receipt.
+        // Session-ending access errors still unmount the workspace as usual.
+        setMessage(
+          'Recheck completed. The previous report could not be opened for comparison. No prior decision was transferred.',
+        );
+        return;
+      }
       let explained: Drift | null = null;
       try {
         const payload = await api.get(
@@ -549,9 +647,20 @@ export function CorrectionPanel({
           </Button>
         </>
       )}
-      {receipt && (
+      {receipt && !rechecked && (
         <Button disabled={busy} onClick={() => void recheck()}>
           Recheck activated draft
+        </Button>
+      )}
+      {rechecked && !busy && !comparison && (
+        <Button
+          onClick={() =>
+            navigate(
+              `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
+            )
+          }
+        >
+          Open rechecked report
         </Button>
       )}
       {comparison && (
@@ -563,6 +672,17 @@ export function CorrectionPanel({
           </Notice>
           <ComparisonSummary
             old={comparison.old}
+            current={comparison.current}
+          />
+          <ExhibitScopeChanges value={drift?.exhibit_changes} />
+          <ParagraphComparison
+            key={
+              comparison.old.snapshot_hash +
+              ':' +
+              comparison.current.snapshot_hash
+            }
+            api={api}
+            previous={comparison.old}
             current={comparison.current}
           />
           {drift ? (
@@ -606,6 +726,7 @@ export function CorrectionPanel({
                 Draft: {report.brief_id} · Snapshot: {report.snapshot_hash}
               </p>
               <h5>Coverage</h5>
+              <WordParagraphScope value={report.coverage.word_paragraph_scan} />
               <pre>{JSON.stringify(report.coverage, null, 2)}</pre>
               <h5>Findings</h5>
               {report.findings.map((item) => (
@@ -666,6 +787,7 @@ function ComparisonSummary({
   old: DossierView;
   current: DossierView;
 }) {
+  const { t } = useLocale();
   const previous = comparisonCounts(old);
   const rechecked = comparisonCounts(current);
   const rows: Array<[string, keyof typeof previous]> = [
@@ -681,6 +803,7 @@ function ComparisonSummary({
   return (
     <section aria-label="Comparison of check counts">
       <h4>Check counts by report</h4>
+      <p>{t('wordParagraphScanComparison')}</p>
       <p>
         Counts describe each report separately. They do not match references or
         transfer review decisions.

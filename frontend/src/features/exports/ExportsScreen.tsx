@@ -5,6 +5,7 @@ import type { ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSession } from '../../shared/session';
 import { Button, IconInbox, Notice, StateValue } from '../../shared/ui';
+import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import {
   checkFilingPdfParity,
   downloadArtifact,
@@ -353,6 +354,9 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
                   )}
                 </div>
               )}
+              <WordParagraphScope
+                value={preview.data.coverage.word_paragraph_scan}
+              />
               {preview.data.coverage.text_coverage_complete !== true && (
                 <Notice>
                   DOCX coverage is incomplete or unmeasured. Do not interpret a

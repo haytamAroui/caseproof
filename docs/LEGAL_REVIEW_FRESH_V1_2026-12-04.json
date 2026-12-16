@@ -1,0 +1,231 @@
+{
+  "scope": "public_reconstruction_and_synthetic_controls_no_private_files",
+  "suite": "fresh-v1",
+  "decision_rubric": "legal-finding-v4",
+  "source": null,
+  "status": "incomplete",
+  "blocked": null,
+  "fixture_count": 12,
+  "evaluated_count": 9,
+  "not_run_count": 0,
+  "provider_attempt_count": 24,
+  "match_count": 9,
+  "observed_counts": {
+    "possible_overstatement": 3,
+    "possibly_unsupported": 3,
+    "no_issue_suggested": 3,
+    "not_evaluated": 3
+  },
+  "release_authorized": false,
+  "extractor": "azure/gpt-6-luna@francecentral",
+  "independent_verifier": "azure/decision-1@francecentral",
+  "rows": [
+    {
+      "id": "fr-publication-prise-effet",
+      "language": "fr",
+      "expected": "possible_overstatement",
+      "observed": "possible_overstatement",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possible_overstatement",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "nl-meting-verkeerde-machine",
+      "language": "nl",
+      "expected": "possibly_unsupported",
+      "observed": "possibly_unsupported",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "fr-reserve-reconduite",
+      "language": "fr",
+      "expected": "no_issue_suggested",
+      "observed": "no_issue_suggested",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "nl-tarief-ontbreekt",
+      "language": "nl",
+      "expected": "insufficient_context",
+      "observed": "not_evaluated",
+      "evaluated": false,
+      "abstention_origin": null,
+      "passed": false,
+      "draft_anchor_matches_gold": false,
+      "source_anchor_matches_gold": false,
+      "reason": "uncertain_source_relevance",
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p1",
+        "direct_evidence": "none"
+      }
+    },
+    {
+      "id": "fr-lot-non-recu",
+      "language": "fr",
+      "expected": "possibly_unsupported",
+      "observed": "possibly_unsupported",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "nl-terugbetaling-na-keuring",
+      "language": "nl",
+      "expected": "no_issue_suggested",
+      "observed": "no_issue_suggested",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "fr-entretien-obligatoire",
+      "language": "fr",
+      "expected": "possible_overstatement",
+      "observed": "possible_overstatement",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possible_overstatement",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "nl-aantal-kopieen",
+      "language": "nl",
+      "expected": "possible_overstatement",
+      "observed": "possible_overstatement",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possible_overstatement",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "fr-source-autre-objet",
+      "language": "fr",
+      "expected": "insufficient_context",
+      "observed": "not_evaluated",
+      "evaluated": false,
+      "abstention_origin": null,
+      "passed": false,
+      "draft_anchor_matches_gold": false,
+      "source_anchor_matches_gold": false,
+      "reason": "uncertain_source_relevance",
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "none",
+        "direct_evidence": "none"
+      }
+    },
+    {
+      "id": "nl-schorsing-niet-beslist",
+      "language": "nl",
+      "expected": "possibly_unsupported",
+      "observed": "possibly_unsupported",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "possibly_unsupported",
+        "anchor": "p2",
+        "direct_evidence": "p2"
+      }
+    },
+    {
+      "id": "fr-declaration-non-concluante",
+      "language": "fr",
+      "expected": "no_issue_suggested",
+      "observed": "no_issue_suggested",
+      "evaluated": true,
+      "abstention_origin": null,
+      "passed": true,
+      "draft_anchor_matches_gold": true,
+      "source_anchor_matches_gold": true,
+      "reason": null,
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "p1",
+        "direct_evidence": "p1"
+      }
+    },
+    {
+      "id": "nl-ingangsdatum-niet-aanwezig",
+      "language": "nl",
+      "expected": "insufficient_context",
+      "observed": "not_evaluated",
+      "evaluated": false,
+      "abstention_origin": null,
+      "passed": false,
+      "draft_anchor_matches_gold": false,
+      "source_anchor_matches_gold": false,
+      "reason": "uncertain_source_relevance",
+      "decision_choices": {
+        "finding": "no_issue_suggested",
+        "anchor": "none",
+        "direct_evidence": "none"
+      }
+    }
+  ],
+  "wall_seconds": 27.53,
+  "test_date": "2026-12-04",
+  "tested_commit": "cc3fc5f8"
+}
