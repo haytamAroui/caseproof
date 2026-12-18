@@ -109,11 +109,11 @@ impl Default for State {
 /// beside it, and the shape differs (dot, ring, bar) as well as the hue.
 fn state_color(state: &LocationState) -> Color {
     match state {
-        LocationState::Located => tok::oklch(0.74, 0.15, 152.0),
-        LocationState::Ambiguous { .. } => tok::oklch(0.80, 0.14, 75.0),
-        LocationState::NotLocated => tok::oklch(0.66, 0.19, 25.0),
-        LocationState::NotApplicable { .. } => tok::oklch(0.62, 0.012, 265.0),
-        LocationState::SourceUnavailable { .. } => tok::oklch(0.66, 0.19, 25.0),
+        LocationState::Located => tok::accent(4, true),
+        LocationState::Ambiguous { .. } => tok::accent(3, true),
+        LocationState::NotLocated => tok::accent(2, true),
+        LocationState::NotApplicable { .. } => tok::accent(5, true),
+        LocationState::SourceUnavailable { .. } => tok::accent(2, true),
     }
 }
 
@@ -261,6 +261,10 @@ fn evidence_pane(s: &State, t: Theme) -> El {
     };
     let location = &finding.location;
     let color = state_color(&location.state);
+    let digest_label = match location.digest.as_deref() {
+        Some(digest) => format!("empreinte du constat {}", short_hash(digest)),
+        None => "aucune empreinte de citation".to_string(),
+    };
 
     let mut pane = col()
         .grow(1.0)
@@ -281,18 +285,13 @@ fn evidence_pane(s: &State, t: Theme) -> El {
                 )
                 .child(
                     text(format!(
-                        "{} · {} · empreinte du constat {}",
+                        "{} · {} · {}",
                         location
                             .page_label
                             .clone()
                             .unwrap_or_else(|| "page non retenue".to_string()),
                         location.state.label_fr(),
-                        short_hash(
-                            location
-                                .digest
-                                .as_deref()
-                                .unwrap_or("aucune empreinte de citation")
-                        )
+                        digest_label
                     ))
                     .font(type_::LABEL)
                     .color(color),
@@ -317,7 +316,7 @@ fn evidence_pane(s: &State, t: Theme) -> El {
                 row()
                     .w_full()
                     .gap(8.0)
-                    .child(text("!").font(type_::LABEL).color(tok::oklch(0.80, 0.14, 75.0)))
+                    .child(text("!").font(type_::LABEL).color(tok::accent(3, true)))
                     .child(
                         text(note.text_fr())
                             .font(type_::LABEL)

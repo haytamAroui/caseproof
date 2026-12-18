@@ -9,4 +9,8 @@ license = "UNLICENSED"
 
 [profile.dev]
 # Keep the desktop slice's first build tractable on a laptop or CI runner.
-opt-level = 1
+opt-level = 0
+# The build box has one core and one gigabyte of RAM: debug info and incremental
+# artefacts cost more time than they save here.
+debug = 0
+incremental = false
