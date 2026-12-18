@@ -14,8 +14,8 @@ from application.litigation.brief_checks import (
     DraftReference,
     VersionedBrief,
     check_brief_references,
-    quote_occurrences,
 )
+from application.litigation.quote_matching import quote_occurrences
 from application.litigation.library import EvidencePreview, EvidenceRow
 from domains.disputes.exhibits import ExhibitEntry, ExhibitPage, ExhibitRegister
 
@@ -80,3 +80,27 @@ def test_a_page_with_a_different_amount_stays_quote_not_found():
     report = _rig(QUOTE, "Totaal te betalen: 1.900,00 EUR.")
     assert report.observations[0].state is CitationCheckState.QUOTE_NOT_FOUND
     assert report.mismatch_count == 1
+
+
+def test_the_dossier_literal_assessment_uses_the_same_matcher():
+    from application.litigation.dossier_contracts import assess_fidelity
+
+    finding = {"quoted_text": QUOTE, "translation_review_required": False,
+               "visual_assessment": {"state": "not_assessed", "reason": "uncalibrated_agreement"},
+               "fidelity": "not_assessed"}
+    assess_fidelity(finding, {"layer_text": "Totaal te betalen : 1.200,00 EUR."})
+    assert finding["literal_assessment"]["state"] == "exact_match"
+    assert finding["fidelity"] == "exact_match"
+
+    changed = {"quoted_text": "Totaal te betalen: 1.900,00 EUR.", "translation_review_required": False,
+               "visual_assessment": {"state": "not_assessed", "reason": "uncalibrated_agreement"},
+               "fidelity": "not_assessed"}
+    assess_fidelity(changed, {"layer_text": "Totaal te betalen : 1.200,00 EUR."})
+    assert changed["literal_assessment"]["state"] == "quote_not_found"
+    assert changed["fidelity"] == "quote_not_found"
+
+    doubled = {"quoted_text": QUOTE, "translation_review_required": False,
+               "visual_assessment": {"state": "not_assessed", "reason": "uncalibrated_agreement"},
+               "fidelity": "not_assessed"}
+    assess_fidelity(doubled, {"layer_text": QUOTE + " " + QUOTE})
+    assert doubled["literal_assessment"]["state"] == "multiple_matches"
