@@ -57,8 +57,13 @@ def check_offline_docx(*, docx: Path, corpus: Path | LegalCorpusConfig,
         raise CorpusError("bounded Word input required")
     artifact = parse_docx(raw)
     warnings = set(artifact["warnings"]) - {"docx_layout_page_numbers_unverified"}
-    if warnings or not artifact["text"]:
+    if not artifact["text"]:
         raise CorpusError("unsupported Word content: " + ", ".join(sorted(warnings)))
+    # A readable brief with unprocessed parts is PARTIAL coverage, not a refusal:
+    # the app's own intake records the same warnings and keeps the run. The reasons
+    # travel with the review so no reader mistakes a partial extraction for a
+    # complete one, and an empty extraction above still refuses.
+    partial_reasons = tuple(sorted(warnings))
     config = corpus if isinstance(corpus, LegalCorpusConfig) else load_corpus_config(corpus)
     if config.failures:
         raise CorpusError("corpus ingestion failed; partial corpus refused")
@@ -90,7 +95,7 @@ def check_offline_docx(*, docx: Path, corpus: Path | LegalCorpusConfig,
     review = {"snapshot_hash": snapshot, "revision": 0, "decisions": [], "release_authorized": False,
               "origin": "local_offline_check_not_authenticated_lawyer_review", "input_binding": identity,
               "decision_layer": 1, "fingerprint_scheme": FINGERPRINT_SCHEME,
-              "check_engine": engine}
+              "check_engine": engine, "partial_reasons": list(partial_reasons)}
     if prior is not None:
         # The earlier review is replayed cold first: a changed or forged export carries nothing.
         before = verify_legal_pack(prior[0], expected_sha256=prior[1])
