@@ -40,6 +40,12 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
 )
+from apps.api.source_rights import (
+    MAX_REFERENCE,
+    RIGHTS_SCHEMA,
+    PostgrestTransport,
+    SourceRights,
+)
 from domains.disputes.reference_detection import detect_exhibit_references
 
 
@@ -117,6 +123,33 @@ class IntakeView(Contract):
     confirmation_id: str | None = Field(default=None, max_length=128)
     inventory_complete: bool
     readback_complete: bool
+
+
+class RightsView(Contract):
+    """Whether this matter's active sources may be processed at all.
+
+    Counts only: no document, version, policy or authorization identifier
+    leaves the server on this route.
+    """
+
+    schema_version: Literal["caseproof-workspace-source-rights-v1"] = Field(alias="schema")
+    case_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    rights_ready: bool
+    missing_count: int = Field(ge=0, le=32)
+    recorded_count: int = Field(default=0, ge=0, le=32)
+
+
+class RecordRightsCommand(Contract):
+    request_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    authorization_reference: str = Field(min_length=1, max_length=MAX_REFERENCE)
+
+    @model_validator(mode="after")
+    def canonical(self) -> RecordRightsCommand:
+        if str(UUID(self.request_id)) != self.request_id:
+            raise ValueError("canonical request required")
+        if not self.authorization_reference.strip():
+            raise ValueError("an authorization reference is required to process a source")
+        return self
 
 
 def _classify_file_error(exc: Exception, *, role: str) -> tuple[str, str]:
@@ -204,8 +237,61 @@ def preflight(command: IntakeCommand) -> list[bytes]:
 
 
 class WorkspaceIntake:
-    def __init__(self, client: JourneyClient, store: DossierStore):
+    def __init__(
+        self, client: JourneyClient, store: DossierStore, rights: SourceRights | None = None
+    ):
         self.client, self.store = client, store
+        self._rights = rights
+
+    @property
+    def rights(self) -> SourceRights:
+        """The signed rights RPCs run under the caller's own bearer, so the
+        database, not this process, decides who may record a policy. Built on
+        first use so an intake that never asks about rights needs no transport.
+        """
+        if self._rights is None:
+            self._rights = SourceRights(PostgrestTransport(HOST, self.client._key))
+        return self._rights
+
+    def _active_sources(self, bearer: str, case: str) -> list[dict[str, Any]]:
+        # inspect_pdf=False: the rights step needs identities and digests only.
+        return self.store.sources(bearer, case, inspect_pdf=False)[0]
+
+    def rights_status(self, bearer: str, case: str) -> RightsView:
+        ready, missing = self.rights.status(bearer, case, self._active_sources(bearer, case))
+        return RightsView(
+            schema=RIGHTS_SCHEMA, case_id=case, rights_ready=ready, missing_count=missing
+        )
+
+    def record_rights(self, bearer: str, case: str, command: RecordRightsCommand) -> RightsView:
+        """Take the one rights step the intake can take on the reviewer's behalf.
+
+        It appends the processing policy the database requires before a snapshot
+        may be written, and nothing else: no export, no search, no cross-matter
+        right. A caller the database does not accept as this matter's rights
+        manager gets a neutral answer that identifies no object.
+        """
+        sources = self._active_sources(bearer, case)
+        try:
+            recorded = self.rights.record_all(
+                bearer,
+                case=case,
+                sources=sources,
+                request_id=command.request_id,
+                authorization_reference=command.authorization_reference.strip(),
+            )
+        except AccessRejected as error:
+            if error.code is AccessFailure.PERMISSION_DENIED:
+                raise HTTPException(409, "source rights were not recorded") from None
+            raise
+        ready, missing = self.rights.status(bearer, case, sources)
+        return RightsView(
+            schema=RIGHTS_SCHEMA,
+            case_id=case,
+            rights_ready=ready,
+            missing_count=missing,
+            recorded_count=recorded,
+        )
 
     def register(
         self, bearer: str, case: str, request: str, metadata: list[dict[str, Any]]
@@ -532,5 +618,17 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
     ) -> IntakeView:
         s, bearer = active(authorization)
         return s.upload(bearer, str(case_id), body)
+
+    @router.get("/v2/workspace/intake/matters/{case_id}/rights")
+    def rights(case_id: UUID, authorization: str | None = Header(default=None)) -> RightsView:
+        s, bearer = active(authorization)
+        return s.rights_status(bearer, str(case_id))
+
+    @router.post("/v2/workspace/intake/matters/{case_id}/rights")
+    def record_rights(
+        case_id: UUID, body: RecordRightsCommand, authorization: str | None = Header(default=None)
+    ) -> RightsView:
+        s, bearer = active(authorization)
+        return s.record_rights(bearer, str(case_id), body)
 
     return router

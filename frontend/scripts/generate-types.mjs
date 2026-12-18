@@ -10,6 +10,8 @@ for (const [name, type, stem] of [
   ['viewer', 'ViewerContext', 'viewer-generated'],
   ['organizations', 'OrganizationView', 'organizations-generated'],
   ['created', 'CreatedMatter', 'created-generated'],
+  ['rights', 'RightsView', 'rights-generated'],
+  ['rights-command', 'RecordRightsCommand', 'rights-command-generated'],
   ['intake', 'IntakeView', 'intake-generated'],
   ['confirmation', 'InventoryConfirmation', 'confirmation-generated'],
   ['review-ledger', 'ReviewLedgerView', 'review-ledger-generated'],

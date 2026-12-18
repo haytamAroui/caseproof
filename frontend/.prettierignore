@@ -62,3 +62,9 @@ src/shared/api/clearbrief-command-generated*
 src/shared/api/clearbrief-command.schema.json
 src/shared/api/offline-pack-generated*
 src/shared/api/offline-pack.schema.json
+
+# Python-authoritative generated source-rights contract (byte-exact generator output)
+src/shared/api/rights.schema.json
+src/shared/api/rights-generated*
+src/shared/api/rights-command.schema.json
+src/shared/api/rights-command-generated*

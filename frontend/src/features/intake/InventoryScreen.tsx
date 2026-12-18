@@ -17,6 +17,7 @@ import type {
 import { useSessionController } from '../../shared/session';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import { SourceRightsPanel } from './SourceRights';
 function confirmationFingerprint(
   entries: IdentityConfirmation[],
   complete: boolean,
@@ -192,7 +193,10 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           setMessage(
             'The confirmation failed validation. Correct the entries or page mappings before saving again.',
           );
-        } else if (error instanceof Error && error.message === 'Confirmation differs') {
+        } else if (
+          error instanceof Error &&
+          error.message === 'Confirmation differs'
+        ) {
           // The server accepted the write but its read-back disagrees with what was sent.
           // Saying so is the only way a reviewer can reconcile it; a silent busy state hides
           // a real mismatch behind a spinner.
@@ -222,6 +226,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
         source authenticity or complete OCR. Manually reported detector misses
         stay review-needed and block completeness and absence conclusions.
       </Notice>
+      <SourceRightsPanel api={api} caseId={data.case_id} />
       {!entries.length && (
         <Notice>
           No supported Stuk/Pièce identities were detected. This is not proof
@@ -477,7 +482,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                 session.getSnapshot().epoch === epoch
               )
                 setMessage(
-                  'Check could not be opened. Refresh preserved reports before starting another check.',
+                  'Check could not be opened. Refresh preserved reports before starting another check. If this matter has no recorded source authorization, record it above and retry.',
                 );
             } finally {
               lock.current = false;
@@ -521,7 +526,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                   session.getSnapshot().epoch === epoch
                 )
                   setMessage(
-                    'Check could not be opened. Refresh preserved reports before starting another check.',
+                    'Check could not be opened. Refresh preserved reports before starting another check. If this matter has no recorded source authorization, record it above and retry.',
                   );
               } finally {
                 lock.current = false;

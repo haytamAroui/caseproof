@@ -18,3 +18,5 @@ export type {
   InventoryReviewException,
   InventoryConfirmation,
 } from './intake';
+export { parseSourceRights, assertRecordRightsCommand } from './rights';
+export type { RightsView, RecordRightsCommand } from './rights';

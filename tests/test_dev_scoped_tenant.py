@@ -11,6 +11,7 @@ from scripts.dev_scoped_tenant import (
     ScopedTenantError,
     cleanup_requests,
     cleanup_sql,
+    documents_query,
     load_receipt,
     main,
     seed_requests,
@@ -39,13 +40,21 @@ def test_only_the_reviewer_carries_draft_edit():
     assert "draft:edit" not in by_user[SECOND]
 
 
+DOC_A = "9a0b1c2d-0000-4000-8000-00000000000a"
+DOC_B = "9a0b1c2d-0000-4000-8000-00000000000b"
+
+
+def _receipt() -> dict:
+    return {"run_id": RUN, "marker": f"{MARKER} {RUN}", "org_id": ORG, "case_id": CASE,
+            "reviewer_id": REVIEWER, "second_id": SECOND}
+
+
 def test_cleanup_deletes_children_before_the_org():
-    receipt = {"run_id": RUN, "marker": f"{MARKER} {RUN}", "org_id": ORG, "case_id": CASE,
-               "reviewer_id": REVIEWER, "second_id": SECOND}
-    paths = [r.path for r in cleanup_requests(receipt)]
+    receipt = _receipt()
+    paths = [r.path for r in cleanup_requests(receipt, [DOC_A, DOC_B])]
     assert paths[0].startswith("/rest/v1/_m2_brief_references")
     assert paths[-1].startswith("/rest/v1/organizations")
-    assert all(r.method == "DELETE" for r in cleanup_requests(receipt))
+    assert all(r.method == "DELETE" for r in cleanup_requests(receipt, [DOC_A, DOC_B]))
     order = [p.split("?")[0].rsplit("/", 1)[-1] for p in paths]
     for child, parent in (("_m2_brief_versions", "documents"),
                           ("document_versions", "documents"),
@@ -53,6 +62,39 @@ def test_cleanup_deletes_children_before_the_org():
                           ("_m1_matter_grants", "cases"),
                           ("cases", "organization_members")):
         assert order.index(child) < order.index(parent), (child, parent)
+
+
+def test_document_versions_are_deleted_by_owned_document_ids_only():
+    # document_versions has no case_id: filtering it by case is a refused request,
+    # so the delete must name the documents read from this case and nothing else.
+    versions = [
+        r.path for r in cleanup_requests(_receipt(), [DOC_A, DOC_B])
+        if "document_versions" in r.path
+    ]
+    assert versions == [
+        f"/rest/v1/document_versions?org_id=eq.{ORG}&document_id=in.({DOC_A},{DOC_B})"
+    ]
+    assert documents_query(_receipt()).path == (
+        f"/rest/v1/documents?select=id&org_id=eq.{ORG}&case_id=eq.{CASE}"
+    )
+    # A case with no documents never issues a filter the database would refuse.
+    assert not [
+        r.path for r in cleanup_requests(_receipt(), []) if "document_versions" in r.path
+    ]
+
+
+def test_cleanup_sql_scopes_versions_through_documents_and_refuses_rights_history():
+    sql = cleanup_sql(_receipt())
+    assert (
+        f"delete from caseproof.document_versions where org_id = '{ORG}'"
+        f" and document_id in (select id from caseproof.documents where org_id = '{ORG}'"
+        f" and case_id = '{CASE}');"
+    ) in sql
+    # No statement filters document_versions by a column it does not have.
+    assert f"delete from caseproof.document_versions where org_id = '{ORG}' and case_id" not in sql
+    assert "source_rights_policies" in sql
+    assert "cannot be removed by this path" in sql
+    assert sql.strip().startswith("begin;") and sql.strip().endswith("commit;")
 
 
 def test_a_missing_receipt_refuses_cleanup(tmp_path: Path):

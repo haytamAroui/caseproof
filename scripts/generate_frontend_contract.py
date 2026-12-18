@@ -31,7 +31,13 @@ from apps.api.dossier_journey import (
 )
 from apps.api.litigation_review_app import ReviewBody
 from apps.api.workspace_auth import SessionView
-from apps.api.workspace_intake import CreatedMatter, IntakeView, OrganizationView
+from apps.api.workspace_intake import (
+    CreatedMatter,
+    IntakeView,
+    OrganizationView,
+    RecordRightsCommand,
+    RightsView,
+)
 
 TARGET = Path(__file__).resolve().parents[1] / "frontend/src/shared/api/dossier.schema.json"
 
@@ -54,6 +60,8 @@ def main() -> None:
         (ReportCatalogView, TARGET.with_name("reports.schema.json")),
         (OrganizationView, TARGET.with_name("organizations.schema.json")),
         (CreatedMatter, TARGET.with_name("created.schema.json")),
+        (RightsView, TARGET.with_name("rights.schema.json")),
+        (RecordRightsCommand, TARGET.with_name("rights-command.schema.json")),
         (IntakeView, TARGET.with_name("intake.schema.json")),
         (InventoryConfirmation, TARGET.with_name("confirmation.schema.json")),
         (ViewerContext, TARGET.with_name("viewer.schema.json")),

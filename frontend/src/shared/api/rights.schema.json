@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Whether this matter's active sources may be processed at all.\n\nCounts only: no document, version, policy or authorization identifier\nleaves the server on this route.",
+  "properties": {
+    "case_id": {
+      "pattern": "^[0-9a-f-]{36}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "missing_count": {
+      "maximum": 32,
+      "minimum": 0,
+      "title": "Missing Count",
+      "type": "integer"
+    },
+    "recorded_count": {
+      "default": 0,
+      "maximum": 32,
+      "minimum": 0,
+      "title": "Recorded Count",
+      "type": "integer"
+    },
+    "rights_ready": {
+      "title": "Rights Ready",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "caseproof-workspace-source-rights-v1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "case_id",
+    "rights_ready",
+    "missing_count"
+  ],
+  "title": "RightsView",
+  "type": "object"
+}

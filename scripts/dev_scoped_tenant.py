@@ -23,9 +23,10 @@ import json
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 REF_SHAPE = 20
@@ -99,13 +100,36 @@ CASE_SCOPED_ORDER = (
 )
 
 
-def cleanup_requests(receipt: dict[str, Any]) -> list[Request]:
+def documents_query(receipt: dict[str, Any]) -> Request:
+    """The only case-scoped way to reach document_versions: through its documents.
+
+    `caseproof.document_versions` carries no case_id, so a filter on it is not a
+    narrower delete, it is a request the database refuses. Read the case's own
+    document ids first and delete versions by exactly those ids.
+    """
+    org, case = receipt["org_id"], receipt["case_id"]
+    return Request("GET", f"/rest/v1/documents?select=id&org_id=eq.{org}&case_id=eq.{case}")
+
+
+def cleanup_requests(
+    receipt: dict[str, Any], document_ids: Sequence[str] = ()
+) -> list[Request]:
     org = receipt["org_id"]
     case = receipt["case_id"]
-    requests = [
-        Request("DELETE", f"/rest/v1/{table}?org_id=eq.{org}&case_id=eq.{case}")
-        for table in CASE_SCOPED_ORDER
-    ]
+    requests: list[Request] = []
+    for table in CASE_SCOPED_ORDER:
+        if table == "document_versions":
+            if not document_ids:
+                continue
+            joined = ",".join(document_ids)
+            requests.append(
+                Request(
+                    "DELETE",
+                    f"/rest/v1/document_versions?org_id=eq.{org}&document_id=in.({joined})",
+                )
+            )
+            continue
+        requests.append(Request("DELETE", f"/rest/v1/{table}?org_id=eq.{org}&case_id=eq.{case}"))
     requests.append(Request("DELETE", f"/rest/v1/cases?id=eq.{case}&org_id=eq.{org}"))
     requests.append(Request("DELETE", f"/rest/v1/organization_members?org_id=eq.{org}"))
     requests.append(Request("DELETE", f"/rest/v1/organizations?id=eq.{org}"))
@@ -129,13 +153,32 @@ commit;"""
 
 
 def cleanup_sql(receipt: dict[str, Any]) -> str:
-    """One transaction, children first. Atomic, so a refused delete changes nothing."""
+    """One transaction, children first. Atomic, so a refused delete changes nothing.
+
+    `document_versions` has no case_id, so it is deleted through the ids of this
+    case's own documents. Recorded source-rights history is immutable: a matter
+    that ever recorded a policy cannot be removed by this path, and this refuses
+    up front instead of failing half way through the transaction.
+    """
     org, case = receipt["org_id"], receipt["case_id"]
-    lines = ["begin;"]
-    lines += [
-        f"delete from caseproof.{table} where org_id = '{org}' and case_id = '{case}';"
-        for table in CASE_SCOPED_ORDER
+    lines = [
+        "begin;",
+        "do $$ begin if exists(select 1 from caseproof.source_rights_policies"
+        f" where org_id = '{org}' and case_id = '{case}') then raise exception"
+        " 'rights policy history exists for this matter; this scoped tenant cannot be"
+        " removed by this path' using errcode='42501'; end if; end $$;",
     ]
+    for table in CASE_SCOPED_ORDER:
+        if table == "document_versions":
+            lines.append(
+                f"delete from caseproof.document_versions where org_id = '{org}'"
+                " and document_id in (select id from caseproof.documents"
+                f" where org_id = '{org}' and case_id = '{case}');"
+            )
+            continue
+        lines.append(
+            f"delete from caseproof.{table} where org_id = '{org}' and case_id = '{case}';"
+        )
     lines += [
         f"delete from caseproof.cases where id = '{case}' and org_id = '{org}';",
         f"delete from caseproof.organization_members where org_id = '{org}';",
@@ -245,6 +288,13 @@ def main(argv: list[str]) -> int:
         elif args.transport == "sql":
             print(cleanup_sql(receipt))
         else:
+            if args.cleanup:
+                print(f"{documents_query(receipt).method} {documents_query(receipt).path}")
+                print(
+                    "DELETE /rest/v1/document_versions?org_id=eq."
+                    f"{receipt['org_id']}&document_id=in.(<ids read above>)"
+                )
+                print("(then the receipt-ordered deletes below)")
             for request in requests:
                 print(f"{request.method} {request.path}")
         print("dry run: nothing sent; pass --apply to execute")
@@ -274,6 +324,12 @@ def main(argv: list[str]) -> int:
                    "project_ref": args.project_ref}
         receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
     try:
+        if args.cleanup:
+            owned = send(documents_query(receipt), base=base, secret=secret, fetch=_http)
+            document_ids = [
+                str(row["id"]) for row in (owned or []) if isinstance(row, dict) and row.get("id")
+            ]
+            requests = cleanup_requests(receipt, document_ids)
         for request in requests:
             send(request, base=base, secret=secret, fetch=_http)
     except ScopedTenantError:

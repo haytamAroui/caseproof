@@ -29,6 +29,8 @@ export default tseslint.config(
       'src/shared/api/exhibit-references-generated*',
       'src/shared/api/conditions-*-generated*',
       'src/shared/api/condition-matches-generated*',
+      'src/shared/api/rights-generated*',
+      'src/shared/api/rights-command-generated*',
     ],
   },
   js.configs.recommended,
