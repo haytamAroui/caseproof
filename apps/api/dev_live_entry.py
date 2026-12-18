@@ -6,12 +6,16 @@ from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.data_rights_signed import SignedRightsPolicyReader
 from apps.api.litigation_development_app import create_litigation_development_app
 from apps.api.signed_live_composition import legal_corpus_provider, signed_dev_app_ports
+from apps.api.supabase_project import require_key_matches_target
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_headless_matter_store import SupabaseHeadlessMatterStore
 from infrastructure.parsers.pdf_ocr import LocalPDFOCR
 
 key = os.environ.get("CASEPROOF_DEV_PUBLISHABLE_KEY")
+if key:
+    # A key naming another project is a configuration fault, refused at boot.
+    require_key_matches_target(key)
 enforce_rights = (
     os.environ.get("ENFORCE_DOCUMENT_RIGHTS") == "true"
     or os.environ.get("CASEPROOF_RIGHTS_ENFORCE_DEV") == "YES"

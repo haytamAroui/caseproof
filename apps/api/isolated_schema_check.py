@@ -46,3 +46,29 @@ def missing_rpcs(connection: _Connection, names: Iterable[str]) -> list[str]:
     wanted = tuple(dict.fromkeys(names))
     found = present_rpcs(connection, wanted)
     return [name for name in wanted if name not in found]
+
+
+def _main(argv: list[str]) -> int:
+    import sys
+
+    import psycopg
+
+    if "--dsn" not in argv:
+        print("usage: python -m apps.api.isolated_schema_check --dsn <postgres-url>", file=sys.stderr)
+        return 2
+    dsn = argv[argv.index("--dsn") + 1]
+    with psycopg.connect(dsn) as connection:
+        missing = missing_rpcs(connection, DRAFT_RPCS + DOCUMENT_EDIT_RPCS)
+    if missing:
+        for name in missing:
+            print(f"missing: {name}")
+        print("ISOLATED_SCHEMA_INCOMPLETE")
+        return 1
+    print("ISOLATED_SCHEMA_COMPLETE: eight signed-route RPCs present")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    raise SystemExit(_main(sys.argv[1:]))

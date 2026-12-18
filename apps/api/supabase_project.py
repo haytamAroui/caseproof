@@ -13,6 +13,8 @@ Guards kept deliberately narrow:
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
 import re
 from collections.abc import Mapping
@@ -62,6 +64,35 @@ def resolve_project_target(env: Mapping[str, str] | None = None) -> ProjectTarge
     if requested == SHARED_DEV_REF:
         raise ProjectTargetError("isolated mode refuses the shared dev project")
     return ProjectTarget(requested, isolated=True)
+
+
+def key_project_ref(key: str) -> str | None:
+    """The project ref a publishable key names, when the key says so.
+
+    Legacy Supabase keys are JWTs carrying a "ref" claim; the newer opaque
+    sb_publishable_ tokens carry no readable ref. Returning None means "cannot tell",
+    never "matches".
+    """
+    token = (key or "").strip()
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    payload = parts[1] + "=" * (-len(parts[1]) % 4)
+    try:
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+    except (ValueError, TypeError):
+        return None
+    ref = claims.get("ref") if isinstance(claims, dict) else None
+    return ref if isinstance(ref, str) and PROJECT_REF.fullmatch(ref) else None
+
+
+def require_key_matches_target(key: str, target: ProjectTarget | None = None) -> ProjectTarget:
+    """Refuse a key that names a different project than the one signed paths target."""
+    resolved = current_target() if target is None else target
+    named = key_project_ref(key)
+    if named is not None:
+        resolved.require_ref(named)
+    return resolved
 
 
 def current_target() -> ProjectTarget:

@@ -152,3 +152,15 @@ def test_acceptance_criteria_stay_in_the_repository():
     assert "no fixture backdoor" in text.lower()
     assert "no blanket grant" in text.lower()
     assert "no guard bypass" in text.lower()
+
+
+def test_the_generated_isolated_schema_is_current():
+    """The committed SQL must match what the reviewed source generates, byte for byte."""
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "db/isolated_test/build_document_edit_schema.py", "--check"],
+        cwd=ROOT, capture_output=True, text=True, check=False, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
