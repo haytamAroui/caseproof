@@ -21,6 +21,8 @@ from apps.api.disposable_litigation_review_ledger import DisposableM2ReviewLedge
 from apps.api.evidence_vault_protocol import VaultScope
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.postgres_litigation_check_store import PostgresPrivateMatterCheckStore
+from application.litigation.library import EvidenceIndexer
+from infrastructure.parsers.limited import LimitedDocumentParser
 from application.litigation.brief_checks import DraftReference
 from application.litigation.exhibit_confirmation import serialized_entries
 from application.litigation.unified_review import BriefRepresentation
@@ -118,7 +120,10 @@ def run_dossier(language: str, folder: Path, brief_name: str, prefix: str) -> di
     reader = lambda org, case, intent: coordinator(root, f).read(
         scope=VaultScope(org, case), intent_id=intent)
     graph = DisposableBriefGraphStore(connect, reader)
-    store = PostgresPrivateMatterCheckStore(connect, graph, reader)
+    # The real parser, not a manufactured representation: the indexer reads the immutable
+    # bytes and produces per-page text exactly as the production composition does.
+    store = PostgresPrivateMatterCheckStore(
+        connect, graph, reader, indexer=EvidenceIndexer(LimitedDocumentParser()))
     ledger = DisposableM2ReviewLedger(connect)
     service = AuthorizedLitigationChecker(
         verifier=SyntheticVerifier(f.actor), store=store, publisher=ledger,
@@ -138,10 +143,13 @@ def run_dossier(language: str, folder: Path, brief_name: str, prefix: str) -> di
     check = service.check(bearer="synthetic-fixture-only",
                           case_id=str(f.scope.case_id),
                           brief_version_id=str(brief.version))
-    return {"language": language, "case": str(f.scope.case_id),
+    return {"language": language,
             "declared": check.declared, "processed": check.processed,
             "incomplete": check.incomplete,
-            "factual": list(check.factual_observations)}
+            "exhibit_revision": getattr(check, "exhibit_revision", None),
+            "states": [(o.claim_id, str(o.state), o.explanation,
+                        o.source_pdf_page, (o.source_start, o.source_end))
+                       for o in check.factual_observations]}
 
 
 def main() -> int:
