@@ -192,6 +192,13 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           setMessage(
             'The confirmation failed validation. Correct the entries or page mappings before saving again.',
           );
+        } else if (error instanceof Error && error.message === 'Confirmation differs') {
+          // The server accepted the write but its read-back disagrees with what was sent.
+          // Saying so is the only way a reviewer can reconcile it; a silent busy state hides
+          // a real mismatch behind a spinner.
+          setMessage(
+            'Confirmation was accepted but the freshly read back inventory differs from what was sent. Refresh inventory to inspect the current server revision, then reconcile the unchanged confirmation.',
+          );
         } else {
           setMessage(
             'Confirmation was rejected, stale or has an unknown outcome. Reconcile the unchanged confirmation, or refresh inventory to inspect the current revision.',
@@ -200,11 +207,9 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
       }
     } finally {
       lock.current = false;
-      if (
-        !abort.current.signal.aborted &&
-        session.getSnapshot().epoch === epoch
-      )
-        setBusy(false);
+      // A session change must not leave the form permanently disabled: the reviewer would
+      // have no way back except a reload. Skip only a genuinely aborted request.
+      if (!abort.current.signal.aborted) setBusy(false);
     }
   }
   return (
