@@ -76,25 +76,44 @@ verdict. Simulated providers are the default and the live path refuses to start
 without the harness key and an explicit authorisation; the live ports are not wired
 into this script yet.
 
-## Cost: no maximum is stated yet
+## Cost: exact deployment rates and a computed maximum
 
-A maximum needs the exact per-deployment rate for `azure/gpt-6-luna@francecentral` and
-`azure/decision-1@francecentral` as billed on this account. The Requesty catalogue pages
-publish family rates (`gpt-6-luna` $0.05 per 1M in, $0.25 per 1M out; `microsoft/decision-1`
-$0.042 per 1M), but they do not price the Azure `@francecentral` deployments the harness
-calls, and a catalogue rate is not a bill.
+Rates read on 2026-12-18 from Requesty's own model pages, per endpoint (not family
+averages), plus the 5% Requesty fee those pages state:
 
-Blocked here: this environment has no Requesty credential, so even a free model listing or
-billing read cannot be made from it, and the key is not mine to handle. The account holder
-has to read the rate from the Requesty dashboard (or the Azure invoice) and confirm it.
+| deployment | input | output | notes |
+| --- | --- | --- | --- |
+| `azure/gpt-6-luna@francecentral` | $0.12 / 1M | $0.60 / 1M | EU francecentral; cache read $0.012, cache write $0.15; above 272K prompt $0.24 / $0.90 |
+| `azure/decision-1@francecentral` | $0.042 / 1M | free | EU francecentral; max output 1K; zero retention |
 
-What the bound will be built from once that rate exists, all of it already measurable:
+Verified caps on the calling side, read from the code rather than assumed:
 
-| quantity | value | where it comes from |
+| limit | value | where |
 | --- | --- | --- |
-| extractor calls | 16 | one per case |
-| verifier calls | 16 | one per case, replayed extraction |
-| probe calls | ≤ 2 | one per deployment, reachability |
-| extractor input | ≤ 16,000 chars | `MAX_DRAFT_CONTEXT` = 1,000 per case |
-| verifier input | ≤ 35,200 chars | draft + bounded article + source options |
-| retry limit | to be set by the authorising host | the runner stops on `CallCeilingExceeded` |
+| extractor output | `max_tokens: 256` per call | `apps/api/requesty_legal_review.py` |
+| verifier output | model max output 1K, billed free | Requesty endpoint page |
+| extractor input | 1,000 chars per case | `MAX_DRAFT_CONTEXT` |
+| transport retries | none: single attempt, no redirects, no proxy, 12 s timeout | `requesty_legal_review.py` |
+| harness retries | none | `scripts/run_legal_review_benchmark.py` |
+| call ceiling | refuses before the call that would exceed the authorisation | `bench/holdout_arms.py` |
+
+Worst case for the whole comparison, counting one token per character (deliberately
+pessimistic) and 4,000 chars of input per verifier call:
+
+| stage | tokens | cost |
+| --- | --- | --- |
+| extractor input, 16 calls | 16,000 | $0.00192 |
+| extractor output, 16 x 256 | 4,096 | $0.00246 |
+| verifier input, 16 calls | 64,000 | $0.00269 |
+| verifier output | free | $0.00 |
+| two reachability probes on Luna | 2,512 | $0.00055 |
+| **subtotal** | | **$0.0076** |
+| with Requesty's 5% | | **$0.008** |
+
+So the matrix costs under one cent at published list rates, and **$0.05** authorises it
+with roughly six times the headroom. No retry multiplier is applied because the transport
+does not retry; if an authorising host adds retries, multiply accordingly.
+
+Still not established: whether this account has negotiated rates or an account-level spend
+cap. Only the account's dashboard shows that, and the dashboard needs a sign-in this
+environment does not have.
