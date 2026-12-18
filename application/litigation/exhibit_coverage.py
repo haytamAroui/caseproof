@@ -165,6 +165,11 @@ def find_references(text: str) -> list[dict[str, Any]]:
         # exactly the fact the reviewer needs.
         _page_match = _PAGE.match(text[pos:pos + 40]) if tokens else None
         page = int(re.search(r"\d+", _page_match.group(0)).group()) if _page_match else None
+        # Which page space did the brief name? Only an explicit PDF page can be compared
+        # with a PDF page index. "p. 1" or "blz. 1" alone may be the printed page, which
+        # is a different number, so it stays a page question rather than becoming an index.
+        _explicit_pdf = bool(_page_match and re.match(r"(?i)^[\s,;(]*(?:pdf|fichier|bestand)\s", _page_match.group(0)))
+        page_space = ("pdf" if _explicit_pdf else "unnamed") if _page_match else None
         for i, (num, a, b, via) in enumerate(tokens):
             nums, reason = [re.sub(r"\s+", "", num).lower()], None
             if via in _RANGE_SEPS and i > 0:
@@ -175,7 +180,9 @@ def find_references(text: str) -> list[dict[str, Any]]:
                     reason = R_RANGE
             for n in nums:
                 found.append({"number": n, "start": a, "end": b, "word": "Stuk" if word.startswith("stuk") else "Pièce",
-                              "page": page if (page and i == len(tokens) - 1) else None, "reason": reason})
+                              "page": page if (page and i == len(tokens) - 1) else None,
+                              "page_space": page_space if (page and i == len(tokens) - 1) else None,
+                              "reason": reason})
     return found
 
 
@@ -218,6 +225,10 @@ def _cited_page(text: str, ref: Mapping[str, Any], piece: Mapping[str, Any]) -> 
     quote = quote_after(text, int(ref["end"]))
     if quote is None or not pages:
         return {"reason": R_PAGE, "note": None}
+    if ref.get("page_space") != "pdf":
+        # The brief named a page without saying it is a PDF page. Printed and bundle
+        # page spaces differ from the PDF index, so comparing would be a guess.
+        return {"reason": R_PAGE, "note": f"{piece['label']} · {piece['file']} · page nommée sans espace PDF"}
     result = cited_page_result(int(ref["page"]), quote, pages)
     note = (f"{piece['label']} · {piece['file']} · page citée {result['cited_page']}"
             + (f" · page trouvée {result['actual_page']}" if result.get("actual_page") else ""))

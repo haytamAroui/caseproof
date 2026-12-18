@@ -8,6 +8,7 @@ import pytest
 
 from application.litigation.exhibit_coverage import (
     R_LOCATED,
+    R_PAGE,
     R_UNREADABLE,
     exhibit_observations,
     load_exhibit_set,
@@ -101,3 +102,18 @@ def test_normalisation_and_quote_extraction_are_bounded():
     assert normalize("  Total\u00a0dû :\n1.200,00  EUR. ") == "total dû : 1.200,00 eur."
     assert quote_after('Pièce 1, p. 1 : « Total dû » puis autre chose', 5) == "Total dû"
     assert quote_after("Pièce 1, p. 1 : sans guillemets", 5) is None
+
+
+def test_a_bare_page_reference_is_never_treated_as_a_pdf_index(tmp_path: Path):
+    """A printed or bundle page is not a PDF page index, so it stays unresolved."""
+    exhibits = _exhibit_set(tmp_path, ["Commande", QUOTE])
+    for brief in (f"Pièce 1, p. 1 : « {QUOTE} »", f"Pièce 1, blz. 1 : « {QUOTE} »"):
+        (observation,) = exhibit_observations(brief, exhibits, first_id=1)
+        assert observation.reason == R_PAGE
+        assert observation.reason != R_OTHER_PAGE
+
+
+def test_an_explicit_pdf_page_is_compared(tmp_path: Path):
+    exhibits = _exhibit_set(tmp_path, ["Commande", QUOTE])
+    (observation,) = exhibit_observations(f"Pièce 1, PDF p. 1 : « {QUOTE} »", exhibits, first_id=1)
+    assert observation.reason == R_OTHER_PAGE
