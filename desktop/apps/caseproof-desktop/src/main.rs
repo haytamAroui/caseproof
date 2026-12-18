@@ -333,7 +333,8 @@ fn exhibit_label(verdict: &caseproof_evidence_locator::ExhibitVerdict) -> Option
 fn exhibit_color(verdict: &caseproof_evidence_locator::ExhibitVerdict) -> Color {
     match verdict.kind.as_str() {
         "page_mismatch" => hexc(REVIEW),
-        "no_readable_text" => hexc(BAD),
+        // Neutral, not an error: the check could not run, and the label says so.
+        "no_readable_text" => hexc(MUTED),
         "located_on_cited_page" => hexc(OK),
         _ => hexc(MUTED),
     }
@@ -516,13 +517,22 @@ fn finding_list(s: &State, t: Theme) -> El {
         .scroll(ScrollSpec::default());
     for (index, finding) in s.findings.iter().enumerate() {
         let selected = index == s.selected;
-        let color = state_color(&finding.location.state);
-        let label = format!(
-            "{} — {} — {}",
-            finding.reference_id,
-            finding.literal,
-            finding.location.state.label_fr()
-        );
+        // The row's dot and label follow the exhibit verdict, not the locator: a
+        // passage found on the wrong page is a warning, and a scan that cannot be
+        // read is a blocked check. Green is reserved for a citation that holds.
+        let row_exhibit = finding.exhibit.as_ref().filter(|verdict| {
+            matches!(
+                verdict.kind.as_str(),
+                "page_mismatch" | "no_readable_text" | "located_on_cited_page"
+            )
+        });
+        let color = row_exhibit
+            .map(exhibit_color)
+            .unwrap_or_else(|| state_color(&finding.location.state));
+        let row_label = row_exhibit
+            .and_then(exhibit_label)
+            .unwrap_or_else(|| finding.location.state.label_fr().to_string());
+        let label = format!("{} — {} — {}", finding.reference_id, finding.literal, row_label);
         let item = row()
             .key(format!("finding-{}", finding.reference_id))
             .w_full()
@@ -558,10 +568,7 @@ fn finding_list(s: &State, t: Theme) -> El {
                             ),
                     )
                     .child(
-                        text(match finding.exhibit.as_ref().and_then(exhibit_label) {
-                            Some(label) => label,
-                            None => finding.location.state.label_fr().to_string(),
-                        })
+                        text(row_label.clone())
                         .font(type_::LABEL)
                         .color(color)
                         .wrap(),
@@ -1229,7 +1236,7 @@ fn no_facsimile_panel(s: &State, t: Theme) -> El {
                 .padding(10.0)
                 .radius(radius::SM)
                 .fill(t.card)
-                .child(text("Citation du bordereau").font(type_::LABEL).color(t.text_secondary))
+                .child(text("Citation du brief").font(type_::LABEL).color(t.text_secondary))
                 .child(text(literal).font(type_::BODY).color(t.text).wrap())
                 .child(text("Verdict du moteur").font(type_::LABEL).color(t.text_secondary))
                 .child(text(reason).font(type_::LABEL).color(t.text_secondary).wrap()),
@@ -1536,7 +1543,7 @@ mod tests {
     fn a_scanned_exhibit_says_the_check_is_impossible() {
         let label = exhibit_label(&verdict("no_readable_text", Some(1), None)).unwrap();
         assert_eq!(label, "Scan sans texte lisible : contrôle impossible");
-        assert_eq!(exhibit_color(&verdict("no_readable_text", Some(1), None)), hexc(BAD));
+        assert_eq!(exhibit_color(&verdict("no_readable_text", Some(1), None)), hexc(MUTED));
     }
 
     #[test]
