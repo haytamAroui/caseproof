@@ -6,6 +6,8 @@ service key, caller-supplied actor/org, or synthetic identity is accepted here.
 """
 from __future__ import annotations
 
+from apps.api.supabase_project import current_target
+
 import http.client
 import json
 from typing import Any
@@ -17,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_evidence_app import _token
 
-HOST = "ldwmocpxwskvhoojndrd.supabase.co"
+HOST = current_target().host
 RPC = "/rest/v1/rpc/caseproof_dev_live_review"
 CORRECTION_RPC = "/rest/v1/rpc/caseproof_dev_correct_brief"
 

@@ -1,6 +1,8 @@
 """Two-phase development draft revision transport; no client-supplied actor."""
 from __future__ import annotations
 
+from apps.api.supabase_project import current_target
+
 import http.client
 import json
 from typing import Any
@@ -13,7 +15,7 @@ from apps.api.supabase_auth_verifier import (
     SupabaseAuthUserVerifier,
 )
 
-HOST = 'ldwmocpxwskvhoojndrd.supabase.co'
+HOST = current_target().host
 
 
 def stale_snapshot_conflict(raw: bytes) -> bool:
@@ -32,8 +34,11 @@ class DraftRevisionClient:
     def __init__(self, key: str, trusted_key: str | None):
         self.key = key
         self.trusted_key = trusted_key
-        self.verifier = SupabaseAuthUserVerifier('ldwmocpxwskvhoojndrd',
-                                                HttpsSupabaseUserLookup('ldwmocpxwskvhoojndrd', key))
+        target = current_target()
+        # Every signed path in this process must agree on one ref.
+        target.require_ref(HOST.split(".supabase.co")[0])
+        self.verifier = SupabaseAuthUserVerifier(target.ref,
+                                                HttpsSupabaseUserLookup(target.ref, key))
 
     def _rpc(self, name: str, payload: dict[str, Any], *, key: str, bearer: str | None) -> dict[str, Any]:
         headers = {'apikey': key, 'Content-Type': 'application/json', 'Cache-Control': 'no-store'}

@@ -17,6 +17,8 @@ the owner-approved ingestion runner, never by a signed-user path.
 """
 from __future__ import annotations
 
+from apps.api.supabase_project import current_target
+
 import hashlib
 import http.client
 import json
@@ -41,7 +43,7 @@ from apps.api.signed_supabase_originals import (
 MAX_REPRESENTATION_BYTES = 1_048_576
 MAX_ARGS_BYTES = 1_200_000
 MAX_RESPONSE_BYTES = 65_536
-PROJECT_REF = "ldwmocpxwskvhoojndrd"  # CaseProof dev. Never another project.
+PROJECT_REF = current_target().ref  # one strict target; isolated only when explicitly asked
 SECRET_KEY_ENV = "CASEPROOF_SUPABASE_SECRET_KEY"
 _SECRET_KEY = re.compile(r"^sb_secret_[A-Za-z0-9_-]+$")
 _RPC_NAME = re.compile(r"^caseproof_[a-z0-9_]+$")

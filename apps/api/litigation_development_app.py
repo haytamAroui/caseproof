@@ -6,6 +6,8 @@ accept credentials from requests, install schemas or authorize live deployment.
 
 from __future__ import annotations
 
+from apps.api.supabase_project import current_target
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from ipaddress import ip_address
@@ -338,7 +340,10 @@ def create_litigation_development_app(
     def word_public_config() -> dict[str, str]:
         if publishable_key is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        return {"projectUrl": "https://ldwmocpxwskvhoojndrd.supabase.co", "publishableKey": publishable_key}
+        return {
+            "projectUrl": f"https://{current_target().host}",
+            "publishableKey": publishable_key,
+        }
 
     @app.get("/index.html", include_in_schema=False)
     def signed_word_entry(request: Request) -> FileResponse:

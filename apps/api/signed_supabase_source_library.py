@@ -6,6 +6,8 @@ Storage checks the same actor's actual JWT and the current matter grant.
 """
 from __future__ import annotations
 
+from apps.api.supabase_project import current_target
+
 import http.client
 import json
 from dataclasses import dataclass, field
@@ -23,7 +25,7 @@ from apps.api.signed_supabase_originals import (
     SignedOriginalsStorage,
 )
 
-PROJECT_HOST = "ldwmocpxwskvhoojndrd.supabase.co"
+PROJECT_HOST = current_target().host
 MAX_METADATA_BYTES = 8192
 
 

@@ -7,6 +7,8 @@ transport, not an ingestion/ledger approval service.
 """
 from __future__ import annotations
 
+from apps.api.supabase_project import current_target
+
 import hashlib
 import http.client
 import re
@@ -16,7 +18,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 BUCKET = "caseproof-originals-dev"
-PROJECT_REF = "ldwmocpxwskvhoojndrd"
+PROJECT_REF = current_target().ref
 MAX_BYTES = 20 * 1024 * 1024
 MIME = frozenset({
     "application/pdf",
