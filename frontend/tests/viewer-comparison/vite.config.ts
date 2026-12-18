@@ -7,7 +7,10 @@ export default defineConfig({
     outDir: 'viewer-dist',
     emptyOutDir: true,
     rollupOptions: {
-      input: fileURLToPath(new URL('./harness.html', import.meta.url)),
+      input: {
+        harness: fileURLToPath(new URL('./harness.html', import.meta.url)),
+        pageLocation: fileURLToPath(new URL('./page-location.html', import.meta.url)),
+      },
     },
   },
   preview: {
