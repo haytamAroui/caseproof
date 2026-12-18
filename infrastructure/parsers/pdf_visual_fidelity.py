@@ -30,9 +30,6 @@ from infrastructure.parsers.visual_edit_candidates import has_midline_candidate
 
 ENGINE = "caseproof-dual-view-v2"
 MAX_REGIONS = int(CAPACITY_POLICY["max_visual_regions_per_page"])
-# A reading at or above this confidence is the OCR's own statement about the glyphs;
-# below it, a single disagreeing token is recorded as uncertain instead of a conflict.
-HIGH_CONFIDENCE_SCORE = 85
 MAX_PAGE_CROP_BYTES = int(CAPACITY_POLICY["max_visual_crop_bytes"])
 
 
@@ -319,16 +316,6 @@ class PDFVisualFidelity:
                             'pixel_edit': pixel_edit, 'edit': edit, 'missing_reading': missing_reading,
                             'low_quality': low_quality, 'agreement': agreement,
                             'normalized': normalized})
-        # One unconfirmed token is a statement about the OCR, not about the document.
-        # A single disagreeing token whose reading is not high-confidence is recorded as
-        # an unreliable reading with its own reason; two disagreeing tokens, or one the
-        # OCR read with high confidence, remain a representation conflict. Neither state
-        # certifies a page: an unverified token and a conflict both keep the citation
-        # from passing, and neither is turned into a match.
-        disagreeing = [index for index, entry in enumerate(entries)
-                       if layer and not entry['agreement'] and not entry['edit']]
-        lone_uncertain = (len(disagreeing) == 1
-                          and entries[disagreeing[0]]['score'] < HIGH_CONFIDENCE_SCORE)
         for index, entry in enumerate(entries):
             word, matches, visual = entry['word'], entry['matches'], entry['visual']
             score, edit = entry['score'], entry['edit']
@@ -336,15 +323,17 @@ class PDFVisualFidelity:
             word_budget, missing_reading = entry['word_budget'], entry['missing_reading']
             low_quality, agreement = entry['low_quality'], entry['agreement']
             normalized = entry['normalized']
-            uncertain = lone_uncertain and index in disagreeing
+            # This page-level pass reports what each token's reading supports. Whether a
+            # lone unconfirmed token is a conflict or an unreliable reading depends on the
+            # quotation being judged, so that decision belongs to
+            # select_visual_assessment, which knows the selected regions.
             reason = ('painted_line_candidate' if vector_edit else 'pixel_line_candidate' if pixel_edit
                       else 'word_pixel_budget' if not word_budget else 'no_visual_text' if missing_reading
                       else 'low_ocr_quality' if low_quality
-                      else 'single_token_reading_uncertain' if uncertain
                       else 'text_disagreement' if layer and not agreement else 'uncalibrated_agreement' if layer
                       else 'scan_without_independent_text_layer')
             status = ('representation_conflict' if edit
-                      else 'ocr_unreliable' if (not word_budget or missing_reading or low_quality or uncertain)
+                      else 'ocr_unreliable' if (not word_budget or missing_reading or low_quality)
                       else 'representation_conflict' if layer and not agreement
                       else 'not_assessed')
             left, top, right, bottom = word.box
