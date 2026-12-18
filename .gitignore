@@ -15,3 +15,6 @@ frontend/tests/viewer-comparison/generated/
 !.env.example
 !**/.env.example
 *.log
+
+# Rust desktop client build output
+desktop/target/

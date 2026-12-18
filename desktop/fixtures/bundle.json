@@ -1,0 +1,389 @@
+{
+  "schema": "caseproof-desktop-bundle-v1",
+  "generated_by": "desktop/fixtures/build_fixture.py — synthetic dossier; engine_bindings from application.litigation.review_source_binding.project_review_source_bindings",
+  "dossier": {
+    "schema": "caseproof-dossier-v1",
+    "case_id": "case-synthetic-bail-commercial",
+    "brief_id": "brief-synthetic-conclusions",
+    "snapshot_hash": "5baa39fbfb25139252458f52889128acd8a6987f277e97bb4ee88a3dc57b66c7",
+    "findings": [
+      {
+        "reference_id": "ref-0000",
+        "literal": "pièce 3, p. 1",
+        "identity": "resolved",
+        "page_mapping": "mapped",
+        "fidelity": "exact_match",
+        "support": "not_assessed",
+        "page_spaces": {
+          "pdf": {
+            "state": "mapped",
+            "value": 1
+          },
+          "printed": {
+            "state": "unmapped",
+            "value": null
+          },
+          "bundle": {
+            "state": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "reference_id": "ref-0001",
+        "literal": "pièce 3, p. 1",
+        "identity": "resolved",
+        "page_mapping": "mapped",
+        "fidelity": "quote_not_found",
+        "support": "not_assessed",
+        "page_spaces": {
+          "pdf": {
+            "state": "mapped",
+            "value": 1
+          },
+          "printed": {
+            "state": "unmapped",
+            "value": null
+          },
+          "bundle": {
+            "state": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "reference_id": "ref-0002",
+        "literal": "pièce 3, p. 2",
+        "identity": "resolved",
+        "page_mapping": "mapped",
+        "fidelity": "multiple_matches",
+        "support": "not_assessed",
+        "page_spaces": {
+          "pdf": {
+            "state": "mapped",
+            "value": 2
+          },
+          "printed": {
+            "state": "unmapped",
+            "value": null
+          },
+          "bundle": {
+            "state": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "reference_id": "ref-0003",
+        "literal": "pièce 3, p. 1",
+        "identity": "resolved",
+        "page_mapping": "mapped",
+        "fidelity": "exact_match",
+        "support": "not_assessed",
+        "page_spaces": {
+          "pdf": {
+            "state": "mapped",
+            "value": 1
+          },
+          "printed": {
+            "state": "unmapped",
+            "value": null
+          },
+          "bundle": {
+            "state": "unmapped",
+            "value": null
+          }
+        }
+      },
+      {
+        "reference_id": "ref-0004",
+        "literal": "pièce 3, p. 1",
+        "identity": "source_missing",
+        "page_mapping": "unmapped",
+        "fidelity": "not_assessed",
+        "support": "not_assessed",
+        "page_spaces": {
+          "pdf": {
+            "state": "unmapped",
+            "value": null
+          },
+          "printed": {
+            "state": "unmapped",
+            "value": null
+          },
+          "bundle": {
+            "state": "unmapped",
+            "value": null
+          }
+        }
+      }
+    ],
+    "coverage": {
+      "algorithm": "caseproof-dossier-v4",
+      "detected": 5,
+      "checked": 4,
+      "unresolved": 1,
+      "unprocessed_regions": 0,
+      "text_coverage_complete": true,
+      "reference_recall_measured": false,
+      "fully_checked": false,
+      "inventory_confirmed_complete": true,
+      "synthetic": true
+    },
+    "legal_check": null
+  },
+  "sources": [
+    {
+      "version_id": "ver-stuk-3-v1",
+      "reference_label": "Pièce 3",
+      "document_id": "doc-stuk-3",
+      "sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "page_count": 2,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "label": "p. 1",
+          "text": "CONTRAT DE BAIL COMMERCIAL\n\nEntre les soussignés :\n\nLa SRL BRASSERIE DU CANAL, dont le siège est établi à 1000 Bruxelles, rue du Canal 14,\nci-après « le bailleur »,\n\net\n\nLa SRL ATELIER MAROLLES, dont le siège est établi à 1060 Saint-Gilles, chaussée de Waterloo 221,\nci-après « la preneuse ».\n\nIl a été convenu ce qui suit :\n\nArticle 1. Le bailleur donne en location à la preneuse les locaux commerciaux situés\nrue du Canal 14 à 1000 Bruxelles, d'une superficie de 180 mètres carrés.\n\nArticle 2. Le bail est conclu pour une durée de neuf ans à compter du 1er janvier 2026.\n\nArticle 3. Le loyer annuel est fixé à 42.000 euros, payable mensuellement à terme échu.\n"
+        },
+        {
+          "pdf_page": 2,
+          "label": "p. 2",
+          "text": "Article 4. La preneuse s'engage à exploiter les lieux en bon père de famille et à\nsupporter les réparations locatives.\n\nArticle 5. Toute cession du bail est soumise à l'accord écrit préalable du bailleur.\n\nArticle 5. Toute cession du bail est soumise à l'accord écrit préalable du bailleur.\n\nFait à Bruxelles, le 12 décembre 2025, en deux exemplaires originaux.\n"
+        }
+      ],
+      "representation": {
+        "basis": "unicode_codepoint_zero_based_half_open",
+        "text_sha256": "ce8618d243af6176664c6e431bfae213476027b24ff1c1197381dd200abb6cb6",
+        "page_separator": "\n\n\f\n\n"
+      }
+    }
+  ],
+  "findings": [
+    {
+      "reference_id": "ref-0000",
+      "literal": "pièce 3, p. 1",
+      "version_id": "ver-stuk-3-v1",
+      "source_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "pdf_page": 1,
+      "quoted_text": "Le loyer annuel est fixé à 42.000 euros, payable mensuellement à terme échu.",
+      "source_text_context": "Article 2. Le bail est conclu pour une durée de neuf ans à compter du 1er janvier 2026.\n\nArticle 3. Le loyer annuel est fixé à 42.000 euros, payable mensuellement à terme échu.",
+      "source_text_context_partial": false,
+      "literal_assessment": {
+        "state": "exact_match"
+      },
+      "fidelity": "exact_match",
+      "identity": "resolved",
+      "page_mapping": "mapped",
+      "support": "not_assessed",
+      "visual_assessment": {
+        "regions": [
+          {
+            "region_id": "0eb236e50de35c59c03b63629624351af778cc33fbc55a92254e3c29e58e6255"
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "ref-0001",
+      "literal": "pièce 3, p. 1",
+      "version_id": "ver-stuk-3-v1",
+      "source_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "pdf_page": 1,
+      "quoted_text": "Le bailleur s'engage à réaliser les travaux de mise en conformité avant l'entrée en jouissance.",
+      "source_text_context": "Article 2. Le bail est conclu pour une durée de neuf ans à compter du 1er janvier 2026.\n\nArticle 3. Le loyer annuel est fixé à 42.000 euros, payable mensuellement à terme échu.",
+      "source_text_context_partial": false,
+      "literal_assessment": {
+        "state": "quote_not_found"
+      },
+      "fidelity": "quote_not_found",
+      "identity": "resolved",
+      "page_mapping": "mapped",
+      "support": "not_assessed",
+      "visual_assessment": {
+        "regions": [
+          {
+            "region_id": "0eb236e50de35c59c03b63629624351af778cc33fbc55a92254e3c29e58e6255"
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "ref-0002",
+      "literal": "pièce 3, p. 2",
+      "version_id": "ver-stuk-3-v1",
+      "source_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "pdf_page": 2,
+      "quoted_text": "Article 5. Toute cession du bail est soumise à l'accord écrit préalable du bailleur.",
+      "source_text_context": "Article 4. La preneuse s'engage à exploiter les lieux en bon père de famille et à\nsupporter les réparations locatives.\n\nArticle 5. Toute cession du bail est soumise à l'accord écrit préalable du bailleur.\n\nArticle 5. Toute cession du bail est soumise à l'accord écrit préalable du bailleur.",
+      "source_text_context_partial": false,
+      "literal_assessment": {
+        "state": "multiple_matches"
+      },
+      "fidelity": "multiple_matches",
+      "identity": "resolved",
+      "page_mapping": "mapped",
+      "support": "not_assessed",
+      "visual_assessment": {
+        "regions": [
+          {
+            "region_id": "0f6724ab77e487b74587299fac8c3336030f4157c86202d5a3f5ca64a6059442"
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "ref-0003",
+      "literal": "pièce 3, p. 1",
+      "version_id": "ver-stuk-3-v1",
+      "source_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "pdf_page": 1,
+      "quoted_text": "Article 2. Le bail est conclu pour une durée de neuf ans à compter du 1er janvier 2026.",
+      "source_text_context": "Article 2. Le bail est conclu pour une durée de neuf ans à compter du 1er janvier 2026.\n\nArticle 3. Le loyer annuel est fixé à 42.000 euros, payable mensuellement à terme échu.",
+      "source_text_context_partial": true,
+      "literal_assessment": {
+        "state": "exact_match"
+      },
+      "fidelity": "exact_match",
+      "identity": "resolved",
+      "page_mapping": "mapped",
+      "support": "not_assessed",
+      "visual_assessment": {
+        "regions": [
+          {
+            "region_id": "0eb236e50de35c59c03b63629624351af778cc33fbc55a92254e3c29e58e6255"
+          }
+        ]
+      }
+    },
+    {
+      "reference_id": "ref-0004",
+      "literal": "pièce 3, p. 1",
+      "version_id": null,
+      "source_sha256": null,
+      "pdf_page": null,
+      "quoted_text": null,
+      "source_text_context": null,
+      "source_text_context_partial": false,
+      "literal_assessment": {
+        "state": "not_assessed"
+      },
+      "fidelity": "not_assessed",
+      "identity": "source_missing",
+      "page_mapping": "unmapped",
+      "support": "not_assessed",
+      "visual_assessment": {
+        "regions": []
+      }
+    }
+  ],
+  "engine_bindings": [
+    {
+      "schema": "caseproof-review-source-binding-view-v1",
+      "snapshot_hash": "5baa39fbfb25139252458f52889128acd8a6987f277e97bb4ee88a3dc57b66c7",
+      "review_request_id": "req-ref-0000",
+      "reference_id": "ref-0000",
+      "reviewer_id": "reviewer-synthetic",
+      "decision": "confirmed",
+      "review_timestamp": "2026-12-18T02:00:00Z",
+      "source_version_id": "ver-stuk-3-v1",
+      "original_pdf_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "physical_pdf_page": 1,
+      "reviewed_region_ids": [
+        "0eb236e50de35c59c03b63629624351af778cc33fbc55a92254e3c29e58e6255"
+      ],
+      "rationale_sha256": "9e6eb7b28171c6ea93563bc48875e62cdd3e2f87423e12784c3e9653dda71bd7",
+      "derived_quote_sha256": "1e81d16241b2ff9b34f091bc00f26ec1e6b46d70c2836295c5ed97dc4bcf78c1",
+      "binding_state": "SOURCE_VERSION_AND_REVIEW_REGIONS_CORRESPOND",
+      "signed_as_one_record": false,
+      "original_pdf_pixels_verified_by_this_projection": false,
+      "semantic_support_verified_by_this_projection": false,
+      "notice": "Read-only correspondence of frozen source and existing review ledger, not an independent signed receipt, crop validation, or legal verdict."
+    },
+    {
+      "schema": "caseproof-review-source-binding-view-v1",
+      "snapshot_hash": "5baa39fbfb25139252458f52889128acd8a6987f277e97bb4ee88a3dc57b66c7",
+      "review_request_id": "req-ref-0001",
+      "reference_id": "ref-0001",
+      "reviewer_id": "reviewer-synthetic",
+      "decision": "confirmed",
+      "review_timestamp": "2026-12-18T02:00:00Z",
+      "source_version_id": "ver-stuk-3-v1",
+      "original_pdf_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "physical_pdf_page": 1,
+      "reviewed_region_ids": [
+        "0eb236e50de35c59c03b63629624351af778cc33fbc55a92254e3c29e58e6255"
+      ],
+      "rationale_sha256": "e4e7df88744502673f24da0081cbb93eeca6981cc3593dc733b6b3ea0f25d8b0",
+      "derived_quote_sha256": null,
+      "binding_state": "SOURCE_VERSION_AND_REVIEW_REGIONS_CORRESPOND",
+      "signed_as_one_record": false,
+      "original_pdf_pixels_verified_by_this_projection": false,
+      "semantic_support_verified_by_this_projection": false,
+      "notice": "Read-only correspondence of frozen source and existing review ledger, not an independent signed receipt, crop validation, or legal verdict."
+    },
+    {
+      "schema": "caseproof-review-source-binding-view-v1",
+      "snapshot_hash": "5baa39fbfb25139252458f52889128acd8a6987f277e97bb4ee88a3dc57b66c7",
+      "review_request_id": "req-ref-0002",
+      "reference_id": "ref-0002",
+      "reviewer_id": "reviewer-synthetic",
+      "decision": "confirmed",
+      "review_timestamp": "2026-12-18T02:00:00Z",
+      "source_version_id": "ver-stuk-3-v1",
+      "original_pdf_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "physical_pdf_page": 2,
+      "reviewed_region_ids": [
+        "0f6724ab77e487b74587299fac8c3336030f4157c86202d5a3f5ca64a6059442"
+      ],
+      "rationale_sha256": "a531aaa97f389133ddc28d00c86d47523b80e8baf1085cba6a6e7fe2773234b6",
+      "derived_quote_sha256": null,
+      "binding_state": "SOURCE_VERSION_AND_REVIEW_REGIONS_CORRESPOND",
+      "signed_as_one_record": false,
+      "original_pdf_pixels_verified_by_this_projection": false,
+      "semantic_support_verified_by_this_projection": false,
+      "notice": "Read-only correspondence of frozen source and existing review ledger, not an independent signed receipt, crop validation, or legal verdict."
+    },
+    {
+      "schema": "caseproof-review-source-binding-view-v1",
+      "snapshot_hash": "5baa39fbfb25139252458f52889128acd8a6987f277e97bb4ee88a3dc57b66c7",
+      "review_request_id": "req-ref-0003",
+      "reference_id": "ref-0003",
+      "reviewer_id": "reviewer-synthetic",
+      "decision": "confirmed",
+      "review_timestamp": "2026-12-18T02:00:00Z",
+      "source_version_id": "ver-stuk-3-v1",
+      "original_pdf_sha256": "cd90505995ec67cd0fa624a79e11d05f87a877cd19eeff4389625a7ebe0a524f",
+      "physical_pdf_page": 1,
+      "reviewed_region_ids": [
+        "0eb236e50de35c59c03b63629624351af778cc33fbc55a92254e3c29e58e6255"
+      ],
+      "rationale_sha256": "626f76b4c9377128757d15ca33b43a413763b7b052d739976fde069c934c4e3e",
+      "derived_quote_sha256": null,
+      "binding_state": "SOURCE_VERSION_AND_REVIEW_REGIONS_CORRESPOND",
+      "signed_as_one_record": false,
+      "original_pdf_pixels_verified_by_this_projection": false,
+      "semantic_support_verified_by_this_projection": false,
+      "notice": "Read-only correspondence of frozen source and existing review ledger, not an independent signed receipt, crop validation, or legal verdict."
+    },
+    {
+      "schema": "caseproof-review-source-binding-view-v1",
+      "snapshot_hash": "5baa39fbfb25139252458f52889128acd8a6987f277e97bb4ee88a3dc57b66c7",
+      "review_request_id": "req-ref-0004",
+      "reference_id": "ref-0004",
+      "reviewer_id": "reviewer-synthetic",
+      "decision": "confirmed",
+      "review_timestamp": "2026-12-18T02:00:00Z",
+      "source_version_id": null,
+      "original_pdf_sha256": null,
+      "physical_pdf_page": null,
+      "reviewed_region_ids": [],
+      "rationale_sha256": "7f79ee5e9be859da8468b7c4b5c1ff993920cb78fe74c51782a12fe345652a29",
+      "derived_quote_sha256": null,
+      "binding_state": "NOT_SOURCE_BOUND",
+      "signed_as_one_record": false,
+      "original_pdf_pixels_verified_by_this_projection": false,
+      "semantic_support_verified_by_this_projection": false,
+      "notice": "Read-only correspondence of frozen source and existing review ledger, not an independent signed receipt, crop validation, or legal verdict."
+    }
+  ]
+}

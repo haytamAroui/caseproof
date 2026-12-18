@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/evidence_locator", "apps/caseproof-desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+
+[profile.dev]
+# Keep the desktop slice's first build tractable on a laptop or CI runner.
+opt-level = 1

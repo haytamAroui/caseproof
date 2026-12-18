@@ -1,0 +1,11 @@
+[package]
+name = "caseproof-desktop"
+description = "CaseProof desktop review client: deterministic findings beside their exact source passage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Pinned to a Rune `dev` revision, as Rune asks downstream apps to do.
+rune = { git = "https://github.com/anomalyco/rune", rev = "b9afa8288e1022f05a21f2be505e6e653ce74f8c" }
+caseproof-evidence-locator = { path = "../../crates/evidence_locator" }
