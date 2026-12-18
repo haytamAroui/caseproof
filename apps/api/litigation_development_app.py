@@ -6,8 +6,8 @@ accept credentials from requests, install schemas or authorize live deployment.
 
 from __future__ import annotations
 
-from apps.api.supabase_project import current_target
-
+import logging
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 from ipaddress import ip_address
@@ -41,12 +41,41 @@ from apps.api.signed_supabase_matter_catalog import SignedMatterCatalog
 from apps.api.signed_supabase_originals import MAX_BYTES, PrivateStorageDenied, PrivateStorageFailure
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.signed_workbench_routes import create_signed_workbench_router
+from apps.api.supabase_project import current_target
 from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth_router
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
 from apps.api.workspace_reports import WorkspaceReports, create_workspace_reports_router
 from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable
 from infrastructure.parsers.pdf_source_crop import render_pdf_page
+
+_access_log = logging.getLogger("caseproof.access")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def log_access_origin(exc: AccessRejected) -> None:
+    """Record where a sanitized refusal was raised, and nothing else.
+
+    Every refusal leaves this loopback app as the same opaque answer, which is
+    what the reviewer must see. An operator still has to tell which stage
+    refused, so this records the innermost repository frame that raised it:
+    file, function and line. It reads no locals, formats no argument values,
+    and never touches the case, version, request, source identifier, bearer or
+    upstream body. A refusal raised outside the repository is reported by the
+    innermost repository frame that led to it, and as `external` when no
+    repository frame is on the stack at all.
+    """
+    site = "external"
+    frames = traceback.extract_tb(exc.__traceback__)
+    for frame in reversed(frames):
+        try:
+            path = Path(frame.filename).resolve()
+        except (OSError, RuntimeError):
+            continue
+        if path.is_relative_to(_REPO_ROOT):
+            site = f"{path.relative_to(_REPO_ROOT)}:{frame.name}:{frame.lineno}"
+            break
+    _access_log.warning("access refused code=%s at=%s", exc.code.value, site)
 
 
 @dataclass(frozen=True, slots=True)
@@ -449,6 +478,7 @@ def create_litigation_development_app(
 
     @app.exception_handler(AccessRejected)
     async def denied(request: Request, exc: AccessRejected) -> JSONResponse:
+        log_access_origin(exc)
         return JSONResponse({"error": exc.code.value}, status_code=exc.http_status)
 
     @app.exception_handler(RequestValidationError)

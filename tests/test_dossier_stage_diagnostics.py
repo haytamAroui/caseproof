@@ -274,3 +274,48 @@ def test_check_route_still_masks_a_predicate_refusal(
     )
     assert response.status_code == 404
     assert response.json() == {"error": AccessFailure.RESOURCE_MASKED.value}
+
+
+def test_access_refusal_records_only_its_repository_raise_site(
+    warnings: pytest.LogCaptureFixture,
+) -> None:
+    from apps.api.litigation_development_app import log_access_origin
+
+    def refuse() -> None:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+
+    with pytest.raises(AccessRejected) as raised:
+        refuse()
+    log_access_origin(raised.value)
+    assert "access refused code=not_found at=tests/test_dossier_stage_diagnostics.py:refuse:" in (
+        warnings.text
+    )
+    assert CASE not in warnings.text
+    assert DRAFT_VERSION not in warnings.text
+    assert BEARER not in warnings.text
+
+
+def test_access_refusal_from_outside_the_repository_names_the_calling_site(
+    warnings: pytest.LogCaptureFixture,
+) -> None:
+    from apps.api.litigation_development_app import log_access_origin
+
+    namespace: dict[str, Any] = {
+        "AccessRejected": AccessRejected,
+        "AccessFailure": AccessFailure,
+    }
+    code = compile(
+        "raise AccessRejected(AccessFailure.RESOURCE_MASKED)",
+        "/opt/vendor/third_party.py",
+        "exec",
+    )
+    with pytest.raises(AccessRejected) as raised:
+        exec(code, namespace)  # noqa: S102 - fixed source, no caller input
+    log_access_origin(raised.value)
+    # The vendor frame is not in the repository, so the innermost repository
+    # frame that led to it is reported instead of a path the operator cannot use.
+    assert (
+        "at=tests/test_dossier_stage_diagnostics.py:"
+        "test_access_refusal_from_outside_the_repository_names_the_calling_site:"
+    ) in warnings.text
+    assert "/opt/vendor" not in warnings.text
