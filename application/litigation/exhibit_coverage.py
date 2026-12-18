@@ -32,13 +32,28 @@ R_MISSING = "exhibit_listed_but_file_missing_check_impossible"
 R_UNREADABLE = "exhibit_file_has_no_readable_text_check_impossible"
 R_RANGE = "exhibit_range_endpoints_not_integers_not_expanded"
 R_PAGE = "exhibit_page_reference_not_checked_pdf_page_vs_printed_number_unresolved"
-EXHIBIT_REASONS = frozenset({R_LOCATED, R_ABSENT, R_MISSING, R_UNREADABLE, R_RANGE, R_PAGE})
+from application.litigation.exhibit_page_location import (  # noqa: E402  (reason registry)
+    R_AMBIGUOUS,
+    R_NOT_FOUND,
+    R_ON_CITED_PAGE,
+    R_OTHER_PAGE,
+    R_UNREADABLE as R_PAGE_UNREADABLE,
+)
+
+EXHIBIT_REASONS = frozenset({
+    R_LOCATED, R_ABSENT, R_MISSING, R_UNREADABLE, R_RANGE, R_PAGE,
+    R_ON_CITED_PAGE, R_OTHER_PAGE, R_NOT_FOUND, R_AMBIGUOUS, R_PAGE_UNREADABLE,
+})
 
 _HEAD = re.compile(
     r"(?i)\b(?P<word>pi[èe]ces?|stuk(?:ken)?)\s*(?:n(?:°|º|o|r|rs)s?\.?\s*|nummers?\s*|numéros?\s*)?(?=\d)")
 _NUM = re.compile(r"\d+(?:\s?(?:bis|ter|quater))?[A-Za-z]?(?![\w])")
 _SEP = re.compile(r"(?i)\s*(?P<sep>,|;|\bet\b|\ben\b|\bà\b|\btot en met\b|\bt/m\b|\btot\b|[-–])\s*(?=\d)")
-_PAGE = re.compile(r"(?i)^[\s,;(]*(?:pp?\.|pages?|blz\.?|pagina'?s?)\s*\d+")
+# A brief names the page space it means: "p. 1", "PDF p. 1", "p. 1 du PDF", "blz. 2".
+# The file word in front is part of the citation, not noise, so it is matched too.
+_PAGE = re.compile(
+    r"(?i)^[\s,;(]*(?:(?:pdf|fichier|bestand)\s*)?(?:pp?\.|pages?|blz\.?|pagina'?s?)\s*\d+"
+)
 _MONTH = re.compile(r"(?i)^\s*(?:janv|f[ée]vr|mars|avr|mai|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c|januari|februari|maart|april|juni|juli|augustus|september|oktober|november|december)")
 _RANGE_SEPS = {"à", "tot en met", "t/m", "tot", "-", "–"}
 
@@ -78,6 +93,10 @@ def load_exhibit_set(directory: Path, docx_text: Callable[[bytes], str] | None =
                 raise CorpusError(f"declared hash does not match the file bytes for piece {number}")
             entry.update(present=True, sha256=digest, size=len(raw))
             entry["pages"], entry["readable"] = _inspect(name, raw, docx_text)
+            # Bounded page text travels with the confirmed set so the cited-page
+            # comparison replays from the manifest itself instead of re-reading files
+            # the reviewer already confirmed.
+            entry["page_texts"] = _page_texts(name, raw)
         out.append(entry)
     return {"format": BORDEREAU_FORMAT, "pieces": out, "set_sha256": _set_hash(out)}
 
@@ -97,6 +116,18 @@ def _inspect(name: str, raw: bytes, docx_text: Callable[[bytes], str] | None) ->
     except Exception:  # noqa: BLE001 - an unreadable file is a visible finding, not a crash
         return None, False
     return None, None
+
+
+_MAX_PAGE_TEXT = 8_000
+_MAX_PAGES = 20
+
+
+def _page_texts(name: str, raw: bytes) -> list[str]:
+    if not name.lower().endswith(".pdf"):
+        return []
+    from application.litigation.exhibit_page_location import pdf_page_texts
+
+    return [page[:_MAX_PAGE_TEXT] for page in pdf_page_texts(raw)[:_MAX_PAGES]]
 
 
 def _set_hash(pieces: Sequence[Mapping[str, Any]]) -> str:
@@ -129,7 +160,11 @@ def find_references(text: str) -> list[dict[str, Any]]:
             if not s:
                 break
             sep, pos = s.group("sep").lower(), s.end()
-        page = bool(_PAGE.match(text[pos:pos + 40])) if tokens else False
+        # The cited page NUMBER matters: the location check compares it with the page
+        # the quotation is actually on. A bare "there is a page reference" flag loses
+        # exactly the fact the reviewer needs.
+        _page_match = _PAGE.match(text[pos:pos + 40]) if tokens else None
+        page = int(re.search(r"\d+", _page_match.group(0)).group()) if _page_match else None
         for i, (num, a, b, via) in enumerate(tokens):
             nums, reason = [re.sub(r"\s+", "", num).lower()], None
             if via in _RANGE_SEPS and i > 0:
@@ -140,7 +175,7 @@ def find_references(text: str) -> list[dict[str, Any]]:
                     reason = R_RANGE
             for n in nums:
                 found.append({"number": n, "start": a, "end": b, "word": "Stuk" if word.startswith("stuk") else "Pièce",
-                              "page": page and i == len(tokens) - 1, "reason": reason})
+                              "page": page if (page and i == len(tokens) - 1) else None, "reason": reason})
     return found
 
 
@@ -162,7 +197,10 @@ def exhibit_observations(text: str, exhibits: Mapping[str, Any], first_id: int) 
             elif piece["readable"] is False:
                 status, reason = RuleStatus.UNDETERMINED, R_UNREADABLE
             elif ref["page"]:
-                status, reason = RuleStatus.UNDETERMINED, R_PAGE
+                located = _cited_page(text, ref, piece)
+                status, reason = RuleStatus.UNDETERMINED, located["reason"]
+                if located.get("note"):
+                    quote = located["note"]
             else:
                 status, reason = RuleStatus.UNDETERMINED, R_LOCATED
         out.append(LegalReferenceObservation(
@@ -170,6 +208,20 @@ def exhibit_observations(text: str, exhibits: Mapping[str, Any], first_id: int) 
             act_code=None, article=None, language=None, status=status, reason=reason, quote=quote))
         n += 1
     return out
+
+
+def _cited_page(text: str, ref: Mapping[str, Any], piece: Mapping[str, Any]) -> dict[str, Any]:
+    """Is the cited quotation on the PDF page the brief names? Location only."""
+    from application.litigation.exhibit_page_location import cited_page_result, quote_after
+
+    pages = piece.get("page_texts") or []
+    quote = quote_after(text, int(ref["end"]))
+    if quote is None or not pages:
+        return {"reason": R_PAGE, "note": None}
+    result = cited_page_result(int(ref["page"]), quote, pages)
+    note = (f"{piece['label']} · {piece['file']} · page citée {result['cited_page']}"
+            + (f" · page trouvée {result['actual_page']}" if result.get("actual_page") else ""))
+    return {"reason": str(result["reason"]), "note": note}
 
 
 def coverage(text: str, exhibits: Mapping[str, Any]) -> dict[str, Any]:
