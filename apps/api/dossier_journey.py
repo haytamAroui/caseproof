@@ -8,6 +8,7 @@ import hmac
 import http.client
 import io
 import json
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import asdict
@@ -72,6 +73,34 @@ from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
 
 def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+_stage_log = logging.getLogger("caseproof.dossier")
+_POSTGREST_CODE = re.compile(r"^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$")
+
+
+def log_upstream_refusal(stage: str, status: int, raw: bytes) -> None:
+    """Name the refusing stage server-side, never in the response.
+
+    A reviewer must not learn which object or stage was refused, but an
+    operator has to be able to tell a predicate refusal from an upstream
+    request that could not be executed. Only static stage labels, the HTTP
+    status and the SQLSTATE or PostgREST code are recorded: no case, version,
+    request or source identifier, no payload, and no upstream message text,
+    which can echo caller data.
+    """
+    code = "-"
+    try:
+        parsed = json.loads(raw)
+    except (ValueError, UnicodeError):
+        parsed = None
+    if isinstance(parsed, dict):
+        candidate = parsed.get("code")
+        if isinstance(candidate, str) and _POSTGREST_CODE.match(candidate):
+            code = candidate
+    _stage_log.warning(
+        "dossier upstream refused stage=%s upstream=%d code=%s", stage, status, code
+    )
 
 
 class PageConfirmation(BaseModel):
@@ -300,8 +329,17 @@ class DossierStore:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         finally:
             con.close()
-        if status in (400, 401, 403, 404):
+        if status in (401, 403, 404):
+            log_upstream_refusal(action, status, raw)
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        if status == 400:
+            # A request the upstream could not execute is not an authorization
+            # denial. Masking it as not_found signs a valid reviewer out of a
+            # live session over a payload the database refused to execute;
+            # surface it as unavailable so the client keeps its session and an
+            # operator can find the refusing stage in the server log.
+            log_upstream_refusal(action, status, raw)
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         if status == 409:
             if stale_snapshot_conflict(raw):
                 if action == "review":
@@ -732,6 +770,12 @@ class DossierStore:
                     bearer=bearer, case_id=case, document_id=row["document_id"], version_id=row["version_id"]
                 )
             except PrivateStorageFailure:
+                # Missing and masked stay indistinguishable to the caller; the
+                # stage is still recorded so an operator can tell a storage
+                # refusal from a predicate refusal.
+                _stage_log.warning(
+                    "dossier upstream refused stage=sources upstream=storage code=-"
+                )
                 raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
             if len(raw) != row["byte_length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
