@@ -29,6 +29,7 @@ from application.litigation.unified_review import BriefRepresentation
 from application.litigation.brief_checks import VersionedBrief
 from domains.disputes.exhibits import ExhibitEntry, ExhibitPage
 from application.litigation.factual_values import FactAssertion, FactKind, FactRole
+from application.litigation.exhibit_page_location import cited_page_result, pdf_page_texts
 from infrastructure.parsers.engines import parse_docx
 from scripts.extraction_fixtures import NOW
 from scripts.verify_document_intake_integration import SyntheticVerifier
@@ -89,12 +90,13 @@ def _add_version(root: Path, f, data: bytes, media_type: str):
     return other
 
 
-def _register_pieces(root: Path, f, folder: Path, prefix: str, revision: int) -> None:
-    entries = []
+def _register_pieces(root: Path, f, folder: Path, prefix: str, revision: int):
+    entries, pieces = [], {}
     for number in (1, 2):
         data = (folder / f"{prefix}-0{number}.pdf").read_bytes()
         piece = _add_version(root, f, data, "application/pdf")
         document = new_binding(piece).document_id
+        pieces[f"{'Pièce' if prefix == 'Piece' else 'Stuk'} {number}"] = piece
         entries.append(ExhibitEntry(
             f"piece-{number}", f"{'Pièce' if prefix == 'Piece' else 'Stuk'} {number}",
             (ExhibitPage(str(document), str(piece.version),
@@ -109,6 +111,50 @@ def _register_pieces(root: Path, f, folder: Path, prefix: str, revision: int) ->
             (f.actor, f.scope.case_id, uuid4(), revision,
              encoded.decode("utf-8"), sha256(encoded).hexdigest()),
         ).fetchone()
+    return pieces
+
+
+def _corrected_docx(original: bytes, label: str) -> bytes:
+    """The lawyer's real correction: the brief cites the wrong page of the exhibit.
+
+    A narrow surgical edit of the Word package: only that one page reference changes,
+    every other part is copied through, and the original file on disk is never touched.
+    """
+    import io
+    import zipfile
+
+    source = zipfile.ZipFile(io.BytesIO(original))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename == "word/document.xml":
+                xml = data.decode("utf-8")
+                fixed = xml.replace(f"{label}, PDF p. 1", f"{label}, PDF p. 2", 1)
+                if fixed == xml:
+                    raise AssertionError("citation not found for the correction")
+                data = fixed.encode("utf-8")
+            target.writestr(item, data)
+    return out.getvalue()
+
+
+def _page_findings(root: Path, f, pieces: dict, text: str) -> list[dict]:
+    """Objective check: is the quoted passage on the page the brief names?
+
+    Uses the exhibit's own immutable bytes, an explicit cited page and a verbatim quote.
+    Never consults a fact role, so an ambiguous amount cannot hide a wrong page.
+    """
+    findings = []
+    for match in CITE.finditer(text):
+        label = f"{match.group(1)} {match.group(2)}"
+        quote, cited = match.group(4).strip(), int(match.group(3))
+        piece = pieces.get(label)
+        if piece is None:
+            continue
+        raw = coordinator(root, piece).read(scope=piece.scope, intent_id=piece.intent)
+        findings.append({"label": label, "cited_page": cited,
+                         **cited_page_result(cited, quote, pdf_page_texts(raw))})
+    return findings
 
 
 def run_dossier(language: str, folder: Path, brief_name: str, prefix: str) -> dict:
@@ -134,9 +180,10 @@ def run_dossier(language: str, folder: Path, brief_name: str, prefix: str) -> di
     # Exhibits first: any later Vault ingestion bumps the case revision and correctly
     # invalidates an already frozen brief snapshot. That ordering is the invalidation
     # behaviour this runner proves later on purpose.
-    _register_pieces(root, f, folder, prefix, 1)
+    pieces = _register_pieces(root, f, folder, prefix, 1)
+    brief_id = uuid4()
     graph.publish(
-        org_id=f.scope.org_id, actor_id=f.actor, brief_id=uuid4(),
+        org_id=f.scope.org_id, actor_id=f.actor, brief_id=brief_id,
         binding=new_binding(brief),
         representation=_representation(str(f.scope.case_id), str(brief.version), text, brief.digest),
         document_role="own_draft", request_id=uuid4(), expected_revision=0,
@@ -144,7 +191,38 @@ def run_dossier(language: str, folder: Path, brief_name: str, prefix: str) -> di
     check = service.check(bearer="synthetic-fixture-only",
                           case_id=str(f.scope.case_id),
                           brief_version_id=str(brief.version))
+    label = "Pièce 1" if prefix == "Piece" else "Stuk 1"
+    corrected_bytes = _corrected_docx(original, label)
+    corrected = add_verified_version(root, f, corrected_bytes)
+    # `expected_revision` is the BRIEF's prior event revision, not the case revision.
+    with connect() as conn:
+        revision = conn.execute(
+            "select coalesce(max(e.revision),0) from caseproof._m2_brief_events e "
+            "where e.org_id=%s and e.case_id=%s and e.brief_id=%s",
+            (f.scope.org_id, f.scope.case_id, brief_id),
+        ).fetchone()[0]
+    corrected_text = parse_docx(corrected_bytes)["text"]
+    graph.publish(
+        org_id=f.scope.org_id, actor_id=f.actor, brief_id=brief_id,
+        binding=new_binding(corrected),
+        representation=_representation(str(f.scope.case_id), str(corrected.version),
+                                       corrected_text, corrected.digest),
+        document_role="own_draft", request_id=uuid4(), expected_revision=revision,
+    )
+    stale = None
+    try:
+        service.check(bearer="synthetic-fixture-only", case_id=str(f.scope.case_id),
+                      brief_version_id=str(brief.version))
+    except Exception as exc:  # the superseded revision must not answer any more
+        stale = type(exc).__name__
+    after = service.check(bearer="synthetic-fixture-only", case_id=str(f.scope.case_id),
+                          brief_version_id=str(corrected.version))
     return {"language": language,
+            "page_findings_before": _page_findings(root, f, pieces, text),
+            "page_findings_after": _page_findings(root, f, pieces, corrected_text),
+            "old_revision_after_correction": stale,
+            "corrected_states": [(o.claim_id, str(o.state), o.explanation)
+                                 for o in after.factual_observations],
             "declared": check.declared, "processed": check.processed,
             "incomplete": check.incomplete,
             "exhibit_revision": getattr(check, "exhibit_revision", None),
