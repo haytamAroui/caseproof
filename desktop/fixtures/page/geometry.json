@@ -1,0 +1,30 @@
+{
+  "schema": "caseproof-desktop-page-v1",
+  "note": "Synthetic A4 page built by desktop/fixtures/page/build_page.py from page.pdf. Word boxes are pdftotext -bbox output in PDF points with a top-left origin; the engine's own basis is pdf_points_unrotated_bottom_left, so the client flips y.",
+  "page": {
+    "page_number": 1,
+    "page_width_pt": 595.304,
+    "page_height_pt": 841.89,
+    "image_width": 794,
+    "image_height": 1123,
+    "dpi": 96,
+    "crop_box": [
+      0.0,
+      0.0,
+      595.304,
+      841.89
+    ],
+    "rotation": 0,
+    "user_unit": 1.0
+  },
+  "anchor": {
+    "quote": "Le loyer annuel est fixe a 42.000",
+    "x_min": 122.8,
+    "y_min": 112.300764,
+    "x_max": 320.8,
+    "y_max": 125.300764
+  },
+  "raster_file": "page.rgba",
+  "raster_committed": false,
+  "raster_rebuild": "python3 desktop/fixtures/page/build_page.py"
+}

@@ -29,6 +29,7 @@ version = "0.1.0"
 dependencies = [
  "caseproof-evidence-locator",
  "rune",
+ "serde_json",
 ]
 
 [[package]]

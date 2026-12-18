@@ -59,14 +59,27 @@ a replacement.
 over the page text carried in the bundle, not over PDF bytes and not over the
 original DOCX.
 
+## Page pane
+
+The right side shows the authentic page raster with the anchored rectangle on it. The
+raster is not committed; regenerate it from the committed synthetic PDF:
+
+```bash
+python3 desktop/fixtures/page/build_page.py   # needs poppler and ffmpeg
+```
+
+`geometry.rs` maps PDF points (bottom-left origin, the engine's basis) to pixels on that
+raster, validates the raster's aspect against the page box, and refuses a rotated page
+instead of guessing. Rune's own PDF rasterizer is macOS-only, which is why the page is
+produced outside the UI.
+
 ## What this slice does not do yet
 
 * No file open, no matter, no auth, no database, no network. The bundle is embedded
   at build time.
-* No document pane with page fidelity: Rune has no PDF or Word viewer, and this
-  slice shows derived page text, not the page image. The next decision is an
-  embedded engine surface or a rasterised page with a text layer, and it needs a
-  fidelity test on a long brief.
+* The page pane shows a raster, so text selection, search and copy on the page are
+  not available there; the quote beside it is selectable text from the locator.
+  Rotated pages are refused. Long-brief performance is untested.
 * No reviewer write, no export, no receipt.
 * The fixture is synthetic. Locator parity is proven against the engine's binding
   projection on that fixture, not yet against a real frozen report at scale.

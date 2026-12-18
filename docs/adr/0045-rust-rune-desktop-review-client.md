@@ -91,6 +91,35 @@ What was verified before choosing an architecture (read from source, not from ma
    this branch cannot add workflow files, so the workflow change is the owner's step.
 5. **Licence and distribution review** for Rune (MIT) and for anything vendored later.
 
+## Document pane: rasterised page plus a rectangle, not an embedded browser
+
+Decided on the branch, 18 December 2026, against the two routes:
+
+* **Rune's own PDF support is macOS-only.** `crates/rune-image/src/pdf/mod.rs` at the
+  pinned revision rasterises pages through CoreGraphics and returns
+  `PdfPreviewError::Unsupported` on every other target. It cannot be the cross-platform
+  document pane.
+* **CaseProof already models a page as a raster plus a box.** `RasterOverlay` in
+  `application/litigation/viewer_contract.py` carries the raster size, the PDF `crop_box`,
+  the rotation and the `user_unit`, and validates that the raster's aspect matches the
+  cropped page. The engine's PDF basis is `pdf_points_unrotated_bottom_left`.
+* **An embedded browser engine** (the Bark pattern) would add a Chromium or WebKit runtime,
+  a second text layer and a second selection model to show a page CaseProof already
+  rasterises, and it would break the offline packaging story.
+
+So the pane is: the authentic page raster produced outside the UI, displayed by Rune, with
+a rectangle mapped from PDF points to pixels by `desktop/crates/evidence_locator/src/geometry.rs`.
+That module validates the raster against the page box, flips the bottom-left origin, and
+refuses a rotated page rather than approximating it. It is proven on a synthetic A4 PDF:
+`pdftotext -bbox` reports the anchored line at 122.8..320.8 by 112.3..125.3 points, and the
+client draws a 264x17 px rectangle at (164, 150) on a 794x1123 raster, which lands on that
+line in the rendered screenshot.
+
+Limits that remain, and are not claimed away: the rectangle is a box, not a text selection;
+page authenticity is the raster producer's responsibility, not the client's; rotated pages
+are refused; and a second rectangle for a second finding needs that finding's own box,
+which the current bundle does not carry.
+
 ## Rejected alternatives
 
 * **Port the whole product to Rust now.** The engine's rules, receipts, storage and

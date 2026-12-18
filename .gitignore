@@ -18,3 +18,8 @@ frontend/tests/viewer-comparison/generated/
 
 # Rust desktop client build output
 desktop/target/
+
+# Generated page-pane fixture artefacts (rebuild with desktop/fixtures/page/build_page.py)
+desktop/fixtures/page/page.rgba
+desktop/fixtures/page/page.png
+desktop/fixtures/page/page.html

@@ -9,3 +9,4 @@ license.workspace = true
 # Pinned to a Rune `dev` revision, as Rune asks downstream apps to do.
 rune = { git = "https://github.com/anomalyco/rune", rev = "b9afa8288e1022f05a21f2be505e6e653ce74f8c" }
 caseproof-evidence-locator = { path = "../../crates/evidence_locator" }
+serde_json = "1"

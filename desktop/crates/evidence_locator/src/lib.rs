@@ -6,9 +6,11 @@
 
 #![forbid(unsafe_code)]
 
+pub mod geometry;
 pub mod locate;
 pub mod model;
 
+pub use geometry::{GeometryError, PageGeometry, PixelRect, PointRect};
 pub use locate::{
     locate_all, locate_finding, sha256_hex, Location, LocationState, Note, TEXT_BASIS,
 };
