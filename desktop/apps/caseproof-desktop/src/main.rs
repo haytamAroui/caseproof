@@ -156,6 +156,8 @@ struct Finding {
     page_mapping: String,
     fidelity: String,
     support: String,
+    /// The exhibit page verdict the engine reported, when the finding cites a piece.
+    exhibit: Option<caseproof_evidence_locator::ExhibitVerdict>,
     location: Location,
 }
 
@@ -223,6 +225,11 @@ impl Default for State {
                             page_mapping: view.page_mapping.clone(),
                             fidelity: view.fidelity.clone(),
                             support: view.support.clone(),
+                            exhibit: bundle
+                                .findings
+                                .iter()
+                                .find(|frozen| frozen.reference_id == view.reference_id)
+                                .and_then(|frozen| frozen.exhibit.clone()),
                             location,
                         }
                     })
@@ -308,6 +315,30 @@ impl Default for State {
 
 /// Colour of a locator state. Never the only signal: the label is always drawn
 /// beside it, and the shape differs (dot, ring, bar) as well as the hue.
+/// The exhibit page verdict, in plain language. A mismatch or an unreadable scan
+/// outranks the locator's own "passage found" state: the text being located does not
+/// make the citation right.
+fn exhibit_label(verdict: &caseproof_evidence_locator::ExhibitVerdict) -> Option<String> {
+    match verdict.kind.as_str() {
+        "page_mismatch" => Some(match (verdict.cited_page, verdict.found_page) {
+            (Some(cited), Some(found)) => format!("Page citée {cited} · page trouvée {found}"),
+            _ => "Page citée différente de la page trouvée".to_string(),
+        }),
+        "no_readable_text" => Some("Scan sans texte lisible : contrôle impossible".to_string()),
+        "located_on_cited_page" => Some("Texte trouvé sur la page citée".to_string()),
+        _ => None,
+    }
+}
+
+fn exhibit_color(verdict: &caseproof_evidence_locator::ExhibitVerdict) -> Color {
+    match verdict.kind.as_str() {
+        "page_mismatch" => hexc(REVIEW),
+        "no_readable_text" => hexc(BAD),
+        "located_on_cited_page" => hexc(OK),
+        _ => hexc(MUTED),
+    }
+}
+
 fn state_color(state: &LocationState) -> Color {
     match state {
         LocationState::Located => hexc(OK),
@@ -527,9 +558,13 @@ fn finding_list(s: &State, t: Theme) -> El {
                             ),
                     )
                     .child(
-                        text(finding.location.state.label_fr())
-                            .font(type_::LABEL)
-                            .color(color),
+                        text(match finding.exhibit.as_ref().and_then(exhibit_label) {
+                            Some(label) => label,
+                            None => finding.location.state.label_fr().to_string(),
+                        })
+                        .font(type_::LABEL)
+                        .color(color)
+                        .wrap(),
                     ),
             );
         list = list.child(item);
@@ -542,7 +577,14 @@ fn evidence_pane(s: &State, t: Theme) -> El {
         return col().grow(1.0).h_full();
     };
     let location = &finding.location;
-    let color = state_color(&location.state);
+    // A page mismatch or an unreadable scan is the headline, not the locator's state:
+    // a located passage on the wrong page must never read as a clean result.
+    let exhibit = finding.exhibit.as_ref().filter(|verdict| {
+        matches!(verdict.kind.as_str(), "page_mismatch" | "no_readable_text")
+    });
+    let color = exhibit
+        .map(exhibit_color)
+        .unwrap_or_else(|| state_color(&location.state));
     let digest_label = match location.digest.as_deref() {
         Some(digest) => format!("empreinte du constat {}", short_hash(digest)),
         None => "aucune empreinte de citation".to_string(),
@@ -566,15 +608,20 @@ fn evidence_pane(s: &State, t: Theme) -> El {
                     .color(t.text),
                 )
                 .child(
-                    text(format!(
-                        "{} · {} · {}",
-                        location
-                            .page_label
-                            .clone()
-                            .unwrap_or_else(|| "page non retenue".to_string()),
-                        location.state.label_fr(),
-                        digest_label
-                    ))
+                    text(match finding.exhibit.as_ref().and_then(exhibit_label) {
+                        // The exhibit verdict leads; the locator's own state is not the
+                        // headline once the citation's page is in question.
+                        Some(label) => format!("{label} · {digest_label}"),
+                        None => format!(
+                            "{} · {} · {}",
+                            location
+                                .page_label
+                                .clone()
+                                .unwrap_or_else(|| "page non retenue".to_string()),
+                            location.state.label_fr(),
+                            digest_label
+                        ),
+                    })
                     .font(type_::LABEL)
                     .color(color),
                 ),
@@ -582,7 +629,7 @@ fn evidence_pane(s: &State, t: Theme) -> El {
         .child(verdict_row(finding, t))
         .child(el().h(1.0).w_full().fill(t.separator))
         .child(
-            row()
+            (if s.facsimile { row() } else { col() })
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
@@ -595,6 +642,8 @@ fn evidence_pane(s: &State, t: Theme) -> El {
                 .child(
                     col()
                         .grow(1.0)
+                        .shrink()
+                        .min_w(0.0)
                         .min_h(0.0)
                         .gap(10.0)
                         .scroll(ScrollSpec::default())
@@ -626,27 +675,40 @@ fn evidence_pane(s: &State, t: Theme) -> El {
 }
 
 fn verdict_row(finding: &Finding, t: Theme) -> El {
-    let mut chips = row().w_full().gap(8.0);
-    for (name, value) in [
-        ("Identité", finding.identity.as_str()),
-        ("Page", finding.page_mapping.as_str()),
-        ("Fidélité", finding.fidelity.as_str()),
-        ("Support", finding.support.as_str()),
+    let page_value = finding
+        .exhibit
+        .as_ref()
+        .and_then(exhibit_label)
+        .unwrap_or_else(|| finding.page_mapping.clone());
+    // Two chips per line: a long plain-language page verdict must not push the
+    // remaining verdicts off the pane.
+    let mut rows = col().w_full().gap(6.0);
+    for pair in [
+        [("Identité", finding.identity.as_str()), ("Page", page_value.as_str())],
+        [
+            ("Fidélité", finding.fidelity.as_str()),
+            ("Support", finding.support.as_str()),
+        ],
     ] {
-        chips = chips.child(
-            row()
-                .gap(6.0)
-                .padding(6.0)
-                .radius(radius::SM)
-                .fill(t.card)
-                .child(
-                    text(format!("{name} : {value}"))
-                        .font(type_::LABEL)
-                        .color(t.text_secondary),
-                ),
-        );
+        let mut line = row().w_full().gap(8.0);
+        for (name, value) in pair {
+            line = line.child(
+                row()
+                    .gap(6.0)
+                    .padding(6.0)
+                    .radius(radius::SM)
+                    .fill(t.card)
+                    .child(
+                        text(format!("{name} : {value}"))
+                            .font(type_::LABEL)
+                            .color(t.text_secondary)
+                            .truncate_middle(),
+                    ),
+            );
+        }
+        rows = rows.child(line);
     }
-    chips
+    rows
 }
 
 fn legal_status_color(status: &str) -> Color {
@@ -1147,7 +1209,7 @@ fn no_facsimile_panel(s: &State, t: Theme) -> El {
         .unwrap_or_default();
     col()
         .key("no-facsimile-panel")
-        .w(300.0)
+        .w(260.0)
         .gap(8.0)
         .child(
             text("Aucun fac-similé dans ce dossier importé")
@@ -1387,6 +1449,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use caseproof_evidence_locator::ExhibitVerdict;
     use rune::{Env, Runtime};
 
     fn runtime() -> Runtime<State> {
@@ -1451,6 +1514,45 @@ mod tests {
         }
         assert_eq!(rt.state.legal_selected, Some(0));
         assert_eq!(rt.state.legal[0].status, "PASS");
+    }
+
+    fn verdict(kind: &str, cited: Option<u32>, found: Option<u32>) -> ExhibitVerdict {
+        ExhibitVerdict {
+            kind: kind.to_string(),
+            cited_page: cited,
+            found_page: found,
+            reason: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_cited_page_mismatch_is_stated_in_plain_language() {
+        let label = exhibit_label(&verdict("page_mismatch", Some(1), Some(2))).unwrap();
+        assert_eq!(label, "Page citée 1 · page trouvée 2");
+        assert_eq!(exhibit_color(&verdict("page_mismatch", Some(1), Some(2))), hexc(REVIEW));
+    }
+
+    #[test]
+    fn a_scanned_exhibit_says_the_check_is_impossible() {
+        let label = exhibit_label(&verdict("no_readable_text", Some(1), None)).unwrap();
+        assert_eq!(label, "Scan sans texte lisible : contrôle impossible");
+        assert_eq!(exhibit_color(&verdict("no_readable_text", Some(1), None)), hexc(BAD));
+    }
+
+    #[test]
+    fn a_passage_on_the_cited_page_stays_a_clean_result() {
+        let label = exhibit_label(&verdict("located_on_cited_page", Some(1), Some(1))).unwrap();
+        assert_eq!(label, "Texte trouvé sur la page citée");
+        assert_eq!(exhibit_color(&verdict("located_on_cited_page", Some(1), Some(1))), hexc(OK));
+        assert!(exhibit_label(&verdict("unresolved", None, None)).is_none());
+    }
+
+    #[test]
+    fn the_embedded_fixture_has_no_exhibit_verdicts() {
+        // The synthetic fixture predates the exhibit check; it must not gain one.
+        let state = State::default();
+        assert!(state.findings.iter().all(|finding| finding.exhibit.is_none()));
+        assert!(state.facsimile);
     }
 
     #[test]

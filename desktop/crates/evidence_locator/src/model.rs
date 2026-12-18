@@ -215,6 +215,21 @@ pub struct FrozenFinding {
     pub literal_assessment: Option<Assessment>,
     #[serde(default)]
     pub fidelity: Option<String>,
+    #[serde(default)]
+    pub exhibit: Option<ExhibitVerdict>,
+}
+
+/// What the exhibit check found about the cited page, in the engine's own terms.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ExhibitVerdict {
+    /// "page_mismatch", "no_readable_text", "located_on_cited_page" or "unresolved".
+    pub kind: String,
+    #[serde(default)]
+    pub cited_page: Option<u32>,
+    #[serde(default)]
+    pub found_page: Option<u32>,
+    #[serde(default)]
+    pub reason: String,
 }
 
 /// The engine's literal assessment for one finding.

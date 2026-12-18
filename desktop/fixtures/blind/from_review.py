@@ -81,6 +81,11 @@ def main() -> int:
         pdf_page = int(found.group(1)) if found else (int(cited.group(1)) if cited else 1)
         pages = piece.get("page_texts") or []
         context = pages[pdf_page - 1] if 0 < pdf_page <= len(pages) else ""
+        kind = {
+            "exhibit_quotation_absent_on_cited_pdf_page_located_on_other_page": "page_mismatch",
+            "exhibit_file_has_no_readable_text_check_impossible": "no_readable_text",
+            "exhibit_quotation_located_on_cited_pdf_page": "located_on_cited_page",
+        }.get(observation["reason"], "unresolved")
         frozen.append({
             "reference_id": observation["reference_id"],
             "version_id": f"ver-stuk-{number}-v1",
@@ -91,6 +96,13 @@ def main() -> int:
             "source_text_context_partial": False,
             "literal_assessment": {"state": "exact_match" if quote and quote in context else "not_assessed"},
             "fidelity": "not_assessed",
+            # The client renders this verdict in plain language; it never re-derives it.
+            "exhibit": {
+                "kind": kind,
+                "cited_page": int(cited.group(1)) if cited else None,
+                "found_page": int(found.group(1)) if found else None,
+                "reason": observation["reason"],
+            },
         })
         views.append({
             "reference_id": observation["reference_id"],

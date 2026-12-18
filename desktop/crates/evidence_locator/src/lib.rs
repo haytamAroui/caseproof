@@ -15,7 +15,7 @@ pub use locate::{
     locate_all, locate_finding, sha256_hex, Location, LocationState, Note, TEXT_BASIS,
 };
 pub use model::{
-    Assessment, Bundle, Dossier, EngineBinding, FindingView, FrozenFinding, LegalBox, LegalCheck,
+    Assessment, Bundle, Dossier, EngineBinding, ExhibitVerdict, FindingView, FrozenFinding, LegalBox, LegalCheck,
     LegalCorpus, LegalPage, LegalRow, LegalSource, Page, Representation, Source, BUNDLE_SCHEMA,
     DOSSIER_SCHEMA,
 };
