@@ -437,3 +437,20 @@ def test_old_v3_export_replays_unchanged_without_authority_cues(tmp_path):
     text = "En vertu de la loi, tout est dit."
     v3 = check_legal_references(text, cfg.records, cfg.act_aliases, chosen_versions=cfg.chosen_versions, strict=True, v3=True)
     assert v3 == () and engine_authority(ENGINE_STRICT3) is False
+
+
+def test_paragraph_label_on_its_own_line_is_not_a_sub_article_locator(tmp_path):
+    """Blind-test regression: a "Point 03" label above a citation is an enumerator.
+
+    The blind FR brief numbered its paragraphs "Point 01".."Point 09". The locator
+    window reached back across the line break, read "Point 03" as "point 3" of the
+    citation, and every French row abstained. A locator must belong to the citation's
+    own line; a locator written on that line still abstains.
+    """
+    _, label_reason = verdict(run(tmp_path, "Point 03", f"Article 8.5 du Code civil : « {ARTICLE} »"))
+    assert label_reason != "sub_article_locator_not_checked_in_corpus"
+
+    _, locator_reason = verdict(
+        run(tmp_path, f"Article 8.5 du Code civil, point 2 : « {ARTICLE} »")
+    )
+    assert locator_reason == "sub_article_locator_not_checked_in_corpus"

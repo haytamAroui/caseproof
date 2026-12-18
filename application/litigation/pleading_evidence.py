@@ -32,7 +32,7 @@ def _legal_target(row: dict[str, Any], pack_hash: object) -> dict[str, Any] | No
     if (
         not _sha(pack_hash) or not _sha(row.get("source_sha256"))
         or not _bounded(row.get("article"), 100) or not _bounded(row.get("corpus_version"), 120)
-        or row.get("reason") == "draft_version_not_resolved"
+        or row.get("reason") in ("draft_version_not_resolved", "requested_version_absent_from_chosen_corpus")
     ):
         return None
     excerpt = row.get("article_excerpt")

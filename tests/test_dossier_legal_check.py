@@ -56,11 +56,11 @@ def test_pinned_legal_rows_are_part_of_frozen_dossier_and_export(tmp_path: Path)
     assert [r.status for r in legal.rows if r.article] == ["UNVERIFIED", "FAIL", "UNDETERMINED"]
     assert parsed.findings and parsed.findings[0].literal == "pièce 7"
     assert legal.rows[1].source_sha256 == config.records[0].derived_sha256
-    assert legal.rows[2].reason == "draft_version_not_resolved"
+    assert legal.rows[2].reason == "requested_version_absent_from_chosen_corpus"
     assert legal.rows[2].source_sha256 is None
     assert hashlib.sha256(sent["serialized"].encode()).hexdigest() == sent["snapshot_hash"]
     assert "quotation_absent_from_corpus_article_text" in sent["serialized"]
-    assert "draft_version_not_resolved" in render_dossier_export(
+    assert "requested_version_absent_from_chosen_corpus" in render_dossier_export(
         {**report, "human_decisions": []},
         "markdown",
     )
@@ -247,7 +247,7 @@ def test_explicit_dated_edition_prevents_wrong_pinned_substitution(tmp_path: Pat
     waiting = result["rows"][:4]
     assert len(waiting) == 4
     for row in waiting:
-        assert row["status"] == "UNDETERMINED" and row["reason"] == "draft_version_not_resolved"
+        assert row["status"] == "UNDETERMINED" and row["reason"] == "requested_version_absent_from_chosen_corpus"
         assert row["corpus_version"] is row["source_sha256"] is row["semantic_advisory"] is None
     assert len(result["rows"]) == 6
     for row in result["rows"][4:]:

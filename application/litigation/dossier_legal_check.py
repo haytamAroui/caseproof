@@ -137,7 +137,14 @@ def build_dossier_legal_check(
                     "draft_context_truncated": context_truncated,
                     "quote": obs.quote,
                     "status": "UNDETERMINED" if explicit_version else str(obs.status),
-                    "reason": "draft_version_not_resolved" if explicit_version else obs.reason,
+                    # The draft asked for a dated edition and the chosen corpus does not
+                    # hold it. Name the real cause instead of a vague "not resolved": the
+                    # app must not substitute the current text for a requested version.
+                    "reason": (
+                        "requested_version_absent_from_chosen_corpus"
+                        if explicit_version
+                        else obs.reason
+                    ),
                     "article": obs.article,
                     "corpus_version": record.version if record else None,
                     "source_uri": record.source_uri if record else None,
