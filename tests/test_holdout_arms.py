@@ -162,3 +162,23 @@ def test_live_ports_run_through_a_mock_and_respect_the_ceiling(monkeypatch, tmp_
                     key_present=True, live_ports=mock_ports)
     assert code == 0
     assert calls == ["extraction"]  # ceiling of one stops after the first case
+
+
+def test_real_verifier_vocabulary_is_classified():
+    results = [
+        {"case_id": "t1", "verifier": {"disposition": "possible_overstatement", "source_option": "p1"}},
+        {"case_id": "t2", "verifier": {"disposition": "insufficient_context", "source_option": "none"}},
+        {"case_id": "c1", "verifier": {"disposition": "no_issue_suggested", "source_option": "p1"}},
+        {"case_id": "c2", "verifier": {"disposition": "possible_overstatement", "source_option": "p1"}},
+    ]
+    key = {
+        "t1": {"semantic_expected": "exception_ignored", "held_out": True},
+        "t2": {"semantic_expected": "unsupported_conclusion", "held_out": True},
+        "c1": {"semantic_expected": "supported_control", "held_out": True},
+        "c2": {"semantic_expected": "supported_control", "held_out": True},
+    }
+    scored = grade(results, key, subset="held_out")
+    assert scored["caught"] == 2
+    assert scored["abstained"] == 1
+    assert scored["false_alarms"] == 1
+    assert scored["wrong_anchor"] == 0

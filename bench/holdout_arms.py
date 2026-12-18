@@ -23,10 +23,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+try:  # the pipeline's own abstention signal
+    from application.litigation.legal_decision_contract import SourceRelevanceUnclear
+except Exception:  # pragma: no cover - keeps the module importable standalone
+
+    class SourceRelevanceUnclear(Exception):  # type: ignore[no-redef]
+        """Fallback so the runner can still classify a semantic abstention."""
+
 Payload = dict[str, Any]
 ProviderCall = Callable[[Payload], Payload]
 
 MAX_CALLS_DEFAULT = 0
+
+# The verifier's own vocabulary, observed on live responses (2026-12-18). Kept explicit
+# so a new disposition shows up as a miss or a false alarm rather than being absorbed.
+FLAGGING_DISPOSITIONS = frozenset({"possible_overstatement", "contradicts", "insufficient", "not_supported"})
+CLEAN_DISPOSITIONS = frozenset({"no_issue_suggested", "supports"})
+ABSTAINING_DISPOSITIONS = frozenset({"insufficient_context", "uncertain_source_relevance"})
 
 
 class CallCeilingExceeded(RuntimeError):
@@ -98,15 +111,32 @@ def run_arm(
             elif extract is not None:
                 extraction = _guarded("extraction", extract, budget)({"draft_context": draft})
                 stage_note = "extraction"
-            if extraction is not None and decide is not None:
-                verifier = _guarded("verification", decide, budget)(
-                    {
-                        "draft_claim": extraction.get("claim_quote"),
-                        "draft_context": draft,
-                        "article_text": case.get("source_text", ""),
-                        "source_options": case.get("source_options", {}),
+            if extraction is not None and decide is not None and not case.get("source_options"):
+                # No bounded source options means the verifier has nothing to choose
+                # between: the pipeline abstains here too, without a provider call.
+                verifier = {
+                    "disposition": "insufficient_context",
+                    "source_option": "none",
+                    "abstention_reason": "no_source_options",
+                }
+            elif extraction is not None and decide is not None:
+                try:
+                    verifier = _guarded("verification", decide, budget)(
+                        {
+                            "draft_claim": extraction.get("claim_quote"),
+                            "draft_context": draft,
+                            "article_text": case.get("source_text", ""),
+                            "source_options": case.get("source_options", {}),
+                        }
+                    )
+                except SourceRelevanceUnclear:
+                    # A semantic abstention is a case result, not a provider outage:
+                    # the two anchor questions named different paragraphs.
+                    verifier = {
+                        "disposition": "insufficient_context",
+                        "source_option": "none",
+                        "abstention_reason": "uncertain_source_relevance",
                     }
-                )
         except CallCeilingExceeded as exc:
             return {
                 "arm": _arm_name(extract, decide, replay),
@@ -165,22 +195,22 @@ def grade(
         verifier = row.get("verifier") or {}
         disposition = verifier.get("disposition")
         semantic = expected.get("semantic_expected")
-        outcome = "abstained" if disposition in (None, "insufficient_context") else "decided"
+        outcome = "abstained" if disposition in (None, *ABSTAINING_DISPOSITIONS) else "decided"
         if semantic in ("unsupported_conclusion", "exception_ignored", "irrelevant_passage"):
             if outcome == "abstained":
                 abstained += 1
-            elif disposition in ("contradicts", "insufficient", "not_supported"):
+            elif disposition in FLAGGING_DISPOSITIONS:
                 caught += 1
             else:
                 missed += 1
         elif semantic == "supported_control":
             if outcome == "abstained":
                 abstained += 1
-            elif disposition == "supports":
+            elif disposition in CLEAN_DISPOSITIONS:
                 caught += 1
             else:
                 false_alarms += 1
-        if disposition not in (None, "insufficient_context") and verifier.get("source_option") in (None, "none"):
+        if disposition not in (None, *ABSTAINING_DISPOSITIONS) and verifier.get("source_option") in (None, "none"):
             wrong_anchor += 1
         per_case.append({"case_id": row["case_id"], "semantic": semantic,
                          "disposition": disposition, "outcome": outcome})

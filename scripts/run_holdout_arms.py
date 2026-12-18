@@ -16,6 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bench.holdout_arms import grade, read_record, run_arm, write_record  # noqa: E402
+from application.litigation.legal_model_pipeline import _source_choices  # noqa: E402
+from domains.disputes.statute_parser import extract_anchored_statute_citations  # noqa: E402
 
 _QUOTE = re.compile(r"«\s*([^«»\n]{4,400}?)\s*»")
 
@@ -63,9 +65,34 @@ def main() -> int:
         help="test-only opt-in: allow the live Requesty ports (still needs the key and an authorisation)",
     )
     parser.add_argument("--extractor-model", default="azure/gpt-6-luna@francecentral")
+    parser.add_argument("--corpus", help="corpus pack, to derive the bounded source for the verifier arm")
     args = parser.parse_args()
 
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))["cases"]
+    if args.corpus:
+        # The verifier needs the bounded source and the paragraph options. They come from
+        # the chosen corpus, derived the same way the pipeline derives them, so the case
+        # file stays exactly as sealed.
+        from apps.api.offline_docx_check import load_corpus_config
+
+        config = load_corpus_config(Path(args.corpus))
+        by_article = {}
+        for record in config.records:
+            by_article[(record.article.strip(), record.language)] = record.derived_text
+        for case in cases:
+            cited = [
+                c for c in extract_anchored_statute_citations(case["draft"])
+                if getattr(c.citation, "article", None)
+            ]
+            if not cited:
+                continue
+            article = cited[0].citation.article.strip()
+            text = by_article.get((article, case["language"])) or by_article.get((article, "fr"))
+            if not text:
+                continue
+            choices = _source_choices(text)
+            case["source_text"] = text
+            case["source_options"] = {k: v["quote"] for k, v in choices.items()}
     replay = read_record(args.replay_in) if args.replay_in else None
     record: dict = {}
 
