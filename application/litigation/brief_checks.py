@@ -22,6 +22,55 @@ class DraftCheckError(ValueError):
     """Untrusted or out-of-snapshot draft-check input."""
 
 
+_TOKEN_BOUNDARY_PUNCTUATION = ".,;:!?…·»”’)]}"
+
+
+def token_free(text: str) -> tuple[str, list[int]]:
+    """Fold token boundaries away and keep each kept character's original index.
+
+    A reviewer retyping a quotation in Word, and the source's own text extraction,
+    do not agree on spacing: a non-breaking space, a line break, or a space before a
+    colon can appear on one side only. Those are token boundaries, not content.
+    Letters, digits, separators and their order must still match exactly, so a
+    changed word or number never matches here.
+    """
+    kept: list[str] = []
+    origin: list[int] = []
+    index = 0
+    while index < len(text):
+        character = text[index]
+        if character.isspace():
+            end = index
+            while end < len(text) and text[end].isspace():
+                end += 1
+            previous = kept[-1] if kept else ""
+            following = text[end] if end < len(text) else ""
+            if (kept and previous not in _TOKEN_BOUNDARY_PUNCTUATION
+                    and following not in _TOKEN_BOUNDARY_PUNCTUATION):
+                kept.append(" ")
+                origin.append(index)
+            index = end
+            continue
+        kept.append(character)
+        origin.append(index)
+        index += 1
+    return "".join(kept), origin
+
+
+def quote_occurrences(text: str, quote: str) -> list[tuple[int, int]]:
+    """Every span of text quoting the same characters, ignoring token boundaries."""
+    haystack, origin = token_free(text)
+    needle, _ = token_free(quote)
+    if not needle:
+        return []
+    found: list[tuple[int, int]] = []
+    at = haystack.find(needle)
+    while at >= 0:
+        found.append((origin[at], origin[at + len(needle) - 1] + 1))
+        at = haystack.find(needle, at + 1)
+    return found
+
+
 class CitationCheckState(StrEnum):
     REPRESENTATION_CONFLICT = "representation_conflict"
     OCR_UNRELIABLE = "ocr_unreliable"
@@ -288,20 +337,15 @@ def check_brief_references(
         # a quote on a different page when the draft omits a page number.
         expected_pdf_page = reference.pdf_page if reference.pdf_page is not None else page.pdf_page
         matches: list[tuple[int, int]] = []
-        from_position = 0
-        while reference.exact_quote is not None:
-            begin = matched_preview.text.find(reference.exact_quote, from_position)
-            if begin < 0:
-                break
-            end = begin + len(reference.exact_quote)
-            if any(
-                start <= begin and end <= finish
-                and (expected_pdf_page is None or
-                     (page_index is not None and page_index + 1 == expected_pdf_page))
-                for start, finish, _, page_index in matched_preview.spans
-            ):
-                matches.append((begin, end))
-            from_position = begin + 1
+        if reference.exact_quote is not None:
+            for begin, end in quote_occurrences(matched_preview.text, reference.exact_quote):
+                if any(
+                    start <= begin and end <= finish
+                    and (expected_pdf_page is None or
+                         (page_index is not None and page_index + 1 == expected_pdf_page))
+                    for start, finish, _, page_index in matched_preview.spans
+                ):
+                    matches.append((begin, end))
         if len(matches) > 1:
             state = CitationCheckState.MULTIPLE_MATCHES
         elif len(matches) == 1:
