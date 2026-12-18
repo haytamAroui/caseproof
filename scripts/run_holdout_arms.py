@@ -1,0 +1,86 @@
+"""Run one arm of the held-out comparison. Simulated providers by default; live is gated.
+
+Benchmark-only: nothing here is imported by the app or enabled by default. A live run
+requires `--providers live`, `--authorize-billable-calls N` and the harness key in the
+environment; without all three the script refuses before any network call.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from bench.holdout_arms import grade, read_record, run_arm, write_record  # noqa: E402
+
+_QUOTE = re.compile(r"«\s*([^«»\n]{4,400}?)\s*»")
+
+
+def simulated_extractor(payload: dict) -> dict:
+    match = _QUOTE.search(payload["draft_context"])
+    return {"claim_quote": match.group(1) if match else None}
+
+
+def simulated_verifier(payload: dict) -> dict:
+    claim = payload.get("draft_claim") or ""
+    article = payload.get("article_text") or ""
+    options = payload.get("source_options") or {}
+    if not options:
+        return {"disposition": "insufficient_context", "source_option": "none"}
+    first = next(iter(options))
+    return {"disposition": "supports" if claim and claim in article else "insufficient", "source_option": first}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cases", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--arm", choices=("engine", "extractor", "verifier"), default="engine")
+    parser.add_argument("--providers", choices=("simulated", "live"), default="simulated")
+    parser.add_argument("--authorize-billable-calls", type=int, default=0)
+    parser.add_argument("--replay-in", help="frozen extractions to feed the verifier arm")
+    parser.add_argument("--replay-out", help="write this arm's extractions here")
+    parser.add_argument("--key", help="sealed key, for grading only")
+    args = parser.parse_args()
+
+    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))["cases"]
+    replay = read_record(args.replay_in) if args.replay_in else None
+    record: dict = {}
+
+    if args.providers == "live":
+        if os.environ.get("CASEPROOF_BENCH_REQUESTY_KEY") is None:
+            print("refused: CASEPROOF_BENCH_REQUESTY_KEY is not set", file=sys.stderr)
+            return 2
+        if args.authorize_billable_calls <= 0:
+            print("refused: --authorize-billable-calls is required for a live run", file=sys.stderr)
+            return 2
+        print("refused: the live provider ports are not wired in this script yet", file=sys.stderr)
+        return 2
+
+    if args.arm == "engine":
+        arm = run_arm(cases, max_calls=0)
+    elif args.arm == "extractor":
+        arm = run_arm(cases, extract=simulated_extractor, max_calls=args.authorize_billable_calls,
+                      record=record)
+    else:
+        arm = run_arm(cases, extract=None if replay else simulated_extractor, decide=simulated_verifier,
+                      max_calls=args.authorize_billable_calls, replay=replay, record=record)
+
+    payload = {"schema": "caseproof-holdout-arm-v1", "providers": args.providers, **arm}
+    if args.key:
+        key = {row["id"]: row for row in json.loads(Path(args.key).read_text(encoding="utf-8"))["key"]}
+        payload["grade"] = grade(arm["results"], key)
+    Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    if args.replay_out:
+        write_record(args.replay_out, record)
+    print(json.dumps({"out": args.out, "arm": arm["arm"], "calls": arm["calls"],
+                      "stopped": arm["stopped"], "grade": payload.get("grade")}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
