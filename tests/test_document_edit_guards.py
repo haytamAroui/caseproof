@@ -122,3 +122,33 @@ def test_fixture_grant_is_service_only_and_run_registry_scoped():
     assert "caseproof._dev_journey_fixtures" in body
     assert "f.run_id=p_run and f.owner_id=p_owner" in body
     assert "for update of c" in body
+
+
+RIGHTS_MIGRATION = ROOT / "supabase/migrations/20261106092710_caseproof_data_rights_ledger_shadow.sql"
+ACCEPTANCE = ROOT / "db/isolated_test/acceptance_criteria.md"
+
+
+def test_the_permission_value_is_already_legal_in_a_migrated_project():
+    """draft:edit is permitted by the portable whitelist, so no constraint work is needed."""
+    text = RIGHTS_MIGRATION.read_text()
+    assert "array_remove(actions,'draft:edit') <@" in text
+    assert "array_remove(permissions,'draft:edit') <@" in text
+
+
+def test_the_dev_only_file_cannot_be_replayed_onto_a_migrated_project():
+    """Its own guard aborts once the constraint text already names draft:edit."""
+    block = _sql()[_sql().index("do $doc_edit_permissions$") : _sql().index("$doc_edit_permissions$;")]
+    assert "position('draft:edit' in org_definition)>0" in block
+    assert "position('draft:edit' in matter_definition)>0" in block
+    assert "errcode='55000'" in block
+
+
+def test_acceptance_criteria_stay_in_the_repository():
+    """The isolated-test authority model must not be quietly relaxed."""
+    text = ACCEPTANCE.read_text()
+    for criterion in ("AC1", "AC2", "AC3", "AC4", "AC5", "AC6", "AC7"):
+        assert criterion in text, criterion
+    assert "the second isolated test account has no" in text.lower()
+    assert "no fixture backdoor" in text.lower()
+    assert "no blanket grant" in text.lower()
+    assert "no guard bypass" in text.lower()

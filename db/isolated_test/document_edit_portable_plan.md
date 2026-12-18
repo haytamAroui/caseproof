@@ -45,25 +45,30 @@ backdoor with its own guard, and it must not travel to an isolated project.
 
 ## Smallest legitimate portable plan
 
-One migration, applied to a test project only, containing:
+The permission whitelist is already portable: `20261106092710_caseproof_data_rights_ledger_shadow.sql`
+re-adds both constraints as `array_remove(...,'draft:edit') <@ array[...]`, so `draft:edit`
+is a legal value in a project built from migrations alone. No constraint work is needed.
 
-1. the same fail-closed permission-whitelist extension, keeping its `55000` guard so an
-   unexpected constraint shape stops the migration instead of widening it;
-2. `caseproof.dossier_document_edit_reviews` with RLS on, all table privileges revoked, and
+That also means the dev-only file cannot be replayed onto a migrated project: its own guard
+raises `unreviewed membership permission constraint` (`55000`) when the constraint text
+already contains `draft:edit`, which is exactly the portable shape. Splitting the file is
+not a preference, it is the only way it can install.
+
+So the portable delta is three statements in one migration, applied to a test project only:
+
+1. `caseproof.dossier_document_edit_reviews` with RLS on, all table privileges revoked, and
    the `retention_write_guard` trigger;
-3. the four RPCs unchanged, including their digests, error codes and grants;
-4. nothing else. No fixture-grant function, no `_dev_journey_fixtures` reference.
+2. the four RPCs unchanged, including their digests, error codes and grants;
+3. nothing else. No fixture-grant function, no `_dev_journey_fixtures` reference, no
+   constraint change.
 
-That is the whole delta: the four functions and their table are portable as written; only
-the test backdoor beside them is not.
+## Who may grant draft:edit
 
-## The one decision this cannot settle
-
-Today `draft:edit` reaches a membership row only through the fixture-grant function. A
-portable plan therefore needs a legitimate way for an owner or administrator to grant
-`draft:edit` to a named reviewer on a named matter. That is a product decision about who may
-authorise document-wide editing, and it belongs to the user. Inventing a grant path here
-would create exactly the kind of backdoor this plan exists to keep out.
+Answered for the isolated test only, by the product owner: the authorised test administrator
+grants `draft:edit` to the one designated test reviewer, confined to the named fictional
+matter; the second test account gets nothing. No general permission, no blanket org grant, no
+fixture backdoor. The acceptance criteria and their checks are in
+`acceptance_criteria.md`.
 
 ## Negative tests
 
