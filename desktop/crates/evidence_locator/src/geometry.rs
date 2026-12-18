@@ -194,6 +194,23 @@ mod tests {
     }
 
     #[test]
+    fn a_wrapped_quote_maps_to_one_box_per_rendered_line() {
+        // The synthetic page wraps Article 3's quote over two lines. pdftotext reports
+        // line 1 at 122.8..506.8 x 169.1..182.1 pt and line 2 at 56.8..122.8 x 180.4..193.4 pt.
+        let geometry = a4();
+        let line_1 = PointRect::from_top_left(841.89, 122.8, 169.100764, 506.8, 182.100764);
+        let line_2 = PointRect::from_top_left(841.89, 56.8, 180.400764, 122.8, 193.400764);
+        assert_eq!(
+            geometry.to_pixels(&line_1),
+            Ok(PixelRect { x: 164, y: 226, width: 512, height: 17 })
+        );
+        assert_eq!(
+            geometry.to_pixels(&line_2),
+            Ok(PixelRect { x: 76, y: 241, width: 88, height: 17 })
+        );
+    }
+
+    #[test]
     fn flipping_y_twice_returns_the_original_top_left_box() {
         let page_height = 841.89;
         let rect = PointRect::from_top_left(page_height, 140.8, 112.3, 170.8, 125.3);

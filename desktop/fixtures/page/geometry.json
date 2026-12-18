@@ -18,11 +18,24 @@
     "user_unit": 1.0
   },
   "anchor": {
-    "quote": "Le loyer annuel est fixe a 42.000",
-    "x_min": 122.8,
-    "y_min": 112.300764,
-    "x_max": 320.8,
-    "y_max": 125.300764
+    "quote": "Le loyer annuel est fix\u00e9 \u00e0 42.000 euros, payable mensuellement \u00e0 terme \u00e9chu.",
+    "lines": 2,
+    "boxes": [
+      {
+        "x_min": 122.8,
+        "y_min": 169.100764,
+        "x_max": 506.8,
+        "y_max": 182.100764,
+        "words": 11
+      },
+      {
+        "x_min": 56.8,
+        "y_min": 180.400764,
+        "x_max": 122.8,
+        "y_max": 193.400764,
+        "words": 2
+      }
+    ]
   },
   "raster_file": "page.rgba",
   "raster_committed": false,

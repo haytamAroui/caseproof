@@ -28,7 +28,9 @@ const PAGE_GEOMETRY_JSON: &str = include_str!("../../../fixtures/page/geometry.j
 
 struct PageFixture {
     geometry: PageGeometry,
-    anchor: PointRect,
+    /// One rectangle per rendered line of the anchored quote, in PDF points.
+    anchor: Vec<PointRect>,
+    anchor_quote: String,
     page_number: u32,
     pixels: Pixels,
 }
@@ -55,6 +57,16 @@ fn load_page() -> Option<PageFixture> {
     if bytes.len() != expected {
         return None;
     }
+    let page_height = float(page, "page_height_pt")?;
+    let mut anchor_boxes = Vec::new();
+    for box_value in anchor.get("boxes")?.as_array()? {
+        anchor_boxes.push(PointRect {
+            left: float(box_value, "x_min")?,
+            bottom: page_height - float(box_value, "y_max")?,
+            right: float(box_value, "x_max")?,
+            top: page_height - float(box_value, "y_min")?,
+        });
+    }
     Some(PageFixture {
         geometry: PageGeometry {
             image_width,
@@ -63,12 +75,12 @@ fn load_page() -> Option<PageFixture> {
             rotation: number(page, "rotation")? as u16,
             user_unit: float(page, "user_unit").unwrap_or(1.0),
         },
-        anchor: PointRect {
-            left: float(anchor, "x_min")?,
-            bottom: float(page, "page_height_pt")? - float(anchor, "y_max")?,
-            right: float(anchor, "x_max")?,
-            top: float(page, "page_height_pt")? - float(anchor, "y_min")?,
-        },
+        anchor: anchor_boxes,
+        anchor_quote: anchor
+            .get("quote")
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .to_string(),
         page_number: number(page, "page_number")? as u32,
         pixels: Pixels::from_rgba(image_width, image_height, bytes),
     })
@@ -446,11 +458,17 @@ fn page_panel(s: &State, t: Theme) -> El {
         .get(s.selected)
         .map(|finding| finding.reference_id == "ref-0000")
         .unwrap_or(false);
-    let mapped = if anchored {
-        page.geometry.to_pixels(&page.anchor).ok()
+    // One rectangle per line of the anchored quote: a wrapped quote is covered
+    // line by line, never by a single box stretched across the wrap.
+    let mapped: Vec<caseproof_evidence_locator::PixelRect> = if anchored {
+        page.anchor
+            .iter()
+            .filter_map(|rect| page.geometry.to_pixels(rect).ok())
+            .collect()
     } else {
-        None
+        Vec::new()
     };
+    let refused = anchored && mapped.len() != page.anchor.len();
 
     let mut canvas = el()
         .key("page-canvas")
@@ -458,10 +476,10 @@ fn page_panel(s: &State, t: Theme) -> El {
         .radius(radius::SM)
         .clip_rounded(radius::SM)
         .child(el().size(WIDTH, height).pixels(&page.pixels));
-    if let Some(rect) = mapped {
+    for (index, rect) in mapped.iter().enumerate() {
         canvas = canvas.child(
             el()
-                .key("page-anchor")
+                .key(format!("page-anchor-{index}"))
                 .absolute(rect.x as f32 * zoom, rect.y as f32 * zoom)
                 .size(
                     (rect.width as f32 * zoom).max(2.0),
@@ -472,13 +490,23 @@ fn page_panel(s: &State, t: Theme) -> El {
         );
     }
 
-    let caption = match mapped {
-        Some(rect) => format!(
-            "Page {} · rectangle {}×{} px à ({}, {})",
-            page.page_number, rect.width, rect.height, rect.x, rect.y
-        ),
-        None if anchored => "Rectangle refusé par la géométrie de page".to_string(),
-        None => "Aucun rectangle de page pour ce constat".to_string(),
+    let caption = if mapped.is_empty() {
+        if refused {
+            "Rectangles refusés par la géométrie de page".to_string()
+        } else {
+            "Aucun rectangle de page pour ce constat".to_string()
+        }
+    } else {
+        let first = mapped[0];
+        format!(
+            "Page {} · {} ligne(s) surlignée(s) · 1re boîte {}×{} px à ({}, {})",
+            page.page_number,
+            mapped.len(),
+            first.width,
+            first.height,
+            first.x,
+            first.y
+        )
     };
     col()
         .w(WIDTH)
@@ -487,12 +515,13 @@ fn page_panel(s: &State, t: Theme) -> El {
         .child(text(caption).font(type_::LABEL).color(t.text_secondary))
         .child(
             text(format!(
-                "Raster {}×{} px · page {}×{} pt · boîte {}",
+                "Raster {}×{} px · page {}×{} pt · boîte {} · « {} »",
                 page.geometry.image_width,
                 page.geometry.image_height,
                 page.geometry.crop_box[2],
                 page.geometry.crop_box[3],
-                if mapped.is_some() { "située" } else { "non située" }
+                if mapped.is_empty() { "non située" } else { "située" },
+                page.anchor_quote
             ))
             .font(type_::LABEL)
             .color(t.text_secondary)

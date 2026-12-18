@@ -27,7 +27,7 @@ HTML = HERE / "page.html"
 
 DPI = 96
 # The quote whose anchor this fixture proves: the words of Article 3.
-QUOTE = "Le loyer annuel est fixe a 42.000"
+QUOTE = "Le loyer annuel est fixé à 42.000 euros, payable mensuellement à terme échu."
 
 
 def run(*args: str) -> str:
@@ -55,22 +55,33 @@ def main() -> None:
         r'<word xMin="([0-9.]+)" yMin="([0-9.]+)" xMax="([0-9.]+)" yMax="([0-9.]+)">([^<]*)</word>',
         HTML.read_text(),
     )
-    wanted = QUOTE.split()
-    anchor = None
+    wanted = [token.replace("'", "&#39;").replace("&apos;", "&#39;") for token in QUOTE.split()]
+    matched = None
     for index in range(len(words) - len(wanted) + 1):
         window = [words[index + offset][4] for offset in range(len(wanted))]
-        if window == wanted:
-            first, last = words[index], words[index + len(wanted) - 1]
-            anchor = {
-                "quote": QUOTE,
-                "x_min": float(first[0]),
-                "y_min": min(float(w[1]) for w in words[index:index + len(wanted)]),
-                "x_max": float(last[2]),
-                "y_max": max(float(w[3]) for w in words[index:index + len(wanted)]),
-            }
+        if [token.replace("&#39;", "'") for token in window] == [token.replace("&#39;", "'") for token in wanted]:
+            matched = words[index:index + len(wanted)]
             break
-    if anchor is None:
+    if matched is None:
         raise SystemExit("quote not found in the page's word boxes")
+
+    # One box per rendered line, so a wrapped quote is covered by its own boxes
+    # instead of one box stretched across the wrap.
+    lines: dict[float, list[tuple[str, str, str, str]]] = {}
+    for word in matched:
+        key = round(float(word[1]), 1)
+        lines.setdefault(key, []).append(word)
+    boxes = []
+    for key in sorted(lines):
+        line = lines[key]
+        boxes.append({
+            "x_min": min(float(w[0]) for w in line),
+            "y_min": min(float(w[1]) for w in line),
+            "x_max": max(float(w[2]) for w in line),
+            "y_max": max(float(w[3]) for w in line),
+            "words": len(line),
+        })
+    anchor = {"quote": QUOTE, "lines": len(boxes), "boxes": boxes}
 
     geometry = {
         "schema": "caseproof-desktop-page-v1",
