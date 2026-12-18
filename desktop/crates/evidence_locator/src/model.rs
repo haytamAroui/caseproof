@@ -35,6 +35,11 @@ pub struct Bundle {
     pub engine_bindings: Vec<EngineBinding>,
     #[serde(default)]
     pub legal_source: Option<LegalSource>,
+    /// Whether the bundle carries a page facsimile for its exhibits. An imported
+    /// bundle usually does not, and drawing the embedded fixture's page in its place
+    /// would show a page the dossier never contained.
+    #[serde(default)]
+    pub facsimile: Option<bool>,
 }
 
 /// The engine's legal-reference check over the chosen corpus (`DossierLegalCheckView`).
