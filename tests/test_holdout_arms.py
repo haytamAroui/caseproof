@@ -8,6 +8,7 @@ from bench.holdout_arms import (
     grade,
     read_record,
     run_arm,
+    with_extraction_fallback,
     write_record,
 )
 
@@ -182,3 +183,69 @@ def test_real_verifier_vocabulary_is_classified():
     assert scored["abstained"] == 1
     assert scored["false_alarms"] == 1
     assert scored["wrong_anchor"] == 0
+
+
+class _ProviderError(Exception):
+    def __init__(self, status):
+        super().__init__(f"provider rejected request ({status})")
+        self.http_status = status
+
+
+def test_fallback_is_used_only_on_a_listed_provider_status():
+    seen: list[str] = []
+
+    def primary(payload):
+        seen.append("primary")
+        return {"claim_quote": "x"}
+
+    def fallback(payload):
+        seen.append("fallback")
+        return {"claim_quote": "y"}
+
+    used: list[str] = []
+    port = with_extraction_fallback(primary, fallback, used=used)
+    assert port({}) == {"claim_quote": "x"}
+    assert seen == ["primary"] and used == ["primary"]
+
+    def failing_403(payload):
+        raise _ProviderError(403)
+
+    port = with_extraction_fallback(failing_403, fallback, used=used)
+    assert port({}) == {"claim_quote": "y"}
+    assert used[-1] == "fallback:403"
+
+
+def test_fallback_is_not_used_for_an_unlisted_status():
+    def failing_400(payload):
+        raise _ProviderError(400)
+
+    def fallback(payload):  # pragma: no cover - must not run
+        raise AssertionError("fallback used for an unlisted status")
+
+    port = with_extraction_fallback(failing_400, fallback)
+    with pytest.raises(_ProviderError):
+        port({})
+
+
+def test_the_decision_port_is_never_wrapped_by_the_fallback():
+    import inspect
+
+    from scripts import run_holdout_arms as cli
+
+    source = inspect.getsource(cli.main)
+    assert "with_extraction_fallback(" in source
+    assert "decide_live = with_extraction_fallback" not in source
+
+
+def test_the_benchmark_model_pattern_accepts_eu_regions_only():
+    from scripts.run_holdout_arms import EU_EXTRACTOR_PATTERN
+
+    for model in (
+        "azure/gpt-6-luna@francecentral",
+        "azure/decision-1@swedencentral",
+        "vertex/claude-haiku-4-5@europe-west1",
+        "vertex/claude-haiku-5-5@eu",
+    ):
+        assert EU_EXTRACTOR_PATTERN.fullmatch(model), model
+    for model in ("openai/gpt-6-luna", "vertex/claude-haiku-4-5@us-central1"):
+        assert not EU_EXTRACTOR_PATTERN.fullmatch(model), model

@@ -76,12 +76,24 @@ def _transport(api_key: str, url: str, payload: Payload) -> Payload:
 Post = Callable[[str, str, Payload], Payload]
 
 
-def provider_ports(api_key: str, model: str, *, post: Post = _transport) -> tuple[ProviderCall, ProviderCall]:
+def provider_ports(
+    api_key: str,
+    model: str,
+    *,
+    post: Post = _transport,
+    model_pattern: re.Pattern[str] = _EXTRACTOR_MODEL,
+) -> tuple[ProviderCall, ProviderCall]:
+    """The two provider ports.
+
+    `model_pattern` exists so a benchmark can pin a non-Azure EU region (for example
+    `vertex/claude-haiku-4-5@europe-west1`) without widening the guard the app itself
+    uses: the default is unchanged, so every existing caller keeps the same validation.
+    """
     if (
         not isinstance(api_key, str)
         or not 1 <= len(api_key) <= 512
         or any(not 33 <= ord(char) <= 126 for char in api_key)
-        or not _EXTRACTOR_MODEL.fullmatch(model)
+        or not model_pattern.fullmatch(model)
         or model.lower().startswith("azure/decision-")
     ):
         raise ValueError("configuration requires an independent regional EU extractor model and API key")

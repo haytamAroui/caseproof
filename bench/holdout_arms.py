@@ -67,6 +67,41 @@ class CallBudget:
         self.stages.append(stage)
 
 
+FALLBACK_STATUSES = (403, 404, 429, 500, 502, 503)
+
+
+def with_extraction_fallback(
+    primary: ProviderCall,
+    fallback: ProviderCall,
+    *,
+    on_status: tuple[int, ...] = FALLBACK_STATUSES,
+    used: list[str] | None = None,
+) -> ProviderCall:
+    """Try the primary extractor, and only on a listed provider status try the fallback.
+
+    The fallback is extraction-only by construction: it wraps one port, so the decision
+    model is never substituted. `used` records which model answered each call, so a
+    result can name the model that actually produced it.
+    """
+
+    def extract(payload: Payload) -> Payload:
+        try:
+            result = primary(payload)
+        except Exception as exc:
+            status = getattr(exc, "http_status", None)
+            if status not in on_status:
+                raise
+            result = fallback(payload)
+            if used is not None:
+                used.append(f"fallback:{status}")
+            return result
+        if used is not None:
+            used.append("primary")
+        return result
+
+    return extract
+
+
 def _guarded(stage: str, provider: ProviderCall, budget: CallBudget) -> ProviderCall:
     def call(payload: Payload) -> Payload:
         budget.spend(stage)
