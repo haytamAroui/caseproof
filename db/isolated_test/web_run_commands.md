@@ -43,6 +43,7 @@ The second account gets neither row change. It keeps its own ordinary membership
     export CASEPROOF_DEV_PUBLISHABLE_KEY=<isolated publishable key>
     export CASEPROOF_DEV_AUTH_ADMIN_KEY=<isolated secret key>      # server-side only, never in the bundle
     export CASEPROOF_RECEIPT_HMAC_SECRET=<fresh 32-byte hex>
+    export CASEPROOF_LEGAL_CORPUS_BY_CASE='{"<fr-case-id>": "/srv/packs/fr", "<nl-case-id>": "/srv/packs/nl"}'
     uv run uvicorn apps.api.dev_live_entry:app --host 127.0.0.1 --port 8000
 
 Boot fails closed if the ref is missing, if the flag is missing, if the ref is the shared dev
@@ -77,7 +78,43 @@ Capture, per dossier: the import inventory, the page finding before and after co
 decision state before and after the exhibit change, the signed export artefact, and the
 second-account refusal.
 
+## 3b. Chosen legal corpus, per matter
+
+`CASEPROOF_LEGAL_CORPUS_BY_CASE` is the only thing that gives a Web matter a legal corpus. It is a
+JSON object mapping a case id to a local corpus directory, read when the process starts. There is no
+default, no "latest" and no network lookup: a matter that is not listed has no corpus.
+
+Each directory is a pinned pack: `corpus-manifest.toml` declares every article with its act, article
+number, language, version, `source_uri`, acquisition date and text digest, and `act-aliases.toml`
+declares the parser-code aliases and the version chosen per act. Validate a pack before pointing at
+it with `uv run --locked python -m scripts.local_legal_corpus prepare --corpus <dir> --output <zip>`,
+which loads it through the same ingestion path and reports its digest.
+
+Real legal text is never committed to this repository. Keep packs outside it, and keep their
+provenance with them (the official publication URI and the version label read from the page header,
+for example a Justel capture named `justel-capture-<date>-update-<date>`). The manifest declares an
+edition; it never claims applicability or currency.
+
+Truthful states, all exercised by `tests/test_web_legal_corpus_binding.py`:
+
+- a matter not listed: the legal screen says "No corpus is chosen for this matter. No article can be
+  found, so nothing is marked as found", the run carries no legal observations, and the offline legal
+  pack export answers 409 `chosen_corpus_unavailable`;
+- a quotation that occurs verbatim in the chosen article: PASS, with the article's version, source URI
+  and text digest on the row; a quotation that does not: FAIL;
+- an edition the pack does not contain: UNDETERMINED `requested_version_absent_from_chosen_corpus`,
+  never a silent substitution.
+
+The Web intake creates the case id, so the order is: import the dossier, read the matter's case id,
+add it to the map, restart the API, then run the check. A pack changed under a running process is not
+picked up; restart again after any change.
+
 ## What this does not do
 
 No hosted apply happens until the ref and keys are handed over. Nothing here writes to the
 shared dev project, and no command in this file bypasses a guard.
+
+One behaviour to expect while walking through: a refused dossier read (403 or 404 on a `/v2/matters/`
+request that is not one of the documented recovery, export or editor boundaries) ends the browser
+session and returns the UI to the sign-in page. That is the masked-resource rule, not an expiry, so
+check the API log for the refusal before signing in again.
