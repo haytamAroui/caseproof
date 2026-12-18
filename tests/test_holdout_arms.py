@@ -86,3 +86,79 @@ def test_grading_counts_and_never_promotes_a_verdict():
     assert scored["false_alarms"] == 1
     assert scored["abstained"] == 0
     assert scored["wrong_anchor"] == 0
+
+
+KEY_MIXED = {
+    "a": {"semantic_expected": "unsupported_conclusion", "held_out": True},
+    "b": {"semantic_expected": "supported_control", "held_out": False},
+}
+
+
+def test_grading_never_merges_held_out_with_revised_cases():
+    arm = run_arm(CASES, extract=extractor, decide=verifier, max_calls=4)
+    held = grade(arm["results"], KEY_MIXED, subset="held_out")
+    reg = grade(arm["results"], KEY_MIXED, subset="regression")
+    every = grade(arm["results"], KEY_MIXED, subset="all")
+    assert held["scored"] == 1 and reg["scored"] == 1 and every["scored"] == 2
+    assert held["caught"] == 1 and reg["false_alarms"] == 1
+
+
+def _run_cli(monkeypatch, tmp_path, argv, *, key_present, live_ports=None):
+    import json as _json
+
+    from scripts import run_holdout_arms as cli
+
+    cases = tmp_path / "cases.json"
+    cases.write_text(_json.dumps({"cases": CASES}), encoding="utf-8")
+    if key_present:
+        monkeypatch.setenv("CASEPROOF_BENCH_REQUESTY_KEY", "test-key")
+    else:
+        monkeypatch.delenv("CASEPROOF_BENCH_REQUESTY_KEY", raising=False)
+    if live_ports is not None:
+        monkeypatch.setattr(cli, "live_ports", live_ports)
+    monkeypatch.setattr("sys.argv", ["run_holdout_arms", *argv, "--cases", str(cases),
+                                     "--out", str(tmp_path / "out.json")])
+    return cli.main()
+
+
+def test_live_providers_refuse_without_a_key(monkeypatch, tmp_path):
+    code = _run_cli(monkeypatch, tmp_path, ["--providers", "live", "--arm", "extractor",
+                                            "--authorize-billable-calls", "2",
+                                            "--enable-live-providers"], key_present=False)
+    assert code == 2
+
+
+def test_live_providers_refuse_without_the_test_only_opt_in(monkeypatch, tmp_path):
+    code = _run_cli(monkeypatch, tmp_path, ["--providers", "live", "--arm", "extractor",
+                                            "--authorize-billable-calls", "2"], key_present=True)
+    assert code == 2
+
+
+def test_live_providers_refuse_without_an_authorisation(monkeypatch, tmp_path):
+    code = _run_cli(monkeypatch, tmp_path, ["--providers", "live", "--arm", "extractor",
+                                            "--enable-live-providers"], key_present=True)
+    assert code == 2
+
+
+def test_live_ports_run_through_a_mock_and_respect_the_ceiling(monkeypatch, tmp_path):
+    calls: list[str] = []
+
+    def mock_ports(api_key, model):
+        assert api_key == "test-key"
+
+        def extract(payload):
+            calls.append("extraction")
+            return {"claim_quote": payload["draft_context"]}
+
+        def decide(payload):
+            calls.append("verification")
+            return {"disposition": "supports", "source_option": "0"}
+
+        return extract, decide
+
+    code = _run_cli(monkeypatch, tmp_path,
+                    ["--providers", "live", "--arm", "extractor",
+                     "--authorize-billable-calls", "1", "--enable-live-providers"],
+                    key_present=True, live_ports=mock_ports)
+    assert code == 0
+    assert calls == ["extraction"]  # ceiling of one stops after the first case

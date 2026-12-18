@@ -35,6 +35,17 @@ def simulated_verifier(payload: dict) -> dict:
     return {"disposition": "supports" if claim and claim in article else "insufficient", "source_option": first}
 
 
+def live_ports(api_key: str, extractor_model: str):
+    """The two provider ports, wired from the pinned Requesty adapter.
+
+    Imported lazily so a simulated run never touches the adapter, and so a test can
+    replace this function without any network access.
+    """
+    from apps.api.requesty_legal_review import provider_ports
+
+    return provider_ports(api_key, extractor_model)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cases", required=True)
@@ -45,6 +56,13 @@ def main() -> int:
     parser.add_argument("--replay-in", help="frozen extractions to feed the verifier arm")
     parser.add_argument("--replay-out", help="write this arm's extractions here")
     parser.add_argument("--key", help="sealed key, for grading only")
+    parser.add_argument("--subset", choices=("held_out", "regression", "all"), default="held_out")
+    parser.add_argument(
+        "--enable-live-providers",
+        action="store_true",
+        help="test-only opt-in: allow the live Requesty ports (still needs the key and an authorisation)",
+    )
+    parser.add_argument("--extractor-model", default="azure/gpt-6-luna@francecentral")
     args = parser.parse_args()
 
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))["cases"]
@@ -58,22 +76,29 @@ def main() -> int:
         if args.authorize_billable_calls <= 0:
             print("refused: --authorize-billable-calls is required for a live run", file=sys.stderr)
             return 2
-        print("refused: the live provider ports are not wired in this script yet", file=sys.stderr)
-        return 2
+        if not args.enable_live_providers:
+            print("refused: live providers need --enable-live-providers (test-only opt-in)", file=sys.stderr)
+            return 2
+        extract_live, decide_live = live_ports(
+            os.environ["CASEPROOF_BENCH_REQUESTY_KEY"], args.extractor_model
+        )
+    else:
+        extract_live = decide_live = None
 
+    extract = extract_live or simulated_extractor
+    decide = decide_live or simulated_verifier
     if args.arm == "engine":
         arm = run_arm(cases, max_calls=0)
     elif args.arm == "extractor":
-        arm = run_arm(cases, extract=simulated_extractor, max_calls=args.authorize_billable_calls,
-                      record=record)
+        arm = run_arm(cases, extract=extract, max_calls=args.authorize_billable_calls, record=record)
     else:
-        arm = run_arm(cases, extract=None if replay else simulated_extractor, decide=simulated_verifier,
+        arm = run_arm(cases, extract=None if replay else extract, decide=decide,
                       max_calls=args.authorize_billable_calls, replay=replay, record=record)
 
     payload = {"schema": "caseproof-holdout-arm-v1", "providers": args.providers, **arm}
     if args.key:
         key = {row["id"]: row for row in json.loads(Path(args.key).read_text(encoding="utf-8"))["key"]}
-        payload["grade"] = grade(arm["results"], key)
+        payload["grade"] = grade(arm["results"], key, subset=args.subset)
     Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     if args.replay_out:
         write_record(args.replay_out, record)

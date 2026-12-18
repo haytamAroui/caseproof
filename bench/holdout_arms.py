@@ -142,13 +142,25 @@ def _arm_name(extract: ProviderCall | None, decide: ProviderCall | None, replay:
     return "engine_plus_extractor_plus_verifier" + ("_replayed" if replay is not None and extract is None else "")
 
 
-def grade(results: Sequence[Mapping[str, Any]], key: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """Score one arm against the sealed key. Counts, never verdict promotion."""
+def grade(
+    results: Sequence[Mapping[str, Any]],
+    key: Mapping[str, Mapping[str, Any]],
+    *,
+    subset: str = "held_out",
+) -> dict[str, Any]:
+    """Score one arm against the sealed key, on one subset only.
+
+    `subset` is "held_out" (the untouched cases), "regression" (the cases revised after
+    a first baseline) or "all". The two are never merged into one headline: a case that
+    was changed after seeing output cannot be counted as held out.
+    """
     caught = false_alarms = abstained = missed = wrong_anchor = 0
     per_case = []
     for row in results:
         expected = key.get(row["case_id"])
         if expected is None:
+            continue
+        if subset != "all" and bool(expected.get("held_out", True)) != (subset == "held_out"):
             continue
         verifier = row.get("verifier") or {}
         disposition = verifier.get("disposition")
@@ -172,8 +184,9 @@ def grade(results: Sequence[Mapping[str, Any]], key: Mapping[str, Mapping[str, A
             wrong_anchor += 1
         per_case.append({"case_id": row["case_id"], "semantic": semantic,
                          "disposition": disposition, "outcome": outcome})
-    return {"caught": caught, "false_alarms": false_alarms, "abstained": abstained,
-            "missed": missed, "wrong_anchor": wrong_anchor, "per_case": per_case}
+    return {"subset": subset, "scored": len(per_case), "caught": caught,
+            "false_alarms": false_alarms, "abstained": abstained, "missed": missed,
+            "wrong_anchor": wrong_anchor, "per_case": per_case}
 
 
 def write_record(path: str | Path, record: Mapping[str, Any]) -> None:

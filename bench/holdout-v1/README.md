@@ -18,15 +18,21 @@ drafts (fr-04, nl-04) were also changed to quote article 8.4 so the supported co
 would sit on a verified quotation. **Both edits happened after seeing the first
 baseline output.**
 
-Those four cases are therefore marked `held_out: false` in the key and excluded from
-the held-out score. They remain in the set as regression cases. The honest numbers are:
+Those four cases are marked `held_out: false` in the key. They stay in the set as
+regression cases and are scored in a separate bucket. The runner reports the two subsets
+apart and refuses to merge them (`grade(..., subset="held_out"|"regression"|"all")`).
 
-- held-out subset (12 cases): 12/12 quote-level expectations matched;
-- whole set including the four revised cases: 16/16.
+Recorded results, kept as they were observed:
 
-Labels are author-seeded and not independently adjudicated, the same convention the
-repository already uses for its seeded review benchmark. Neither number is an accuracy
-claim: the same author wrote the cases, the key and the rules under test.
+| run | set | result |
+| --- | --- | --- |
+| v2 key `5d7b2f45…c680`, first baseline | all 16, before any edit | 12/16 (four misses: the two 8.5 partial excerpts and the two 8.4-draft cases) |
+| v3 key, after the documented revision | held-out subset, 12 cases | 12/12 |
+| v3 key, after the documented revision | revised cases, 4 | 4/4 |
+
+The held-out figure is the only one that means anything, and it is still weak: labels are
+author-seeded, not independently adjudicated, and the same author wrote the cases, the key
+and the rules under test. It is a harness check, not an accuracy claim.
 
 ## The eight case kinds, per language
 
@@ -70,23 +76,25 @@ verdict. Simulated providers are the default and the live path refuses to start
 without the harness key and an explicit authorisation; the live ports are not wired
 into this script yet.
 
-## Cost bound for the paid run
+## Cost: no maximum is stated yet
 
-Sixteen cases cost 16 extractor calls and 16 verifier calls, plus at most 2 probe calls.
+A maximum needs the exact per-deployment rate for `azure/gpt-6-luna@francecentral` and
+`azure/decision-1@francecentral` as billed on this account. The Requesty catalogue pages
+publish family rates (`gpt-6-luna` $0.05 per 1M in, $0.25 per 1M out; `microsoft/decision-1`
+$0.042 per 1M), but they do not price the Azure `@francecentral` deployments the harness
+calls, and a catalogue rate is not a bill.
 
-| stage | worst-case input | worst-case output |
+Blocked here: this environment has no Requesty credential, so even a free model listing or
+billing read cannot be made from it, and the key is not mine to handle. The account holder
+has to read the rate from the Requesty dashboard (or the Azure invoice) and confirm it.
+
+What the bound will be built from once that rate exists, all of it already measurable:
+
+| quantity | value | where it comes from |
 | --- | --- | --- |
-| extractor (16 calls) | 16,000 chars (draft bound 1,000) | 6,400 chars |
-| verifier (16 calls) | 35,200 chars (draft + article + options) | 1,000 chars |
-
-Counting one token per character as a deliberately pessimistic bound, and using the
-public Requesty list rates for `gpt-6-luna` ($0.05 per 1M in, $0.25 per 1M out) and
-`microsoft/decision-1` ($0.042 per 1M), the whole matrix is about **$0.004**: under half
-a cent. Authorising **$0.05** leaves more than ten times the headroom for retries and a
-probe; even if the account's Azure deployment rate were a hundred times the list rate,
-the run stays under **$1**.
-
-Blocker on exact pricing: the Requesty catalogue pages publish rates for `gpt-6-luna`
-and `microsoft/decision-1`, but not the Azure `@francecentral` deployment rates the
-harness actually calls. The account's billing page has to confirm those before a
-budget is fixed; everything above is an upper bound built from public list prices.
+| extractor calls | 16 | one per case |
+| verifier calls | 16 | one per case, replayed extraction |
+| probe calls | ≤ 2 | one per deployment, reachability |
+| extractor input | ≤ 16,000 chars | `MAX_DRAFT_CONTEXT` = 1,000 per case |
+| verifier input | ≤ 35,200 chars | draft + bounded article + source options |
+| retry limit | to be set by the authorising host | the runner stops on `CallCeilingExceeded` |
