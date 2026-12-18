@@ -59,7 +59,11 @@ export function quoteMatches(
   };
 
   const spans = positions.map(
-    (at) => [toOriginalStart(at), toOriginalEnd(at + normalisedQuote.length)] as const,
+    (at) =>
+      [
+        toOriginalStart(at),
+        toOriginalEnd(at + normalisedQuote.length),
+      ] as const,
   );
 
   const segments: Array<{ text: string; matched: boolean }> = [];

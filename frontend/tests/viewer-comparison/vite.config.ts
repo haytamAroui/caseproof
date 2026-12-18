@@ -9,7 +9,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         harness: fileURLToPath(new URL('./harness.html', import.meta.url)),
-        pageLocation: fileURLToPath(new URL('./page-location.html', import.meta.url)),
+        pageLocation: fileURLToPath(
+          new URL('./page-location.html', import.meta.url),
+        ),
       },
     },
   },

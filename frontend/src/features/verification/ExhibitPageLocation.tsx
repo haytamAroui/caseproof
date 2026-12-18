@@ -10,7 +10,8 @@ import { Notice } from '../../shared/ui';
  * real page.
  */
 
-type Outcome = 'on_cited' | 'other_page' | 'unreadable' | 'not_found' | 'ambiguous';
+type Outcome =
+  'on_cited' | 'other_page' | 'unreadable' | 'not_found' | 'ambiguous';
 
 type Finding = {
   reference: string;
@@ -23,7 +24,8 @@ type Finding = {
 // "not found", which is a different finding for a reviewer.
 const OUTCOMES: Record<string, Outcome> = {
   exhibit_quotation_located_on_cited_pdf_page: 'on_cited',
-  exhibit_quotation_absent_on_cited_pdf_page_located_on_other_page: 'other_page',
+  exhibit_quotation_absent_on_cited_pdf_page_located_on_other_page:
+    'other_page',
   exhibit_pdf_text_unavailable_check_impossible: 'unreadable',
   exhibit_quotation_not_found_in_exhibit_text_check_impossible: 'not_found',
   exhibit_quotation_found_on_several_pdf_pages_not_resolved: 'ambiguous',
@@ -43,7 +45,11 @@ export function parsePageLocation(input: unknown): Finding[] {
   const out: Finding[] = [];
   for (const item of input) {
     const row = record(item);
-    if (!row || typeof row.reference !== 'string' || typeof row.reason !== 'string')
+    if (
+      !row ||
+      typeof row.reference !== 'string' ||
+      typeof row.reason !== 'string'
+    )
       continue;
     const cited = page(row.cited_page);
     if (cited === null) continue;
@@ -55,7 +61,11 @@ export function parsePageLocation(input: unknown): Finding[] {
       reference: row.reference,
       citedPage: cited,
       actualPage: page(row.actual_page),
-      outcome: isPass ? 'on_cited' : outcome === 'on_cited' ? 'ambiguous' : outcome,
+      outcome: isPass
+        ? 'on_cited'
+        : outcome === 'on_cited'
+          ? 'ambiguous'
+          : outcome,
     });
   }
   return out;
@@ -74,8 +84,7 @@ const COPY = {
       `${r} : le passage cité n'a pas été trouvé dans la pièce, la page ${cited} n'est pas confirmée.`,
     ambiguous: (r: string, cited: number) =>
       `${r} : le passage cité apparaît sur plusieurs pages, la page ${cited} n'est pas résolue.`,
-    note:
-      "Vérification de l'emplacement seulement : elle ne dit pas que le passage soutient l'affirmation.",
+    note: "Vérification de l'emplacement seulement : elle ne dit pas que le passage soutient l'affirmation.",
   },
   nl: {
     title: 'Vermelde pagina en werkelijke pagina',
@@ -89,8 +98,7 @@ const COPY = {
       `${r}: het aangehaalde fragment is niet gevonden in het stuk, pagina ${cited} is niet bevestigd.`,
     ambiguous: (r: string, cited: number) =>
       `${r}: het aangehaalde fragment staat op meerdere pagina's, pagina ${cited} is niet bepaald.`,
-    note:
-      'Alleen de plaats wordt nagegaan: dit zegt niet dat het fragment de bewering ondersteunt.',
+    note: 'Alleen de plaats wordt nagegaan: dit zegt niet dat het fragment de bewering ondersteunt.',
   },
   en: {
     title: 'Cited page and actual page',
@@ -104,8 +112,7 @@ const COPY = {
       `${r}: the quoted passage was not found in the exhibit, page ${cited} is not confirmed.`,
     ambiguous: (r: string, cited: number) =>
       `${r}: the quoted passage appears on several pages, page ${cited} is not resolved.`,
-    note:
-      'Location only: this does not say the passage supports the statement.',
+    note: 'Location only: this does not say the passage supports the statement.',
   },
 } as const;
 
