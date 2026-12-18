@@ -413,7 +413,7 @@ fn left_column(s: &State, t: Theme) -> El {
                     )
                     .child(
                         text(format!(
-                            "{} · {} ligne(s) · corpus synthétique",
+                            "{} · {} lignes · Justel capturé",
                             s.legal_status,
                             s.legal.len()
                         ))
@@ -674,6 +674,9 @@ fn legal_pane(s: &State, t: Theme) -> El {
     };
     let color = legal_status_color(&entry.status);
     let highlight = entry.status == "PASS";
+    // An article the chosen corpus does not hold has no page and no excerpt here:
+    // showing either would imply the corpus contains it.
+    let article_present = entry.status != "UNVERIFIED" && entry.article.is_some();
     let corpus_line = s
         .legal_corpus
         .as_ref()
@@ -767,9 +770,15 @@ fn legal_pane(s: &State, t: Theme) -> El {
                 .padding(18.0)
                 .gap(10.0)
                 .scroll(ScrollSpec::default())
-                .child(legal_page_panel(s, t, highlight))
+                .child(if article_present {
+                    legal_page_panel(s, t, highlight)
+                } else {
+                    absent_article_panel(entry, t)
+                })
                 .child(legal_quote_block(entry, t, color, highlight))
-                .child(
+                .child(legal_page_or_absent(s, t, entry, highlight))
+                .child(legal_quote_block(entry, t, color, highlight))
+                .child(if article_present {
                     col()
                         .w_full()
                         .gap(6.0)
@@ -791,8 +800,10 @@ fn legal_pane(s: &State, t: Theme) -> El {
                             .font(type_::BODY)
                             .color(t.text)
                             .wrap(),
-                        ),
-                ),
+                        )
+                } else {
+                    col().w_full()
+                }),
         )
         .child(el().h(1.0).w_full().fill(t.separator))
         .child(decision_bar(entry, t, color));
@@ -862,6 +873,40 @@ fn decision_bar(entry: &LegalRow, t: Theme, color: Color) -> El {
             text("Démo : aucune décision n'est enregistrée.")
                 .font(type_::LABEL)
                 .color(t.text_secondary),
+        )
+}
+
+fn legal_page_or_absent(s: &State, t: Theme, entry: &LegalRow, highlight: bool) -> El {
+    if entry.status != "UNVERIFIED" && entry.article.is_some() {
+        legal_page_panel(s, t, highlight)
+    } else {
+        absent_article_panel(entry, t)
+    }
+}
+
+/// Shown instead of a page when the cited article is not in the chosen corpus.
+fn absent_article_panel(entry: &LegalRow, t: Theme) -> El {
+    col()
+        .key("absent-article-panel")
+        .w_full()
+        .gap(6.0)
+        .padding(14.0)
+        .radius(radius::MD)
+        .fill(t.card)
+        .child(
+            text(format!(
+                "Aucune page, aucun extrait : l'article {} n'est pas dans le corpus choisi.",
+                entry.article.clone().unwrap_or_else(|| "cité".to_string())
+            ))
+            .font(type_::LABEL)
+            .color(legal_status_color(&entry.status))
+            .wrap(),
+        )
+        .child(
+            text("CaseProof ne remplace pas l'article manquant et ne montre pas la page d'un autre article.")
+                .font(type_::LABEL)
+                .color(t.text_secondary)
+                .wrap(),
         )
 }
 
@@ -1016,10 +1061,14 @@ fn draft_pane(s: &State, t: Theme) -> El {
     let Some(source) = &s.draft else {
         return pane;
     };
-    let selected_quote = s
-        .legal_selected
-        .and_then(|index| s.legal.get(index))
-        .and_then(|entry| entry.quote.clone());
+    let selected = s.legal_selected.and_then(|index| s.legal.get(index));
+    let selected_quote = selected.and_then(|entry| entry.quote.clone());
+    let selected_citation = selected
+        .map(|entry| entry.citation.to_lowercase())
+        .filter(|citation| !citation.is_empty());
+    let selected_unverified = selected
+        .map(|entry| entry.status == "UNVERIFIED")
+        .unwrap_or(false);
     let mut body = col().w_full().gap(12.0).min_h(0.0).scroll(ScrollSpec::default());
     for paragraph in source.split("\n\n") {
         if paragraph.trim().is_empty() {
@@ -1028,13 +1077,25 @@ fn draft_pane(s: &State, t: Theme) -> El {
         let is_selected = selected_quote
             .as_deref()
             .map(|quote| paragraph.contains(quote.trim()))
-            .unwrap_or(false);
+            .unwrap_or(false)
+            || selected_citation
+                .as_deref()
+                .map(|citation| paragraph.to_lowercase().contains(citation))
+                .unwrap_or(false);
         let mut block = col()
             .w_full()
             .padding(10.0)
             .radius(radius::SM)
             .gap(6.0)
-            .fill(if is_selected { hexc(REVIEW).alpha(0.12) } else { t.bg })
+            .fill(if is_selected {
+                if selected_unverified {
+                    hexc(MUTED).alpha(0.10)
+                } else {
+                    hexc(REVIEW).alpha(0.12)
+                }
+            } else {
+                t.bg
+            })
             .child(
                 text(paragraph.to_string())
                     .font(type_::BODY)
@@ -1043,9 +1104,13 @@ fn draft_pane(s: &State, t: Theme) -> El {
             );
         if is_selected {
             block = block.child(
-                text("Passage contrôlé par la ligne sélectionnée à droite.")
-                    .font(type_::LABEL)
-                    .color(hexc(REVIEW)),
+                text(if selected_unverified {
+                    "Passage cité, non vérifié : l'article n'est pas dans le corpus choisi."
+                } else {
+                    "Passage contrôlé par la ligne sélectionnée."
+                })
+                .font(type_::LABEL)
+                .color(if selected_unverified { hexc(MUTED) } else { hexc(REVIEW) }),
             );
         }
         body = body.child(block);
@@ -1311,6 +1376,39 @@ mod tests {
         }
         assert_eq!(rt.state.legal_selected, Some(0));
         assert_eq!(rt.state.legal[0].status, "PASS");
+    }
+
+    #[test]
+    fn an_article_absent_from_the_corpus_shows_no_law_page() {
+        // Regression: the UNVERIFIED row must not render the page of another
+        // article, and must not render an article excerpt either.
+        let env = Env { system_dark: false, scale: 2.0 };
+        let mut rt = Runtime::new(State::default(), view, (1395.0, 824.0), env);
+        rt.state.legal_selected = Some(2); // article 8.7, not in the chosen corpus
+        rt.frame(0.0);
+        assert_eq!(rt.state.legal[2].status, "UNVERIFIED");
+        assert!(
+            rt.find("law-page-canvas").is_none(),
+            "no law page may be shown for an article the corpus does not hold"
+        );
+        assert!(
+            rt.find("absent-article-panel").is_some(),
+            "the pane must say the article is absent instead"
+        );
+
+        // The PASS row does show the page, so the gate is not simply always off.
+        // Click it, so the change goes through the same path a reviewer takes.
+        let (x, y) = rt.find("legal-legal-ref-01").expect("PASS row on screen");
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert_eq!(rt.state.legal[0].status, "PASS");
+        assert!(
+            rt.find("law-page-canvas").is_some(),
+            "a present article keeps its page"
+        );
     }
 
     #[test]
