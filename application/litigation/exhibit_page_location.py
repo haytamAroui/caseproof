@@ -60,9 +60,12 @@ def locate(quote: str, pages: Sequence[str]) -> tuple[str, tuple[int, ...]]:
     wanted = normalize(quote)
     if not wanted:
         return R_NOT_FOUND, ()
-    hits = tuple(index + 1 for index, page in enumerate(pages) if wanted in normalize(page))
-    if not pages:
+    # An exhibit with no readable text on any page is unreadable, not a failed search:
+    # "the passage is not there" and "there is nothing to read" are different findings, and
+    # a reviewer must never read the second as the first.
+    if not pages or not any(normalize(page).strip() for page in pages):
         return R_UNREADABLE, ()
+    hits = tuple(index + 1 for index, page in enumerate(pages) if wanted in normalize(page))
     if not hits:
         return R_NOT_FOUND, ()
     if len(hits) > 1:

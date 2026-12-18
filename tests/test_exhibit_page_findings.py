@@ -89,3 +89,16 @@ def test_a_missing_exhibit_means_no_finding(pages):
         region_text=REGION,
         exhibit_sources={},
     ) == []
+
+
+def test_an_exhibit_with_no_text_at_all_is_unreadable_not_not_found():
+    from application.litigation.exhibit_page_location import (
+        R_NOT_FOUND,
+        R_UNREADABLE,
+        cited_page_result,
+    )
+
+    assert cited_page_result(1, QUOTE, ("",))["reason"] == R_UNREADABLE
+    assert cited_page_result(1, QUOTE, ("", "  \n "))["reason"] == R_UNREADABLE
+    # A page with text that simply lacks the quotation stays "not found".
+    assert cited_page_result(1, QUOTE, ("Commande\n",))["reason"] == R_NOT_FOUND

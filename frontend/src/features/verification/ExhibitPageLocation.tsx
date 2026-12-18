@@ -10,13 +10,23 @@ import { Notice } from '../../shared/ui';
  * real page.
  */
 
+type Outcome = 'on_cited' | 'other_page' | 'unreadable' | 'not_found' | 'ambiguous';
+
 type Finding = {
   reference: string;
   citedPage: number;
   actualPage: number | null;
-  isPass: boolean;
-  unreadable: boolean;
-  notFound: boolean;
+  outcome: Outcome;
+};
+
+// Exact engine reasons. A substring test once made "no readable text" read as
+// "not found", which is a different finding for a reviewer.
+const OUTCOMES: Record<string, Outcome> = {
+  exhibit_quotation_located_on_cited_pdf_page: 'on_cited',
+  exhibit_quotation_absent_on_cited_pdf_page_located_on_other_page: 'other_page',
+  exhibit_pdf_text_unavailable_check_impossible: 'unreadable',
+  exhibit_quotation_not_found_in_exhibit_text_check_impossible: 'not_found',
+  exhibit_quotation_found_on_several_pdf_pages_not_resolved: 'ambiguous',
 };
 
 const record = (value: unknown) =>
@@ -37,13 +47,15 @@ export function parsePageLocation(input: unknown): Finding[] {
       continue;
     const cited = page(row.cited_page);
     if (cited === null) continue;
+    const outcome = OUTCOMES[row.reason];
+    if (!outcome) continue;
+    // A pass is only ever the engine's own located-on-cited-page reason AND its flag.
+    const isPass = outcome === 'on_cited' && row.is_pass === true;
     out.push({
       reference: row.reference,
       citedPage: cited,
       actualPage: page(row.actual_page),
-      isPass: row.is_pass === true,
-      unreadable: row.reason.includes('text_unavailable'),
-      notFound: row.reason.includes('not_found'),
+      outcome: isPass ? 'on_cited' : outcome === 'on_cited' ? 'ambiguous' : outcome,
     });
   }
   return out;
@@ -60,6 +72,8 @@ const COPY = {
       `${r} : la pièce n'a pas de texte lisible, la page ${cited} ne peut pas être vérifiée.`,
     notFound: (r: string, cited: number) =>
       `${r} : le passage cité n'a pas été trouvé dans la pièce, la page ${cited} n'est pas confirmée.`,
+    ambiguous: (r: string, cited: number) =>
+      `${r} : le passage cité apparaît sur plusieurs pages, la page ${cited} n'est pas résolue.`,
     note:
       "Vérification de l'emplacement seulement : elle ne dit pas que le passage soutient l'affirmation.",
   },
@@ -73,6 +87,8 @@ const COPY = {
       `${r}: het stuk heeft geen leesbare tekst, pagina ${cited} kan niet worden nagegaan.`,
     notFound: (r: string, cited: number) =>
       `${r}: het aangehaalde fragment is niet gevonden in het stuk, pagina ${cited} is niet bevestigd.`,
+    ambiguous: (r: string, cited: number) =>
+      `${r}: het aangehaalde fragment staat op meerdere pagina's, pagina ${cited} is niet bepaald.`,
     note:
       'Alleen de plaats wordt nagegaan: dit zegt niet dat het fragment de bewering ondersteunt.',
   },
@@ -86,6 +102,8 @@ const COPY = {
       `${r}: the exhibit has no readable text, page ${cited} cannot be checked.`,
     notFound: (r: string, cited: number) =>
       `${r}: the quoted passage was not found in the exhibit, page ${cited} is not confirmed.`,
+    ambiguous: (r: string, cited: number) =>
+      `${r}: the quoted passage appears on several pages, page ${cited} is not resolved.`,
     note:
       'Location only: this does not say the passage supports the statement.',
   },
@@ -102,17 +120,20 @@ export function ExhibitPageLocation({ value }: { value: unknown }) {
       <ul>
         {findings.map((finding) => (
           <li key={`${finding.reference}-${finding.citedPage}`}>
-            {finding.isPass
+            {finding.outcome === 'on_cited'
               ? copy.onCited(finding.reference, finding.citedPage)
-              : finding.unreadable
+              : finding.outcome === 'unreadable'
                 ? copy.unreadable(finding.reference, finding.citedPage)
-                : finding.actualPage !== null
-                  ? copy.other(
-                      finding.reference,
-                      finding.citedPage,
-                      finding.actualPage,
-                    )
-                  : copy.notFound(finding.reference, finding.citedPage)}
+                : finding.outcome === 'ambiguous'
+                  ? copy.ambiguous(finding.reference, finding.citedPage)
+                  : finding.outcome === 'other_page' &&
+                      finding.actualPage !== null
+                    ? copy.other(
+                        finding.reference,
+                        finding.citedPage,
+                        finding.actualPage,
+                      )
+                    : copy.notFound(finding.reference, finding.citedPage)}
           </li>
         ))}
       </ul>

@@ -19,7 +19,7 @@ const FIXTURE = [
     reference: 'Pièce 2',
     cited_page: 1,
     actual_page: null,
-    reason: 'exhibit_quotation_not_found_in_exhibit_text_check_impossible',
+    reason: 'exhibit_pdf_text_unavailable_check_impossible',
     location_only: true,
     is_pass: false,
   },

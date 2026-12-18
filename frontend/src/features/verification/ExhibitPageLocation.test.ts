@@ -27,9 +27,9 @@ describe('exhibit page location parsing', () => {
       },
     ]);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatchObject({ citedPage: 1, actualPage: 2, isPass: false });
-    expect(rows[1]).toMatchObject({ citedPage: 1, actualPage: null, isPass: false, notFound: true });
-    expect(rows[2]).toMatchObject({ citedPage: 2, actualPage: 2, isPass: true });
+    expect(rows[0]).toMatchObject({ citedPage: 1, actualPage: 2, outcome: 'other_page' });
+    expect(rows[1]).toMatchObject({ citedPage: 1, actualPage: null, outcome: 'not_found' });
+    expect(rows[2]).toMatchObject({ citedPage: 2, actualPage: 2, outcome: 'on_cited' });
   });
 
   it('never treats a missing or malformed result as a pass', () => {
@@ -43,10 +43,10 @@ describe('exhibit page location parsing', () => {
     const noFlag = parsePageLocation([
       { reference: 'Pièce 1', cited_page: 1, actual_page: 1, reason: 'exhibit_quotation_located_on_cited_pdf_page' },
     ]);
-    expect(noFlag[0]?.isPass).toBe(false);
+    expect(noFlag[0]?.outcome).not.toBe('on_cited');
   });
 
-  it('marks an unreadable exhibit as unreadable, not as a pass', () => {
+  it('keeps "no readable text" distinct from "not found"', () => {
     const rows = parsePageLocation([
       {
         reference: 'Stuk 2',
@@ -55,8 +55,23 @@ describe('exhibit page location parsing', () => {
         reason: 'exhibit_pdf_text_unavailable_check_impossible',
         is_pass: false,
       },
+      {
+        reference: 'Stuk 3',
+        cited_page: 1,
+        actual_page: null,
+        reason: 'exhibit_quotation_not_found_in_exhibit_text_check_impossible',
+        is_pass: false,
+      },
     ]);
-    expect(rows[0]?.unreadable).toBe(true);
-    expect(rows[0]?.isPass).toBe(false);
+    expect(rows[0]?.outcome).toBe('unreadable');
+    expect(rows[1]?.outcome).toBe('not_found');
+  });
+
+  it('drops an unknown reason instead of guessing at it', () => {
+    expect(
+      parsePageLocation([
+        { reference: 'Pièce 9', cited_page: 1, reason: 'something_new', is_pass: true },
+      ]),
+    ).toEqual([]);
   });
 });
