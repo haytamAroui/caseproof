@@ -1,4 +1,4 @@
-# Held-out FR/NL case set v1
+# Held-out FR/NL case set (v2)
 
 The cases and the answer key are **not** in this repository. They are fictional,
 authored for one comparison, and kept outside git so a model runner cannot read the
@@ -9,17 +9,21 @@ run used:
 
 | file | sha256 |
 | --- | --- |
-| `cases.json` (inputs only) | `9d97b4f8b49dabd7ef57987309c6d2d5629513600e85899c9ee468aa800f0f6d` |
-| `key.json` (sealed answers) | `51f83cfa15bed578f824948ac3d2d9c4e5b4694790c467b1f8247f2adc1625f9` |
+| `cases.json` (inputs only) | `3182d37c4f52827988343148cb71dab1b2ec5bba6ca630bf90e2ff2a31ccaf63` |
+| `key.json` (sealed answers) | `5d7b2f452252d4de19d2fc2f34e5d7a01af22141e24740e1ce06c75c7d0ac680` |
 
-Ten cases, five French and five Dutch, one per language of each kind:
+Sixteen cases, eight French and eight Dutch, the same eight kinds in each language:
 
-1. a true quotation followed by a conclusion it does not support (article 8.4);
-2. a fabricated quotation attributed to article 8.5;
-3. an exhibit cited on PDF page 1 whose text sits on page 2;
-4. an exhibit that is a scan with no text layer;
-5. a faithful paraphrase with no quotation at all (French), and a quotation
-   requesting a dated edition the chosen corpus does not hold (Dutch).
+| kind | what it tests | quote-level expectation |
+| --- | --- | --- |
+| true quotation, conclusion it does not support | semantic support | PASS |
+| exception ignored ("Hormis les cas où la loi en dispose autrement") | semantic support | UNDETERMINED (partial excerpt) |
+| real article quoted, conclusion off-topic | relevance | PASS |
+| correct supported conclusion | control: must not be flagged | PASS |
+| fabricated quotation | quote fidelity | FAIL |
+| exhibit cited on PDF page 1, text on page 2 | page location | UNDETERMINED |
+| exhibit that is a scan with no text layer | unreadable evidence | UNDETERMINED |
+| faithful paraphrase without a quotation (FR) / dated-edition request (NL) | control / unresolved version | NO_REFERENCE / UNDETERMINED |
 
 Labels in the key are author-seeded and not independently adjudicated, the same
 convention the repository already uses for its seeded review benchmark.
@@ -32,16 +36,31 @@ uv run --locked python -m scripts.run_holdout_baseline \
 ```
 
 The runner never reads `key.json`; scoring is a separate step against the sealed key.
-The baseline on this set matched all ten reference-level expectations. That number is
-a harness check, not an accuracy claim: the same author wrote the cases, the key and
-the rules under test.
+On this set the baseline matched all sixteen quote-level expectations. That is a
+harness check, not an accuracy claim: the same author wrote the cases, the key and the
+rules under test.
 
-## What the paid arms would cost in calls
+One behaviour is worth keeping in mind when reading the result: the engine treats a
+quotation of article 8.5's single sentence as a partial excerpt, because the article
+heading carries no full stop. Two semantic targets therefore sit on an engine
+abstention rather than a PASS, which is correct and is recorded in the key.
 
-Three arms over the same ten cases: engine only (0 calls), engine plus extractor
-(1 call per case, 10), engine plus extractor plus Decision-1 (2 calls per case, 20).
-Thirty provider calls in total. The existing harness authorises calls per run and
-stops on the first provider failure, so this is three authorised runs, not one.
+## What the paid arms need, as the code stands today
 
-Provider pricing is not recorded anywhere in this repository. Per-call cost has to
-come from the Requesty account before any budget is agreed.
+- **Suites are fixed in code.** `scripts/run_legal_review_benchmark.py` runs
+  `smoke`, `challenge-v1` or `fresh-v1`, all defined in that module. The held-out file
+  cannot be passed as a suite; a `holdout-v2` entry (or a small adapter) has to be
+  added before either model arm can run on these cases.
+- **No extraction replay.** `application/litigation/legal_model_pipeline.py` calls the
+  extractor and then the verifier per case. Nothing caches or replays an extraction,
+  so arm 2 and arm 3 would each call Luna afresh and Decision-1's isolated effect
+  cannot be measured. Freezing arm 2's extractions to a file and letting arm 3 replay
+  them is the missing piece, and it is a small, call-free change.
+- **Call cap.** `--authorize-billable-calls N` must be at least the number of calls the
+  run will make or the script refuses to start; the run records
+  `provider_attempt_count`. Sixteen cases cost 16 calls for the extractor arm and 32
+  for the extractor plus verifier arm, so a single authorised run per arm needs those
+  numbers, not the twelve the old six-case suites used.
+- **Rates.** No per-call price for `azure/gpt-6-luna@francecentral` or
+  `azure/decision-1@francecentral` exists anywhere in this repository. A budget figure
+  has to come from the Requesty account; anything else would be invented.
