@@ -33,6 +33,90 @@ pub struct Bundle {
     pub findings: Vec<FrozenFinding>,
     #[serde(default)]
     pub engine_bindings: Vec<EngineBinding>,
+    #[serde(default)]
+    pub legal_source: Option<LegalSource>,
+}
+
+/// The engine's legal-reference check over the chosen corpus (`DossierLegalCheckView`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct LegalCheck {
+    pub status: String,
+    #[serde(default)]
+    pub corpus_pack_sha256: Option<String>,
+    #[serde(default)]
+    pub rows: Vec<LegalRow>,
+    #[serde(default)]
+    pub omitted_rows: u32,
+}
+
+/// One engine legal row: article, status, reason, and the quote it compared.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LegalRow {
+    pub reference_id: String,
+    #[serde(default)]
+    pub citation: String,
+    pub status: String,
+    pub reason: String,
+    #[serde(default)]
+    pub article: Option<String>,
+    #[serde(default)]
+    pub quote: Option<String>,
+    #[serde(default)]
+    pub article_excerpt: Option<String>,
+    #[serde(default)]
+    pub corpus_version: Option<String>,
+    #[serde(default)]
+    pub source_uri: Option<String>,
+    #[serde(default)]
+    pub draft_context: String,
+}
+
+/// The law source the desktop pane shows for a legal row: the chosen corpus
+/// article, and the page of the source document that carries it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LegalSource {
+    pub notice: String,
+    pub corpus: LegalCorpus,
+    pub page: LegalPage,
+}
+
+/// One corpus article as the fixture carries it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LegalCorpus {
+    #[serde(default)]
+    pub pack_sha256: Option<String>,
+    pub status: String,
+    pub act: String,
+    pub article: String,
+    pub version: String,
+    pub source_uri: String,
+    pub text: String,
+}
+
+/// One page of the law document, with the boxes of the quoted passage.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LegalPage {
+    pub page_number: u32,
+    pub page_width_pt: f32,
+    pub page_height_pt: f32,
+    pub image_width: u32,
+    pub image_height: u32,
+    pub crop_box: [f32; 4],
+    pub rotation: u16,
+    pub user_unit: f32,
+    #[serde(default)]
+    pub boxes: Vec<LegalBox>,
+    #[serde(default)]
+    pub quote: String,
+}
+
+/// A word-box rectangle in PDF points, top-left origin (as `pdftotext -bbox` reports).
+#[derive(Debug, Clone, Deserialize)]
+pub struct LegalBox {
+    pub x_min: f32,
+    pub y_min: f32,
+    pub x_max: f32,
+    pub y_max: f32,
 }
 
 /// The canonical read-only dossier projection.
@@ -46,6 +130,8 @@ pub struct Dossier {
     pub findings: Vec<FindingView>,
     #[serde(default)]
     pub coverage: serde_json::Value,
+    #[serde(default)]
+    pub legal_check: Option<LegalCheck>,
 }
 
 /// One row of the canonical findings list. Verdict fields are the engine's; the

@@ -23,3 +23,9 @@ desktop/target/
 desktop/fixtures/page/page.rgba
 desktop/fixtures/page/page.png
 desktop/fixtures/page/page.html
+
+# Generated legal-page fixture artefacts (rebuild with desktop/fixtures/legal/build_legal_fixture.py)
+desktop/fixtures/legal_page/law_page.rgba
+desktop/fixtures/legal_page/law_page.png
+desktop/fixtures/legal_page/law.txt
+desktop/fixtures/legal/p.html

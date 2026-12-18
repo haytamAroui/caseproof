@@ -130,7 +130,75 @@
       "inventory_confirmed_complete": true,
       "synthetic": true
     },
-    "legal_check": null
+    "legal_check": {
+      "status": "checked_scope",
+      "corpus_pack_sha256": "eb4301df44945f9bd694c5a77f4cd0bed31ec0a6f11682668b43d7c570bd6bf7",
+      "rows": [
+        {
+          "region": "draft",
+          "reference_id": "legal-ref-01",
+          "start": 17,
+          "end": 42,
+          "citation": "article 8.5 du Code civil",
+          "draft_context": "Conformément à l'article 8.5 du Code civil, « Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite. », la demanderesse est fondée à solliciter la production du rapport litigieux.",
+          "draft_context_truncated": true,
+          "quote": "Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite.",
+          "status": "PASS",
+          "reason": "quotation_found_verbatim_in_corpus_article",
+          "article": "8.5",
+          "corpus_version": "synthetic-edition-2026-01",
+          "source_uri": "synthetic://corpus/c-civ/8.5",
+          "source_sha256": null,
+          "article_excerpt": "Art. 8.5. Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite.",
+          "article_excerpt_truncated": true,
+          "semantic_advisory": null
+        },
+        {
+          "region": "draft",
+          "reference_id": "legal-ref-02",
+          "start": 9279,
+          "end": 9304,
+          "citation": "article 8.5 du Code civil",
+          "draft_context": "L'article 8.5 du Code civil prévoit par ailleurs que « Le juge doit, à la demande d'une partie, ordonner la production de toute preuve détenue par l'autre partie, sans condition de proportionnalité. », ce qui confirmerait le caractère contraignant de la mesure sollicitée.",
+          "draft_context_truncated": true,
+          "quote": "Le juge doit, à la demande d'une partie, ordonner la production de toute preuve détenue par l'autre partie, sans condition de proportionnalité.",
+          "status": "FAIL",
+          "reason": "quotation_absent_from_corpus_article_text",
+          "article": "8.5",
+          "corpus_version": "synthetic-edition-2026-01",
+          "source_uri": "synthetic://corpus/c-civ/8.5",
+          "source_sha256": null,
+          "article_excerpt": "Art. 8.5. Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite.",
+          "article_excerpt_truncated": true,
+          "semantic_advisory": null
+        },
+        {
+          "region": "draft",
+          "reference_id": "legal-ref-03",
+          "start": 9553,
+          "end": 9578,
+          "citation": "article 8.9 du Code civil",
+          "draft_context": "L'article 8.9 du Code civil impose en outre une communication spontanée des pièces entre les parties, ce que la défenderesse n'a pas respecté.",
+          "draft_context_truncated": true,
+          "quote": null,
+          "status": "UNVERIFIED",
+          "reason": "article_absent_from_chosen_corpus",
+          "article": "8.9",
+          "corpus_version": null,
+          "source_uri": null,
+          "source_sha256": null,
+          "article_excerpt": null,
+          "article_excerpt_truncated": true,
+          "semantic_advisory": null
+        }
+      ],
+      "omitted_rows": 0,
+      "scanned_regions": [
+        "draft"
+      ],
+      "skipped_regions": [],
+      "claim_support": "not_assessed"
+    }
   },
   "sources": [
     {
@@ -385,5 +453,60 @@
       "semantic_support_verified_by_this_projection": false,
       "notice": "Read-only correspondence of frozen source and existing review ledger, not an independent signed receipt, crop validation, or legal verdict."
     }
-  ]
+  ],
+  "legal_source": {
+    "schema": "caseproof-desktop-legal-source-v1",
+    "notice": "SYNTHETIC corpus text and a synthetic PDF page. Not the Moniteur belge, not a Justel consolidation, not legal advice.",
+    "corpus": {
+      "pack_sha256": "eb4301df44945f9bd694c5a77f4cd0bed31ec0a6f11682668b43d7c570bd6bf7",
+      "status": "checked_scope",
+      "act": "C.civ.",
+      "article": "8.5",
+      "version": "synthetic-edition-2026-01",
+      "source_uri": "synthetic://corpus/c-civ/8.5",
+      "text": "Art. 8.5. Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite."
+    },
+    "draft": "Conformément à l'article 8.5 du Code civil, « Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite. », la demanderesse est fondée à solliciter la production du rapport litigieux.\n\nParagraphe 1. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 2. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 3. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 4. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 5. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 6. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 7. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 8. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 9. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 10. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 11. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 12. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 13. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 14. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 15. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 16. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 17. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 18. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 19. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 20. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 21. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 22. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 23. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 24. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 25. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 26. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 27. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 28. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 29. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 30. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 31. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 32. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 33. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 34. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 35. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 36. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 37. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 38. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 39. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nParagraphe 40. La demanderesse rappelle les faits de la cause et la chronologie des échanges entre les parties, sans modifier ses prétentions ni solliciter de mesure d'instruction supplémentaire à ce stade de la procédure.\n\nL'article 8.5 du Code civil prévoit par ailleurs que « Le juge doit, à la demande d'une partie, ordonner la production de toute preuve détenue par l'autre partie, sans condition de proportionnalité. », ce qui confirmerait le caractère contraignant de la mesure sollicitée.\n\nL'article 8.9 du Code civil impose en outre une communication spontanée des pièces entre les parties, ce que la défenderesse n'a pas respecté.",
+    "page": {
+      "page_number": 3,
+      "page_width_pt": 595.304,
+      "page_height_pt": 841.89,
+      "image_width": 794,
+      "image_height": 1123,
+      "crop_box": [
+        0.0,
+        0.0,
+        595.304,
+        841.89
+      ],
+      "rotation": 0,
+      "user_unit": 1.0,
+      "boxes": [
+        {
+          "x_min": 116.8,
+          "y_min": 441.500764,
+          "x_max": 530.8,
+          "y_max": 454.500764,
+          "words": 13
+        },
+        {
+          "x_min": 56.8,
+          "y_min": 452.800764,
+          "x_max": 530.8,
+          "y_max": 465.800764,
+          "words": 12
+        },
+        {
+          "x_min": 56.8,
+          "y_min": 464.200764,
+          "x_max": 350.8,
+          "y_max": 477.200764,
+          "words": 7
+        }
+      ],
+      "quote": "Le juge peut, à la demande d'une partie, ordonner la production de la preuve détenue par l'autre partie, pour autant que cette preuve soit pertinente et que la demande soit suffisamment circonscrite."
+    },
+    "raster_file": "law_page.rgba",
+    "raster_rebuild": "uv run --locked python desktop/fixtures/legal/build_legal_fixture.py"
+  }
 }

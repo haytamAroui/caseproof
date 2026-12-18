@@ -15,8 +15,9 @@ pub use locate::{
     locate_all, locate_finding, sha256_hex, Location, LocationState, Note, TEXT_BASIS,
 };
 pub use model::{
-    Assessment, Bundle, Dossier, EngineBinding, FindingView, FrozenFinding, Page, Representation,
-    Source, BUNDLE_SCHEMA, DOSSIER_SCHEMA,
+    Assessment, Bundle, Dossier, EngineBinding, FindingView, FrozenFinding, LegalBox, LegalCheck,
+    LegalCorpus, LegalPage, LegalRow, LegalSource, Page, Representation, Source, BUNDLE_SCHEMA,
+    DOSSIER_SCHEMA,
 };
 
 /// Parse a bundle, rejecting an unknown schema tag instead of guessing.
