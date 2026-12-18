@@ -17,6 +17,31 @@ use caseproof_evidence_locator::{
 use rune::tok::{self, Theme, radius, type_};
 use rune::{AppSpec, Color, Cx, El, Pixels, ScrollSpec, col, el, row, text};
 
+/// The mockup's palette (CaseProof-Storyteller-Demo), used exactly: warm off-white
+/// canvas, white panes, hairline rules, near-black ink, and one colour plus one
+/// tint per state.
+fn hexc(value: &str) -> Color {
+    rune::hex(value).unwrap_or_else(|| tok::theme(false).text)
+}
+
+fn theme() -> Theme {
+    let mut t = tok::theme(false);
+    t.bg = hexc("#F6F6F3");
+    t.card = hexc("#FFFFFF");
+    t.text = hexc("#16181D");
+    t.text_secondary = hexc("#5B6070");
+    t.separator = hexc("#DCDDD6");
+    t.control_off = hexc("#EDEDE8");
+    t.hover = hexc("#EDEDE8");
+    t.press = hexc("#EDEDE8");
+    t
+}
+
+const OK: &str = "#0B6B57";
+const REVIEW: &str = "#8A4F00";
+const BAD: &str = "#A61B1B";
+const MUTED: &str = "#5B6070";
+
 /// The frozen bundle this slice renders. A file picker replaces the embed when
 /// the desktop shell owns real matters; the embed keeps the headless check honest.
 const BUNDLE_JSON: &str = include_str!("../../../fixtures/bundle.json");
@@ -140,8 +165,11 @@ struct State {
     legal_status: String,
     legal_pack: Option<String>,
     legal_notice: String,
+    legal_corpus: Option<caseproof_evidence_locator::LegalCorpus>,
+    legal_source_url: Option<String>,
     legal_page: Option<PageFixture>,
     legal_selected: Option<usize>,
+    draft: Option<String>,
     error: Option<String>,
 }
 
@@ -214,10 +242,22 @@ impl Default for State {
                     .as_ref()
                     .map(|source| source.notice.clone())
                     .unwrap_or_default();
+                let legal_corpus = bundle
+                    .legal_source
+                    .as_ref()
+                    .map(|source| source.corpus.clone());
+                let legal_source_url = bundle
+                    .legal_source
+                    .as_ref()
+                    .map(|source| source.corpus.source_uri.clone());
                 let legal_page = bundle
                     .legal_source
                     .as_ref()
                     .and_then(load_legal_page);
+                let draft = bundle
+                    .legal_source
+                    .as_ref()
+                    .map(|source| source.draft.clone());
                 State {
                     case_id: bundle.dossier.case_id.clone(),
                     snapshot_hash: bundle.dossier.snapshot_hash.clone(),
@@ -228,8 +268,11 @@ impl Default for State {
                     legal_status,
                     legal_pack,
                     legal_notice,
+                    legal_corpus,
+                    legal_source_url,
                     legal_page,
                     legal_selected: None,
+                    draft,
                     error: None,
                 }
             }
@@ -243,8 +286,11 @@ impl Default for State {
                 legal_status: "not_configured".to_string(),
                 legal_pack: None,
                 legal_notice: String::new(),
+                legal_corpus: None,
+                legal_source_url: None,
                 legal_page: None,
                 legal_selected: None,
+                draft: None,
                 error: Some(error),
             },
         }
@@ -255,11 +301,11 @@ impl Default for State {
 /// beside it, and the shape differs (dot, ring, bar) as well as the hue.
 fn state_color(state: &LocationState) -> Color {
     match state {
-        LocationState::Located => tok::accent(4, true),
-        LocationState::Ambiguous { .. } => tok::accent(3, true),
-        LocationState::NotLocated => tok::accent(2, true),
-        LocationState::NotApplicable { .. } => tok::accent(5, true),
-        LocationState::SourceUnavailable { .. } => tok::accent(2, true),
+        LocationState::Located => hexc(OK),
+        LocationState::Ambiguous { .. } => hexc(REVIEW),
+        LocationState::NotLocated => hexc(BAD),
+        LocationState::NotApplicable { .. } => hexc(MUTED),
+        LocationState::SourceUnavailable { .. } => hexc(BAD),
     }
 }
 
@@ -268,7 +314,7 @@ fn short_hash(hash: &str) -> String {
 }
 
 fn view(s: &State, _: &mut Cx<State>) -> El {
-    let t = tok::theme(true);
+    let t = theme();
     if let Some(error) = &s.error {
         return col().w_full().h_full().center().gap(8.0).fill(t.bg).child(
             text("Le paquet de constats n'a pas pu être lu.")
@@ -328,6 +374,8 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
                 .grow(1.0)
                 .min_h(0.0)
                 .child(left_column(s, t))
+                .child(el().w(1.0).h_full().fill(t.separator))
+                .child(draft_pane(s, t))
                 .child(el().w(1.0).h_full().fill(t.separator))
                 .child(if s.legal_selected.is_some() {
                     legal_pane(s, t)
@@ -420,7 +468,7 @@ fn left_column(s: &State, t: Theme) -> El {
 
 fn finding_list(s: &State, t: Theme) -> El {
     let mut list = col()
-        .w(420.0)
+        .w(300.0)
         .h_full()
         .min_h(0.0)
         .padding(8.0)
@@ -548,7 +596,7 @@ fn evidence_pane(s: &State, t: Theme) -> El {
                 row()
                     .w_full()
                     .gap(8.0)
-                    .child(text("!").font(type_::LABEL).color(tok::accent(3, true)))
+                    .child(text("!").font(type_::LABEL).color(hexc(REVIEW)))
                     .child(
                         text(note.text_fr())
                             .font(type_::LABEL)
@@ -590,10 +638,10 @@ fn verdict_row(finding: &Finding, t: Theme) -> El {
 
 fn legal_status_color(status: &str) -> Color {
     match status {
-        "PASS" => tok::accent(4, true),
-        "FAIL" => tok::accent(2, true),
-        "UNDETERMINED" => tok::accent(3, true),
-        _ => tok::accent(5, true),
+        "PASS" => hexc(OK),
+        "FAIL" => hexc(BAD),
+        "UNDETERMINED" => hexc(REVIEW),
+        _ => hexc(MUTED),
     }
 }
 
@@ -626,42 +674,78 @@ fn legal_pane(s: &State, t: Theme) -> El {
     };
     let color = legal_status_color(&entry.status);
     let highlight = entry.status == "PASS";
+    let corpus_line = s
+        .legal_corpus
+        .as_ref()
+        .map(|corpus| {
+            format!(
+                "Justel numac 2019A12168 · version {} · capturé le {}",
+                corpus.version,
+                corpus.captured_at.clone().unwrap_or_else(|| "—".to_string())
+            )
+        })
+        .unwrap_or_else(|| "corpus non configuré".to_string());
 
     let mut pane = col()
-        .grow(1.0)
+        .w(400.0)
         .h_full()
         .min_h(0.0)
-        .padding(20.0)
-        .gap(14.0)
+        .fill(t.bg)
         .child(
             col()
-                .gap(4.0)
+                .w_full()
+                .padding(18.0)
+                .gap(6.0)
                 .child(
-                    text(format!("Contrôle juridique · {}", entry.citation))
-                        .font(type_::TITLE)
-                        .color(t.text),
+                    text(format!("PREUVE · {}", entry.citation))
+                        .font(type_::LABEL)
+                        .color(t.text_secondary),
                 )
                 .child(
                     text(format!(
-                        "{} · {} · article {} · {}",
+                        "{} · article {}",
                         entry.status,
-                        legal_reason_fr(&entry.reason),
-                        entry.article.clone().unwrap_or_else(|| "—".to_string()),
-                        entry.corpus_version.clone().unwrap_or_else(|| "version non déclarée".to_string())
+                        entry.article.clone().unwrap_or_else(|| "—".to_string())
                     ))
-                    .font(type_::LABEL)
+                    .font(type_::TITLE)
                     .color(color),
+                )
+                .child(
+                    text(legal_reason_fr(&entry.reason))
+                        .font(type_::BODY)
+                        .color(t.text)
+                        .wrap(),
+                )
+                .child(
+                    text(corpus_line)
+                        .font(type_::LABEL)
+                        .color(t.text_secondary)
+                        .wrap(),
+                )
+                .child(
+                    text(
+                        s.legal_source_url
+                            .clone()
+                            .unwrap_or_default()
+                            .replace("https://", ""),
+                    )
+                    .font(type_::MONO_CAPTION)
+                    .color(t.text_secondary)
+                    .truncate_middle(),
+                )
+                .child(
+                    text("Texte de loi officiel capturé · page affichée = rendu local, pas le PDF du Moniteur · conclusion = brouillon synthétique")
+                        .font(type_::LABEL)
+                        .color(hexc(REVIEW))
+                        .wrap(),
                 ),
         )
         .child(
             row()
                 .w_full()
+                .padding(18.0)
                 .gap(8.0)
-                .child(chip(
-                    format!("Statut : {}", entry.status),
-                    color,
-                    t,
-                ))
+                .child(chip(format!("Statut : {}", entry.status), color, t))
                 .child(chip(
                     format!(
                         "Corpus : {}",
@@ -672,80 +756,54 @@ fn legal_pane(s: &State, t: Theme) -> El {
                     ),
                     t.text_secondary,
                     t,
-                ))
-                .child(chip(
-                    format!("Source : {}", entry.source_uri.clone().unwrap_or_else(|| "—".to_string())),
-                    t.text_secondary,
-                    t,
                 )),
         )
         .child(el().h(1.0).w_full().fill(t.separator))
         .child(
-            row()
+            col()
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .gap(14.0)
-                .child(if entry.article.is_some() && entry.status != "UNVERIFIED" {
-                    legal_page_panel(s, t, highlight)
-                } else {
+                .padding(18.0)
+                .gap(10.0)
+                .scroll(ScrollSpec::default())
+                .child(legal_page_panel(s, t, highlight))
+                .child(legal_quote_block(entry, t, color, highlight))
+                .child(
                     col()
-                        .w(320.0)
+                        .w_full()
                         .gap(6.0)
                         .padding(12.0)
                         .radius(radius::MD)
                         .fill(t.card)
                         .child(
-                            text("Aucune page affichée")
+                            text("Texte de l'article dans le corpus choisi")
                                 .font(type_::LABEL)
-                                .color(legal_status_color(&entry.status)),
+                                .color(t.text_secondary),
                         )
                         .child(
-                            text("L'article cité n'est pas dans le corpus choisi : montrer une page de la loi laisserait croire qu'elle le contient.")
-                                .font(type_::LABEL)
-                                .color(t.text_secondary)
-                                .wrap(),
-                        )
-                })
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_h(0.0)
-                        .gap(10.0)
-                        .scroll(ScrollSpec::default())
-                        .child(legal_quote_block(entry, t, color, highlight))
-                        .child(
-                            col()
-                                .w_full()
-                                .gap(6.0)
-                                .padding(12.0)
-                                .radius(radius::MD)
-                                .fill(t.card)
-                                .child(
-                                    text("Texte de l'article dans le corpus choisi")
-                                        .font(type_::LABEL)
-                                        .color(t.text_secondary),
-                                )
-                                .child(
-                                    text(
-                                        entry.article_excerpt
-                                            .clone()
-                                            .unwrap_or_else(|| "Extrait non fourni par le moteur.".to_string()),
-                                    )
-                                    .font(type_::BODY)
-                                    .color(t.text)
-                                    .wrap(),
-                                ),
+                            text(
+                                entry
+                                    .article_excerpt
+                                    .clone()
+                                    .unwrap_or_else(|| "Extrait non fourni par le moteur.".to_string()),
+                            )
+                            .font(type_::BODY)
+                            .color(t.text)
+                            .wrap(),
                         ),
                 ),
-        );
+        )
+        .child(el().h(1.0).w_full().fill(t.separator))
+        .child(decision_bar(entry, t, color));
 
     if !s.legal_notice.is_empty() {
         pane = pane.child(
             row()
                 .w_full()
+                .padding(12.0)
                 .gap(8.0)
-                .child(text("!").font(type_::LABEL).color(tok::accent(3, true)))
+                .child(text("!").font(type_::LABEL).color(hexc(REVIEW)))
                 .child(
                     text(s.legal_notice.clone())
                         .font(type_::LABEL)
@@ -757,6 +815,54 @@ fn legal_pane(s: &State, t: Theme) -> El {
         );
     }
     pane
+}
+
+/// The pinned decision bar. In this demo the buttons are inert on purpose: the
+/// client has no review write, and a button that looked like it saved something
+/// would be a lie.
+fn decision_bar(entry: &LegalRow, t: Theme, color: Color) -> El {
+    let primary = if entry.status == "FAIL" { "Corriger" } else { "Confirmer" };
+    col()
+        .w_full()
+        .padding(16.0)
+        .gap(8.0)
+        .fill(t.card)
+        .child(
+            text("VOTRE DÉCISION")
+                .font(type_::LABEL)
+                .color(t.text_secondary),
+        )
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(
+                    el().padding(8.0).radius(radius::SM).fill(color).child(
+                        text(primary)
+                            .font(type_::LABEL)
+                            .color(hexc("#FFFFFF")),
+                    ),
+                )
+                .child(
+                    el().padding(8.0).radius(radius::SM).fill(t.bg).child(
+                        text("Écarter")
+                            .font(type_::LABEL)
+                            .color(t.text),
+                    ),
+                )
+                .child(
+                    el().padding(8.0).radius(radius::SM).fill(t.bg).child(
+                        text("Demander")
+                            .font(type_::LABEL)
+                            .color(t.text),
+                    ),
+                ),
+        )
+        .child(
+            text("Démo : aucune décision n'est enregistrée.")
+                .font(type_::LABEL)
+                .color(t.text_secondary),
+        )
 }
 
 fn chip(label: String, color: Color, t: Theme) -> El {
@@ -817,7 +923,7 @@ fn legal_quote_block(entry: &LegalRow, t: Theme, color: Color, highlight: bool) 
 /// The law page: shown with the quote's boxes only when the engine found the
 /// quote in the article. Otherwise the page is shown unmarked and the caption says why.
 fn legal_page_panel(s: &State, t: Theme, highlight: bool) -> El {
-    const WIDTH: f32 = 320.0;
+    const WIDTH: f32 = 300.0;
     let Some(page) = &s.legal_page else {
         return col()
             .w(WIDTH)
@@ -856,7 +962,7 @@ fn legal_page_panel(s: &State, t: Theme, highlight: bool) -> El {
                     (rect.width as f32 * zoom).max(2.0),
                     (rect.height as f32 * zoom).max(2.0),
                 )
-                .fill(tok::accent(4, true).alpha(0.45))
+                .fill(hexc(OK).alpha(0.45))
                 .radius(1.0),
         );
     }
@@ -893,13 +999,68 @@ fn legal_page_panel(s: &State, t: Theme, highlight: bool) -> El {
         )
 }
 
+/// The middle column: the brief, with the passage each legal row relies on.
+/// Clicking a paragraph selects its row, so the draft and the evidence stay linked.
+fn draft_pane(s: &State, t: Theme) -> El {
+    let mut pane = col()
+        .grow(1.0)
+        .h_full()
+        .min_h(0.0)
+        .padding(24.0)
+        .gap(12.0)
+        .child(
+            text("VOTRE CONCLUSION · brouillon synthétique")
+                .font(type_::LABEL)
+                .color(t.text_secondary),
+        );
+    let Some(source) = &s.draft else {
+        return pane;
+    };
+    let selected_quote = s
+        .legal_selected
+        .and_then(|index| s.legal.get(index))
+        .and_then(|entry| entry.quote.clone());
+    let mut body = col().w_full().gap(12.0).min_h(0.0).scroll(ScrollSpec::default());
+    for paragraph in source.split("\n\n") {
+        if paragraph.trim().is_empty() {
+            continue;
+        }
+        let is_selected = selected_quote
+            .as_deref()
+            .map(|quote| paragraph.contains(quote.trim()))
+            .unwrap_or(false);
+        let mut block = col()
+            .w_full()
+            .padding(10.0)
+            .radius(radius::SM)
+            .gap(6.0)
+            .fill(if is_selected { hexc(REVIEW).alpha(0.12) } else { t.bg })
+            .child(
+                text(paragraph.to_string())
+                    .font(type_::BODY)
+                    .color(t.text)
+                    .wrap(),
+            );
+        if is_selected {
+            block = block.child(
+                text("Passage contrôlé par la ligne sélectionnée à droite.")
+                    .font(type_::LABEL)
+                    .color(hexc(REVIEW)),
+            );
+        }
+        body = body.child(block);
+    }
+    pane = pane.child(body.shrink());
+    pane
+}
+
 /// The authentic page, with the anchored rectangle drawn on it.
 ///
 /// The rectangle is only drawn for the finding the fixture anchored: the fixture
 /// carries one word-box rectangle from `pdftotext -bbox`, so pretending every
 /// finding has one would be inventing geometry.
 fn page_panel(s: &State, t: Theme) -> El {
-    const WIDTH: f32 = 320.0;
+    const WIDTH: f32 = 240.0;
     let Some(page) = &s.page else {
         return col()
             .w(WIDTH)
@@ -946,7 +1107,7 @@ fn page_panel(s: &State, t: Theme) -> El {
                     (rect.width as f32 * zoom).max(2.0),
                     (rect.height as f32 * zoom).max(2.0),
                 )
-                .fill(tok::accent(3, true).alpha(0.45))
+                .fill(hexc(REVIEW).alpha(0.45))
                 .radius(1.0),
         );
     }
@@ -1120,11 +1281,21 @@ mod tests {
         assert!(state.error.is_none(), "{:?}", state.error);
         assert_eq!(state.legal.len(), 3, "engine rows carried in the bundle");
         assert_eq!(state.legal[0].status, "PASS");
-        assert_eq!(state.legal[0].article.as_deref(), Some("8.5"));
+        assert_eq!(state.legal[0].article.as_deref(), Some("8.6"));
         assert_eq!(state.legal[1].status, "FAIL");
+        assert_eq!(state.legal[1].article.as_deref(), Some("8.5"));
         assert_eq!(state.legal[2].status, "UNVERIFIED");
+        assert_eq!(state.legal[2].article.as_deref(), Some("8.7"));
         assert_eq!(state.legal_status, "checked_scope");
         assert!(state.legal_page.is_some(), "law page raster is loaded");
+        let url = state.legal_source_url.clone().unwrap_or_default();
+        assert!(
+            url.contains("ejustice.just.fgov.be") && url.contains("2019A12168"),
+            "the law source must carry its official Justel provenance, got {url}"
+        );
+        let corpus = state.legal_corpus.as_ref().expect("corpus present");
+        assert_eq!(corpus.version, "justel-2019A12168-maj-2024-03-29");
+        assert_eq!(corpus.captured_at.as_deref(), Some("2026-12-18"));
     }
 
     #[test]

@@ -78,6 +78,8 @@ pub struct LegalSource {
     pub notice: String,
     pub corpus: LegalCorpus,
     pub page: LegalPage,
+    #[serde(default)]
+    pub draft: String,
 }
 
 /// One corpus article as the fixture carries it.
@@ -91,6 +93,16 @@ pub struct LegalCorpus {
     pub version: String,
     pub source_uri: String,
     pub text: String,
+    #[serde(default)]
+    pub captured_at: Option<String>,
+    #[serde(default)]
+    pub publication: Option<String>,
+    #[serde(default)]
+    pub entry_into_force: Option<String>,
+    #[serde(default)]
+    pub justel_updated: Option<String>,
+    #[serde(default)]
+    pub text_sha256: Option<String>,
 }
 
 /// One page of the law document, with the boxes of the quoted passage.
