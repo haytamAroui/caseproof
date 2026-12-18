@@ -67,7 +67,10 @@ class CallBudget:
         self.stages.append(stage)
 
 
-FALLBACK_STATUSES = (403, 404, 429, 500, 502, 503)
+# Same rule AZComply uses for its extraction fallback: a provider-side refusal or
+# throttling (403, 404, 429), retried once on the fallback model. A 5xx or a malformed
+# request is NOT retried on another model: that would hide a real outage or a bug.
+FALLBACK_STATUSES = (403, 404, 429)
 
 
 def with_extraction_fallback(

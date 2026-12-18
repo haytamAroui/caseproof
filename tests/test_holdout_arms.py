@@ -226,6 +226,14 @@ def test_fallback_is_not_used_for_an_unlisted_status():
     with pytest.raises(_ProviderError):
         port({})
 
+    def failing_503(payload):
+        raise _ProviderError(503)
+
+    # A 5xx is an outage, not a refusal: it must surface rather than switch models.
+    port = with_extraction_fallback(failing_503, fallback)
+    with pytest.raises(_ProviderError):
+        port({})
+
 
 def test_the_decision_port_is_never_wrapped_by_the_fallback():
     import inspect
