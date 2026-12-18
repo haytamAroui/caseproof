@@ -97,7 +97,8 @@ def _register_pieces(root: Path, f, folder: Path, prefix: str, revision: int) ->
         document = new_binding(piece).document_id
         entries.append(ExhibitEntry(
             f"piece-{number}", f"{'Pièce' if prefix == 'Piece' else 'Stuk'} {number}",
-            (ExhibitPage(str(document), str(piece.version), printed_page=1),),
+            (ExhibitPage(str(document), str(piece.version),
+                         pdf_page=1, printed_page=1),),
             confirmed=True,
         ))
     encoded = serialized_entries(tuple(entries))
