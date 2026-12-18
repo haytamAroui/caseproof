@@ -27,6 +27,7 @@ from application.litigation.dossier_contracts import add_report_contract, assess
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
 from application.litigation.exhibit_milestone_gap import compare_exhibit_milestone
+from application.litigation.exhibit_page_findings import page_findings
 from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_references import LegalCorpusConfig
@@ -948,6 +949,24 @@ class DossierStore:
             else "progressive_unconfirmed"
             if inventory_status == InventoryStatus.UNCONFIRMED
             else "unconfirmed"
+        )
+        # The role-independent location check: an explicit page, a verbatim quotation and
+        # the exhibit's own page text. It never turns a wrong page into a pass, and it
+        # never claims support. Silence when the brief names no page or quotes nothing.
+        exhibit_sources = {}
+        for source in sources:
+            if source["role"] != "exhibit":
+                continue
+            match = re.search(r"(piece|pi[eè]ce|stuk)[^0-9]*(\d+)",
+                              (source.get("filename") or ""), re.I)
+            if match is None:
+                continue
+            kind = "stuk" if match.group(1).casefold().startswith("stuk") else "piece"
+            exhibit_sources[(kind, match.group(2))] = originals[source["version_id"]]
+        found["coverage"]["exhibit_page_location"] = page_findings(
+            references=discovery.references,
+            region_text=regions.get("word/document.xml", ""),
+            exhibit_sources=exhibit_sources,
         )
         found["coverage"]["exhibit_reconciliation"] = build_exhibit_reconciliation(
             discovery.references,

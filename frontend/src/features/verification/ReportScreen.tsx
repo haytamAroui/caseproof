@@ -12,6 +12,7 @@ import { readReport } from './api';
 import { coveragePages, coverageRegions } from './coverageRegions';
 import { detectLexicalCue } from './lexicalCue';
 import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
+import { ExhibitPageLocation } from './ExhibitPageLocation';
 import { quoteMatches } from './quoteComparison';
 import {
   collectReportFailureBanners,
@@ -1207,6 +1208,7 @@ function CoverageSummary({
         value={coverage.exhibit_reconciliation}
         sources={sources}
       />
+      <ExhibitPageLocation value={coverage.exhibit_page_location} />
       {!scope.historical && draft && (
         <ClaimCoverage
           api={api}
