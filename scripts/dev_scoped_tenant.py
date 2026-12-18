@@ -112,6 +112,48 @@ def cleanup_requests(receipt: dict[str, Any]) -> list[Request]:
     return requests
 
 
+def seed_sql(*, run_id: str, org_id: str, case_id: str, reviewer: str, second: str) -> str:
+    """One transaction: the tenant exists completely or not at all."""
+    marker = f"{MARKER} {run_id}"
+    return f"""begin;
+insert into caseproof.organizations (id, display_name) values ('{org_id}', '{marker}');
+insert into caseproof.organization_members (org_id, user_id, active, actions) values
+  ('{org_id}', '{reviewer}', true, array[{",".join(repr(a) for a in REVIEWER_ACTIONS)}]),
+  ('{org_id}', '{second}', true, array[{",".join(repr(a) for a in SECOND_ACTIONS)}]);
+insert into caseproof.cases (id, org_id, created_by_user, effective_policy_version)
+  values ('{case_id}', '{org_id}', '{reviewer}', '{POLICY}');
+insert into caseproof._m1_matter_grants (org_id, case_id, user_id, role, permissions, active)
+  values ('{org_id}', '{case_id}', '{reviewer}', 'reviewer',
+          array[{",".join(repr(p) for p in GRANT_PERMISSIONS)}], true);
+commit;"""
+
+
+def cleanup_sql(receipt: dict[str, Any]) -> str:
+    """One transaction, children first. Atomic, so a refused delete changes nothing."""
+    org, case = receipt["org_id"], receipt["case_id"]
+    lines = ["begin;"]
+    lines += [
+        f"delete from caseproof.{table} where org_id = '{org}' and case_id = '{case}';"
+        for table in CASE_SCOPED_ORDER
+    ]
+    lines += [
+        f"delete from caseproof.cases where id = '{case}' and org_id = '{org}';",
+        f"delete from caseproof.organization_members where org_id = '{org}';",
+        f"delete from caseproof.organizations where id = '{org}';",
+        "commit;",
+    ]
+    return "\n".join(lines)
+
+
+def run_sql(project_ref: str, token: str, sql: str, fetch: Callable[..., Any]) -> Any:
+    if len(project_ref) != REF_SHAPE:
+        raise ScopedTenantError("project ref must be 20 characters")
+    return fetch(
+        "POST", f"https://api.supabase.com/v1/projects/{project_ref}/database/query", token,
+        {"query": sql},
+    )
+
+
 def load_receipt(path: Path, *, run_id: str) -> dict[str, Any]:
     if not path.exists():
         raise ScopedTenantError("receipt missing; refusing to delete ids nobody recorded")
@@ -147,6 +189,8 @@ def send(request: Request, *, base: str, secret: str, fetch: Callable[..., Any])
 def _http(method: str, url: str, token: str | None, body: Any, headers: dict[str, str] | None = None) -> Any:
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(url, data=data, method=method)
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
     if token:
         request.add_header("Authorization", f"Bearer {token}")
     for key, value in (headers or {}).items():
@@ -155,7 +199,8 @@ def _http(method: str, url: str, token: str | None, body: Any, headers: dict[str
         with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - fixed hosts
             raw = response.read()
     except urllib.error.HTTPError as exc:
-        raise ScopedTenantError(f"{method} {url.split('?')[0]} -> {exc.code}") from None
+        detail = exc.read().decode("utf-8", "replace")[:300]
+        raise ScopedTenantError(f"{method} {url.split('?')[0]} -> {exc.code} {detail}") from None
     return json.loads(raw) if raw else None
 
 
@@ -167,7 +212,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--reviewer-id", default=None)
     parser.add_argument("--second-id", default=None)
     parser.add_argument("--receipt", required=True)
+    parser.add_argument("--data-key-file", default=None,
+                        help="explicit PostgREST key for --transport rest")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--transport", choices=("sql", "rest"), default="sql")
     parser.add_argument("--cleanup", action="store_true")
     args = parser.parse_args(argv)
 
@@ -191,20 +239,49 @@ def main(argv: list[str]) -> int:
                                  reviewer=reviewer, second=second)
 
     if not args.apply:
-        for request in requests:
-            print(f"{request.method} {request.path}")
+        if args.transport == "sql" and not args.cleanup:
+            print(seed_sql(run_id=run_id, org_id=org_id, case_id=case_id,
+                           reviewer=reviewer, second=second))
+        elif args.transport == "sql":
+            print(cleanup_sql(receipt))
+        else:
+            for request in requests:
+                print(f"{request.method} {request.path}")
         print("dry run: nothing sent; pass --apply to execute")
         return 0
 
-    secret = project_secret(args.project_ref, token, _http)
+    if args.transport == "sql":
+        sql = cleanup_sql(receipt) if args.cleanup else seed_sql(
+            run_id=run_id, org_id=org_id, case_id=case_id, reviewer=reviewer, second=second)
+        if not args.cleanup:
+            receipt = {"run_id": run_id, "marker": f"{MARKER} {run_id}", "org_id": org_id,
+                       "case_id": case_id, "reviewer_id": reviewer, "second_id": second,
+                       "project_ref": args.project_ref}
+        run_sql(args.project_ref, token, sql, _http)
+        if not args.cleanup:
+            receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+        print("cleanup complete" if args.cleanup else "seeded; receipt written")
+        return 0
+
+    if args.data_key_file:
+        secret = Path(args.data_key_file).read_text().strip()
+    else:
+        secret = project_secret(args.project_ref, token, _http)
     base = f"https://{args.project_ref}.supabase.co"
     if not args.cleanup:
         receipt = {"run_id": run_id, "marker": f"{MARKER} {run_id}", "org_id": org_id,
                    "case_id": case_id, "reviewer_id": reviewer, "second_id": second,
                    "project_ref": args.project_ref}
         receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
-    for request in requests:
-        send(request, base=base, secret=secret, fetch=_http)
+    try:
+        for request in requests:
+            send(request, base=base, secret=secret, fetch=_http)
+    except ScopedTenantError:
+        if not args.cleanup:
+            # The receipt exists only to make cleanup possible. A seed that wrote nothing must
+            # not leave one behind, or the next attempt is refused for the wrong reason.
+            receipt_path.unlink(missing_ok=True)
+        raise
     print("cleanup complete" if args.cleanup else "seeded; receipt written")
     return 0
 

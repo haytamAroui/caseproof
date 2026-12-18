@@ -10,9 +10,11 @@ from scripts.dev_scoped_tenant import (
     MARKER,
     ScopedTenantError,
     cleanup_requests,
+    cleanup_sql,
     load_receipt,
     main,
     seed_requests,
+    seed_sql,
 )
 
 RUN = "9a0b1c2d-0000-4000-8000-000000000001"
@@ -92,4 +94,49 @@ def test_dry_run_sends_nothing_and_writes_no_receipt(tmp_path: Path, capsys):
     assert code == 0
     assert not receipt.exists()
     out = capsys.readouterr().out
-    assert "dry run" in out and "/rest/v1/_m1_matter_grants" in out
+    assert "dry run" in out
+    assert "insert into caseproof.organizations" in out
+    assert "commit;" in out
+
+
+def test_seed_sql_is_one_transaction_and_carries_both_grants():
+    sql = seed_sql(run_id=RUN, org_id=ORG, case_id=CASE, reviewer=REVIEWER, second=SECOND)
+    assert sql.startswith("begin;") and sql.rstrip().endswith("commit;")
+    assert sql.count("insert into caseproof.") == 4
+    assert "'draft:edit'" in sql
+
+
+def test_cleanup_sql_deletes_children_before_cases_in_one_transaction():
+    receipt = {"run_id": RUN, "marker": f"{MARKER} {RUN}", "org_id": ORG, "case_id": CASE,
+               "reviewer_id": REVIEWER, "second_id": SECOND}
+    sql = cleanup_sql(receipt)
+    assert sql.startswith("begin;") and sql.rstrip().endswith("commit;")
+    order = [line.split("caseproof.")[1].split(" ")[0] for line in sql.splitlines()
+             if line.startswith("delete from caseproof.")]
+    assert order[0] == "_m2_brief_references"
+    assert order.index("_m2_brief_versions") < order.index("documents")
+    assert order.index("documents") < order.index("cases")
+    assert order[-1] == "organizations"
+
+
+def test_a_failed_seed_does_not_leave_a_receipt(tmp_path: Path, monkeypatch):
+    """A refused write must not block the next attempt with a stale receipt."""
+    import scripts.dev_scoped_tenant as module
+
+    token = tmp_path / "token"
+    token.write_text("unused")
+    key = tmp_path / "key"
+    key.write_text("unused")
+    receipt = tmp_path / "receipt.json"
+
+    def boom(request, *, base, secret, fetch):
+        raise module.ScopedTenantError("POST -> 401")
+
+    monkeypatch.setattr(module, "send", boom)
+    with pytest.raises(module.ScopedTenantError):
+        module.main([
+            "--project-ref", "a" * 20, "--token-file", str(token), "--data-key-file", str(key),
+            "--reviewer-id", REVIEWER, "--second-id", SECOND,
+            "--receipt", str(receipt), "--apply",
+        ])
+    assert not receipt.exists()
