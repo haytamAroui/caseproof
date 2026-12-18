@@ -30,6 +30,7 @@ from application.litigation.brief_checks import VersionedBrief
 from domains.disputes.exhibits import ExhibitEntry, ExhibitPage
 from application.litigation.factual_values import FactAssertion, FactKind, FactRole
 from application.litigation.exhibit_page_location import cited_page_result, pdf_page_texts
+from application.litigation.unified_review import ObservationReview, ReviewDisposition
 from infrastructure.parsers.engines import parse_docx
 from scripts.extraction_fixtures import NOW
 from scripts.verify_document_intake_integration import SyntheticVerifier
@@ -217,7 +218,34 @@ def run_dossier(language: str, folder: Path, brief_name: str, prefix: str) -> di
         stale = type(exc).__name__
     after = service.check(bearer="synthetic-fixture-only", case_id=str(f.scope.case_id),
                           brief_version_id=str(corrected.version))
+    # A persisted reviewer decision, then a genuinely changed source.
+    decision_state = None
+    try:
+        # The review cycle names observations by kind and id: fact:<claim_id>.
+        observation_id = f"fact:{after.factual_observations[0].claim_id}"
+        ledger.record(
+            org_id=f.scope.org_id, actor_id=f.actor, run=after,
+            request_id=uuid4(), expected_revision=0,
+            decision=ObservationReview(
+                observation_id, str(f.actor),
+                ReviewDisposition.CONFIRMED,
+                "reviewer confirmed the candidate on the corrected revision",
+            ),
+        )
+        decision_state = "recorded"
+    except Exception as exc:
+        decision_state = f"record_failed:{type(exc).__name__}:{str(exc)[:60]}"
+    _add_version(root, f, (folder / f"{prefix}-01.pdf").read_bytes() + b"\n% revised exhibit\n",
+                 "application/pdf")
+    _register_pieces(root, f, folder, prefix, 2)
+    try:
+        ledger.state(org_id=f.scope.org_id, actor_id=f.actor, run=after)
+        reopened = "still_open"
+    except Exception as exc:
+        reopened = f"{type(exc).__name__}: {str(exc)[:60]}"
     return {"language": language,
+            "decision_state": decision_state,
+            "decision_after_source_change": reopened,
             "page_findings_before": _page_findings(root, f, pieces, text),
             "page_findings_after": _page_findings(root, f, pieces, corrected_text),
             "old_revision_after_correction": stale,
