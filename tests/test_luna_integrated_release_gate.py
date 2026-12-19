@@ -107,7 +107,7 @@ class Gate:
         app = development.create_litigation_development_app(
             publishable_key=self.env["CASEPROOF_DEV_PUBLISHABLE_KEY"], **ports
         )
-        return TestClient(app)
+        return TestClient(app, client=("127.0.0.1", 50000))
 
 
 @pytest.fixture()
