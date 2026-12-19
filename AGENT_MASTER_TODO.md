@@ -1,8 +1,69 @@
 # CaseProof — Agent Master TODO
 
-**Date:** 2026-11-03  
-**Status:** Execution tracker; unchecked items are not claims of missing implementation.  
-**Authority:** CONSTITUTION.md and security ADRs > backend contracts and ROADMAP > frontend/BLUEPRINT.md for UI architecture > workflow v3.1 for stage acceptance. Resolve conflicts explicitly; do not silently rewrite sources.
+**Date:** 2026-12-19
+**Status:** Execution checklist for agents. Unchecked items are not claims of missing implementation.
+**Authority:** CONSTITUTION.md and the security ADRs > [docs/ROADMAP.md](ROADMAP.md) > backend contracts > frontend/BLUEPRINT.md > workflow v3.1.
+**What this file is:** the order in which the remaining work is taken up, and the evidence each step must leave behind. It is not a second source of truth. Where it disagrees with ROADMAP.md or with [docs/security/PILOT_DATA_SECURITY_GATE.md](security/PILOT_DATA_SECURITY_GATE.md), those win and this file is corrected.
+**Supersedes:** the 3 November baseline and the 5 November engineering reconciliation below, which stay in this file as a historical record only.
+
+## Blockers — decisions only the owner can take
+
+Nothing below starts while one of these is open, in the order they block.
+
+| # | Decision | Blocks | Where the facts are |
+| --- | --- | --- | --- |
+| B1 | Point 03 locator hunk and the reason rename on PR #266: yes or no | Step 1 | PR #266. Two hunks, 9 lines each plus a fourth file (`pleading_evidence.py`) and three test assertions. Without them FR legal stays at 5 false `sub_article_locator` refusals; NL is unaffected |
+| B2 | Merge PR #243 (workspace shell) now, and in which order relative to the rights panel | Steps 2 and 3 | PR #243. The rights panel is built on the redesigned shell, so the panel follows #243; #243 has been parked since 16 December |
+| B3 | Luna consent UX on PR #267 and the combined test that proves it end to end | Step 9 | PR #267. Consent is now a recorded grant written by the disclosed Verify action, enforced per call, revocable with purge; the open point is whether the Verify button may carry that meaning, and the combined FR/NL run on one snapshot |
+
+## The plan — eleven steps
+
+### NOW — merge-ready work and the five interviews
+
+| # | Step | Done when |
+| --- | --- | --- |
+| 1 | **PR #266, the isolated OCR and quotation fix.** Take B1, then merge in the agreed order with #243's sequencing note. | The decided hunks are in or explicitly dropped; suite green on the final head; the FR/NL signed journey re-run on that head with the changed-word control |
+| 2 | **PR #243, the workspace shell redesign.** Merge before the rights panel, because the panel is built on it. | #243 merged on green CI; no unrelated change rides along |
+| 3 | **Rights-recording feature PR.** The recording routes and UI only (`source_rights.py`, the intake rights routes, the panel): enforcement is already on main, recording is not, so a rights-enforced boot cannot intake a new draft today. | A signed dev boot with rights enforcement on can record a `process` policy for a source and then preserve it, with a test that the un-recorded case still refuses |
+| 4 | **Five litigator interviews.** Synthetic dossier demo, willingness to pay, and the hosting model question (their own environment, ours, or a shared EU host). | Five interviews recorded with the demo shown, the pricing answer written down, and the hosting answer written down, because step 7 waits on it |
+
+### Phase 1 — topology-agnostic hardening, immediately
+
+These two do not depend on the hosting answer and do not wait for the interviews.
+
+| # | Step | Done when |
+| --- | --- | --- |
+| 5 | **ADR 0037, migration history.** `20261030114000_m05_ocr_sidecar_cleanup_fk.sql` alters `caseproof.ocr_geometry_sidecars`, which `20261030140000_caseproof_phase3_private_ocr_geometry.sql` creates, so a natural-order fresh replay fails. | A fresh replay from an empty database succeeds in filename order, with no hand-reordered or untracked SQL, and the ADR's BLOCKED status is lifted on that evidence |
+| 6 | **De-hardcode the dev project ref.** `ldwmocpxwskvhoojndrd` is written into 25 Python files, including `apps/api/workspace_auth.py:20` and the signed storage adapters. | One explicit configuration source, no literal ref in runtime modules, and the loopback-only dev app still refuses non-loopback clients with 403 |
+
+### Phase 2 — AI, once it is decided
+
+| # | Step | Done when |
+| --- | --- | --- |
+| 7 | **Docker and TLS packaging.** Waits for the hosting answer from step 4; the shape of the image and the certificate story follow from it. | A packaged deployment runs the signed journey with TLS, with the loopback-only dev mode still the default locally |
+| 8 | **Luna run ledger, SQLite to PostgreSQL.** Moves before AI opt-in, not before the pilot: the ledger holds the spend and the run identity, so it must be durable before anyone can spend on a real dossier. | The ledger survives restart and concurrent hosts on PostgreSQL, with the existing single-flight and no-refund tests re-run against it |
+| 9 | **AI opt-in, after B3.** PR #267's consent path plus the combined test: FR and NL, one snapshot, real budget cap, signed Word correction, revoke negative. | The combined run passes with exact call counts and spend, consent visible on screen, revocation purging without refund, and the four-compartment export keeping Tier-1 verdicts untouched |
+
+### Phase 3 — pilot
+
+| # | Step | Done when |
+| --- | --- | --- |
+| 10 | **150–200 page stress test.** One real-sized pleading bundle, not the synthetic five-page one. | Intake, check, correction, recheck and export complete within the documented budgets, with the failure modes at the limit recorded |
+| 11 | **Pilot, AI off, SEC gates first.** No client or confidential material before SEC-01..16 are reviewed and approved for that exact environment. | SEC-01..16 each approved with dated evidence; the pilot runs with the AI path disabled; no client data touched before that approval |
+
+## Rules that do not change
+
+- One coherent PR per step; backend, frontend, contracts, tests, documentation and rollback together. No step widens another.
+- Never mark a step done on CI green alone when an independent legal, security or privacy review is required, or when a signed-browser run is required.
+- Record for each step: **ID | owner | baseline SHA | state | scope | contracts | paths | tests | CI URL | browser evidence | risk | rollback | reviewer decision**.
+- Definition of done: merged into the intended branch, contracts consistent, tests and CI green with skips explained, negative authorization and lifecycle tests passing, real signed-browser journey where required, exact final SHA and evidence links recorded, independent gates explicitly approved. Otherwise OPEN or BLOCKED.
+- Prefer cohesive PRs over a stream of small ones; run the expensive full CI once the change set is coherent; never suppress a required gate to save time.
+
+---
+
+## Superseded — historical record (3 November baseline, 5 November reconciliation)
+
+The content below is kept for provenance. It is superseded by the plan above and must not be used to order work.
 
 ## 5 November 2026 — Engineering reconciliation
 
