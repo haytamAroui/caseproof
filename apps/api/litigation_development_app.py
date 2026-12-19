@@ -34,6 +34,7 @@ from apps.api.litigation_review_app import create_clearbrief_review_router
 from apps.api.litigation_review_workspace import SignedReviewWorkspace
 from apps.api.litigation_search_app import create_litigation_search_app
 from apps.api.litigation_workspace_sources import create_clearbrief_sources_router
+from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
 from apps.api.review_record_qr import build_qr_payload, render_qr_png
 from apps.api.signed_supabase_matter_catalog import SignedMatterCatalog
 from apps.api.signed_supabase_originals import MAX_BYTES, PrivateStorageDenied, PrivateStorageFailure
@@ -190,6 +191,7 @@ def create_litigation_development_app(
     workspace_directory: Path | None = None,
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     legal_model_advisor: DossierModelAdvisor | None = None,
+    luna_multipass_advisor: LunaMultipassAdvisor | None = None,
 ) -> FastAPI:
     app = FastAPI(title="CaseProof loopback development", docs_url=None, redoc_url=None, openapi_url=None)
     # When rights enforcement is active, older optional checker ports lack
@@ -234,7 +236,13 @@ def create_litigation_development_app(
         if publishable_key
         else None
     )
-    app.include_router(create_dossier_router(dossier_store, model_advisor=legal_model_advisor))
+    app.include_router(
+        create_dossier_router(
+            dossier_store,
+            model_advisor=legal_model_advisor,
+            luna_multipass_advisor=luna_multipass_advisor,
+        )
+    )
     workspace_intake = WorkspaceIntake(dossier_store.client, dossier_store) if dossier_store else None
     app.include_router(
         create_signed_workbench_router(
