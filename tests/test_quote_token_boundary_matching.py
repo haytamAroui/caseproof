@@ -139,3 +139,15 @@ def test_a_layer_that_differs_only_by_a_folded_character_now_matches():
 def test_a_decomposed_accent_in_the_layer_matches_a_composed_quotation():
     assert quote_occurrences("Total du\u0302 : 1.200,00 EUR.", "Total dû : 1.200,00 EUR.")
     assert quote_occurrences("Total dû : 1.200,00 EUR.", "Total dû : 1.200,00 EUR.") == [(0, 24)]
+
+def test_quote_end_keeps_the_entire_raw_accent_cluster():
+    source = "Total du\u0302"
+    assert quote_occurrences(source, "d\u00fb") == [(6, len(source))]
+    assert source[slice(*quote_occurrences(source, "d\u00fb")[0])] == "du\u0302"
+    assert quote_occurrences(source, "du") == []
+
+
+def test_a_partial_expanded_ligature_is_not_a_raw_quote():
+    assert quote_occurrences("\ufb01", "fi") == [(0, 1)]
+    assert quote_occurrences("\ufb01", "f") == []
+    assert quote_occurrences("\ufb01", "i") == []

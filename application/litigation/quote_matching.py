@@ -16,17 +16,12 @@ from application.litigation.representation_normalization import normalize_region
 _TOKEN_BOUNDARY_PUNCTUATION = ".,;:!?…·»”’)]}"
 
 
-def _normalized_origin(text: str) -> tuple[str, list[int]]:
-    """The page's characters as the visual gate folds them, each with its raw start."""
+def token_free(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """Fold token boundaries away, keeping each character's half-open raw range."""
     folded = normalize_region(text, limit=max(1, len(text)))
-    return folded.text, [start for start, _ in folded.raw_ranges]
-
-
-def token_free(text: str) -> tuple[str, list[int]]:
-    """Fold token boundaries away, keeping each kept character's raw index."""
-    characters, origin = _normalized_origin(text)
+    characters, origin = folded.text, folded.raw_ranges
     kept: list[str] = []
-    kept_origin: list[int] = []
+    kept_origin: list[tuple[int, int]] = []
     index = 0
     while index < len(characters):
         character = characters[index]
@@ -57,6 +52,12 @@ def quote_occurrences(text: str, quote: str) -> list[tuple[int, int]]:
     found: list[tuple[int, int]] = []
     at = haystack.find(needle)
     while at >= 0:
-        found.append((origin[at], origin[at + len(needle) - 1] + 1))
+        end = at + len(needle)
+        # One raw cluster may normalize to several characters (e.g. a ligature).
+        # Never report exact evidence for only part of that raw cluster.
+        starts_at_cluster = at == 0 or origin[at - 1] != origin[at]
+        ends_at_cluster = end == len(origin) or origin[end - 1] != origin[end]
+        if starts_at_cluster and ends_at_cluster:
+            found.append((origin[at][0], origin[end - 1][1]))
         at = haystack.find(needle, at + 1)
     return found
