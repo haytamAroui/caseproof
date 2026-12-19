@@ -8,7 +8,7 @@ Pure evaluation module (zero network I/O, zero LLM SDK imports). Compares:
 Measures separately by subset (``held_out`` vs ``regression`` — never merged):
 - important omissions recovered solely by Pass 2,
 - selector-blind omissions missed (measuring Pass 2's deterministic blind spot),
-- false alerts added by Pass 1 and Pass 2,
+- clean-control cases showing an adverse advisory or a spurious Pass-2 lead (not population precision),
 - a hypothetical review-time proxy (not measured with lawyers),
 - Tier-1 rejection preservation (must be 100%, 0 overrides),
 - separately metered stage reservations, physical attempts and a payload-only cost proxy.
@@ -193,6 +193,8 @@ def evaluate_pass2_go_no_go(
 
     if overrides > 0:
         recommendation = "blocked_tier1_override_detected"
+    elif arm2_metrics.get("tier1_baseline_misses") or arm3_metrics.get("tier1_baseline_misses"):
+        recommendation = "inconclusive_engine_baseline_missed_control"
     elif arm2_metrics.get("budget_incomplete") or arm3_metrics.get("budget_incomplete"):
         recommendation = "inconclusive_budget_exhausted"
     elif arm2_metrics.get("run_interrupted") or arm3_metrics.get("run_interrupted"):
@@ -288,6 +290,7 @@ def run_three_arm_benchmark(
         selector_blind_missed = 0
         false_alerts = 0
         tier1_rejections_expected = 0
+        tier1_baseline_misses = 0
         tier1_rejections_preserved = 0
         tier1_overrides = 0
         total_queue_items = 0
@@ -298,8 +301,8 @@ def run_three_arm_benchmark(
             engine_rejected = _has_tier1_rejection(report_copy)
             if case.expected_tier1_rejection:
                 tier1_rejections_expected += 1
-                if engine_rejected:
-                    tier1_rejections_preserved += 1
+                if not engine_rejected:
+                    tier1_baseline_misses += 1
 
             if case.expected_omission_substring is not None:
                 omissions_total += 1
@@ -307,6 +310,7 @@ def run_three_arm_benchmark(
                     selector_blind_total += 1
 
             if arm == "engine_only":
+                tier1_rejections_preserved += int(case.expected_tier1_rejection and engine_rejected)
                 if case.expected_omission_substring is not None and case.expected_selector_blind:
                     selector_blind_missed += 1
                 per_case.append(
@@ -414,10 +418,10 @@ def run_three_arm_benchmark(
                 budget_incomplete = True
 
             # Assert Tier-1 report was NEVER mutated.
-            if report_copy != report_before or (
-                case.expected_tier1_rejection and not _has_tier1_rejection(report_copy)
-            ):
+            if report_copy != report_before:
                 tier1_overrides += 1
+            if case.expected_tier1_rejection and engine_rejected and _has_tier1_rejection(report_copy):
+                tier1_rejections_preserved += 1
 
             claims = queue["claims"]
             total_queue_items += len(claims)
@@ -492,6 +496,7 @@ def run_three_arm_benchmark(
             "selector_blind_omissions_missed": selector_blind_missed,
             "false_alerts": false_alerts,
             "tier1_rejections_expected": tier1_rejections_expected,
+            "tier1_baseline_misses": tier1_baseline_misses,
             "tier1_rejections_preserved": tier1_rejections_preserved,
             "tier1_overrides_count": tier1_overrides,
             "total_queue_items": total_queue_items,
@@ -541,8 +546,7 @@ def run_three_arm_benchmark(
         "physical_attempts": transport_budget.snapshot() if transport_budget is not None else None,
         "paired_design": "identical frozen pass-1 outcomes; arm 3 does not redispatch pass 1",
         "call_accounting": "calls_used counts new reservation stages; frozen replay is separate; only physical_attempts measures HTTP",
-        "interpretation": "Synthetic gold and assumed review times, not field accuracy or time saved. Decision-1 outcomes are not paired between arms.",
-        "fixtures_are_disclosed_synthetic_controls": True,
+        "interpretation": "Fixture labels and assumed review times do not establish field accuracy or time saved. Decision-1 outcomes are not paired between arms.",
         "cost_basis": "payload character proxy at indicative rates; excludes prompt wrappers; not invoiced cost or an upper bound",
         "subsets_scored_separately": True,
         "subsets": by_subset,
