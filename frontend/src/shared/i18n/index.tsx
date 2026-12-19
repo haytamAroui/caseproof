@@ -358,7 +358,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lunaVerifyTitle: 'Verify dossier',
     lunaEngineOnly: 'Verify with the engine only',
     lunaConsentDraftDisclosure:
-      'By choosing Verify dossier, you allow CaseProof to send bounded passages from this version of your Word draft to',
+      'By choosing Verify dossier, you allow CaseProof to send the main text of this Word draft revision, in bounded chunks, to',
     lunaConsentDraftScope:
       'This analysis flags passages to review. It does not send original files or exhibits. Permission applies only to this revision and can be withdrawn.',
     lunaConsentInventoryUnconfirmed:
@@ -937,7 +937,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lunaVerifyTitle: 'Vérifier le dossier',
     lunaEngineOnly: 'Vérifier avec le moteur uniquement',
     lunaConsentDraftDisclosure:
-      'En choisissant « Vérifier le dossier », vous autorisez CaseProof à transmettre des passages limités de cette version Word à',
+      'En choisissant « Vérifier le dossier », vous autorisez CaseProof à transmettre le texte principal de cette version Word, par blocs de taille limitée, à',
     lunaConsentDraftScope:
       'L’analyse signale des passages à relire. Aucun fichier original ni aucune pièce n’est envoyé. Cette autorisation concerne uniquement cette révision et peut être retirée.',
     lunaConsentInventoryUnconfirmed:
@@ -1524,7 +1524,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lunaVerifyTitle: 'Dossier verifiëren',
     lunaEngineOnly: 'Alleen met de engine verifiëren',
     lunaConsentDraftDisclosure:
-      'Door ‘Dossier verifiëren’ te kiezen, staat u CaseProof toe om beperkte passages uit deze Word-versie te versturen naar',
+      'Door ‘Dossier verifiëren’ te kiezen, staat u CaseProof toe om de hoofdtekst van deze Word-versie in begrensde delen te versturen naar',
     lunaConsentDraftScope:
       'De analyse wijst passages aan die u kunt nakijken. Er worden geen originele bestanden of bewijsstukken verstuurd. De toestemming geldt alleen voor deze revisie en kan worden ingetrokken.',
     lunaConsentInventoryUnconfirmed:
