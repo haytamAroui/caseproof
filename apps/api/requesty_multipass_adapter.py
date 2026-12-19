@@ -55,6 +55,7 @@ from apps.api.requesty_legal_review import (
     ProviderTransportError,
     _transport,
 )
+from apps.api.review_content_grants import ReviewContentGrantStore
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
 MultipassReleaseIssuer = Callable[[str, str, str, str, str], ContentRelease | None]
@@ -287,6 +288,7 @@ class LunaMultipassAdvisor:
     max_block_chars: int = MAX_BLOCK_CHARS
     run_ledger: ReviewRunLedger = field(default_factory=ReviewRunLedger, repr=False)
     scoped_release_lookup: ScopedReleaseLookup | None = field(default=None, repr=False)
+    native_consent: ReviewContentGrantStore | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not 0 <= self.max_calls_per_snapshot <= HARD_MAX_CALLS_CAP:
@@ -438,6 +440,12 @@ class LunaMultipassAdvisor:
                             self.max_pass1_calls, self.max_pass2_calls, self.max_block_chars, self.max_block_paragraphs)
         run_key = self._run_key(report)
         owner = initial_release.caller_digest
+
+        def grant_is_current() -> ContentRelease | None:
+            current = self._try_authorize(report, bearer)
+            if current is None or current.grant_id != initial_release.grant_id:
+                return None
+            return current
         state, cached = self.run_ledger.inspect(run_key, owner, policy, start=True)
         if state != "leader":
             deadline = time.monotonic() + 2.0
@@ -445,7 +453,7 @@ class LunaMultipassAdvisor:
                 time.sleep(0.05)
                 state, cached = self.run_ledger.inspect(run_key, owner, policy)
             require_current_scope()
-            if self._try_authorize(report, bearer) is None:
+            if grant_is_current() is None:
                 return unavailable("authorization_missing")
             if state == "done" and cached is not None:
                 return {**cached, "idempotent_replay": True}
@@ -478,7 +486,7 @@ class LunaMultipassAdvisor:
                 del scope
                 try:
                     require_current_scope()
-                    release = self._try_authorize(report, bearer)
+                    release = grant_is_current()
                 except Exception as exc:
                     raise ConsentRevokedError("scope revoked before provider call") from exc
                 if release is None:
@@ -496,18 +504,26 @@ class LunaMultipassAdvisor:
             def after_call() -> None:
                 try:
                     require_current_scope()
-                    release = self._try_authorize(report, bearer)
+                    release = grant_is_current()
                 except Exception as exc:
                     raise ConsentRevokedError("scope revoked during provider call") from exc
                 if release is None:
                     raise ConsentRevokedError("consent revoked during provider call")
 
+            def gated_provider(call: BlockCall) -> BlockCall:
+                def dispatch(payload: Payload) -> Payload:
+                    # Check again AFTER the durable call reservation. Revocation
+                    # after bytes leave cannot retract an external request.
+                    after_call()
+                    return call(payload)
+                return dispatch
+
             raw_result = run_luna_multipass_review(
                 review_snapshot,
                 budget=budget,
                 call_budget=snapshot_budget,
-                pass1_extract=self.pass1_extract,
-                pass2_omissions=self.pass2_omissions,
+                pass1_extract=gated_provider(self.pass1_extract),
+                pass2_omissions=gated_provider(self.pass2_omissions) if self.pass2_omissions else None,
                 before_call=before_call,
                 host_reserve=host_reserve,
                 after_call=after_call,
@@ -520,7 +536,7 @@ class LunaMultipassAdvisor:
                 "idempotent_replay": False,
             }
             require_current_scope()
-            if unavailable_reason == "authorization_missing" or self._try_authorize(report, bearer) is None:
+            if unavailable_reason == "authorization_missing" or grant_is_current() is None:
                 self.run_ledger.finish(run_key, None)
                 return unavailable("authorization_missing")
             self.run_ledger.finish(run_key, result)
@@ -543,6 +559,7 @@ def make_requesty_luna_multipass_advisor(
     post: Post = _transport,
     run_ledger: ReviewRunLedger | None = None,
     scoped_release_lookup: ScopedReleaseLookup | None = None,
+    native_consent: ReviewContentGrantStore | None = None,
 ) -> LunaMultipassAdvisor:
     """Explicit trusted-host composition; never reads environment or enables itself."""
     if not callable(issue_release) or not callable(reserve_call):
@@ -554,6 +571,7 @@ def make_requesty_luna_multipass_advisor(
         issue_release=issue_release,
         run_ledger=run_ledger if run_ledger is not None else ReviewRunLedger(),
         scoped_release_lookup=scoped_release_lookup,
+        native_consent=native_consent,
         pass1_extract=pass1,
         pass2_omissions=pass2,
         reserve_call=reserve_call,

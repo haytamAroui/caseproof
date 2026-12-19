@@ -13,6 +13,7 @@ service keys are rejected by the transport itself.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -25,6 +26,7 @@ from apps.api.litigation_review_workspace import ReviewLedger, SignedReviewWorks
 from apps.api.luna_run_ledger import ReviewRunLedger
 from apps.api.requesty_legal_review import Post, _transport, make_requesty_dossier_advisor
 from apps.api.requesty_multipass_adapter import ScopedReleaseLookup, make_requesty_luna_multipass_advisor
+from apps.api.review_content_grants import ReviewContentGrantStore
 from apps.api.signed_supabase_brief_publisher import LiveSignedBriefPublisher
 from apps.api.signed_supabase_check_store import LiveMatterCheckStore
 from apps.api.signed_supabase_facts import LiveMatterFacts
@@ -214,29 +216,40 @@ def signed_dev_app_ports(
 def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLookup | None, post: Post) -> dict[str, Any]:
     """Only enable behind a real host lookup for ACTIVE, signed, destination-scoped grants.
 
-    No consent table/API exists in the stock signed app. Secrets, a signed-in
-    user, test credits, or the feature flag alone must never manufacture consent.
-    A trusted embedding supplies its current read-through grant store explicitly.
-    The local journal is shared by every worker on one (private) durable volume.
+    No configuration value grants consent. Use a trusted embedding or the
+    native authenticated, rights-enforced local opt-in route, never both.
     """
     mode = env.get("CASEPROOF_LUNA_DEEP_REVIEW", "")
+    native = env.get("CASEPROOF_LUNA_NATIVE_CONSENT_DEV") == "YES"
     if mode in {"", "off"}:
+        if native:
+            raise ValueError("native consent requires explicit signed-local-v1 deep review")
         return {}
-    if mode != "signed-local-v1" or not callable(lookup):
+    if mode != "signed-local-v1" or (not native and not callable(lookup)):
         raise ValueError("signed deep review requires signed-local-v1 and an active content grant lookup")
+    if native and (lookup is not None or not (
+        env.get("CASEPROOF_RIGHTS_ENFORCE_DEV") == "YES" or env.get("ENFORCE_DOCUMENT_RIGHTS") == "true"
+    )):
+        raise ValueError("native consent requires signed rights enforcement and no alternate grant issuer")
+    fixture_scope = (env.get("CASEPROOF_LUNA_DEV_TEST_CASE_ID", ""), env.get("CASEPROOF_LUNA_DEV_TEST_BRIEF_ID", ""))
+    if native and any(re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", value) is None for value in fixture_scope):
+        raise ValueError("native consent must pin one approved synthetic case and frozen draft version")
     key = env.get("CASEPROOF_REQUESTY_EU_KEY", "")
     ledger_path = Path(env.get("CASEPROOF_LUNA_LEDGER_PATH", ""))
     ledger_key = env.get("CASEPROOF_LUNA_LEDGER_FERNET_KEY", "").encode()
     ledger = ReviewRunLedger(ledger_path, ledger_key)
+    native_store = ReviewContentGrantStore(ledger, fixture_scope=fixture_scope) if native else None
+    read_release = native_store.lookup if native_store is not None else lookup
+    assert read_release is not None
     multipass = make_requesty_luna_multipass_advisor(
-        api_key=key, issue_release=lambda b, c, v, s, d: lookup(b, c, v, s, None, d),
+        api_key=key, issue_release=lambda b, c, v, s, d: read_release(b, c, v, s, None, d),
         # Per-stage and total reservations are already enforced in this host's
         # atomic SQLite journal. Also refuse an expired grant at dispatch.
         reserve_call=lambda grant, _stage: grant.expires_at > datetime.now(UTC),
-        scoped_release_lookup=lookup, run_ledger=ledger, post=post,
+        scoped_release_lookup=read_release, native_consent=native_store, run_ledger=ledger, post=post,
     )
     return {"luna_multipass_advisor": multipass, "legal_model_advisor": make_requesty_dossier_advisor(
-        api_key=key, issue_release=lookup, reserve_call=multipass.reserve_decision_host, post=post,
+        api_key=key, issue_release=read_release, reserve_call=multipass.reserve_decision_host, post=post,
     )}
 
 
