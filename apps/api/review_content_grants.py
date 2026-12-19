@@ -55,7 +55,7 @@ class ReviewContentGrantStore:
         with self.ledger._txn() as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS content_grant(k TEXT PRIMARY KEY,scope TEXT NOT NULL,"
-                " issued REAL NOT NULL, expires REAL NOT NULL, revoked REAL, terms TEXT NOT NULL, token TEXT NOT NULL)"
+                " issued REAL NOT NULL, expires REAL NOT NULL, revoked REAL, terms TEXT NOT NULL, token TEXT NOT NULL, run_key TEXT NOT NULL)"
             )
             db.execute("CREATE INDEX IF NOT EXISTS content_grant_scope ON content_grant(scope)")
             db.execute(
@@ -111,13 +111,21 @@ class ReviewContentGrantStore:
             if prior is not None:
                 # Duplicate/click retries must not stretch the original authorization.
                 return self._release(release, str(prior[0]), float(prior[1]))
+            # All provider runs already use typed, hashed immutable revision/selection keys.
+            # Persist that non-secret binding so a broad revoke can erase cached responses
+            # without knowing or retaining a raw reference or re-allowing a billed attempt.
+            parent_key = (release.case_id, release.brief_id, release.snapshot_hash)
+            if release.reference_id is None:
+                run_key = digest_key(*parent_key)
+            else:
+                run_key = digest_key("selected-decision-v1", *parent_key, release.reference_id)
             grant_id = uuid4().hex
             db.execute("DELETE FROM content_grant_event WHERE observed < ?", (issued - _AUDIT_RETENTION,))
             db.execute("DELETE FROM content_grant WHERE expires < ?", (issued - _AUDIT_RETENTION,))
             db.execute(
-                "INSERT INTO content_grant VALUES(?,?,?,?,NULL,?,?) ON CONFLICT(k) DO UPDATE SET "
-                "issued=excluded.issued,expires=excluded.expires,terms=excluded.terms,revoked=NULL,token=excluded.token",
-                (key, scope, issued, expires, terms_version, grant_id),
+                "INSERT INTO content_grant VALUES(?,?,?,?,NULL,?,?,?) ON CONFLICT(k) DO UPDATE SET "
+                "issued=excluded.issued,expires=excluded.expires,terms=excluded.terms,revoked=NULL,token=excluded.token,run_key=excluded.run_key",
+                (key, scope, issued, expires, terms_version, grant_id, run_key),
             )
             db.execute(
                 "INSERT INTO content_grant_event VALUES(?,?,?,?)", (key, issued, "grant", terms_version)
@@ -138,6 +146,13 @@ class ReviewContentGrantStore:
                 f"INSERT INTO content_grant_event SELECT k,?,'revoke',terms FROM content_grant "
                 f"WHERE {column}=? AND revoked IS NULL AND expires>?",
                 (now, value, now),
+            )
+            db.execute(
+                f"UPDATE review_run SET body=NULL,status=CASE WHEN status='running' "
+                f"THEN 'outcome_unknown' ELSE 'result_expired' END "
+                f"WHERE owner=? AND status IN ('running','done') AND k IN "
+                f"(SELECT run_key FROM content_grant WHERE {column}=?)",
+                (caller, value),
             )
             db.execute(
                 f"UPDATE content_grant SET revoked=? WHERE {column}=? AND revoked IS NULL", (now, value)

@@ -26,7 +26,8 @@ The local issuer stores only hashed scope, terms version, grant/revoke event tim
 and expiry. Grants expire within five minutes; repeated requests never extend
 an active grant. A selected claim requires separate approval and cannot outlive
 the draft approval. Revoking the draft approval also revokes all its claim
-approvals in the same transaction. The platform rechecks the grant immediately
+approvals and discards their cached outputs in the same transaction without
+clearing the spent-call ledger. The platform rechecks the grant immediately
 before dispatch and after it returns; it cannot retract text already sent.
 Native consent does not enable legacy whole-paragraph legal-reference advice.
 

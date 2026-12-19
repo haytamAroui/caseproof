@@ -10,7 +10,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 from application.litigation.content_release import ContentRelease
-from apps.api.luna_run_ledger import ReviewRunLedger
+from apps.api.luna_run_ledger import ReviewRunLedger, digest_key
 from apps.api.requesty_legal_review import DOSSIER_REQUESTY_DESTINATION
 from apps.api.review_content_grants import REVIEW_CONSENT_TERMS, ReviewContentGrantStore
 from apps.api.signed_live_composition import signed_dev_app_ports
@@ -154,3 +154,24 @@ def test_run_never_keeps_or_restarts_results_after_revoke_and_regrant(
     # Provisioning a different grant does not erase the existing run marker.
     assert run()["unavailable_reason"] == "outcome_unknown"
     assert sent == requests
+
+
+def test_revoking_draft_forgets_stored_analyses_without_resetting_spend() -> None:
+    journal = ReviewRunLedger()
+    grants = ReviewContentGrantStore(journal, lambda: _NOW)
+    expires = _NOW + timedelta(seconds=90)
+    owner = _grant(expires).caller_digest
+    draft_key = digest_key(_CASE, _BRIEF, _SNAPSHOT)
+    claim_key = digest_key("selected-decision-v1", _CASE, _BRIEF, _SNAPSHOT, _CLAIM)
+    grants.record_grant(_grant(expires), REVIEW_CONSENT_TERMS)
+    grants.record_grant(_grant(expires, _CLAIM), REVIEW_CONSENT_TERMS)
+    for key in (draft_key, claim_key):
+        assert journal.inspect(key, owner, "settings", start=True)[0] == "leader"
+        journal.finish(key, {"claims": ["private"]})
+    budget = journal.budget(draft_key, 1, {})
+    assert budget.reserve("luna_pass1")
+    grants.revoke_grant(_CASE, _BRIEF, _SNAPSHOT, _BEARER, None, _DEST)
+    grants.record_grant(_grant(expires), REVIEW_CONSENT_TERMS)
+    for key in (draft_key, claim_key):
+        assert journal.inspect(key, owner, "settings", start=True) == ("result_expired", None)
+    assert not budget.reserve("decision1_verification")
