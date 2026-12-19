@@ -30,6 +30,9 @@ from infrastructure.parsers.visual_edit_candidates import has_midline_candidate
 
 ENGINE = "caseproof-dual-view-v2"
 MAX_REGIONS = int(CAPACITY_POLICY["max_visual_regions_per_page"])
+# A reading at or above this confidence is the OCR's own statement about the glyphs;
+# below it, a single disagreeing token is recorded as uncertain instead of a conflict.
+HIGH_CONFIDENCE_SCORE = 85
 MAX_PAGE_CROP_BYTES = int(CAPACITY_POLICY["max_visual_crop_bytes"])
 
 
@@ -46,6 +49,70 @@ class RasterWord:
 
 def overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def overlap_area(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> int:
+    width = min(a[2], b[2]) - max(a[0], b[0])
+    height = min(a[3], b[3]) - max(a[1], b[1])
+    return width * height if width > 0 and height > 0 else 0
+
+
+_GLUED_AFTER = r".,;:!?…·»”’)\]"
+_GLUED_BEFORE = r"«“‘(\["
+
+
+def join_reading(words: list['RasterWord']) -> str:
+    """One reading's words as a reader sees them: punctuation keeps no gap.
+
+    The OCR may deliver a period as its own token or glue a colon to the previous
+    word. That is a token boundary, not a different character, so the joined
+    reading must not turn it into a space the page does not show.
+    """
+    text = ''
+    for word in words:
+        piece = word.text
+        if not text:
+            text = piece
+        elif piece[:1] and piece[:1] in _GLUED_AFTER:
+            text += piece
+        elif text[-1:] and text[-1:] in _GLUED_BEFORE:
+            text += piece
+        else:
+            text += ' ' + piece
+    return text
+
+
+def characters_only(text: str) -> str:
+    """The characters of a reading in order; whitespace is a token boundary.
+
+    Two readings that carry the same characters in the same order read the same
+    glyphs, however the OCR happened to split them into tokens. Any changed
+    character, digit or separator still differs here, so this never hides a
+    difference in what the page says.
+    """
+    return ''.join(normalize_region(text).text.split())
+
+
+def assign_ocr_words(layer: list['RasterWord'], ocr: list['RasterWord']) -> list[list['RasterWord']]:
+    """Give every OCR word to exactly the layer word it overlaps most.
+
+    Joining every overlapping OCR word (the previous rule) attached a neighbour's
+    text to a word whose box merely touched it, which reads as a disagreement
+    between two identical readings.
+    """
+    owner: dict[int, list['RasterWord']] = {index: [] for index in range(len(layer))}
+    best: dict[int, tuple[int, int]] = {}
+    for index, word in enumerate(ocr):
+        for position, candidate in enumerate(layer):
+            area = overlap_area(candidate.box, word.box)
+            if area <= 0:
+                continue
+            current = best.get(index)
+            if current is None or area > current[0]:
+                best[index] = (area, position)
+    for index in sorted(best, key=lambda i: (ocr[i].box[1], ocr[i].box[0])):
+        owner[best[index][1]].append(ocr[index])
+    return [owner[index] for index in range(len(layer))]
 
 
 def _vector_lines(raw: bytes, page_number: int, width: int, height: int) -> tuple[list[tuple[int, int, int, int]], bool]:
@@ -221,23 +288,65 @@ class PDFVisualFidelity:
         crop_bytes = 0
         # Include layer-only words too: invisible text is exactly a split-view risk.
         targets = layer or ocr
+        assigned = assign_ocr_words(layer, ocr) if layer else []
+        # Do the two readings carry the same characters, in the same order, for this
+        # page? If they do, a word-level mismatch is a token boundary, not a different
+        # reading. If they do not, the per-word mismatch below is a real disagreement.
+        same_characters = bool(layer and ocr) and (
+            characters_only(' '.join(w.text for w in layer))
+            == characters_only(' '.join(w.text for w in ocr)))
         position = 0
-        for word in targets[:MAX_REGIONS]:
-            matches = [w for w in ocr if overlap(word.box, w.box)] if layer else [word]
-            visual = ' '.join(w.text for w in matches)
+        entries: list[dict[str, Any]] = []
+        for index, word in enumerate(targets[:MAX_REGIONS]):
+            matches = assigned[index] if layer else [word]
+            visual = join_reading(matches)
             score = min((Decimal(w.score or '-1') for w in matches), default=Decimal(-1))
             vector_edit = any(_line_over_word(line, word.box) for line in lines)
             word_budget = (word.box[2]-word.box[0])*(word.box[3]-word.box[1]) <= 256_000
             pixel_edit = has_midline_candidate(image, word.box) if word_budget else False
             edit = vector_edit or pixel_edit
             normalized = normalize_region(word.text).text
-            agreement = bool(layer and visual and normalize_region(visual).text == normalized)
+            # A word the OCR merged into a neighbour's token has no reading of its own.
+            # That is a token boundary only when the page's characters agree.
+            missing_reading = not visual and not same_characters
+            # A token the OCR merged into a neighbour has no confidence of its own;
+            # only an actual reading can be low quality.
+            low_quality = bool(matches) and score < 60
+            agreement = bool(layer and (same_characters or (
+                visual and normalize_region(visual).text == normalized)))
+            entries.append({'word': word, 'matches': matches, 'visual': visual, 'score': score,
+                            'vector_edit': vector_edit, 'word_budget': word_budget,
+                            'pixel_edit': pixel_edit, 'edit': edit, 'missing_reading': missing_reading,
+                            'low_quality': low_quality, 'agreement': agreement,
+                            'normalized': normalized})
+        # One unconfirmed token is a statement about the OCR, not about the document.
+        # A single disagreeing token whose reading is not high-confidence is recorded as
+        # an unreliable reading with its own reason; two disagreeing tokens, or one the
+        # OCR read with high confidence, remain a representation conflict. Neither state
+        # certifies a page: an unverified token and a conflict both keep the citation
+        # from passing, and neither is turned into a match.
+        disagreeing = [index for index, entry in enumerate(entries)
+                       if layer and not entry['agreement'] and not entry['edit']]
+        lone_uncertain = (len(disagreeing) == 1
+                          and entries[disagreeing[0]]['score'] < HIGH_CONFIDENCE_SCORE)
+        for index, entry in enumerate(entries):
+            word, matches, visual = entry['word'], entry['matches'], entry['visual']
+            score, edit = entry['score'], entry['edit']
+            vector_edit, pixel_edit = entry['vector_edit'], entry['pixel_edit']
+            word_budget, missing_reading = entry['word_budget'], entry['missing_reading']
+            low_quality, agreement = entry['low_quality'], entry['agreement']
+            normalized = entry['normalized']
+            uncertain = lone_uncertain and index in disagreeing
             reason = ('painted_line_candidate' if vector_edit else 'pixel_line_candidate' if pixel_edit
-                      else 'word_pixel_budget' if not word_budget else 'no_visual_text' if not visual else 'low_ocr_quality' if score < 60
+                      else 'word_pixel_budget' if not word_budget else 'no_visual_text' if missing_reading
+                      else 'low_ocr_quality' if low_quality
+                      else 'single_token_reading_uncertain' if uncertain
                       else 'text_disagreement' if layer and not agreement else 'uncalibrated_agreement' if layer
                       else 'scan_without_independent_text_layer')
-            status = ('representation_conflict' if edit else 'ocr_unreliable' if not word_budget or not visual or score < 60
-                      else 'representation_conflict' if layer and not agreement else 'not_assessed')
+            status = ('representation_conflict' if edit
+                      else 'ocr_unreliable' if (not word_budget or missing_reading or low_quality or uncertain)
+                      else 'representation_conflict' if layer and not agreement
+                      else 'not_assessed')
             left, top, right, bottom = word.box
             pad = 6
             bounds = (max(0,left-pad),max(0,top-pad),min(image.width,right+pad),min(image.height,bottom+pad))
