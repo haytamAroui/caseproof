@@ -1,0 +1,148 @@
+"""CLI runner for the 3-arm Luna multi-pass + Decision-1 empirical comparison.
+
+Default mode is ``simulated`` ($0, zero network, synthetic fixtures) for CI and
+local harness verification. Live EU Requesty calls are strictly gated behind
+``CASEPROOF_LIVE_MULTIPASS_BENCHMARK=YES``, ``CASEPROOF_BENCH_REQUESTY_KEY``, and
+``--authorize-billable-calls N``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+from application.litigation.multipass_benchmark import (
+    builtin_synthetic_fr_nl_cases,
+    run_three_arm_benchmark,
+)
+from apps.api.requesty_legal_review import DOSSIER_EXTRACTOR_MODEL, provider_ports
+from apps.api.requesty_multipass_adapter import multipass_provider_ports
+
+
+def _simulated_ports() -> tuple[Any, Any, Any, Any]:
+    def pass1(payload: dict[str, Any]) -> dict[str, Any]:
+        claims = []
+        for para in payload["paragraphs"]:
+            text: str = para["text"]
+            # Simulate realistic Pass-1 recall: captures first sentence/clause,
+            # misses trailing reservations or uncovered dispositive paragraphs.
+            if "sous réserve" in text:
+                quote = text.split(", sous réserve")[0]
+                claims.append(
+                    {
+                        "paragraph_ordinal": para["ordinal"],
+                        "exact_quote": quote,
+                        "invoked_reference_raw": None,
+                        "claim_kind": "factual",
+                    }
+                )
+            elif "Daaruit volgt" in text:
+                continue  # Missed in Pass 1 -> targeted by Pass 2
+            elif ". " in text:
+                first_sentence = text.split(". ", 1)[0] + "."
+                claims.append(
+                    {
+                        "paragraph_ordinal": para["ordinal"],
+                        "exact_quote": first_sentence,
+                        "invoked_reference_raw": None,
+                        "claim_kind": "factual",
+                    }
+                )
+            else:
+                claims.append(
+                    {
+                        "paragraph_ordinal": para["ordinal"],
+                        "exact_quote": text,
+                        "invoked_reference_raw": None,
+                        "claim_kind": "factual",
+                    }
+                )
+        return {"claims": claims}
+
+    def pass2(payload: dict[str, Any]) -> dict[str, Any]:
+        claims = []
+        for para in payload["paragraphs"]:
+            text: str = para["text"]
+            if "sous réserve" in text:
+                idx = text.index("sous réserve")
+                claims.append(
+                    {
+                        "paragraph_ordinal": para["ordinal"],
+                        "exact_quote": text[idx:],
+                        "invoked_reference_raw": None,
+                        "claim_kind": "quantified",
+                    }
+                )
+            elif "Daaruit volgt" in text:
+                claims.append(
+                    {
+                        "paragraph_ordinal": para["ordinal"],
+                        "exact_quote": text,
+                        "invoked_reference_raw": None,
+                        "claim_kind": "dispositive",
+                    }
+                )
+        return {"claims": claims}
+
+    def d1_extract(data: dict[str, Any]) -> dict[str, Any]:
+        return {"claim_quote": data["draft_context"]}
+
+    def d1_decide(_: dict[str, Any]) -> dict[str, Any]:
+        return {"disposition": "no_issue_suggested", "source_option": "p1"}
+
+    return pass1, pass2, d1_extract, d1_decide
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run 3-arm Luna multi-pass + Decision-1 comparison.")
+    parser.add_argument("--mode", choices=("simulated", "live"), default="simulated")
+    parser.add_argument("--subset", choices=("held_out", "regression", "all"), default="all")
+    parser.add_argument("--authorize-billable-calls", type=int, default=0)
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    cases = builtin_synthetic_fr_nl_cases()
+    if args.mode == "simulated":
+        p1, p2, d1_ext, d1_dec = _simulated_ports()
+        ceiling = max(args.authorize_billable_calls, 24)
+    else:
+        if os.getenv("CASEPROOF_LIVE_MULTIPASS_BENCHMARK") != "YES":
+            print("Refused: set CASEPROOF_LIVE_MULTIPASS_BENCHMARK=YES for live calls.", file=sys.stderr)
+            return 2
+        api_key = os.getenv("CASEPROOF_BENCH_REQUESTY_KEY", "")
+        if not api_key:
+            print("Refused: CASEPROOF_BENCH_REQUESTY_KEY is missing.", file=sys.stderr)
+            return 2
+        if args.authorize_billable_calls <= 0 or args.authorize_billable_calls > 40:
+            print("Refused: --authorize-billable-calls must be between 1 and 40.", file=sys.stderr)
+            return 2
+        model = os.getenv("CASEPROOF_BENCH_EXTRACTOR_MODEL", DOSSIER_EXTRACTOR_MODEL)
+        p1, p2 = multipass_provider_ports(api_key, model)
+        d1_ext, d1_dec = provider_ports(api_key, model)
+        ceiling = args.authorize_billable_calls
+
+    report = run_three_arm_benchmark(
+        cases,
+        call_ceiling=ceiling,
+        pass1_extract=p1,
+        pass2_omissions=p2,
+        decision1_extract=d1_ext,
+        decision1_decide=d1_dec,
+        subset_filter=args.subset,
+    )
+    report["mode"] = args.mode
+    report["synthetic_fixture"] = True
+
+    serialized = json.dumps(report, indent=2, ensure_ascii=False)
+    if args.out is not None:
+        args.out.write_text(serialized, encoding="utf-8")
+    print(serialized)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
