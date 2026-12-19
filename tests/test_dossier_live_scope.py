@@ -1,4 +1,5 @@
 """The protected Luna staging fixture is not available to arbitrary PR jobs."""
+from pathlib import Path
 from uuid import uuid4
 
 from pytest import MonkeyPatch, mark
@@ -106,3 +107,89 @@ def test_corrected_word_checks_inherited_rights_without_another_grant(
     else:
         acceptance.assert_fixture_correction_rights(case, reserved, parent, sessions, "test-key")
         assert calls == ["owner", "ungranted", "foreign"]
+
+
+def test_dossier_live_workflow_enables_document_rights_for_signed_release() -> None:
+    """caseproof-dev enforces rights_z_export_manifest_fence on dossier_releases.
+
+    Without ENFORCE_DOCUMENT_RIGHTS="true", dev_live_entry mounts rights_gate=None,
+    omits rights_attestation from the release manifest, and PostgreSQL rejects
+    POST .../dossier/releases with 42501 -> PostgREST 403 -> RESOURCE_MASKED 404.
+    """
+    lines = (
+        Path(__file__).resolve().parents[1] / ".github/workflows/dossier-live.yml"
+    ).read_text(encoding="utf-8").splitlines()
+    in_live_env = False
+    live_env: dict[str, str] = {}
+    for line in lines:
+        if line == "    env:":
+            in_live_env = True
+            continue
+        if in_live_env:
+            if not line.startswith("      "):
+                break
+            key, _, raw = line.strip().partition(":")
+            live_env[key.strip()] = raw.strip().strip('"').strip("'")
+    assert live_env.get("ENFORCE_DOCUMENT_RIGHTS") == "true"
+
+
+def test_protected_signed_release_verifies_rights_attestation_and_docx_bytes(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    import hashlib
+    import io
+    from types import SimpleNamespace
+
+    from docx import Document
+    from pytest import raises
+
+    from scripts import dossier_live_acceptance as acceptance
+
+    buf = io.BytesIO()
+    doc = Document()
+    doc.add_paragraph("CaseProof scoped review annotations")
+    doc.save(buf)
+    docx_bytes = buf.getvalue()
+    snapshot = "b" * 64
+    brief_id = str(uuid4())
+    report = {"snapshot_hash": snapshot, "brief_id": brief_id}
+    sessions = {role: SimpleNamespace(access_token=role) for role in run_lifecycle.ROLES}
+
+    def run_with_manifest(extra: dict[str, object]) -> None:
+        stored: dict[str, dict[str, object]] = {}
+
+        def fake_json(token, method, path, payload=None):
+            assert token == "owner"
+            if method == "POST":
+                assert path.endswith("/releases")
+                release_id = payload["release_id"]
+                manifest = {
+                    "snapshot_hash": snapshot,
+                    "brief_id": brief_id,
+                    "review_count": 1,
+                    "server_receipt": "c" * 64,
+                    "release_acknowledgement": {"release_type": "partial_review"},
+                    "artifacts": {
+                        "docx": {
+                            "sha256": hashlib.sha256(docx_bytes).hexdigest(),
+                            "byte_length": len(docx_bytes),
+                        },
+                    },
+                    **extra,
+                }
+                stored[release_id] = {"state": "released", "manifest": manifest}
+                return stored[release_id]
+            release_id = path.rsplit("/", 1)[-1]
+            return stored[release_id]
+
+        def fake_raw(token, method, path, payload=None):
+            assert method == "GET" and path.endswith("/artifacts/docx")
+            return (200, docx_bytes) if token == "owner" else (404, b"")
+
+        monkeypatch.setattr(acceptance, "json_request", fake_json)
+        monkeypatch.setattr(acceptance, "request", fake_raw)
+        acceptance.verify_protected_signed_release("owner", sessions, "/v2/matters/c/briefs/b/dossier", report)
+
+    with raises(RuntimeError, match="PROTECTED_RELEASE_ATTESTATION_MISMATCH"):
+        run_with_manifest({})
+    run_with_manifest({"rights_attestation": {"schema": "caseproof-export-rights-v1"}})

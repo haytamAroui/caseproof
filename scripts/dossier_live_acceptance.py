@@ -81,7 +81,8 @@ def verify_protected_signed_release(token, sessions, base, report) -> None:
     manifest = initial['manifest']
     if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
             or manifest.get('review_count') != 1 or len(manifest.get('server_receipt', '')) != 64
-            or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'):
+            or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'
+            or manifest.get('rights_attestation', {}).get('schema') != 'caseproof-export-rights-v1'):
         raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
     recovered = json_request(token, 'GET', path + '/' + release_id)
     if recovered.get('manifest') != manifest:
