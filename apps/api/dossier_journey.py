@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -44,6 +44,7 @@ from application.litigation.review_source_binding import project_review_source_b
 from application.litigation.workspace_contract import DraftExcerptView, ReviewLedgerView
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
+from apps.api.dossier_ai_consent import mount_native_consent
 from apps.api.dossier_claim_exhibits import (
     ClaimExhibitPreviewBody,
     preview_verified_exhibit_selection,
@@ -648,6 +649,29 @@ class DossierStore:
         if len(drafts) != 1 or not isinstance(drafts[0], str):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return drafts[0]
+
+    def require_deep_review_issuer(
+        self, bearer: str, case_id: str, *, verify_identity: bool = True,
+    ) -> datetime | None:
+        """Prove current reviewer authority using the deployed read-only status action."""
+        expires_at = None
+        if verify_identity:
+            try:
+                expires_at = self.revisions.verifier.verify_bearer(bearer).expires_at
+            except InvalidBearer:
+                raise AccessRejected(AccessFailure.AUTHENTICATION_REQUIRED) from None
+            except IdentityServiceUnavailable:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+        # The installed signed status RPC checks current active org permissions
+        # and a matter reviewer grant. A fresh request id cannot select or mutate
+        # a real reservation; status on an absent id writes no row.
+        status = self.revisions.reserve(
+            bearer, case_id, str(uuid4()), "status",
+            {"command_sha256": hashlib.sha256(b"caseproof-native-reviewer-status-v1").hexdigest()},
+        )
+        if status != {"state": "absent"}:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        return expires_at
 
     def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
         self.require_current_processing_scope(bearer, report)
@@ -1305,6 +1329,12 @@ def create_dossier_router(
                 },
             )
 
+        mount_native_consent(
+            router=router, dossier_base=base, active=active, current_scope=current_deep_review_scope,
+            respond=deep_review_response, multipass=multipass,
+            decision_destination=model_advisor.destination if model_advisor is not None else None,
+        )
+
         @router.get(deep_base + "/capability")
         def luna_multipass_capability(
             case_id: str,
@@ -1334,13 +1364,18 @@ def create_dossier_router(
             if if_match != "snapshot_id:" + snapshot_hash:
                 raise HTTPException(412, "snapshot precondition required")
             report, original = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+            def require_current() -> None:
+                s.require_current_model_scope(bearer, report)
+                if multipass.native_consent is not None:
+                    s.require_deep_review_issuer(bearer, case_id, verify_identity=False)
+
             result = multipass.run_queue(
                 report=report,
                 original=original,
                 bearer=bearer,
                 enable_pass2=body.enable_pass2,
                 max_calls=body.max_calls,
-                require_current_scope=lambda: s.require_current_model_scope(bearer, report),
+                require_current_scope=require_current,
             )
             # Re-verify draft currency before returning so a Word revision never receives stale leads.
             current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
@@ -1396,27 +1431,36 @@ def create_dossier_router(
                 # invalidate this baseline by mutating both sides of the comparison.
                 initial_binding = hashlib.sha256(canonical([current, report]).encode()).digest()
 
-                def authorized() -> ContentRelease:
+                def authorized() -> tuple[ContentRelease, ContentRelease]:
                     s.require_current_model_scope(bearer, report)
+                    if multipass.native_consent is not None:
+                        s.require_deep_review_issuer(bearer, case_id, verify_identity=False)
                     # Consent for one endpoint never authorizes egress to another.
-                    if (multipass.destination != decision_advisor.destination
-                            or multipass.authorize_destination(report, bearer, decision_advisor.destination) is None):
+                    base_release = multipass.authorize_destination(report, bearer, decision_advisor.destination)
+                    if multipass.destination != decision_advisor.destination or base_release is None:
                         raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-                    return decision_advisor._authorize(report, bearer, queue_item_id)
+                    return base_release, decision_advisor._authorize(report, bearer, queue_item_id)
+
+                initial_base_release, release = authorized()
 
                 def confirm_current() -> ContentRelease:
                     fresh, _ = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
                     row = multipass.resolve_queue_item(fresh, bearer, queue_item_id)
-                    if row is None or hashlib.sha256(canonical([row, fresh]).encode()).digest() != initial_binding:
+                    if row is None:
+                        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                    if hashlib.sha256(canonical([row, fresh]).encode()).digest() != initial_binding:
                         raise HTTPException(412, "claim or evidence changed")
-                    return authorized()
+                    fresh_base_release, fresh_release = authorized()
+                    if (fresh_base_release.grant_id != initial_base_release.grant_id
+                            or fresh_release.grant_id != release.grant_id):
+                        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                    return fresh_release
 
                 def abstain(reason: str) -> dict[str, Any]:
                     confirm_current()
                     return {**envelope, "advisory": {**common, "state": "not_evaluated",
                             "reason": reason, "ui_status": "insufficient_source"}}
 
-                release = authorized()
                 if current.get("decision1_eligibility") != "eligible_on_selection":
                     return abstain("not_eligible_for_advisory")
                 if current.get("quote_omits_paragraph_qualifier") is not False:
