@@ -14,13 +14,28 @@ from zipfile import ZipFile
 from apps.api.dossier_journey import DossierStore
 from apps.api.mcp_adapter_contract import call_tool
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
+from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import record
 from scripts.phase3_live_acceptance import direct
+from scripts.rights_signed_live import approve_owned_bundle
 from scripts.verify_dev_ephemeral_auth import PROJECT_REF
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.verify_dev_live_txt_journey import admin_rpc, success
 from tests.fixtures.dossier_journey import EXPECTED_COUNTS, EXPECTED_IDENTITIES, confirmation, dossier_bundle
 from tests.fixtures.factory import SyntheticSource
+
+
+def approve_fixture_sources(case, sources, credentials):
+    """Use only the existing registered-run owner grant and signed version policies."""
+    owner, ungranted = credentials['owner'], credentials['ungranted']
+    approve_owned_bundle(
+        admin_key=os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'],
+        publishable=os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
+        run=os.environ['CASEPROOF_P3_RUN_ID'],
+        case=case, sources=sources,
+        owner_email=owner.email, owner_password=owner.password,
+        ungranted_email=ungranted.email, ungranted_password=ungranted.password,
+    )
 
 
 def request(token, method, path, payload=None):
@@ -108,6 +123,8 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     if not committed['committed'] or committed['version_id'] != reserved['version_id'] or replayed['version_id'] != committed['version_id']:
         raise RuntimeError('CORRECTION_COMMIT_REPLAY_FAILED')
     new_base = base.replace(brief, committed['version_id'])
+    approve_fixture_sources(case, [reserved], credentials)
+    print('DOSSIER_CORRECTED_WORD_SEPARATELY_AUTHORIZED', flush=True)
     rechecked = json_request(token, 'POST', new_base + '/recheck')
     if rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
@@ -138,7 +155,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
 
 
 def main():
-    if os.getenv('GITHUB_REF') not in {'refs/heads/fix/m1-multisource-live-acceptance', 'refs/heads/feat/complete-dossier-journey', 'refs/heads/fix/dossier-ranges-mixed', 'refs/heads/main', 'refs/heads/feat/f1-live-acceptance', 'refs/heads/feat/f1-v31-session-recovery', 'refs/heads/feat/f2-live-acceptance', 'refs/heads/feat/f2-v31-evidence-inspection', 'refs/heads/feat/final-hardening-and-verification', 'refs/heads/feat/canonical-mcp-report-gate-20261031', 'refs/heads/feat/f1-f2-backend-contract-hardening', 'refs/pull/174/merge'} or os.getenv('GITHUB_REPOSITORY') != 'haytamAroui/caseproof':
+    if not is_luna_fixture_dispatch(os.environ) and (os.getenv('GITHUB_REF') not in {'refs/heads/fix/m1-multisource-live-acceptance', 'refs/heads/feat/complete-dossier-journey', 'refs/heads/fix/dossier-ranges-mixed', 'refs/heads/main', 'refs/heads/feat/f1-live-acceptance', 'refs/heads/feat/f1-v31-session-recovery', 'refs/heads/feat/f2-live-acceptance', 'refs/heads/feat/f2-v31-evidence-inspection', 'refs/heads/feat/final-hardening-and-verification', 'refs/heads/feat/canonical-mcp-report-gate-20261031', 'refs/heads/feat/f1-f2-backend-contract-hardening', 'refs/pull/174/merge'} or os.getenv('GITHUB_REPOSITORY') != 'haytamAroui/caseproof'):
         raise RuntimeError('protected dossier branch required')
     key = os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY']
     signin = SupabasePasswordSignin(PROJECT_REF, key)
@@ -180,6 +197,8 @@ def main():
         if status != 200:
             raise RuntimeError('DOSSIER_REGISTRATION_FAILED')
         registered = json.loads(raw)['sources']
+        approve_fixture_sources(case, registered, credentials)
+        print('DOSSIER_ORIGINAL_VERSIONS_EXPLICITLY_AUTHORIZED', flush=True)
         versions = {s['role']: s['version_id'] for s in registered if s['role'] != 'exhibit'}
         text, scan = registered[2], registered[3]
         base = f'/v2/matters/{case}/briefs/{versions["draft"]}/dossier'
