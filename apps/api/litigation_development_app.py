@@ -300,7 +300,7 @@ def create_litigation_development_app(
 
     if workspace_directory is not None:
         root = workspace_directory.resolve(strict=True)
-        assets = {str(p.relative_to(root)): p for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
+        assets = {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
         if "index.html" not in assets:
             raise ValueError("Built workspace index required")
 
