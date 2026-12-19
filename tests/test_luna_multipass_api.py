@@ -566,8 +566,9 @@ def test_gate2_word_change_blocks_old_snapshot_and_prevents_carryover() -> None:
     assert "1.200,00 EUR" not in json.dumps(body2)
 
 
-def test_exhibit_advisory_and_four_compartment_export_endpoints() -> None:
-    """Verify opt-in exhibit Decision-1 endpoint (verified vs blurred scan) and 4-compartment export."""
+def test_legacy_exhibit_advisory_requires_a_matching_canonical_queue_item() -> None:
+    """Existing clients can assert the real claim, never manufacture one from coordinates."""
+    from dataclasses import replace
     page_text = "PIECE A / STUK A - 2\nTotal dû : 1.200,00 EUR."
     para1 = "Pièce 1, PDF p. 2 : « Total dû : 1.200,00 EUR. »"
     para2 = "Pièce 2, PDF p. 1 : « Montant confirmé : 1.200,00 EUR »"
@@ -579,21 +580,22 @@ def test_exhibit_advisory_and_four_compartment_export_endpoints() -> None:
                 "document_id": "exh-doc-1",
                 "role": "exhibit",
                 "version_id": "exh-1",
-                "filename": "Piece-01.pdf",
+                "filename": "Piece-01.pdf", "page_count": 2,
                 "sha256": "e" * 64,
             },
             {
                 "document_id": "exh-doc-2",
                 "role": "exhibit",
                 "version_id": "exh-2",
-                "filename": "Piece-02.pdf",
+                "filename": "Piece-02.pdf", "page_count": 1,
                 "sha256": "f" * 64,
             },
         ]
     )
     report["findings"] = [
         {
-            "reference_id": "ref-0000",
+            "reference_id": "ref-0000", "literal": "Pièce 1, PDF p. 2", "region": "word/document.xml",
+            "offsets": {"start": 0, "end": len("Pièce 1, PDF p. 2")},
             "finding_kind": "exhibit",
             "identity": "resolved",
             "page_mapping": "mapped",
@@ -605,7 +607,8 @@ def test_exhibit_advisory_and_four_compartment_export_endpoints() -> None:
             "source_text_context_partial": False,
         },
         {
-            "reference_id": "ref-0001",
+            "reference_id": "ref-0001", "literal": "Pièce 2, PDF p. 1", "region": "word/document.xml",
+            "offsets": {"start": len(para1) + 1, "end": len(para1) + 1 + len("Pièce 2, PDF p. 1")},
             "finding_kind": "exhibit",
             "identity": "resolved",
             "page_mapping": "mapped",
@@ -633,7 +636,7 @@ def test_exhibit_advisory_and_four_compartment_export_endpoints() -> None:
 
     model_advisor = DossierModelAdvisor(
         destination=DOSSIER_REQUESTY_DESTINATION,
-        issue_release=lambda b, c, br, s, r, d: _allow_release(b, c, br, s, d),
+        issue_release=lambda b, c, br, s, r, d: replace(_allow_release(b, c, br, s, d), reference_id=r),
         extract=extract,
         decide=decide,
         reserve_call=lambda *_: True,
@@ -642,7 +645,10 @@ def test_exhibit_advisory_and_four_compartment_export_endpoints() -> None:
         api_key="fixture-eu-key",
         issue_release=_allow_release,
         reserve_call=lambda *_: True,
-        post=lambda *_: {"choices": [{"message": {"content": json.dumps({"claims": []})}}]},
+        post=lambda *_: {"choices": [{"message": {"content": json.dumps({"claims": [
+            {"paragraph_ordinal": i, "exact_quote": q, "invoked_reference_raw": literal, "claim_kind": "factual"}
+            for i, q, literal in [(1, para1, "Pièce 1, PDF p. 2"), (2, para2, "Pièce 2, PDF p. 1")]
+        ]})}}]},
     )
 
     app = FastAPI()
@@ -657,23 +663,31 @@ def test_exhibit_advisory_and_four_compartment_export_endpoints() -> None:
     client = TestClient(app)
     base = f"/v2/matters/case-1/briefs/brief-v1/dossier/snapshots/{_SNAP_V1}/deep-review"
 
+    forged = {"queue_item_id": "lclaim-" + "0" * 32, "exhibit_reference_id": "ref-0000", "paragraph_ordinal": 1}
+    assert client.post(f"{base}/exhibit-advisory", headers=_headers(), json=forged).status_code == 404
+    assert d1_calls == 0
+    queue = client.post(_queue_url(), headers=_headers(), json={"enable_pass2": False}).json()["claims"]
+    first, second = [claim["queue_item_id"] for claim in queue]
+    swapped = {"queue_item_id": first, "exhibit_reference_id": "ref-0001", "paragraph_ordinal": 2}
+    assert client.post(f"{base}/exhibit-advisory", headers=_headers(), json=swapped).status_code == 412
+    assert d1_calls == 0
     # 1. Verified exhibit page succeeds.
     ok = client.post(
         f"{base}/exhibit-advisory",
         headers=_headers(_SNAP_V1),
-        json={"queue_item_id": "lclaim-" + "1" * 32, "exhibit_reference_id": "ref-0000", "paragraph_ordinal": 1},
+        json={"queue_item_id": first, "exhibit_reference_id": "ref-0000", "paragraph_ordinal": 1},
     )
     assert ok.status_code == 200
     assert ok.json()["state"] == "advisory_only"
-    assert d1_calls == 2
+    assert d1_calls == 1
 
     # 2. Unreadable blurred scan abstains with 0 extra Decision-1 calls.
     scan = client.post(
         f"{base}/exhibit-advisory",
         headers=_headers(_SNAP_V1),
-        json={"queue_item_id": "lclaim-" + "2" * 32, "exhibit_reference_id": "ref-0001", "paragraph_ordinal": 2},
+        json={"queue_item_id": second, "exhibit_reference_id": "ref-0001", "paragraph_ordinal": 2},
     )
     assert scan.status_code == 200
     assert scan.json()["state"] == "not_evaluated"
     assert scan.json()["ui_status"] == "insufficient_source"
-    assert d1_calls == 2
+    assert d1_calls == 1
