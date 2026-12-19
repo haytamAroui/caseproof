@@ -355,6 +355,25 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_no_issue_suggested:
       'No issue suggested; not a legal verification',
     lunaDeepReviewTitle: 'Passages to review',
+    lunaVerifyTitle: 'Verify dossier',
+    lunaEngineOnly: 'Verify with the engine only',
+    lunaConsentDraftDisclosure:
+      'By choosing Verify dossier, you allow CaseProof to send bounded passages from this version of your Word draft to',
+    lunaConsentDraftScope:
+      'This analysis flags passages to review. It does not send original files or exhibits. Permission applies only to this revision and can be withdrawn.',
+    lunaConsentInventoryUnconfirmed:
+      'The inventory is not confirmed. The report will keep that limitation visible.',
+    lunaSelectedConsentDisclosure:
+      'This action allows CaseProof to send the quoted assertion and the relevant pinned source excerpt to',
+    lunaSelectedConsentScope:
+      'This permission covers this assertion only. The advice cannot change the engine’s result.',
+    lunaConsentNotConfirmed:
+      'The engine report is available. Additional review authorization could not be confirmed.',
+    lunaWithdrawConsent: 'Withdraw review permission',
+    lunaConsentWithdrawn:
+      'Permission withdrawn for this revision and its selected assertions. This does not recall data previously sent.',
+    lunaConsentWithdrawalUnconfirmed:
+      'Withdrawal could not be confirmed. The permission may still be active.',
     lunaNotAvailable:
       'Analysis is unavailable for this revision. The engine findings are still available.',
     lunaStale:
@@ -915,6 +934,25 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_no_issue_suggested:
       'Aucun problème signalé ; ce n’est pas une validation juridique',
     lunaDeepReviewTitle: 'Passages à relire',
+    lunaVerifyTitle: 'Vérifier le dossier',
+    lunaEngineOnly: 'Vérifier avec le moteur uniquement',
+    lunaConsentDraftDisclosure:
+      'En choisissant « Vérifier le dossier », vous autorisez CaseProof à transmettre des passages limités de cette version Word à',
+    lunaConsentDraftScope:
+      'L’analyse signale des passages à relire. Aucun fichier original ni aucune pièce n’est envoyé. Cette autorisation concerne uniquement cette révision et peut être retirée.',
+    lunaConsentInventoryUnconfirmed:
+      'L’inventaire n’est pas confirmé. Le rapport affichera cette limite.',
+    lunaSelectedConsentDisclosure:
+      'Cette action autorise CaseProof à transmettre l’affirmation citée et un extrait de sa source de référence à',
+    lunaSelectedConsentScope:
+      'L’autorisation concerne uniquement cette affirmation. Cet avis ne modifie pas le constat du moteur.',
+    lunaConsentNotConfirmed:
+      'Le rapport du moteur est disponible. L’autorisation de l’analyse complémentaire n’a pas pu être confirmée.',
+    lunaWithdrawConsent: 'Retirer l’autorisation d’analyse',
+    lunaConsentWithdrawn:
+      'Autorisation retirée pour cette révision et ses affirmations sélectionnées. Les données déjà transmises ne sont pas rappelées.',
+    lunaConsentWithdrawalUnconfirmed:
+      'Le retrait n’a pas pu être confirmé. L’autorisation peut toujours être active.',
     lunaNotAvailable:
       'L’analyse complémentaire n’est pas disponible pour cette révision. Les constats du moteur restent accessibles.',
     lunaStale:
@@ -1483,6 +1521,25 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_no_issue_suggested:
       'Geen probleem gesignaleerd; geen juridische verificatie',
     lunaDeepReviewTitle: 'Na te lezen passages',
+    lunaVerifyTitle: 'Dossier verifiëren',
+    lunaEngineOnly: 'Alleen met de engine verifiëren',
+    lunaConsentDraftDisclosure:
+      'Door ‘Dossier verifiëren’ te kiezen, staat u CaseProof toe om beperkte passages uit deze Word-versie te versturen naar',
+    lunaConsentDraftScope:
+      'De analyse wijst passages aan die u kunt nakijken. Er worden geen originele bestanden of bewijsstukken verstuurd. De toestemming geldt alleen voor deze revisie en kan worden ingetrokken.',
+    lunaConsentInventoryUnconfirmed:
+      'De inventaris is niet bevestigd. Die beperking blijft zichtbaar in het rapport.',
+    lunaSelectedConsentDisclosure:
+      'Deze actie staat CaseProof toe om de geciteerde bewering en een fragment uit de vastgelegde bron te versturen naar',
+    lunaSelectedConsentScope:
+      'De toestemming geldt alleen voor deze bewering. Dit advies verandert de bevinding van de engine niet.',
+    lunaConsentNotConfirmed:
+      'Het rapport van de engine is beschikbaar. Toestemming voor de aanvullende analyse kon niet worden bevestigd.',
+    lunaWithdrawConsent: 'Toestemming voor analyse intrekken',
+    lunaConsentWithdrawn:
+      'De toestemming voor deze revisie en de geselecteerde beweringen is ingetrokken. Al verstuurde gegevens worden niet teruggehaald.',
+    lunaConsentWithdrawalUnconfirmed:
+      'De intrekking kon niet worden bevestigd. De toestemming kan nog actief zijn.',
     lunaNotAvailable:
       'De aanvullende analyse is niet beschikbaar voor deze revisie. De bevindingen van de motor blijven beschikbaar.',
     lunaStale:

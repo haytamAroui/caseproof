@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import type { ApiClient, FindingView } from '../../shared/api';
 import { SplitHandle } from '../../shared/ui/SplitHandle';
 import { useSession } from '../../shared/session';
@@ -53,6 +53,7 @@ export function ReportScreen({
 }) {
   const { caseId = '', briefId = '' } = useParams();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const snapshot = params.get('snapshot') ?? '';
   const session = useSession();
   const { t, stateLabel, categoryLabel } = useLocale();
@@ -232,6 +233,8 @@ export function ReportScreen({
         )}
         <p>{t('reviewSubtitle')}</p>
       </header>
+      {location.state?.additionalReviewCouldNotConfirm === true &&
+        !historical && <Notice>{t('lunaConsentNotConfirmed')}</Notice>}
       {showOmissionShortcut && !historical && (
         <section className="draft-context" aria-label={t('omissionQuickTitle')}>
           <h2>{t('omissionQuickTitle')}</h2>
@@ -668,7 +671,7 @@ export function ReportScreen({
             findings={exhibitFindings}
             onSelectReference={selectReference}
           />
-          {!historical && (
+          {!historical && location.state?.skipAdditionalReview !== true && (
             <LunaDeepReview
               key={`${session.epoch}:${caseId}:${briefId}:${snapshot}`}
               api={api}

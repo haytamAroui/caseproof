@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { ApiError, type ApiClient, type DossierView } from '../../shared/api';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ApiError,
+  changeDeepReviewConsent,
+  readDeepReviewConsentPolicy,
+  type ApiClient,
+  type DossierView,
+} from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSession, useSessionController } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
@@ -52,6 +59,19 @@ export function LunaDeepReview({
   const [refresh, setRefresh] = useState(0);
   const requestScope = useRef<AbortController | null>(null);
   const pendingSelections = useRef(new Set<string>());
+  const consentDescriptionId = useId();
+  const withdrawLock = useRef(false);
+  const [withdrawal, setWithdrawal] = useState<
+    'idle' | 'pending' | 'confirmed' | 'error'
+  >('idle');
+  const consentQuery = useQuery({
+    queryKey: ['deep-review-consent-policy', session.epoch, caseId, briefId],
+    enabled: session.connected,
+    retry: false,
+    queryFn: ({ signal }) =>
+      readDeepReviewConsentPolicy(api, { caseId, briefId }, signal),
+  });
+
   const [phase, setPhase] = useState<
     'idle' | 'unavailable' | 'running' | 'ready' | 'stale' | 'error'
   >('idle');
@@ -130,6 +150,47 @@ export function LunaDeepReview({
 
   const legalRows: ModelLegalRow[] = legalCheck?.rows ?? [];
   const corpusHash = legalCheck?.corpus_pack_sha256 ?? '';
+  const consentPolicy =
+    !consentQuery.isError &&
+    consentQuery.data &&
+    (!queue || queue.destination === consentQuery.data.destination)
+      ? consentQuery.data
+      : null;
+
+  async function withdrawAuthorization() {
+    const current = requestScope.current;
+    if (
+      !current ||
+      current.signal.aborted ||
+      !consentPolicy ||
+      withdrawLock.current
+    )
+      return;
+    withdrawLock.current = true;
+    setWithdrawal('pending');
+    const epoch = controller.getSnapshot().epoch;
+    try {
+      await changeDeepReviewConsent(
+        api,
+        scope,
+        consentPolicy,
+        null,
+        'revoke',
+        current.signal,
+      );
+      controller.assert(epoch);
+      if (current.signal.aborted) return;
+      current.abort();
+      setQueue(null);
+      setLinkStates({});
+      setWithdrawal('confirmed');
+    } catch {
+      if (!current.signal.aborted && controller.getSnapshot().epoch === epoch)
+        setWithdrawal('error');
+    } finally {
+      withdrawLock.current = false;
+    }
+  }
 
   function stateLabel(state: LunaParagraphState): string {
     if (state === 'analyzed_by_luna') return t('lunaCoverageAnalyzed');
@@ -146,13 +207,25 @@ export function LunaDeepReview({
       pending.signal.aborted ||
       pendingSelections.current.has(queueItemId) ||
       claim.decision1Eligibility !== 'eligible_on_selection' ||
-      !refId
+      !refId ||
+      !consentPolicy ||
+      withdrawLock.current
     )
       return;
     pendingSelections.current.add(queueItemId);
     setLinkStates((prev) => ({ ...prev, [queueItemId]: { kind: 'loading' } }));
     const epoch = controller.getSnapshot().epoch;
     try {
+      await changeDeepReviewConsent(
+        api,
+        scope,
+        consentPolicy,
+        queueItemId,
+        'grant',
+        pending.signal,
+      );
+      controller.assert(epoch);
+      if (pending.signal.aborted || withdrawLock.current) return;
       const response = await api.post(
         `${basePath}/claims/${encodeURIComponent(queueItemId)}/model-advisory`,
         {},
@@ -237,11 +310,37 @@ export function LunaDeepReview({
   return (
     <section aria-label={t('lunaDeepReviewTitle')}>
       <h2>{t('lunaDeepReviewTitle')}</h2>
-      {phase === 'running' && <p role="status">{t('lunaDeepReviewRunning')}</p>}
-      {phase === 'unavailable' && <Notice>{t('lunaNotAvailable')}</Notice>}
-      {phase === 'stale' && <Notice>{t('lunaStale')}</Notice>}
-      {phase === 'error' && <Notice>{t('lunaDeepReviewError')}</Notice>}
-      {queue && (
+      {withdrawal === 'confirmed' && (
+        <Notice>{t('lunaConsentWithdrawn')}</Notice>
+      )}
+      {withdrawal === 'error' && (
+        <Notice error>{t('lunaConsentWithdrawalUnconfirmed')}</Notice>
+      )}
+      {withdrawal !== 'confirmed' && phase === 'running' && (
+        <p role="status">{t('lunaDeepReviewRunning')}</p>
+      )}
+      {withdrawal !== 'confirmed' && phase === 'unavailable' && (
+        <Notice>{t('lunaNotAvailable')}</Notice>
+      )}
+      {withdrawal !== 'confirmed' && phase === 'stale' && (
+        <Notice>{t('lunaStale')}</Notice>
+      )}
+      {withdrawal !== 'confirmed' && phase === 'error' && (
+        <Notice>{t('lunaDeepReviewError')}</Notice>
+      )}
+      {withdrawal !== 'confirmed' &&
+        consentPolicy &&
+        phase !== 'stale' &&
+        phase !== 'unavailable' &&
+        queue?.unavailableReason !== 'authorization_missing' && (
+          <Button
+            disabled={withdrawal === 'pending'}
+            onClick={() => void withdrawAuthorization()}
+          >
+            {t('lunaWithdrawConsent')}
+          </Button>
+        )}
+      {queue && withdrawal !== 'pending' && (
         <div>
           <p>{t('lunaClientSummary')}</p>
           <Notice>{t('lunaDeepReviewNotVerifiedNotice')}</Notice>
@@ -268,6 +367,17 @@ export function LunaDeepReview({
             <dd>{queue.metrics.pass2NewClaimsCount}</dd>
           </dl>
           <p>{t('lunaBodyOnly')}</p>
+          {consentPolicy &&
+            queue.claims.some(
+              (c) => c.decision1Eligibility === 'eligible_on_selection',
+            ) && (
+              <p id={consentDescriptionId}>
+                {t('lunaSelectedConsentDisclosure')}{' '}
+                <strong>{consentPolicy.destination}</strong>.{' '}
+                {t('lunaSelectedConsentScope')}
+              </p>
+            )}
+
           {queue.coverage.unscannedDocxParts.length > 0 && (
             <div>
               <p>{t('lunaUnscannedParts')}</p>
@@ -352,7 +462,10 @@ export function LunaDeepReview({
                     {claim.decision1Eligibility === 'eligible_on_selection' &&
                     claim.tier1Context?.referenceId ? (
                       <Button
-                        disabled={st.kind !== 'idle'}
+                        disabled={st.kind !== 'idle' || !consentPolicy}
+                        aria-describedby={
+                          consentPolicy ? consentDescriptionId : undefined
+                        }
                         onClick={() => void examineSourceLink(claim)}
                       >
                         {t('lunaSelectForDecision1')}

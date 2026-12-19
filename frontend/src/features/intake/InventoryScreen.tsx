@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
@@ -7,6 +7,10 @@ import {
   parseIntake,
   parseDossier,
   assertConfirmationCommand,
+  checkedDraftMatches,
+  changeDeepReviewConsent,
+  readDeepReviewConsentPolicy,
+  type DeepReviewConsentPolicy,
 } from '../../shared/api';
 import type {
   IntakeView,
@@ -14,7 +18,7 @@ import type {
   PageConfirmation,
   InventoryReviewException,
 } from '../../shared/api';
-import { useSessionController } from '../../shared/session';
+import { useSession, useSessionController } from '../../shared/session';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
 function confirmationFingerprint(
@@ -127,6 +131,110 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
   }
   const exhibits = data.sources.filter((s) => s.role === 'exhibit');
   const base = `/v2/matters/${data.case_id}/briefs/${data.brief_id}/dossier`;
+  const consentDescriptionId = useId();
+  const sessionState = useSession();
+  const consentPolicyQuery = useQuery({
+    queryKey: [
+      'deep-review-consent-policy',
+      sessionState.epoch,
+      data.case_id,
+      data.brief_id,
+    ],
+    enabled: sessionState.connected && Boolean(data.brief_id),
+    retry: false,
+    queryFn: ({ signal }) =>
+      data.brief_id
+        ? readDeepReviewConsentPolicy(
+            api,
+            { caseId: data.case_id, briefId: data.brief_id },
+            signal,
+          )
+        : null,
+  });
+  const draftSources = data.sources.filter((source) => source.role === 'draft');
+  const currentDraft = draftSources.length === 1 ? draftSources[0] : undefined;
+  const consentPolicy =
+    currentDraft?.version_id === data.brief_id && !consentPolicyQuery.isError
+      ? consentPolicyQuery.data
+      : null;
+
+  async function check(
+    requireConfirmed: boolean,
+    policy: DeepReviewConsentPolicy | null,
+    engineOnly = false,
+  ) {
+    if (lock.current || !data.brief_id) return;
+    lock.current = true;
+    setBusy(true);
+    const epoch = session.getSnapshot().epoch;
+    try {
+      const report = parseDossier(
+        await api.post(
+          base + '/checks',
+          requireConfirmed ? {} : { require_confirmed_inventory: false },
+          abort.current.signal,
+        ),
+      );
+      session.assert(epoch);
+      if (report.case_id !== data.case_id || report.brief_id !== data.brief_id)
+        throw Error('Wrong check scope');
+      let additionalReviewCouldNotConfirm = false;
+      if (policy) {
+        try {
+          if (
+            !currentDraft ||
+            !checkedDraftMatches(
+              report,
+              currentDraft.version_id,
+              currentDraft.sha256,
+            )
+          )
+            throw Error('Displayed draft differs');
+          await changeDeepReviewConsent(
+            api,
+            {
+              caseId: data.case_id,
+              briefId: data.brief_id,
+              snapshot: report.snapshot_hash,
+            },
+            policy,
+            null,
+            'grant',
+            abort.current.signal,
+          );
+        } catch {
+          additionalReviewCouldNotConfirm = true;
+        }
+      }
+      session.assert(epoch);
+      if (abort.current.signal.aborted) return;
+      await navigate(
+        `/matters/${data.case_id}/briefs/${data.brief_id}?snapshot=${report.snapshot_hash}`,
+        {
+          state: {
+            additionalReviewCouldNotConfirm,
+            skipAdditionalReview: engineOnly || additionalReviewCouldNotConfirm,
+          },
+        },
+      );
+    } catch {
+      if (
+        !abort.current.signal.aborted &&
+        session.getSnapshot().epoch === epoch
+      )
+        setMessage(
+          'Check could not be opened. Refresh preserved reports before starting another check.',
+        );
+    } finally {
+      lock.current = false;
+      if (
+        !abort.current.signal.aborted &&
+        session.getSnapshot().epoch === epoch
+      )
+        setBusy(false);
+    }
+  }
+
   async function confirm() {
     if (lock.current) return;
     const fingerprint = confirmationFingerprint(entries, complete, exceptions);
@@ -443,93 +551,42 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
               ? 'Reconcile confirmation'
               : 'Save inventory confirmation'}
         </Button>
-        <Button
-          disabled={busy || !saved}
-          onClick={async () => {
-            if (lock.current) return;
-            lock.current = true;
-            setBusy(true);
-            const epoch = session.getSnapshot().epoch;
-            try {
-              const raw = await api.post(
-                base + '/checks',
-                {},
-                abort.current.signal,
-              );
-              const report = parseDossier(raw);
-              session.assert(epoch);
-              if (
-                report.case_id !== data.case_id ||
-                report.brief_id !== data.brief_id
-              )
-                throw Error('Wrong check scope');
-              await navigate(
-                `/matters/${data.case_id}/briefs/${data.brief_id}?snapshot=${report.snapshot_hash}`,
-              );
-            } catch {
-              if (
-                !abort.current.signal.aborted &&
-                session.getSnapshot().epoch === epoch
-              )
-                setMessage(
-                  'Check could not be opened. Refresh preserved reports before starting another check.',
-                );
-            } finally {
-              lock.current = false;
-              if (
-                !abort.current.signal.aborted &&
-                session.getSnapshot().epoch === epoch
-              )
-                setBusy(false);
-            }
-          }}
-        >
-          Run explicit check
-        </Button>
-        {!saved && (
-          <Button
-            disabled={busy}
-            onClick={async () => {
-              if (lock.current) return;
-              lock.current = true;
-              setBusy(true);
-              const epoch = session.getSnapshot().epoch;
-              try {
-                const raw = await api.post(
-                  base + '/checks',
-                  { require_confirmed_inventory: false },
-                  abort.current.signal,
-                );
-                const report = parseDossier(raw);
-                session.assert(epoch);
-                if (
-                  report.case_id !== data.case_id ||
-                  report.brief_id !== data.brief_id
-                )
-                  throw Error('Wrong check scope');
-                await navigate(
-                  `/matters/${data.case_id}/briefs/${data.brief_id}?snapshot=${report.snapshot_hash}`,
-                );
-              } catch {
-                if (
-                  !abort.current.signal.aborted &&
-                  session.getSnapshot().epoch === epoch
-                )
-                  setMessage(
-                    'Check could not be opened. Refresh preserved reports before starting another check.',
-                  );
-              } finally {
-                lock.current = false;
-                if (
-                  !abort.current.signal.aborted &&
-                  session.getSnapshot().epoch === epoch
-                )
-                  setBusy(false);
-              }
-            }}
-          >
-            {t('runImmediateUnconfirmedBtn')}
-          </Button>
+        {consentPolicy ? (
+          <section aria-label={t('lunaVerifyTitle')}>
+            <p id={consentDescriptionId}>
+              {t('lunaConsentDraftDisclosure')}{' '}
+              <strong>{consentPolicy.destination}</strong>.{' '}
+              {t('lunaConsentDraftScope')}
+            </p>
+            {!saved && <p>{t('lunaConsentInventoryUnconfirmed')}</p>}
+            <Button
+              disabled={busy}
+              aria-describedby={consentDescriptionId}
+              onClick={() => void check(saved, consentPolicy)}
+            >
+              {t('lunaVerifyTitle')}
+            </Button>{' '}
+            <Button
+              disabled={busy}
+              onClick={() => void check(saved, null, true)}
+            >
+              {t('lunaEngineOnly')}
+            </Button>
+          </section>
+        ) : (
+          <>
+            <Button
+              disabled={busy || !saved}
+              onClick={() => void check(true, null)}
+            >
+              Run explicit check
+            </Button>
+            {!saved && (
+              <Button disabled={busy} onClick={() => void check(false, null)}>
+                {t('runImmediateUnconfirmedBtn')}
+              </Button>
+            )}
+          </>
         )}
       </div>
       {message && <Notice>{message}</Notice>}

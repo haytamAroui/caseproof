@@ -55,6 +55,21 @@ export class ApiClient {
   ): Promise<unknown> {
     return this.read(path, signal, undefined, body, mutation);
   }
+  async delete(
+    path: string,
+    body: unknown,
+    signal: AbortSignal,
+    mutation: { snapshot: string },
+  ): Promise<unknown> {
+    if (
+      !/^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/deep-review\/consent$/.test(
+        path,
+      )
+    ) {
+      throw Error('Unsupported deletion scope');
+    }
+    return this.read(path, signal, undefined, body, mutation, 'DELETE');
+  }
   async pdf(
     path: string,
     binding: { sha256: string; snapshot: string; length: number },
@@ -419,6 +434,7 @@ export class ApiClient {
     binding?: BinaryBinding,
     body?: unknown,
     mutation?: { snapshot: string; idempotencyKey?: string },
+    method = body === undefined ? 'GET' : 'POST',
   ): Promise<unknown> {
     if (
       !path.startsWith('/v2/') ||
@@ -455,7 +471,7 @@ export class ApiClient {
       const token = await this.session.bearer(epoch);
       if (combined.aborted) throw new SessionEnded();
       const response = await this.send(path, {
-        method: body === undefined ? 'GET' : 'POST',
+        method,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         headers: {
           Authorization: `Bearer ${token}`,
@@ -503,7 +519,7 @@ export class ApiClient {
         // Optional deep-review endpoints may be disabled server-side (404) or
         // ungranted (403) without revoking an otherwise valid dossier session.
         const optionalDeepReviewBoundary =
-          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|claims\/lclaim-[0-9a-f]{32}\/model-advisory)$/.test(
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/(?:deep-review\/consent-policy|snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|consent|claims\/lclaim-[0-9a-f]{32}\/model-advisory))$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
         if (

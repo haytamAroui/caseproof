@@ -7,6 +7,35 @@ const snapV1 = 'a'.repeat(64);
 const snapV2 = 'e'.repeat(64);
 const ref85 = 'law-' + '8'.repeat(64);
 const corpusPackSha = 'b'.repeat(64);
+const draftHash = 'd'.repeat(64);
+const policy = {
+  terms_version: 'caseproof-requesty-eu-v1',
+  destination: 'Requesty EU / Azure France Central',
+};
+const intakePath = `/workspace/matters/${caseId}/inventory`;
+function consentPolicy(briefId = briefV1) {
+  return {
+    schema: 'caseproof-deep-review-consent-policy-v1',
+    case_id: caseId,
+    brief_id: briefId,
+    ...policy,
+  };
+}
+function consentReceipt(
+  item: string | null,
+  status: 'granted' | 'revoked' = 'granted',
+) {
+  return {
+    schema: 'caseproof-deep-review-consent-v1',
+    case_id: caseId,
+    brief_id: briefV1,
+    snapshot_hash: snapV1,
+    ...policy,
+    queue_item_id: item,
+    status,
+    expires_at: status === 'granted' ? '2099-12-01T10:00:00Z' : null,
+  };
+}
 
 const LOCALES = {
   fr: {
@@ -267,6 +296,28 @@ for (const lang of ['fr', 'nl'] as const) {
     await page.addInitScript(() => {
       window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
     });
+    const grants: string[] = [];
+    let revoked = false;
+    await page.route('**/deep-review/consent-policy', (route) =>
+      route.fulfill({ json: consentPolicy() }),
+    );
+    await page.route('**/deep-review/consent', (route) => {
+      const body = route.request().postDataJSON() as {
+        queue_item_id: string | null;
+      };
+      expect(route.request().headers()['if-match']).toBe(
+        `snapshot_id:${snapV1}`,
+      );
+      expect(body).toEqual({ ...policy, queue_item_id: body.queue_item_id });
+      if (route.request().method() === 'DELETE') {
+        expect(body.queue_item_id).toBeNull();
+        revoked = true;
+        return route.fulfill({ json: consentReceipt(null, 'revoked') });
+      }
+      expect(body.queue_item_id).not.toBeNull();
+      grants.push(body.queue_item_id!);
+      return route.fulfill({ json: consentReceipt(body.queue_item_id) });
+    });
     await page.route('**/dossier?*', (route) =>
       route.fulfill({ json: makeReport(lang, briefV1, snapV1) }),
     );
@@ -317,6 +368,7 @@ for (const lang of ['fr', 'nl'] as const) {
           /\/deep-review\/claims\/(lclaim-[a-f0-9]{32})\/model-advisory$/,
         )?.[1];
       expect(id).toBeTruthy();
+      expect(grants).toContain(id);
       received.push(id!);
       expect(route.request().postDataJSON()).toEqual({});
       const draftQuote =
@@ -402,6 +454,7 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(passagesRegion.getByText('word/header1.xml')).toBeVisible();
     await expect(passagesRegion.getByText(copy.noAdvice).first()).toBeVisible();
     expect(lunaPosts).toBe(1);
+    expect(grants).toEqual([]);
 
     // 3. Click "Examiner le lien avec la source" on fabricated Art. 8.5 -> Decision-1 returns no_issue_suggested,
     //    yet engine FAIL remains visible and conflict banner fires!
@@ -425,6 +478,20 @@ for (const lang of ['fr', 'nl'] as const) {
       'lclaim-' + '1'.repeat(32),
       'lclaim-' + '3'.repeat(32),
     ]);
+    expect(grants).toEqual(received);
+    await passagesRegion
+      .getByRole('button', {
+        name:
+          lang === 'fr'
+            ? 'Retirer l’autorisation d’analyse'
+            : 'Toestemming voor analyse intrekken',
+      })
+      .click();
+    expect(revoked).toBe(true);
+    await expect(passagesRegion.getByText(copy.conflictBanner)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: copy.engineHeading }),
+    ).toBeVisible();
   });
 
   test(`[${lang.toUpperCase()}] refresh retrieves saved progress; partial is not unavailable; an unknown outcome is not retried`, async ({
@@ -503,6 +570,173 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(region.getByText(copy.omissionQuote)).toHaveCount(0);
     expect(requests).toBe(3);
   });
+
+  for (const mode of [
+    'grant',
+    'engine-only',
+    'changed-draft',
+    'uncertain-receipt',
+  ] as const) {
+    test(`[${lang.toUpperCase()}] Verify records human consent only for the disclosed Word revision (${mode})`, async ({
+      page,
+    }) => {
+      const copy = LOCALES[lang];
+      let checked = false,
+        granted = false,
+        providerStubDispatches = 0;
+      const snapshotReport = {
+        ...makeReport(lang, briefV1, snapV1),
+        sources: [
+          {
+            role: 'draft',
+            version_id: briefV1,
+            sha256: mode === 'changed-draft' ? '0'.repeat(64) : draftHash,
+            filename: 'Draft.docx',
+          },
+        ],
+      };
+      await page.addInitScript(() => {
+        window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+      });
+      await page.route(`**/intake/matters/${caseId}`, (route) =>
+        route.fulfill({
+          json: {
+            schema: 'caseproof-workspace-intake-v1',
+            case_id: caseId,
+            brief_id: briefV1,
+            bundle_signature: 'b'.repeat(64),
+            readback_complete: true,
+            inventory_complete: true,
+            confirmation_id: '44444444-4444-4444-8444-444444444444',
+            entries: [],
+            sources: (
+              [
+                [
+                  'draft',
+                  'Draft.docx',
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                ],
+                ['inventory', 'Inventory.txt', 'text/plain'],
+                ['exhibit', 'Exhibit.pdf', 'application/pdf'],
+                ['exhibit', 'Scan.pdf', 'application/pdf'],
+              ] as const
+            ).map(([role, filename, media_type], index) => {
+              const id =
+                index === 0
+                  ? briefV1
+                  : `${(index + 5).toString().repeat(8)}-1111-4111-8111-111111111111`;
+              return {
+                role,
+                filename,
+                media_type,
+                version_id: id,
+                document_id: id,
+                sha256: draftHash,
+                processing: 'preserved',
+                byte_length: 120,
+                page_count: index > 1 ? 1 : null,
+              };
+            }),
+          },
+        }),
+      );
+      await page.route('**/deep-review/consent-policy', (route) =>
+        route.fulfill({ json: consentPolicy() }),
+      );
+      await page.route('**/dossier/checks', (route) => {
+        checked = true;
+        expect(granted).toBe(false);
+        return route.fulfill({ json: snapshotReport });
+      });
+      await page.route('**/dossier?*', (route) =>
+        route.fulfill({ json: snapshotReport }),
+      );
+      await page.route('**/dossier/reviews?*', (route) =>
+        route.fulfill({
+          json: {
+            schema: 'caseproof-review-ledger-v1',
+            case_id: caseId,
+            brief_id: briefV1,
+            snapshot_hash: snapV1,
+            decisions: [],
+          },
+        }),
+      );
+      await page.route('**/deep-review/consent', (route) => {
+        expect(checked).toBe(true);
+        expect(route.request().headers()['if-match']).toBe(
+          `snapshot_id:${snapV1}`,
+        );
+        expect(route.request().postDataJSON()).toEqual({
+          ...policy,
+          queue_item_id: null,
+        });
+        expect(mode === 'grant' || mode === 'uncertain-receipt').toBe(true);
+        granted = true;
+        return route.fulfill({
+          json:
+            mode === 'uncertain-receipt'
+              ? { ...consentReceipt(null), snapshot_hash: snapV2 }
+              : consentReceipt(null),
+        });
+      });
+      await page.route('**/deep-review/luna-queue', (route) => {
+        expect(checked).toBe(true);
+        expect(mode).toBe('grant');
+        expect(granted).toBe(true);
+        if (granted) providerStubDispatches++;
+        return route.fulfill({
+          json: granted
+            ? makeQueue(lang, briefV1, snapV1)
+            : makeQueue(lang, briefV1, snapV1, {
+                status: 'unavailable',
+                unavailableReason: 'authorization_missing',
+                claims: [],
+              }),
+        });
+      });
+      await page.goto(`${intakePath}?lang=${lang}`);
+      await page.getByRole('button', { name: 'Connect session' }).click();
+      const names =
+        lang === 'fr'
+          ? ['Vérifier le dossier', 'Vérifier avec le moteur uniquement']
+          : ['Dossier verifiëren', 'Alleen met de engine verifiëren'];
+      const button = page.getByRole('button', {
+        name: names[mode === 'engine-only' ? 1 : 0]!,
+        exact: true,
+      });
+      await expect(
+        page.getByText(policy.destination, { exact: true }),
+      ).toBeVisible();
+      expect(checked).toBe(false);
+      expect(granted).toBe(false);
+      expect(providerStubDispatches).toBe(0);
+      await button.click();
+      await expect(
+        page.getByRole('heading', { name: copy.engineHeading }),
+      ).toBeVisible();
+      const region = page.getByRole('region', { name: copy.passagesHeading });
+      if (mode === 'grant') {
+        await expect(
+          region.getByText(copy.analyzedLabel, { exact: true }),
+        ).toBeVisible();
+      } else {
+        await expect(region).toHaveCount(0);
+      }
+      expect(granted).toBe(mode === 'grant' || mode === 'uncertain-receipt');
+      if (mode === 'changed-draft' || mode === 'uncertain-receipt') {
+        await expect(
+          page.getByText(
+            lang === 'fr'
+              ? 'L’autorisation de l’analyse complémentaire n’a pas pu être confirmée.'
+              : 'Toestemming voor de aanvullende analyse kon niet worden bevestigd.',
+            { exact: false },
+          ),
+        ).toBeVisible();
+      }
+      expect(providerStubDispatches).toBe(mode === 'grant' ? 1 : 0);
+    });
+  }
 
   test(`[${lang.toUpperCase()}] AI failure does not block review, and Word reimport shows zero stale advice`, async ({
     page,
