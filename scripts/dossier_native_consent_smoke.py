@@ -56,7 +56,7 @@ def verify_native_consent(
         )
         base = f"/v2/matters/{case}/briefs/{brief}/dossier"
         policy_url = base + "/deep-review/consent-policy"
-        with TestClient(app) as client:
+        with TestClient(app, client=("127.0.0.1", 50000)) as client:
             owner = signed("owner")
             found = client.get(policy_url, headers=owner)
             if found.status_code != 200:
