@@ -90,3 +90,67 @@ def test_signed_composition_native_needs_rights_checks_and_never_auto_grants(tmp
     assert not native.allows_native_scope(_CASE, "other-brief")
     assert not native.allows_native_scope("other-case", _BRIEF)
     assert native.lookup(_BEARER, _CASE, _BRIEF, _SNAPSHOT, None, _DEST) is None
+
+
+@pytest.mark.parametrize("revoke_point,requests", [("reservation", 0), ("provider", 1)])
+def test_run_never_keeps_or_restarts_results_after_revoke_and_regrant(
+    revoke_point: str,
+    requests: int,
+) -> None:
+    from io import BytesIO
+
+    from docx import Document
+
+    from apps.api.requesty_multipass_adapter import make_requesty_luna_multipass_advisor
+
+    ledger = ReviewRunLedger()
+    grants = ReviewContentGrantStore(ledger)
+    release = _grant(datetime.now(UTC) + timedelta(seconds=90))
+    grants.record_grant(release, REVIEW_CONSENT_TERMS)
+    sent = 0
+
+    def change_grant() -> None:
+        grants.revoke_grant(_CASE, _BRIEF, _SNAPSHOT, _BEARER, None, _DEST)
+        grants.record_grant(release, REVIEW_CONSENT_TERMS)
+
+    def reserve(*_args: object) -> bool:
+        if revoke_point == "reservation":
+            change_grant()
+        return True
+
+    def post(*_args: object) -> dict[str, object]:
+        nonlocal sent
+        sent += 1
+        if revoke_point == "provider":
+            change_grant()
+        return {"choices": [{"message": {"content": '{"claims":[]}'}}]}
+
+    advisor = make_requesty_luna_multipass_advisor(
+        api_key="fixture",
+        issue_release=lambda b, c, v, s, d: grants.lookup(b, c, v, s, None, d),
+        scoped_release_lookup=grants.lookup,
+        reserve_call=reserve,
+        run_ledger=ledger,
+        post=post,
+    )
+    doc = Document()
+    doc.add_paragraph("Une phrase synthétique, présente uniquement dans le document de test.")
+    out = BytesIO()
+    doc.save(out)
+    report = {"case_id": _CASE, "brief_id": _BRIEF, "snapshot_hash": _SNAPSHOT}
+
+    def run() -> dict[str, object]:
+        return advisor.run_queue(
+            report=report,
+            original=out.getvalue(),
+            bearer=_BEARER,
+            enable_pass2=True,
+            max_calls=None,
+            require_current_scope=lambda: None,
+        )
+
+    assert run()["unavailable_reason"] == "authorization_missing"
+    assert sent == requests
+    # Provisioning a different grant does not erase the existing run marker.
+    assert run()["unavailable_reason"] == "outcome_unknown"
+    assert sent == requests
