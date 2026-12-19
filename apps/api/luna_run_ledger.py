@@ -126,18 +126,26 @@ class ReviewRunLedger:
                 return ("outcome_unknown" if now - row[2] >= _UNKNOWN_AFTER else "run_in_progress"), None
             if row[3] != "done" or row[4] is None:
                 return str(row[3]), None
-            data = json.loads(self.cipher.decrypt(bytes(row[4])))
-            if not isinstance(data, dict):
-                raise ValueError("invalid private queue result")
-            return "done", data
+            envelope = json.loads(self.cipher.decrypt(bytes(row[4])))
+            if (
+                not isinstance(envelope, dict)
+                or envelope.get("binding") != digest_key(key, owner, row[0])
+                or not isinstance(envelope.get("result"), dict)
+            ):
+                raise ValueError("private queue result does not match run")
+            return "done", envelope["result"]
 
     def finish(self, key: str, result: Mapping[str, Any] | None) -> None:
-        raw = (
-            self.cipher.encrypt(json.dumps(result, separators=(",", ":")).encode())
-            if result is not None
-            else None
-        )
         with self._txn() as db:
+            row = db.execute(
+                "SELECT policy,owner FROM review_run WHERE k=? AND status='running'", (key,)
+            ).fetchone()
+            if row is None:
+                return
+            raw = None
+            if result is not None:
+                envelope = {"binding": digest_key(key, row[1], row[0]), "result": result}
+                raw = self.cipher.encrypt(json.dumps(envelope, separators=(",", ":")).encode())
             db.execute(
                 "UPDATE review_run SET status=?,body=? WHERE k=? AND status='running'",
                 ("done" if raw is not None else "outcome_unknown", raw, key),

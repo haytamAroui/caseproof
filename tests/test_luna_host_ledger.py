@@ -87,3 +87,39 @@ def test_extraction_names_omitted_stories_and_preserves_ordinals_and_offsets() -
     rows, omitted = extract_indexed_paragraphs(out.getvalue())
     assert [(p.ordinal, p.text, p.region_start) for p in rows] == [(1, "alpha", 0), (3, "multi\nline", 6)]
     assert "word/header1.xml" in omitted
+
+
+def _worker_receipt(args: tuple[Path, bytes]) -> tuple[str, bool]:
+    store = ReviewRunLedger(*args)
+    return store.inspect("snapshot", "same", "config", start=True)[0], store.budget("shared", 1, {}).reserve(
+        "decision1"
+    )
+
+
+def test_independent_worker_processes_share_single_flight_and_spend(tmp_path: Path) -> None:
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    args = (tmp_path / "ledger.sqlite", Fernet.generate_key())
+    with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as workers:
+        results = list(workers.map(_worker_receipt, [args, args]))
+    assert sorted(state for state, _ in results) == ["leader", "run_in_progress"]
+    assert sum(spent for _, spent in results) == 1
+
+
+def test_partial_word_coverage_never_returns_complete_run() -> None:
+    from apps.api.requesty_multipass_adapter import _derive_run_status
+
+    assert _derive_run_status(
+        {
+            "coverage": {
+                "analyzed_by_luna_count": 1,
+                "total_paragraphs": 1,
+                "unscanned_docx_parts": ["word/footnotes.xml"],
+            }
+        }
+    ) == ("partial", None)
+    assert _derive_run_status({"coverage": {"analyzed_by_luna_count": 0, "total_paragraphs": 0}}) == (
+        "partial",
+        None,
+    )

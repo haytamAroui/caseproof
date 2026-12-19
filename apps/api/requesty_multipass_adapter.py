@@ -165,6 +165,14 @@ def _derive_run_status(result: Mapping[str, Any]) -> tuple[str, str | None]:
 
     halt = p1_halt or p2_halt
     if halt is None:
+        # A normal provider response is not full-document coverage. The main body
+        # can be empty, some paragraphs oversized, or whole DOCX stories omitted.
+        omitted_stories = any(isinstance(part, str) and (
+            part.startswith(("word/header", "word/footer", "word/footnotes", "word/endnotes", "word/comments"))
+            or "#" in part
+        ) for part in cov.get("unscanned_docx_parts", ()))
+        if total == 0 or analyzed < total or omitted_stories:
+            return "partial", None
         return "ok", None
     reason_map = {
         "budget_exhausted": "budget_exhausted",
