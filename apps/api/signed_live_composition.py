@@ -15,11 +15,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast
 
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.litigation_original_reader import AuthorizedOriginalReader
 from apps.api.litigation_review_workspace import ReviewLedger, SignedReviewWorkspace
+from apps.api.luna_run_ledger import ReviewRunLedger
+from apps.api.requesty_legal_review import Post, _transport, make_requesty_dossier_advisor
+from apps.api.requesty_multipass_adapter import ScopedReleaseLookup, make_requesty_luna_multipass_advisor
 from apps.api.signed_supabase_brief_publisher import LiveSignedBriefPublisher
 from apps.api.signed_supabase_check_store import LiveMatterCheckStore
 from apps.api.signed_supabase_facts import LiveMatterFacts
@@ -172,7 +177,10 @@ def assemble_request_workbench(environ: Mapping[str, str], bearer: str) -> Reque
     )
 
 
-def signed_dev_app_ports(environ: Mapping[str, str]) -> dict[str, Any]:
+def signed_dev_app_ports(
+    environ: Mapping[str, str], *, content_release_lookup: ScopedReleaseLookup | None = None,
+    deep_review_post: Post = _transport,
+) -> dict[str, Any]:
     """Keyword arguments that install the SIGNED workbench into the dev app.
 
     Explicit opt-in (CASEPROOF_SIGNED_WORKBENCH_DEV=YES) and a publishable key
@@ -194,12 +202,42 @@ def signed_dev_app_ports(environ: Mapping[str, str]) -> dict[str, Any]:
     from apps.api.signed_live_brief_composer import ComposedSignedBriefPublisher
 
     return {
+        **_signed_deep_review_ports(env, content_release_lookup, deep_review_post),
         "signed_originals": library,
         "signed_brief_publisher": ComposedSignedBriefPublisher(
             library=library, publisher=publisher, publishable_key=key),
         "signed_review_record": record,
         "signed_workbench_factory": lambda bearer: assemble_request_workbench(env, bearer),
     }
+
+
+def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLookup | None, post: Post) -> dict[str, Any]:
+    """Only enable behind a real host lookup for ACTIVE, signed, destination-scoped grants.
+
+    No consent table/API exists in the stock signed app. Secrets, a signed-in
+    user, test credits, or the feature flag alone must never manufacture consent.
+    A trusted embedding supplies its current read-through grant store explicitly.
+    The local journal is shared by every worker on one (private) durable volume.
+    """
+    mode = env.get("CASEPROOF_LUNA_DEEP_REVIEW", "")
+    if mode in {"", "off"}:
+        return {}
+    if mode != "signed-local-v1" or not callable(lookup):
+        raise ValueError("signed deep review requires signed-local-v1 and an active content grant lookup")
+    key = env.get("CASEPROOF_REQUESTY_EU_KEY", "")
+    ledger_path = Path(env.get("CASEPROOF_LUNA_LEDGER_PATH", ""))
+    ledger_key = env.get("CASEPROOF_LUNA_LEDGER_FERNET_KEY", "").encode()
+    ledger = ReviewRunLedger(ledger_path, ledger_key)
+    multipass = make_requesty_luna_multipass_advisor(
+        api_key=key, issue_release=lambda b, c, v, s, d: lookup(b, c, v, s, None, d),
+        # Per-stage and total reservations are already enforced in this host's
+        # atomic SQLite journal. Also refuse an expired grant at dispatch.
+        reserve_call=lambda grant, _stage: grant.expires_at > datetime.now(UTC),
+        scoped_release_lookup=lookup, run_ledger=ledger, post=post,
+    )
+    return {"luna_multipass_advisor": multipass, "legal_model_advisor": make_requesty_dossier_advisor(
+        api_key=key, issue_release=lookup, reserve_call=multipass.reserve_decision_host, post=post,
+    )}
 
 
 def assemble_live_workbench(environ: Mapping[str, str]) -> LiveWorkbenchPorts:

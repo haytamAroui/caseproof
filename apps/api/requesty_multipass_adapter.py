@@ -13,16 +13,16 @@ trusted host, this advisor enforces:
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
-import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from application.litigation.content_release import ContentRelease
+from application.litigation.legal_model_pipeline import CallStage
 from application.litigation.luna_multipass_orchestrator import (
     DEFAULT_MAX_CALLS_TOTAL,
     DEFAULT_MAX_PASS1_CALLS,
@@ -44,6 +44,8 @@ from application.litigation.luna_multipass_orchestrator import (
     run_luna_multipass_review,
 )
 from apps.api.access_control import AccessFailure, AccessRejected
+from apps.api.dossier_model_advisor import CallReservation
+from apps.api.luna_run_ledger import ReviewRunLedger, digest_key
 from apps.api.requesty_legal_review import (
     _EXTRACTOR_MODEL,
     CHAT_ENDPOINT,
@@ -56,6 +58,7 @@ from apps.api.requesty_legal_review import (
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
 MultipassReleaseIssuer = Callable[[str, str, str, str, str], ContentRelease | None]
+ScopedReleaseLookup = Callable[[str, str, str, str, str | None, str], ContentRelease | None]
 MultipassCallReservation = Callable[[ContentRelease, MultipassStage], bool]
 
 _PASS1_SYSTEM_PROMPT = (
@@ -137,15 +140,18 @@ def extract_indexed_paragraphs(original: bytes) -> tuple[tuple[IndexedParagraph,
     """Extract bounded plain paragraphs from the preserved DOCX original."""
     extraction = extract_docx_text_regions(original, include_paragraphs=True)
     main = next((r for r in extraction.regions if r.part == "word/document.xml"), None)
+    # The parser can read headers/footnotes, but this pass only transmits body
+    # paragraphs. Never count the other parsed regions as inspected by Luna.
+    omitted = tuple(dict.fromkeys((*extraction.unscanned_parts,
+                                  *(r.part for r in extraction.regions if r is not main))))
     if main is None:
-        return (), extraction.unscanned_parts
-    lines = main.text.split("\n") if main.text else []
-    indexed = tuple(
-        IndexedParagraph(ordinal=idx, text=line, part="word/document.xml")
-        for idx, line in enumerate(lines, 1)
-        if line.strip()
-    )
-    return indexed, extraction.unscanned_parts
+        return (), omitted
+    indexed: list[IndexedParagraph] = []
+    for ordinal, start, end in main.paragraph_spans:
+        line = main.text[start:end]
+        if line.strip():
+            indexed.append(IndexedParagraph(ordinal=ordinal, text=line, part=main.part, region_start=start))
+    return tuple(indexed), omitted
 
 
 def _derive_run_status(result: Mapping[str, Any]) -> tuple[str, str | None]:
@@ -257,13 +263,6 @@ def _unavailable_queue_payload(
 
 
 @dataclass
-class _SnapshotRun:
-    event: threading.Event = field(default_factory=threading.Event)
-    result: Payload | None = None
-    error: Exception | None = None
-
-
-@dataclass
 class LunaMultipassAdvisor:
     """Host-injected, read-only, budget-capped, single-flight Luna multi-pass advisor."""
 
@@ -278,55 +277,72 @@ class LunaMultipassAdvisor:
     max_pass2_calls: int = DEFAULT_MAX_PASS2_CALLS
     max_block_paragraphs: int = MAX_BLOCK_PARAGRAPHS
     max_block_chars: int = MAX_BLOCK_CHARS
-    _budget_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
-    _snapshot_budgets: dict[tuple[str, str, str], AtomicCallBudget] = field(
-        default_factory=dict, init=False, repr=False
-    )
-    _runs_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
-    _snapshot_runs: dict[tuple[str, str, str], _SnapshotRun] = field(
-        default_factory=dict, init=False, repr=False
-    )
+    run_ledger: ReviewRunLedger = field(default_factory=ReviewRunLedger, repr=False)
+    scoped_release_lookup: ScopedReleaseLookup | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if not 0 <= self.max_calls_per_snapshot <= HARD_MAX_CALLS_CAP:
             raise ValueError("max_calls_per_snapshot out of bounds")
 
     def _snapshot_budget(self, case_id: str, brief_id: str, snapshot_hash: str) -> AtomicCallBudget:
-        key = (case_id, brief_id, snapshot_hash)
-        with self._budget_lock:
-            existing = self._snapshot_budgets.get(key)
-            if existing is None:
-                existing = AtomicCallBudget(
-                    self.max_calls_per_snapshot,
-                    stage_limits={
-                        "luna_pass1": min(self.max_pass1_calls, self.max_calls_per_snapshot),
-                        "luna_pass2": min(self.max_pass2_calls, self.max_calls_per_snapshot),
-                    },
-                )
-                self._snapshot_budgets[key] = existing
-            return existing
+        return self.run_ledger.budget(digest_key(case_id, brief_id, snapshot_hash), self.max_calls_per_snapshot,
+                                      {"luna_pass1": self.max_pass1_calls, "luna_pass2": self.max_pass2_calls})
 
-    def _try_authorize(self, report: Mapping[str, Any], bearer: str) -> ContentRelease | None:
-        case = report.get("case_id")
-        brief = report.get("brief_id")
-        snapshot = report.get("snapshot_hash")
+    def reserve_decision_host(self, release: ContentRelease, stage: CallStage) -> bool:
+        """Same durable counter for independent legal advice and selected exhibit advice."""
+        return self._snapshot_budget(release.case_id, release.brief_id, release.snapshot_hash).reserve(
+            "decision1_" + stage
+        )
+
+    def reserve_selected_decision(self, report: Mapping[str, Any], stage: CallStage,
+                                  host: CallReservation | None, release: ContentRelease) -> bool:
+        if (release.case_id, release.brief_id, release.snapshot_hash) != (
+                report.get("case_id"), report.get("brief_id"), report.get("snapshot_hash")):
+            return False
+        if not self.reserve_decision_host(release, stage):
+            return False
+        # The signed composition uses that very same counter. Independently
+        # supplied hosts can add a stricter quota (no refunds on denial).
+        return host is None or host == self.reserve_decision_host or host(release, stage) is True
+
+    def authorize_destination(self, report: Mapping[str, Any], bearer: str, destination: str,
+                              *, reference_id: str | None = None) -> ContentRelease | None:
+        case, brief, snapshot = (report.get(k) for k in ("case_id", "brief_id", "snapshot_hash"))
         if not isinstance(case, str) or not isinstance(brief, str) or not isinstance(snapshot, str):
             return None
         try:
-            release = self.issue_release(bearer, case, brief, snapshot, self.destination)
-            if release is not None and release.permits(
-                bearer=bearer,
-                case_id=case,
-                brief_id=brief,
-                snapshot_hash=snapshot,
-                destination=self.destination,
-                now=datetime.now(UTC),
-                reference_id=None,
-            ):
+            if self.scoped_release_lookup is not None:
+                release = self.scoped_release_lookup(bearer, case, brief, snapshot, reference_id, destination)
+            elif reference_id is None:
+                release = self.issue_release(bearer, case, brief, snapshot, destination)
+            else:
+                return None
+            if release is not None and release.permits(bearer=bearer, case_id=case, brief_id=brief,
+                    snapshot_hash=snapshot, destination=destination, now=datetime.now(UTC), reference_id=reference_id):
                 return release
         except Exception:
-            return None
+            pass
         return None
+
+    def _try_authorize(self, report: Mapping[str, Any], bearer: str) -> ContentRelease | None:
+        return self.authorize_destination(report, bearer, self.destination)
+
+    def _run_key(self, report: Mapping[str, Any]) -> str:
+        # Exactly one billable run per revision, never an implicit retry under
+        # another bearer, cap, destination, policy, or worker.
+        return digest_key(report["case_id"], report["brief_id"], report["snapshot_hash"])
+
+    def resolve_queue_item(self, report: Mapping[str, Any], bearer: str, queue_item_id: str) -> Payload | None:
+        release = self._try_authorize(report, bearer)
+        if release is None:
+            return None
+        state, result = self.run_ledger.inspect(self._run_key(report), release.caller_digest)
+        if (state != "done" or result is None or result.get("status") not in {"ok", "partial"}
+                or result.get("destination") != self.destination or result.get("model") != self.model):
+            return None
+        matches = [item for item in result.get("claims", ()) if isinstance(item, dict)
+                   and item.get("queue_item_id") == queue_item_id]
+        return dict(matches[0]) if len(matches) == 1 else None
 
     def _authorize(self, report: Mapping[str, Any], bearer: str) -> ContentRelease:
         release = self._try_authorize(report, bearer)
@@ -396,73 +412,37 @@ class LunaMultipassAdvisor:
         paragraphs, unscanned = extract_indexed_paragraphs(original)
         snapshot_budget = self._snapshot_budget(case, brief, snapshot_hash)
 
+        def unavailable(reason: str) -> Payload:
+            return _unavailable_queue_payload(
+                case_id=case, brief_id=brief, snapshot_hash=snapshot_hash, draft_sha256=draft_sha256,
+                destination=self.destination, model=self.model, paragraphs=paragraphs, unscanned=unscanned,
+                budget_state=snapshot_budget.snapshot(),
+                enable_pass2=enable_pass2 and self.pass2_omissions is not None, reason=reason,
+            )
+
         initial_release = self._try_authorize(report, bearer)
         if initial_release is None:
-            return _unavailable_queue_payload(
-                case_id=case,
-                brief_id=brief,
-                snapshot_hash=snapshot_hash,
-                draft_sha256=draft_sha256,
-                destination=self.destination,
-                model=self.model,
-                paragraphs=paragraphs,
-                unscanned=unscanned,
-                budget_state=snapshot_budget.snapshot(),
-                enable_pass2=enable_pass2 and self.pass2_omissions is not None,
-                reason="authorization_missing",
-            )
-
-        run_key = (case, brief, snapshot_hash)
-        leader = False
-        with self._runs_lock:
-            existing = self._snapshot_runs.get(run_key)
-            if existing is None:
-                existing = _SnapshotRun()
-                self._snapshot_runs[run_key] = existing
-                leader = True
-
-        if not leader:
-            existing.event.wait(timeout=30.0)
+            return unavailable("authorization_missing")
+        if max_calls is not None and (type(max_calls) is not int or max_calls < 0):
+            raise ValueError("max_calls must be a non-negative integer")
+        capped_total = min(max_calls, self.max_calls_per_snapshot) if max_calls is not None else self.max_calls_per_snapshot
+        policy = digest_key(QUEUE_SCHEMA, self.destination, self.model, draft_sha256, enable_pass2, capped_total,
+                            self.max_pass1_calls, self.max_pass2_calls, self.max_block_chars, self.max_block_paragraphs)
+        run_key = self._run_key(report)
+        owner = initial_release.caller_digest
+        state, cached = self.run_ledger.inspect(run_key, owner, policy, start=True)
+        if state != "leader":
+            deadline = time.monotonic() + 2.0
+            while state == "run_in_progress" and time.monotonic() < deadline:
+                time.sleep(0.05)
+                state, cached = self.run_ledger.inspect(run_key, owner, policy)
             require_current_scope()
             if self._try_authorize(report, bearer) is None:
-                return _unavailable_queue_payload(
-                    case_id=case,
-                    brief_id=brief,
-                    snapshot_hash=snapshot_hash,
-                    draft_sha256=draft_sha256,
-                    destination=self.destination,
-                    model=self.model,
-                    paragraphs=paragraphs,
-                    unscanned=unscanned,
-                    budget_state=snapshot_budget.snapshot(),
-                    enable_pass2=enable_pass2 and self.pass2_omissions is not None,
-                    reason="authorization_missing",
-                )
-            if existing.result is not None:
-                replayed = copy.deepcopy(existing.result)
-                replayed["idempotent_replay"] = True
-                return replayed
-            return _unavailable_queue_payload(
-                case_id=case,
-                brief_id=brief,
-                snapshot_hash=snapshot_hash,
-                draft_sha256=draft_sha256,
-                destination=self.destination,
-                model=self.model,
-                paragraphs=paragraphs,
-                unscanned=unscanned,
-                budget_state=snapshot_budget.snapshot(),
-                enable_pass2=enable_pass2 and self.pass2_omissions is not None,
-                reason="provider_error",
-            )
-
+                return unavailable("authorization_missing")
+            if state == "done" and cached is not None:
+                return {**cached, "idempotent_replay": True}
+            return unavailable(state)
         try:
-            capped_total = self.max_calls_per_snapshot
-            if max_calls is not None:
-                if type(max_calls) is not int or max_calls < 0:
-                    raise ValueError("max_calls must be a non-negative integer")
-                capped_total = min(max_calls, self.max_calls_per_snapshot)
-
             budget = MultipassBudget(
                 max_calls_total=capped_total,
                 max_pass1_calls=min(self.max_pass1_calls, capped_total),
@@ -531,20 +511,17 @@ class LunaMultipassAdvisor:
                 "unavailable_reason": unavailable_reason,
                 "idempotent_replay": False,
             }
-            if unavailable_reason == "authorization_missing":
-                # Do not cache a consent-revoked response; allow re-check if consent is granted later.
-                with self._runs_lock:
-                    self._snapshot_runs.pop(run_key, None)
-            else:
-                existing.result = copy.deepcopy(result)
+            require_current_scope()
+            if unavailable_reason == "authorization_missing" or self._try_authorize(report, bearer) is None:
+                self.run_ledger.finish(run_key, None)
+                return unavailable("authorization_missing")
+            self.run_ledger.finish(run_key, result)
             return result
-        except Exception as exc:
-            existing.error = exc
-            with self._runs_lock:
-                self._snapshot_runs.pop(run_key, None)
+        except Exception:
+            # Even a local failure can follow a dispatched request: never erase
+            # the durable marker or allow automatic paid re-execution.
+            self.run_ledger.finish(run_key, None)
             raise
-        finally:
-            existing.event.set()
 
 
 def make_requesty_luna_multipass_advisor(
@@ -556,6 +533,8 @@ def make_requesty_luna_multipass_advisor(
     max_pass1_calls: int = DEFAULT_MAX_PASS1_CALLS,
     max_pass2_calls: int = DEFAULT_MAX_PASS2_CALLS,
     post: Post = _transport,
+    run_ledger: ReviewRunLedger | None = None,
+    scoped_release_lookup: ScopedReleaseLookup | None = None,
 ) -> LunaMultipassAdvisor:
     """Explicit trusted-host composition; never reads environment or enables itself."""
     if not callable(issue_release) or not callable(reserve_call):
@@ -565,6 +544,8 @@ def make_requesty_luna_multipass_advisor(
         destination=DOSSIER_REQUESTY_DESTINATION,
         model=DOSSIER_EXTRACTOR_MODEL,
         issue_release=issue_release,
+        run_ledger=run_ledger if run_ledger is not None else ReviewRunLedger(),
+        scoped_release_lookup=scoped_release_lookup,
         pass1_extract=pass1,
         pass2_omissions=pass2,
         reserve_call=reserve_call,

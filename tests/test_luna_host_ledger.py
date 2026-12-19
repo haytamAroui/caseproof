@@ -1,0 +1,89 @@
+"""Private host gate and durable budget/run assertions. No network or real credentials."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from cryptography.fernet import Fernet
+
+from apps.api.luna_run_ledger import ReviewRunLedger
+from apps.api.requesty_multipass_adapter import extract_indexed_paragraphs
+from apps.api.signed_live_composition import signed_dev_app_ports
+
+
+def test_private_journal_fences_workers_and_restart_and_hides_plaintext(tmp_path: Path) -> None:
+    key = Fernet.generate_key()
+    file = tmp_path / "ledger.sqlite"
+    workers = [ReviewRunLedger(file, key) for _ in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        states = list(pool.map(lambda w: w.inspect("revision", "caller", "settings", start=True)[0], workers))
+    assert states.count("leader") == 1
+    assert states.count("run_in_progress") == 3
+    with ThreadPoolExecutor(4) as pool:
+        attempts = list(
+            pool.map(lambda w: w.budget("shared", 1, {"luna_pass1": 1}).reserve("luna_pass1"), workers)
+        )
+    assert attempts.count(True) == 1
+    workers[0].finish("revision", {"claims": ["sensitive exhibit excerpt"]})
+    reopened = ReviewRunLedger(file, key)
+    assert reopened.budget("shared", 1, {}).snapshot()["used"] == 1
+    assert reopened.inspect("revision", "caller", "settings") == (
+        "done",
+        {"claims": ["sensitive exhibit excerpt"]},
+    )
+    assert reopened.inspect("revision", "different", "settings") == ("authorization_missing", None)
+    assert reopened.inspect("revision", "caller", "other") == ("settings_conflict", None)
+    assert b"sensitive exhibit excerpt" not in file.read_bytes()
+    with pytest.raises(ValueError, match="key does not match"):
+        ReviewRunLedger(file, Fernet.generate_key())
+
+
+def test_interrupted_or_expired_run_never_claimed_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    t = [1_000.0]
+    monkeypatch.setattr("apps.api.luna_run_ledger.time.time", lambda: t[0])
+    key = Fernet.generate_key()
+    store = ReviewRunLedger(tmp_path / "ledger", key)
+    assert store.inspect("lost", "a", "p", start=True)[0] == "leader"
+    t[0] += 360
+    other = ReviewRunLedger(tmp_path / "ledger", key)
+    assert other.inspect("lost", "a", "p", start=True) == ("outcome_unknown", None)
+    assert store.inspect("done", "a", "p", start=True)[0] == "leader"
+    store.finish("done", {"claims": []})
+    t[0] += 86401
+    assert other.inspect("done", "a", "p", start=True) == ("result_expired", None)
+
+
+def test_signed_host_never_grants_because_key_or_flag_exists() -> None:
+    env = {
+        "CASEPROOF_SIGNED_WORKBENCH_DEV": "YES",
+        "CASEPROOF_DEV_PUBLISHABLE_KEY": "sb_publishable_test",
+        "CASEPROOF_REQUESTY_EU_KEY": "test-key",
+    }
+    assert "luna_multipass_advisor" not in signed_dev_app_ports(env)
+    env["CASEPROOF_LUNA_DEEP_REVIEW"] = "signed-local-v1"
+    with pytest.raises(ValueError, match="content grant lookup"):
+        signed_dev_app_ports(env)
+
+
+def test_extraction_names_omitted_stories_and_preserves_ordinals_and_offsets() -> None:
+    out = BytesIO()
+    start = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+
+    def para(text: str) -> str:
+        return "<w:p><w:r><w:t>" + text + "</w:t></w:r></w:p>"
+
+    with ZipFile(out, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr(
+            "word/document.xml", start + para("alpha") + "<w:p/>" + para("multi\nline") + "</w:document>"
+        )
+        z.writestr("word/header1.xml", start + para("header not sent") + "</w:document>")
+    rows, omitted = extract_indexed_paragraphs(out.getvalue())
+    assert [(p.ordinal, p.text, p.region_start) for p in rows] == [(1, "alpha", 0), (3, "multi\nline", 6)]
+    assert "word/header1.xml" in omitted
