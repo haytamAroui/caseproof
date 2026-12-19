@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from application.litigation.library import EvidencePreview
+from application.litigation.quote_matching import quote_occurrences
 from application.litigation.representation_fidelity import (
     RepresentationComparison,
     RepresentationState,
@@ -288,20 +289,15 @@ def check_brief_references(
         # a quote on a different page when the draft omits a page number.
         expected_pdf_page = reference.pdf_page if reference.pdf_page is not None else page.pdf_page
         matches: list[tuple[int, int]] = []
-        from_position = 0
-        while reference.exact_quote is not None:
-            begin = matched_preview.text.find(reference.exact_quote, from_position)
-            if begin < 0:
-                break
-            end = begin + len(reference.exact_quote)
-            if any(
-                start <= begin and end <= finish
-                and (expected_pdf_page is None or
-                     (page_index is not None and page_index + 1 == expected_pdf_page))
-                for start, finish, _, page_index in matched_preview.spans
-            ):
-                matches.append((begin, end))
-            from_position = begin + 1
+        if reference.exact_quote is not None:
+            for begin, end in quote_occurrences(matched_preview.text, reference.exact_quote):
+                if any(
+                    start <= begin and end <= finish
+                    and (expected_pdf_page is None or
+                         (page_index is not None and page_index + 1 == expected_pdf_page))
+                    for start, finish, _, page_index in matched_preview.spans
+                ):
+                    matches.append((begin, end))
         if len(matches) > 1:
             state = CitationCheckState.MULTIPLE_MATCHES
         elif len(matches) == 1:

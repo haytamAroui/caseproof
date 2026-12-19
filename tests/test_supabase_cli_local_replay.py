@@ -1,6 +1,7 @@
 """A real Supabase CLI probe must never reach hosted databases."""
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from scripts.probe_supabase_cli_local import (
     error_category,
     execute,
     first_failing_file,
+    isolate_local_service_ports,
 )
 
 
@@ -47,6 +49,28 @@ def test_known_error_extracts_exact_filename() -> None:
     )
     assert first_failing_file(output) == EXPECTED_FIRST_FAILURE
     assert error_category(output) == "MISSING_DATABASE_OBJECT"
+
+
+def test_generated_config_uses_distinct_ports_without_touching_other_settings(
+    tmp_path: Path,
+) -> None:
+    config = tmp_path / "config.toml"
+    original = (
+        '[api]\nport = 54321 # gateway\n[db]\nport = 54322\nshadow_port = 54320\n'
+        '[inbucket]\nport = 54324\n# smtp_port = 54325\n'
+        '[auth]\nsite_url = "http://127.0.0.1:3000"\nenabled = true\n'
+    )
+    config.write_text(original, encoding="utf-8")
+    isolate_local_service_ports(config)
+    result = config.read_text(encoding="utf-8")
+    parsed = tomllib.loads(result)
+    ports = [parsed["api"]["port"], parsed["db"]["port"], parsed["db"]["shadow_port"],
+             parsed["inbucket"]["port"]]
+    assert len(set(ports)) == 4
+    assert all(1024 < port < 65536 for port in ports)
+    assert parsed["auth"] == tomllib.loads(original)["auth"]
+    assert "# gateway" in result
+    assert "# smtp_port = 54325" in result
 
 
 def test_only_local_version_pinned_workflow_is_allowed() -> None:
