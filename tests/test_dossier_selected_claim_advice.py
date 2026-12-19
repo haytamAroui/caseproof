@@ -27,8 +27,11 @@ from tests.test_luna_multipass_api import (
 
 LAW = "Article 8.4"
 CLAIM = LAW + " impose une remise écrite."
-PARA = CLAIM + " Autre affirmation : un délai de trente jours."
+SECOND_LAW = "Article 8.5"
+SECOND_CLAIM = SECOND_LAW + " fixe un délai de trente jours."
+PARA = CLAIM + " " + SECOND_CLAIM
 SOURCE = "Une demande écrite peut être déposée."
+SECOND_SOURCE = "Un délai commence à la réception de la notification."
 
 
 def _scenario(mode: str = "normal") -> tuple[TestClient, str, list[dict[str, Any]], list[str]]:
@@ -44,6 +47,17 @@ def _scenario(mode: str = "normal") -> tuple[TestClient, str, list[dict[str, Any
     }]
     report["findings"] = [{"finding_kind": "legal", "reference_id": ref}]
     leads = [{"paragraph_ordinal": 1, "exact_quote": CLAIM, "invoked_reference_raw": LAW, "claim_kind": "legal_reasoning"}]
+    if mode == "second_claim":
+        sibling_ref = "law-" + "b" * 64
+        original = report["legal_check"]["rows"][0]
+        report["legal_check"]["rows"].append({
+            **original, "reference_id": sibling_ref, "article": "8.5", "citation": SECOND_LAW,
+            "start": len(CLAIM) + 1, "end": len(CLAIM) + 1 + len(SECOND_LAW),
+            "article_excerpt": SECOND_SOURCE, "source_sha256": hashlib.sha256(SECOND_SOURCE.encode()).hexdigest(),
+        })
+        report["findings"].append({"finding_kind": "legal", "reference_id": sibling_ref})
+        leads.append({"paragraph_ordinal": 1, "exact_quote": SECOND_CLAIM, "invoked_reference_raw": SECOND_LAW,
+                      "claim_kind": "legal_reasoning"})
     captured: list[dict[str, Any]] = []
     reservations: list[str] = []
     active = True
@@ -83,7 +97,9 @@ def _scenario(mode: str = "normal") -> tuple[TestClient, str, list[dict[str, Any
     client = TestClient(app)
     queue = client.post(_queue_url(), headers=_headers(), json={"enable_pass2": False})
     assert queue.status_code == 200
-    [lead] = queue.json()["claims"]
+    claims = queue.json()["claims"]
+    assert len(claims) == (2 if mode == "second_claim" else 1)
+    lead = claims[-1]
     return client, _queue_url().rsplit("/", 1)[0] + f"/claims/{lead['queue_item_id']}/model-advisory", captured, reservations
 
 
@@ -126,3 +142,12 @@ def test_unknown_selected_verifier_outcome_is_not_dispatched_again() -> None:
         response = client.post(url, headers=_headers(), json={})
         assert response.status_code == 200 and response.json()["advisory"]["reason"] == "outcome_unknown"
     assert len(requests) == 1 and reservations == ["verification"]
+
+def test_second_selection_in_same_paragraph_never_inherits_first_source_or_claim() -> None:
+    client, url, requests, reservations = _scenario("second_claim")
+    result = client.post(url, headers=_headers(), json={}).json()
+    assert result["reference_id"] == "law-" + "b" * 64
+    advisory = result["advisory"]["advisory"]
+    assert advisory["draft_span"]["quote"] == SECOND_CLAIM and advisory["source_span"]["quote"] == SECOND_SOURCE
+    assert [(r["draft_context"], r["article_text"]) for r in requests] == [(SECOND_CLAIM, SECOND_SOURCE)]
+    assert reservations == ["verification"]
