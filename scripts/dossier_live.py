@@ -13,7 +13,7 @@ from application.capacity_envelope import CAPACITY_POLICY
 from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import call, forget, record
 from scripts.teardown_test_run import teardown
-from scripts.verify_dev_ephemeral_auth import GoTrueDevAdmin
+from scripts.verify_dev_ephemeral_auth import DevAuthPasswordRejected, GoTrueDevAdmin
 from scripts.verify_dev_live_txt_journey import admin_rpc
 from tests.fixtures.run_lifecycle import credentials, new_run_id
 
@@ -71,7 +71,12 @@ def main() -> int:
             # Reserve identity before remote creation; GoTrue generates its ID.
             # Unknown HTTP outcomes must be reconciled by exact run-tagged email.
             record(key, run, "auth_user", role + ":" + email, "RESERVED")
-            user_id = admin.create_confirmed(email=email, password=password)
+            try:
+                user_id = admin.create_confirmed(email=email, password=password)
+            except DevAuthPasswordRejected:
+                # Definitive GoTrue refusal is not an uncertain remote outcome.
+                forget(key, run, "auth_user", role + ":" + email)
+                raise
             actors[role] = user_id
             record(key, run, "auth_user", role + ":" + user_id, "CREATED")
             forget(key, run, "auth_user", role + ":" + email)
@@ -103,6 +108,8 @@ def main() -> int:
         try:
             teardown(run, key)
         except Exception as exc:
+            if failure:
+                print("M05_PRIMARY_FAILURE:" + failure, file=sys.stderr)
             print("M05_TEARDOWN_FAILED:" + type(exc).__name__, file=sys.stderr)
             return 1
     if call(key, "verify", run) is not True:

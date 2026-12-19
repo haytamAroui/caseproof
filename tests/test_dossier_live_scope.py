@@ -1,7 +1,10 @@
 """The protected Luna staging fixture is not available to arbitrary PR jobs."""
-from pytest import mark
+from uuid import uuid4
+
+from pytest import MonkeyPatch, mark
 
 from scripts.dossier_live_scope import is_luna_fixture_dispatch
+from tests.fixtures import run_lifecycle
 
 BRANCH = "refs/heads/feat/luna-multipass-review-queue"
 OWNER = "haytamAroui/caseproof"
@@ -27,3 +30,13 @@ def test_only_named_manual_workflow_can_use_luna_fixture() -> None:
 def test_unapproved_dispatches_remain_out_of_scope(key: str, value: str) -> None:
     assert not is_luna_fixture_dispatch(VALID | {key: value})
 
+
+def test_password_classes_are_guaranteed_even_if_random_draw_is_lowercase(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(run_lifecycle.secrets, "token_urlsafe", lambda _: "x" * 48)
+    generated = run_lifecycle.credentials(str(uuid4()))
+    assert set(generated) == set(run_lifecycle.ROLES)
+    for _, password in generated.values():
+        assert password.startswith("Aa7!")
+        assert len(password) == 52

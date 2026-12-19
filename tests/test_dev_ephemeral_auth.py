@@ -134,3 +134,26 @@ def test_secret_injection_stays_inside_main_only_protected_environment():
     existing = str(workflow["jobs"]["existing-users"]["steps"][-1]["env"])
     assert "CASEPROOF_DEV_AUTH_ADMIN_KEY" in ephemeral
     assert "CASEPROOF_DEV_AUTH_ADMIN_KEY" not in existing
+
+@pytest.mark.parametrize(("status", "code", "definitive"), [
+    (422, "weak_password", True),
+    (422, "email_exists", False),
+    (503, "weak_password", False),
+])
+def test_only_explicit_password_rejection_is_a_definitive_create_failure(
+    monkeypatch, status, code, definitive,
+):
+    import json
+    from types import SimpleNamespace
+
+    from scripts import verify_dev_ephemeral_auth as module
+
+    response = SimpleNamespace(status=status, read=lambda _: json.dumps({"error_code": code}).encode())
+    connection = SimpleNamespace(
+        request=lambda *args, **kwargs: None, getresponse=lambda: response, close=lambda: None,
+    )
+    monkeypatch.setattr(module.http.client, "HTTPSConnection", lambda *args, **kwargs: connection)
+    admin = GoTrueDevAdmin("sb_secret_" + "x" * 44)
+    with pytest.raises(EphemeralAuthFailure) as failure:
+        admin.create_confirmed(email="caseproof-ci-test@example.com", password="unused_in_test")
+    assert isinstance(failure.value, module.DevAuthPasswordRejected) is definitive
