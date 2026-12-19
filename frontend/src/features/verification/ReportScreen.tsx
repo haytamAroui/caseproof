@@ -25,6 +25,7 @@ import {
 } from './triageCategory';
 import { ClaimCoverage } from './ClaimCoverage';
 import { DossierLegalCheck } from './DossierLegalCheck';
+import { LunaDeepReview } from './LunaDeepReview';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
@@ -250,6 +251,7 @@ export function ReportScreen({
           ? t('snapshotHistoricalNotice')
           : t('snapshotCurrentNotice')}
       </Notice>
+      <h2>{t('engineVerifiedFindingsTitle')}</h2>
       <DossierLegalCheck
         key={`${session.epoch}:${snapshot}`}
         check={report.legal_check}
@@ -666,6 +668,14 @@ export function ReportScreen({
             findings={exhibitFindings}
             onSelectReference={selectReference}
           />
+          {!historical && (
+            <LunaDeepReview
+              key={`${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+              api={api}
+              scope={{ caseId, briefId, snapshot }}
+              legalCheck={report.legal_check}
+            />
+          )}
           <p className="small">
             Snapshot <code>{report.snapshot_hash}</code>
           </p>

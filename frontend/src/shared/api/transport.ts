@@ -499,13 +499,20 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/references\/law-[0-9a-f]{64}\/model-advisory(?:\/selected-claim)?$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
+        // Optional deep-review endpoints may be disabled server-side (404) or
+        // ungranted (403) without revoking an otherwise valid dossier session.
+        const optionalDeepReviewBoundary =
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory)$/.test(
+            new URL(path, 'https://caseproof.invalid').pathname,
+          );
         if (
           response.status === 401 ||
           ((response.status === 403 || response.status === 404) &&
             !recoveryRead &&
             !exportGrantBoundary &&
             !editorBoundary &&
-            !optionalModelRead)
+            !optionalModelRead &&
+            !optionalDeepReviewBoundary)
         )
           this.session.clear();
         if (

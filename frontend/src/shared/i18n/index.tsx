@@ -354,6 +354,53 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'No relevant passage was identified in the supplied text. Check that the right source is attached before assessing this claim.',
     modelAdvice_no_issue_suggested:
       'No issue suggested; not a legal verification',
+    lunaDeepReviewTitle: 'Passages to review',
+    engineVerifiedFindingsTitle: 'Engine-verified findings',
+    lunaDeepReviewNotVerifiedNotice:
+      'Scanned by Luna does not mean verified or compliant. Engine rejections stay visible and unchanged.',
+    lunaDeepReviewRunning:
+      'Running complementary passage analysis in background…',
+    lunaDeepReviewError:
+      'Complementary analysis could not be completed. Deterministic engine results remain unchanged.',
+    lunaDeepReviewUnavailable_authorization_missing:
+      'Complementary analysis was not run: no recorded authorization covers this revision. Engine findings remain available.',
+    lunaDeepReviewUnavailable_budget_exhausted:
+      'Complementary analysis reached the dossier budget ceiling. Remaining paragraphs stay Not examined; engine findings remain available.',
+    lunaDeepReviewUnavailable_provider_error:
+      'Complementary analysis could not finish due to a provider error. Engine findings remain available.',
+    lunaCoverageAnalyzed: 'Scanned by Luna',
+    lunaCoverageNotExamined: 'Not examined',
+    lunaCoverageInterrupted: 'Analysis interrupted',
+    lunaMetricsPass1: 'Pass 1 candidates',
+    lunaMetricsPass2: 'Pass 2 omission candidates',
+    lunaQueueEmpty: 'No candidate assertions returned for this snapshot.',
+    lunaBadgePass1: 'Pass 1',
+    lunaBadgePass2: 'Pass 2 omission',
+    lunaTier1Immutable: 'Engine verdict (unchanged)',
+    lunaNoAiAdviceYet: 'No AI advice',
+    lunaSelectForDecision1: 'Examine link to source',
+    lunaAdviceUnavailableInsufficientSource:
+      'Advice unavailable: insufficient source',
+    lunaAdviceSkippedTier1Caught: 'Already caught by the engine (no AI call)',
+    lunaClientSummary:
+      'CaseProof checks references and exhibits; AI flags reasoning to review; you decide prior to filing.',
+    lunaReviewSideBySide:
+      'Lawyer review: engine findings and AI advice kept separate',
+    lunaFilterAll: 'All',
+    lunaFilterPass1: 'Pass 1',
+    lunaFilterPass2: 'Pass 2 omissions',
+    lunaFilterUncited: 'Uncited',
+    lunaFilterEligible: 'Decision-1 eligible',
+    lunaParagraphLedgerTitle: 'Paragraph coverage ledger',
+    lunaUnscannedParts: 'Unscanned Word regions',
+    lunaQualifierWarning:
+      'Warning: extracted excerpt omits a reservation or exception present in the same paragraph.',
+    lunaTier1RejectionBanner:
+      'Engine rejection cannot be cleared or downgraded by any AI opinion.',
+    lunaExhibitDecision1Run:
+      'Request Decision-1 advice on verified exhibit page',
+    lunaAiTier1ConflictBanner:
+      'Conflict: Decision-1 flagged no issue, but the engine rejection remains authoritative and unchanged.',
     dossierLegalScope:
       'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
     dossierLegalUnavailable: 'The configured corpus could not be checked.',
@@ -849,6 +896,53 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Aucun passage pertinent n’a été identifié dans le texte fourni. Vérifiez que la bonne source est jointe avant d’évaluer cette affirmation.',
     modelAdvice_no_issue_suggested:
       'Aucun problème signalé ; ce n’est pas une validation juridique',
+    lunaDeepReviewTitle: 'Passages à relire',
+    engineVerifiedFindingsTitle: 'Constats vérifiés par le moteur',
+    lunaDeepReviewNotVerifiedNotice:
+      'Analysé par Luna ne signifie pas vérifié ni conforme. Les rejets du moteur restent visibles et inchangés.',
+    lunaDeepReviewRunning:
+      'Analyse complémentaire des passages en cours en arrière-plan…',
+    lunaDeepReviewError:
+      'L’analyse complémentaire n’a pas pu aboutir. Les constats déterministes du moteur restent inchangés.',
+    lunaDeepReviewUnavailable_authorization_missing:
+      'Analyse complémentaire non lancée : aucune autorisation enregistrée ne couvre cette révision. Les constats du moteur restent disponibles.',
+    lunaDeepReviewUnavailable_budget_exhausted:
+      'Analyse complémentaire arrêtée : plafond de budget atteint. Les paragraphes restants sont marqués « Non examiné » ; les constats du moteur restent disponibles.',
+    lunaDeepReviewUnavailable_provider_error:
+      'L’analyse complémentaire n’a pas abouti suite à une erreur du prestataire. Les constats du moteur restent disponibles.',
+    lunaCoverageAnalyzed: 'Analysé par Luna',
+    lunaCoverageNotExamined: 'Non examiné',
+    lunaCoverageInterrupted: 'Analyse interrompue',
+    lunaMetricsPass1: 'Candidats passe 1',
+    lunaMetricsPass2: 'Omissions ajoutées passe 2',
+    lunaQueueEmpty: 'Aucune affirmation candidate pour cette révision.',
+    lunaBadgePass1: 'Passe 1',
+    lunaBadgePass2: 'Omission passe 2',
+    lunaTier1Immutable: 'Constat moteur (inchangé)',
+    lunaNoAiAdviceYet: 'Sans avis IA',
+    lunaSelectForDecision1: 'Examiner le lien avec la source',
+    lunaAdviceUnavailableInsufficientSource:
+      'Avis impossible : source insuffisante',
+    lunaAdviceSkippedTier1Caught: 'Déjà détecté par le moteur (aucun appel IA)',
+    lunaClientSummary:
+      'CaseProof vérifie les références et les pièces ; l’IA signale les raisonnements à relire ; vous décidez avant le dépôt.',
+    lunaReviewSideBySide:
+      'Revue avocat : constats du moteur et avis IA séparés',
+    lunaFilterAll: 'Tous',
+    lunaFilterPass1: 'Passe 1',
+    lunaFilterPass2: 'Omissions passe 2',
+    lunaFilterUncited: 'Sans source citée',
+    lunaFilterEligible: 'Éligibles Decision-1',
+    lunaParagraphLedgerTitle: 'Couverture détaillée par paragraphe',
+    lunaUnscannedParts: 'Régions Word non scannées',
+    lunaQualifierWarning:
+      'Attention : l’extrait omet une réserve ou exception présente dans le même paragraphe.',
+    lunaTier1RejectionBanner:
+      'Un rejet du moteur ne peut jamais être levé ou rendu conforme par un avis IA.',
+    lunaExhibitDecision1Run:
+      'Demander un avis Decision-1 sur la page de pièce vérifiée',
+    lunaAiTier1ConflictBanner:
+      'Conflit : Decision-1 ne signale rien, mais le rejet du moteur reste visible et inchangé.',
     dossierLegalScope:
       'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
     dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
@@ -1352,6 +1446,54 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'In de aangeleverde tekst is geen relevante passage gevonden. Controleer of de juiste bron is toegevoegd voordat u deze bewering beoordeelt.',
     modelAdvice_no_issue_suggested:
       'Geen probleem gesignaleerd; geen juridische verificatie',
+    lunaDeepReviewTitle: 'Na te lezen passages',
+    engineVerifiedFindingsTitle: 'Bevindingen geverifieerd door de motor',
+    lunaDeepReviewNotVerifiedNotice:
+      'Geanalyseerd door Luna betekent niet geverifieerd of conform. Afwijzingen van de motor blijven zichtbaar en ongewijzigd.',
+    lunaDeepReviewRunning:
+      'Aanvullende passage-analyse loopt op de achtergrond…',
+    lunaDeepReviewError:
+      'De aanvullende analyse kon niet worden voltooid. De deterministische motorresultaten blijven ongewijzigd.',
+    lunaDeepReviewUnavailable_authorization_missing:
+      'Aanvullende analyse niet gestart: geen vastgelegde toestemming voor deze revisie. De bevindingen van de motor blijven beschikbaar.',
+    lunaDeepReviewUnavailable_budget_exhausted:
+      'Aanvullende analyse gestopt: dossierbudget bereikt. Overige alinea’s blijven « Niet onderzocht »; de motorbevindingen blijven beschikbaar.',
+    lunaDeepReviewUnavailable_provider_error:
+      'Aanvullende analyse mislukt door een fout bij de aanbieder. De bevindingen van de motor blijven beschikbaar.',
+    lunaCoverageAnalyzed: 'Geanalyseerd door Luna',
+    lunaCoverageNotExamined: 'Niet onderzocht',
+    lunaCoverageInterrupted: 'Analyse onderbroken',
+    lunaMetricsPass1: 'Kandidaten ronde 1',
+    lunaMetricsPass2: 'Omissies ronde 2',
+    lunaQueueEmpty: 'Geen kandidaat-beweringen voor deze revisie.',
+    lunaBadgePass1: 'Ronde 1',
+    lunaBadgePass2: 'Omissie ronde 2',
+    lunaTier1Immutable: 'Motorresultaat (ongewijzigd)',
+    lunaNoAiAdviceYet: 'Geen AI-advies',
+    lunaSelectForDecision1: 'Verband met de bron onderzoeken',
+    lunaAdviceUnavailableInsufficientSource:
+      'Advies onmogelijk: onvoldoende bron',
+    lunaAdviceSkippedTier1Caught:
+      'Al gedetecteerd door de motor (geen AI-oproep)',
+    lunaClientSummary:
+      'CaseProof controleert de verwijzingen en stukken; de AI signaleert redeneringen om na te lezen; u beslist vóór neerlegging.',
+    lunaReviewSideBySide:
+      'Nazicht advocaat: motorbevindingen en AI-advies gescheiden',
+    lunaFilterAll: 'Alle',
+    lunaFilterPass1: 'Ronde 1',
+    lunaFilterPass2: 'Omissies ronde 2',
+    lunaFilterUncited: 'Zonder bronverwijzing',
+    lunaFilterEligible: 'Geschikt voor Decision-1',
+    lunaParagraphLedgerTitle: 'Gedetailleerde dekking per alinea',
+    lunaUnscannedParts: 'Niet-gescande Word-onderdelen',
+    lunaQualifierWarning:
+      'Let op: het fragment laat een voorbehoud of uitzondering in dezelfde alinea weg.',
+    lunaTier1RejectionBanner:
+      'Een afwijzing door de motor kan nooit door een AI-advies worden opgeheven.',
+    lunaExhibitDecision1Run:
+      'Vraag Decision-1-advies over de geverifieerde stukpagina',
+    lunaAiTier1ConflictBanner:
+      'Conflict: Decision-1 meldt geen probleem, maar de afwijzing van de motor blijft zichtbaar en ongewijzigd.',
     dossierLegalScope:
       'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
     dossierLegalUnavailable:

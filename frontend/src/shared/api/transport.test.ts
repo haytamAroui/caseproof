@@ -477,4 +477,43 @@ describe('native Word binary upload security and signed session boundary', () =>
       ),
     ).rejects.toThrow();
   });
+
+  it('does not clear session on 404/403 from optional deep-review endpoints, but still clears on 401', async () => {
+    const deepPath = `/v2/matters/case/briefs/brief/dossier/snapshots/${snapshot}/deep-review/luna-queue`;
+    for (const status of [404, 403]) {
+      const s = session();
+      const clear = vi.fn();
+      s.onClear(clear);
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      await expect(
+        new ApiClient(s, send).post(
+          deepPath,
+          { enable_pass2: true },
+          undefined,
+          { snapshot },
+        ),
+      ).rejects.toThrow();
+      expect(clear).not.toHaveBeenCalled();
+      expect(s.getSnapshot().connected).toBe(true);
+    }
+
+    const s401 = session();
+    const clear401 = vi.fn();
+    s401.onClear(clear401);
+    const send401 = vi.fn<typeof fetch>(
+      async () => new Response(null, { status: 401 }),
+    );
+    await expect(
+      new ApiClient(s401, send401).post(
+        deepPath,
+        { enable_pass2: true },
+        undefined,
+        { snapshot },
+      ),
+    ).rejects.toThrow();
+    expect(clear401).toHaveBeenCalledOnce();
+    expect(s401.getSnapshot().connected).toBe(false);
+  });
 });
