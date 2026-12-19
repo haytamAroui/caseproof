@@ -7,12 +7,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from tests.fixtures.factory import SyntheticSource, generate_bundle
 
 
-def dossier_bundle() -> tuple[SyntheticSource, ...]:
+def dossier_bundle(*, first_paragraph: str = 'Zie Stuk 1, PDF p. 1.') -> tuple[SyntheticSource, ...]:
     from docx import Document
 
     bundle = list(generate_bundle())
     draft = Document()
-    for text in ('Zie Stuk 1, PDF p. 1.', 'Voir Pièce 2, printed p. 7.',
+    for text in (first_paragraph, 'Voir Pièce 2, printed p. 7.',
                  'Zie Stuk 1, bundle p. 12.', 'Zie Stuk 3, PDF p. 1.',
                  'Zie Stuk 9, PDF p. 1.', 'Zie Stuk 4, PDF p. 1.',
                  'Zie Stuk 1, PDF p. 99.', 'Zie Stuk 1, p. 1.'):

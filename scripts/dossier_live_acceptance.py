@@ -20,6 +20,7 @@ from scripts.m05_registry import record
 from scripts.phase3_live_acceptance import direct
 from scripts.rights_signed_live import approve_owned_bundle
 from scripts.rights_signed_live import request as rights_request
+from scripts.synthetic_reviewer_handoff import TEXT, hold_fixture, receiver
 from scripts.verify_dev_ephemeral_auth import PROJECT_REF
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.verify_dev_live_txt_journey import admin_rpc, success
@@ -234,7 +235,8 @@ def main():
                        {'org_id': os.environ['CASEPROOF_P3_ORG_ID'], 'name': 'Synthetic Belgian dossier',
                         'request_id': str(uuid4())})['case_id']
         record(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], os.environ['CASEPROOF_P3_RUN_ID'], 'matter', case, 'CREATED')
-        bundle = list(dossier_bundle())
+        handoff_key = receiver()
+        bundle = list(dossier_bundle(first_paragraph=TEXT) if handoff_key is not None else dossier_bundle())
         unreadable = os.getenv('CASEPROOF_DOSSIER_UNREADABLE') == 'YES'
         edge_cases = os.getenv('CASEPROOF_DOSSIER_EDGE_CASES') == 'YES'
         if edge_cases:
@@ -326,7 +328,7 @@ def main():
             or paragraph.get('brief_id') != versions['draft']
             or paragraph.get('snapshot_hash') != report['snapshot_hash']
             or paragraph.get('original_sha256') != bundle[0].sha256
-            or paragraph.get('text') != 'Zie Stuk 1, PDF p. 1.'
+            or paragraph.get('text') != (TEXT if handoff_key is not None else 'Zie Stuk 1, PDF p. 1.')
             or paragraph.get('review_recorded') is not False
         ):
             raise RuntimeError('DOSSIER_PARAGRAPH_INSPECTION_SCOPE_MISMATCH')
@@ -403,6 +405,20 @@ def main():
         if json_request(token, 'GET', paragraph_path) != paragraph:
             raise RuntimeError('DOSSIER_COLD_RESTART_CHANGED_PARAGRAPH_INSPECTION')
         print('DOSSIER_COLD_RESTART_FRESH_SIGNIN_IDENTICAL_REPORT_PASSED', flush=True)
+        if handoff_key is not None:
+            from scripts.workspace_f6_live import fixture_export_grant
+
+            admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']
+            run = os.environ['CASEPROOF_P3_RUN_ID']
+            owner_id = str(sessions['owner'].user_id)
+            fixture_export_grant(admin_key, run, owner_id, case, True)
+            try:
+                hold_fixture(handoff_key, case=case, brief=versions['draft'], report=report,
+                             user=sessions['owner'], credentials=credentials['owner'],
+                             rows=[{'version_id': row['version_id'], 'sha256': src.sha256}
+                                   for row, src in zip(registered, bundle, strict=True)])
+            finally:
+                fixture_export_grant(admin_key, run, owner_id, case, False)
         if os.getenv('CASEPROOF_F1_BROWSER_LIVE') == 'YES':
             from scripts.workspace_browser_live import WorkspaceBrowserAcceptance
             browser_acceptance = WorkspaceBrowserAcceptance(case, report['snapshot_hash'])

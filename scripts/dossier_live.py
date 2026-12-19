@@ -12,6 +12,7 @@ from uuid import UUID
 from application.capacity_envelope import CAPACITY_POLICY
 from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import call, forget, record
+from scripts.synthetic_reviewer_handoff import RUN, receiver
 from scripts.teardown_test_run import teardown
 from scripts.verify_dev_ephemeral_auth import DevAuthPasswordRejected, GoTrueDevAdmin
 from scripts.verify_dev_live_txt_journey import admin_rpc
@@ -61,6 +62,8 @@ def main() -> int:
         raise RuntimeError("protected M0.5 branch required")
     key = os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"]
     run = new_run_id()
+    if receiver() is not None:
+        RUN.write_text(run, encoding="ascii")
     record(key, run, "run", run)
     admin = GoTrueDevAdmin(key)
     actors = {}
