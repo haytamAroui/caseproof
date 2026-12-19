@@ -6,6 +6,10 @@ from dataclasses import dataclass
 
 NORMALIZATION = "caseproof-visual-nfc-ligature-whitespace-v2"
 
+# The OCR confidence at which a reading is the engine's own statement about the
+# glyphs. One constant, shared by the verdict rules and the higher-resolution re-read.
+HIGH_CONFIDENCE_SCORE = 85
+
 
 @dataclass(frozen=True, slots=True)
 class NormalizedRegion:
@@ -15,8 +19,9 @@ class NormalizedRegion:
     version: str = NORMALIZATION
 
 
-def normalize_region(raw: str) -> NormalizedRegion:
-    if type(raw) is not str or len(raw) > 4000:
+def normalize_region(raw: str, *, limit: int = 4000) -> NormalizedRegion:
+    """Fold one reading for comparison. ``limit`` lets a long page reuse the same rules."""
+    if type(raw) is not str or limit < 1 or len(raw) > limit:
         raise ValueError("bounded regional text required")
     output: list[str] = []
     ranges: list[tuple[int, int]] = []
