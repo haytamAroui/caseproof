@@ -15,8 +15,9 @@ class NormalizedRegion:
     version: str = NORMALIZATION
 
 
-def normalize_region(raw: str) -> NormalizedRegion:
-    if type(raw) is not str or len(raw) > 4000:
+def normalize_region(raw: str, *, limit: int = 4000) -> NormalizedRegion:
+    """Fold one reading for comparison. ``limit`` lets a long page reuse the same rules."""
+    if type(raw) is not str or limit < 1 or len(raw) > limit:
         raise ValueError("bounded regional text required")
     output: list[str] = []
     ranges: list[tuple[int, int]] = []

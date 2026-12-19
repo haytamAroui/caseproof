@@ -104,3 +104,38 @@ def test_the_dossier_literal_assessment_uses_the_same_matcher():
                "fidelity": "not_assessed"}
     assess_fidelity(doubled, {"layer_text": QUOTE + " " + QUOTE})
     assert doubled["literal_assessment"]["state"] == "multiple_matches"
+
+
+def test_a_layer_that_differs_only_by_a_folded_character_now_matches():
+    """The live NL shape: the region selection found the quote, the raw find did not.
+
+    ``select_visual_assessment`` normalises the page text before it looks for the
+    quotation, so it selected agreeing regions. ``assess_fidelity`` searched the raw
+    string, so the same quotation was reported missing. The two must not disagree.
+    """
+    from application.litigation.dossier_contracts import assess_fidelity
+    from application.litigation.regional_fidelity import select_visual_assessment
+
+    for folded in ("Totaal te\u00a0betalen: 1.200,00 EUR.",          # non-breaking space
+                   "Totaal te betalen: 1.200,00\u00a0EUR.",          # non-breaking space
+                   "Totaal te betalen:\u20091.200,00 EUR."):         # thin space
+        page = {"layer_text": "PIECE A / STUK A - 2 " + folded,
+                "regions": [{"region_id": "r1", "text_start": 0, "text_end": len("PIECE A / STUK A - 2 " + folded),
+                             "state": "not_assessed", "extracted_text": folded}],
+                "vector_geometry_supported": True}
+        assert select_visual_assessment(page, QUOTE)["state"] == "not_assessed"
+        # The raw search the engine used before this fix fails on the same inputs.
+        assert page["layer_text"].find(QUOTE) < 0
+        finding = {"quoted_text": QUOTE, "translation_review_required": False,
+                   "visual_assessment": {"state": "not_assessed", "reason": "uncalibrated_agreement"},
+                   "fidelity": "not_assessed"}
+        assess_fidelity(finding, page)
+        assert finding["literal_assessment"]["state"] == "exact_match"
+        assert finding["fidelity"] == "exact_match"
+        found = quote_occurrences(page["layer_text"], QUOTE)
+        assert found and page["layer_text"][slice(*found[0])] == folded
+
+
+def test_a_decomposed_accent_in_the_layer_matches_a_composed_quotation():
+    assert quote_occurrences("Total du\u0302 : 1.200,00 EUR.", "Total dû : 1.200,00 EUR.")
+    assert quote_occurrences("Total dû : 1.200,00 EUR.", "Total dû : 1.200,00 EUR.") == [(0, 24)]
