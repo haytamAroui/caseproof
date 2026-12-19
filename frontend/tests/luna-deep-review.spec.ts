@@ -45,6 +45,12 @@ const LOCALES = {
     examineBtn: 'Examiner le lien avec la source',
     noAdvice: 'Sans avis IA',
     insufficientSource: 'Avis impossible : source insuffisante',
+    qualifierBlocked:
+      'Avis non demandé : cet extrait omet une réserve ou une exception. Relisez le paragraphe entier.',
+    qualifierQuote: 'Ce principe s’applique sans condition.',
+    qualifierContext:
+      ' Ce principe ne s’applique pas si une exception est prévue.',
+    eligibleFilter: 'Éligibles Decision-1',
     analyzedLabel: 'Analysé par Luna',
     notExaminedLabel: 'Non examiné',
     conflictBanner:
@@ -69,6 +75,12 @@ const LOCALES = {
     examineBtn: 'Verband met de bron onderzoeken',
     noAdvice: 'Geen AI-advies',
     insufficientSource: 'Advies onmogelijk: onvoldoende bron',
+    qualifierBlocked:
+      'Geen advies gevraagd: dit fragment laat een voorbehoud of uitzondering weg. Lees de hele alinea na.',
+    qualifierQuote: 'Dit beginsel geldt onvoorwaardelijk.',
+    qualifierContext:
+      ' Dit beginsel geldt niet als een uitzondering is voorzien.',
+    eligibleFilter: 'Geschikt voor Decision-1',
     analyzedLabel: 'Geanalyseerd door Luna',
     notExaminedLabel: 'Niet onderzocht',
     conflictBanner:
@@ -349,8 +361,38 @@ for (const lang of ['fr', 'nl'] as const) {
         exact_quote: copy.omissionQuote,
         end: Array.from(copy.omissionQuote).length,
       };
+      const qualifiedClaim = {
+        ...result.claims[0],
+        queue_item_id: 'lclaim-' + '4'.repeat(32),
+        paragraph_ordinal: 3,
+        paragraph_sha256: '3'.repeat(64),
+        exact_quote: copy.qualifierQuote,
+        containing_paragraph: copy.qualifierQuote + copy.qualifierContext,
+        end: Array.from(copy.qualifierQuote).length,
+        quote_omits_paragraph_qualifier: true,
+      };
       await route.fulfill({
-        json: { ...result, claims: [...result.claims, secondClaim] },
+        json: {
+          ...result,
+          claims: [...result.claims, secondClaim, qualifiedClaim],
+          coverage: {
+            ...result.coverage,
+            total_paragraphs: 4,
+            analyzed_by_luna_count: 3,
+            paragraphs: [
+              ...result.coverage.paragraphs.slice(0, 2),
+              {
+                ordinal: 3,
+                state: 'analyzed_by_luna',
+                pass1_status: 'done',
+                pass2_status: 'disabled',
+                claims_pass1: 1,
+                claims_pass2: 0,
+              },
+              { ...result.coverage.paragraphs[2], ordinal: 4 },
+            ],
+          },
+        },
       });
     });
     const received: string[] = [];
@@ -454,7 +496,28 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(passagesRegion.getByText('word/header1.xml')).toBeVisible();
     await expect(passagesRegion.getByText(copy.noAdvice).first()).toBeVisible();
     expect(lunaPosts).toBe(1);
+    // Even when Tier 1 has a source and the queue says the claim is eligible,
+    // a truncated qualifier must not offer Decision-1 or request consent.
+    const qualifiedCard = passagesRegion
+      .getByRole('listitem')
+      .filter({ hasText: copy.qualifierQuote });
+    await expect(qualifiedCard.getByText(copy.qualifierBlocked)).toBeVisible();
+    await expect(
+      qualifiedCard.getByRole('button', { name: copy.examineBtn }),
+    ).toHaveCount(0);
+    await passagesRegion
+      .getByRole('button', { name: copy.eligibleFilter })
+      .click();
+    await expect(qualifiedCard).toHaveCount(0);
+    await passagesRegion
+      .getByRole('button', {
+        name: lang === 'fr' ? 'Tous' : 'Alle',
+        exact: true,
+      })
+      .click();
+    await expect(qualifiedCard).toBeVisible();
     expect(grants).toEqual([]);
+    expect(received).toEqual([]);
 
     // 3. Click "Examiner le lien avec la source" on fabricated Art. 8.5 -> Decision-1 returns no_issue_suggested,
     //    yet engine FAIL remains visible and conflict banner fires!
@@ -479,6 +542,7 @@ for (const lang of ['fr', 'nl'] as const) {
       'lclaim-' + '3'.repeat(32),
     ]);
     expect(grants).toEqual(received);
+    await expect(qualifiedCard.getByText(copy.qualifierBlocked)).toBeVisible();
     await passagesRegion
       .getByRole('button', {
         name:

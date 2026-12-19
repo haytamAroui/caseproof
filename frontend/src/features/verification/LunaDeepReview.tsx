@@ -29,6 +29,14 @@ import {
 
 type QueueFilter = 'all' | 'pass1' | 'pass2' | 'uncited' | 'eligible';
 
+function canSelectForAdvice(claim: LunaQueueClaim): boolean {
+  return (
+    claim.decision1Eligibility === 'eligible_on_selection' &&
+    Boolean(claim.tier1Context?.referenceId) &&
+    !claim.quoteOmitsParagraphQualifier
+  );
+}
+
 type SourceLinkState =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -206,7 +214,7 @@ export function LunaDeepReview({
       !pending ||
       pending.signal.aborted ||
       pendingSelections.current.has(queueItemId) ||
-      claim.decision1Eligibility !== 'eligible_on_selection' ||
+      !canSelectForAdvice(claim) ||
       !refId ||
       !consentPolicy ||
       withdrawLock.current
@@ -298,8 +306,7 @@ export function LunaDeepReview({
     if (filter === 'pass2') return c.discoveredBy === 'pass2_omission_recovery';
     if (filter === 'uncited')
       return c.decision1Eligibility === 'uncited_claim_human_review';
-    if (filter === 'eligible')
-      return c.decision1Eligibility === 'eligible_on_selection';
+    if (filter === 'eligible') return canSelectForAdvice(c);
     return true;
   });
 
@@ -367,16 +374,13 @@ export function LunaDeepReview({
             <dd>{queue.metrics.pass2NewClaimsCount}</dd>
           </dl>
           <p>{t('lunaBodyOnly')}</p>
-          {consentPolicy &&
-            queue.claims.some(
-              (c) => c.decision1Eligibility === 'eligible_on_selection',
-            ) && (
-              <p id={consentDescriptionId}>
-                {t('lunaSelectedConsentDisclosure')}{' '}
-                <strong>{consentPolicy.destination}</strong>.{' '}
-                {t('lunaSelectedConsentScope')}
-              </p>
-            )}
+          {consentPolicy && queue.claims.some(canSelectForAdvice) && (
+            <p id={consentDescriptionId}>
+              {t('lunaSelectedConsentDisclosure')}{' '}
+              <strong>{consentPolicy.destination}</strong>.{' '}
+              {t('lunaSelectedConsentScope')}
+            </p>
+          )}
 
           {queue.coverage.unscannedDocxParts.length > 0 && (
             <div>
@@ -459,8 +463,7 @@ export function LunaDeepReview({
                         </blockquote>
                       </details>
                     )}
-                    {claim.decision1Eligibility === 'eligible_on_selection' &&
-                    claim.tier1Context?.referenceId ? (
+                    {canSelectForAdvice(claim) ? (
                       <Button
                         disabled={st.kind !== 'idle' || !consentPolicy}
                         aria-describedby={
@@ -470,7 +473,7 @@ export function LunaDeepReview({
                       >
                         {t('lunaSelectForDecision1')}
                       </Button>
-                    ) : (
+                    ) : !claim.quoteOmitsParagraphQualifier ? (
                       <p>
                         {t(
                           claim.decision1Eligibility ===
@@ -479,7 +482,7 @@ export function LunaDeepReview({
                             : 'lunaAdviceUnavailableInsufficientSource',
                         )}
                       </p>
-                    )}
+                    ) : null}
                     {st.kind === 'loading' && (
                       <p role="status">{t('modelAdvicePending')}</p>
                     )}

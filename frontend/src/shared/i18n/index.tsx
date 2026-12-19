@@ -431,7 +431,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lunaParagraphLedgerTitle: 'Paragraph coverage ledger',
     lunaUnscannedParts: 'Unscanned Word regions',
     lunaQualifierWarning:
-      'Warning: extracted excerpt omits a reservation or exception present in the same paragraph.',
+      'No advice requested: this excerpt omits a qualification or exception. Review the full paragraph.',
     lunaTier1RejectionBanner:
       'Engine rejection cannot be cleared or downgraded by any AI opinion.',
     lunaExhibitDecision1Run:
@@ -1010,7 +1010,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lunaParagraphLedgerTitle: 'Couverture détaillée par paragraphe',
     lunaUnscannedParts: 'Régions Word non scannées',
     lunaQualifierWarning:
-      'Attention : l’extrait omet une réserve ou exception présente dans le même paragraphe.',
+      'Avis non demandé : cet extrait omet une réserve ou une exception. Relisez le paragraphe entier.',
     lunaTier1RejectionBanner:
       'Un rejet du moteur ne peut jamais être levé ou rendu conforme par un avis IA.',
     lunaExhibitDecision1Run:
@@ -1598,7 +1598,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lunaParagraphLedgerTitle: 'Gedetailleerde dekking per alinea',
     lunaUnscannedParts: 'Niet-gescande Word-onderdelen',
     lunaQualifierWarning:
-      'Let op: het fragment laat een voorbehoud of uitzondering in dezelfde alinea weg.',
+      'Geen advies gevraagd: dit fragment laat een voorbehoud of uitzondering weg. Lees de hele alinea na.',
     lunaTier1RejectionBanner:
       'Een afwijzing door de motor kan nooit door een AI-advies worden opgeheven.',
     lunaExhibitDecision1Run:
