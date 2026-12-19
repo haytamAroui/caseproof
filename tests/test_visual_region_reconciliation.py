@@ -10,11 +10,27 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 
-from PIL import Image
+import pytest
+import reportlab
+from PIL import Image, ImageDraw, ImageFont
+from reportlab.pdfgen import canvas
 
 from application.litigation.regional_fidelity import select_visual_assessment
-from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity, RasterWord
+from infrastructure.parsers.pdf_ocr import RASTER_DPI
+from infrastructure.parsers.pdf_visual_fidelity import (
+    REREAD_DPI,
+    PDFVisualFidelity,
+    RasterWord,
+    _layer_words,
+    language_installed,
+    reread_line,
+)
 from tests.fixtures.visual_fidelity import corpus
 
 
@@ -188,3 +204,192 @@ def test_another_disagreeing_token_elsewhere_on_the_page_does_not_cancel_the_quo
     assert assessment["state"] == "ocr_unreliable"
     assert assessment["reason"] == "single_token_reading_uncertain"
     assert [r["extracted_text"] for r in assessment["regions"] if r["state"] != "not_assessed"] == ["dû"]
+
+
+# --- The second reading ------------------------------------------------------------
+#
+# A token the 150 dpi pass read differently, could not read, or read below high
+# confidence gets one more, blind reading: the line around it, rendered from the
+# original PDF at 400 dpi, read with the French model in single-line mode. The
+# expected text is never given to the OCR, the comparison happens afterwards, and the
+# only thing that changes is which reading the verdict rests on. A page that is itself
+# a low-definition scan gains nothing from the render and stays unverified.
+
+FR_LINES = ["Facture 2026/114", "Le montant dû est 1.200,00 EUR", "Echeance 31/01/2027"]
+LIVE_MISREAD = {"dû": ("da", "71")}
+
+
+def _vector_pdf() -> bytes:
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=(600, 300), invariant=1)
+    for offset, line in enumerate(FR_LINES):
+        page.setFont("Helvetica", 12)
+        page.drawString(40, 250 - 30 * offset, line)
+    page.showPage()
+    page.save()
+    return buffer.getvalue()
+
+
+def _changed_word_pdf(layer: str = "Le montant dû est 1.200,00 EUR",
+                     pixel_word: str = "da") -> bytes:
+    """The page's pixels show "da" where its own text layer says "dû".
+
+    The layer carries the true sentence; the only visible glyph is the changed word,
+    drawn over the token's own position. This is the control the user asked for: a
+    word that is genuinely changed must not pass, whatever the second reading says.
+    """
+    image = Image.new("RGB", (120, 60), "white")
+    font = ImageFont.truetype(str(Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"), 40)
+    ImageDraw.Draw(image).text((6, 6), pixel_word, font=font, fill="black")
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=(600, 300), invariant=1)
+    page.setFont("Helvetica", 14)
+    page.drawString(40, 190, layer)
+    text = page.beginText(40, 190)
+    text.setTextRenderMode(3)
+    text.setFont("Helvetica", 14)
+    text.textOut(layer)
+    page.drawText(text)
+    # White out the layer's own glyphs and draw the changed word in their place.
+    page.setFillColorRGB(1, 1, 1)
+    page.rect(40, 186, 420, 22, fill=1, stroke=0)
+    page.drawInlineImage(image, 114, 186, width=24, height=12)
+    page.showPage()
+    page.save()
+    return buffer.getvalue()
+
+
+def _reread_regions(raw: bytes, misread: dict[str, tuple[str, str]] | None = None,
+                    reread=None) -> list[dict]:
+    """The 150 dpi pass as the gate performs it, with the re-read wired to the real PDF.
+
+    ``misread`` stands in for what the 150 dpi OCR returned for a token; the second
+    reading always runs for real against the original bytes.
+    """
+    misread = LIVE_MISREAD if misread is None else misread
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        source = root / "source.pdf"
+        source.write_bytes(raw)
+        prefix = root / "page"
+        subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-singlefile", "-cropbox",
+                        "-r", str(RASTER_DPI), "-png", str(source), str(prefix)], check=True)
+        png = prefix.with_suffix(".png").read_bytes()
+        with Image.open(io.BytesIO(png)) as opened:
+            image = opened.convert("RGB")
+        subprocess.run(["pdftotext", "-f", "1", "-l", "1", "-bbox", str(source), str(root / "layer.xml")],
+                       check=True)
+        xml = (root / "layer.xml").read_bytes().replace(
+            b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" '
+            b'"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">', b"")
+        layer = _layer_words(xml, image.width, image.height)
+        ocr = [RasterWord(misread.get(word.text, (word.text, "95"))[0], word.box,
+                          misread.get(word.text, (word.text, "95"))[1]) for word in layer]
+        binaries = {name: shutil.which(name) for name in ("pdftoppm", "pdftotext", "tesseract")}
+        scale = REREAD_DPI / RASTER_DPI
+
+        def real(box):
+            return reread_line(binaries, source, root, 1, box, image.width, image.height, scale)
+
+        result = PDFVisualFidelity().compare(image, png, raw, 1, layer, ocr,
+                                             reread=real if reread is None else reread)
+        return result["regions"]
+
+
+executable_ocr = pytest.mark.skipif(os.getenv("CASEPROOF_VISUAL_EXECUTABLE") != "YES",
+                                    reason="required executable OCR job")
+
+
+@executable_ocr
+def test_a_misread_token_resolves_after_a_higher_resolution_line_reread():
+    """The live FR shape: one token read "da" at 71 on a page that really says "dû"."""
+    assert language_installed("fra")
+    regions = _reread_regions(_vector_pdf())
+    token = next(region for region in regions if region["extracted_text"] == "dû")
+    assert token["state"] == "not_assessed"
+    assert token["reason"] == "higher_resolution_reading_agrees"
+    # Both readings stay in the trace, with the crop the reviewer can look at.
+    assert token["visual_text"] == "da"
+    assert token["reread"]["status"] == "agrees"
+    assert token["reread"]["dpi"] == 400
+    assert token["reread"]["psm"] == "7"
+    assert token["reread"]["language"] == "fra"
+    assert token["reread"]["language_installed"] is True
+    assert token["reread"]["line_text"] == "Le montant dû est 1.200,00 EUR"
+    assert token["reread"]["token_text"] == "dû"
+    assert token["reread"]["line_agreement"] is True
+    assert int(token["reread"]["ocr_min_score"]) >= 85
+    assert token["reread"]["crop_base64"]
+    page = {"layer_text": " ".join(region["extracted_text"] for region in regions),
+            "regions": regions, "vector_geometry_supported": True}
+    assessment = select_visual_assessment(page, "Le montant dû est 1.200,00 EUR")
+    assert assessment["state"] == "not_assessed"
+    from application.litigation.dossier_contracts import assess_fidelity
+
+    finding = {"quoted_text": "Le montant dû est 1.200,00 EUR", "translation_review_required": False,
+               "visual_assessment": assessment, "fidelity": "not_assessed"}
+    assess_fidelity(finding, page)
+    assert finding["literal_assessment"]["state"] == "exact_match"
+    assert finding["fidelity"] == "exact_match"
+
+
+@executable_ocr
+def test_a_genuinely_changed_word_still_does_not_pass_after_the_reread():
+    """Control: the pixels say "da", the text layer says "dû". The better read agrees
+    with the pixels, so the conflict is confirmed and the citation cannot pass."""
+    regions = _reread_regions(_changed_word_pdf())
+    token = next(region for region in regions if region["extracted_text"] == "dû")
+    assert set(token["visual_text"].split()) == {"da"}
+    assert token["reread"]["status"] == "disagrees"
+    assert token["reread"]["token_text"].strip() == "da"
+    assert token["reread"]["line_agreement"] is False
+    assert token["state"] == "representation_conflict"
+    assert token["reason"] == "higher_resolution_reading_disagrees"
+    page = {"layer_text": " ".join(region["extracted_text"] for region in regions),
+            "regions": regions, "vector_geometry_supported": True}
+    assessment = select_visual_assessment(page, "Le montant dû est 1.200,00 EUR")
+    assert assessment["state"] == "representation_conflict"
+    from application.litigation.dossier_contracts import assess_fidelity
+
+    finding = {"quoted_text": "Le montant dû est 1.200,00 EUR", "translation_review_required": False,
+               "visual_assessment": assessment, "fidelity": "not_assessed"}
+    assess_fidelity(finding, page)
+    assert finding["fidelity"] != "exact_match"
+
+
+def test_the_second_reading_is_one_blind_read_per_uncertain_token():
+    """One reading, no loop over modes, and the expected text is never passed in."""
+    calls = []
+
+    def reread(box):
+        calls.append(box)
+        return {"line_text": "Le montant du est 1.200,00 EUR", "words": [], "ocr_min_score": "70",
+                "dpi": REREAD_DPI, "psm": "7", "language": "fra", "language_installed": True,
+                "crop_sha256": "0" * 64, "crop_base64": "AAAA"}
+
+    layer, ocr = _fr_tokens("da", "71")
+    image, png, raw = _page(_clean_pdf())
+    result = PDFVisualFidelity().compare(image, png, raw, 1, layer, ocr, reread=reread)
+    assert len(calls) == 1
+    token = next(region for region in result["regions"] if region["extracted_text"] == "dû")
+    assert token["state"] == "representation_conflict"
+    assert token["visual_text"] == "da"
+    assert token["reread"]["status"] == "unresolved"
+    assert token["reread"]["high_confidence"] is False
+    assert token["quality"]["ocr_min_score"] == "71"
+
+
+def test_an_unavailable_reread_leaves_the_token_unverified():
+    """No second reading available: the verdict falls back to the honest refusal."""
+    layer, ocr = _fr_tokens("da", "71")
+    image, png, raw = _page(_clean_pdf())
+    result = PDFVisualFidelity().compare(image, png, raw, 1, layer, ocr, reread=lambda box: None)
+    token = next(region for region in result["regions"] if region["extracted_text"] == "dû")
+    assert token["state"] == "representation_conflict"
+    assert token["reread"]["status"] == "unavailable"
+    assert token["reread"]["reason"] == "line_reread_unavailable"
+    page = {"layer_text": " ".join(word.text for word in layer), "regions": result["regions"],
+            "vector_geometry_supported": True}
+    assessment = select_visual_assessment(page, FR_QUOTE)
+    assert assessment["state"] == "ocr_unreliable"
+    assert assessment["reason"] == "single_token_reading_uncertain"
