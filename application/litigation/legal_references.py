@@ -230,8 +230,13 @@ def check_legal_references(
             bound_spans.extend(m.span() for m in early)
             if early:
                 qk = {"quote": _qtext(early[0])[:_QUOTE_MAX]}
-        if strict and (_LOCATOR.search(c.raw_text) or _LOCATOR.search(
-                text[max(0, cite.span.start - 40):cite.span.start] + " | " + text[cite.span.end:cite.span.end + 40].split("\n")[0])):
+        # A locator must belong to the citation, so only the same line counts. A
+        # paragraph label on its own line ("Point 03", "Punt 03") is an enumerator,
+        # not a sub-article of the citation that follows it.
+        _line_start = text.rfind("\n", max(0, cite.span.start - 40), cite.span.start)
+        _prefix = text[(_line_start + 1) if _line_start != -1 else max(0, cite.span.start - 40):cite.span.start]
+        _suffix = text[cite.span.end:cite.span.end + 40].split("\n")[0]
+        if strict and (_LOCATOR.search(c.raw_text) or _LOCATOR.search(_prefix + " | " + _suffix)):
             out.append(LegalReferenceObservation(
                 **base, **qk, status=RuleStatus.UNDETERMINED, reason="sub_article_locator_not_checked_in_corpus"))
             continue
