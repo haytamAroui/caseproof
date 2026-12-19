@@ -10,8 +10,10 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 
 from scripts.audit_migration_inventory import MIGRATIONS, local_inventory
@@ -102,6 +104,29 @@ def first_failing_file(output: str) -> str | None:
     return files[-1] if files else None
 
 
+def isolate_local_service_ports(config: Path) -> None:
+    """Replace active host port settings in the CLI-generated scratch config."""
+    original = config.read_text(encoding="utf-8")
+    port_setting = re.compile(
+        r"^([ \t]*(?:port|[a-z][a-z0-9_]*_port)[ \t]*=[ \t]*)[0-9]+"
+        r"(?=[ \t]*(?:#[^\n]*)?$)",
+        re.MULTILINE,
+    )
+
+    # Hold the candidates simultaneously so no two services receive the same
+    # port. Release only after persisting the temporary config, before start.
+    with ExitStack() as reservations:
+        def assign(match: re.Match[str]) -> str:
+            reservation = reservations.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            reservation.bind(("0.0.0.0", 0))
+            return f"{match.group(1)}{reservation.getsockname()[1]}"
+
+        updated, count = port_setting.subn(assign, original)
+        if count < 2:
+            raise RuntimeError("Generated local Supabase config lacks service ports")
+        config.write_text(updated, encoding="utf-8")
+
+
 def run_probe() -> dict[str, object]:
     environ = dict(os.environ)
     assert_offline_cli_environment(environ)
@@ -135,6 +160,7 @@ def run_probe() -> dict[str, object]:
         migrations.mkdir(parents=True, exist_ok=True)
         try:
             # Boot first with EMPTY migrations so the local service starts.
+            isolate_local_service_ports(workdir / "supabase" / "config.toml")
             start = execute(["supabase", "start"], workdir, environ, 720)
             if start.returncode:
                 return base | {
