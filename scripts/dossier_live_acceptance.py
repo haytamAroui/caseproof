@@ -14,6 +14,7 @@ from zipfile import ZipFile
 from apps.api.dossier_journey import DossierStore
 from apps.api.mcp_adapter_contract import call_tool
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
+from infrastructure.parsers.dossier_docx_export import corrected_docx_preview
 from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import record
 from scripts.phase3_live_acceptance import direct
@@ -82,12 +83,38 @@ def validate_reopened_artifacts(page: bytes, crop: bytes, derivative: bytes) -> 
         raise RuntimeError('DOSSIER_REOPENED_DOCX_ANNOTATIONS_MISSING')
 
 
+def fixture_correction_command(anchor, first, current, original):
+    """Use the server's frozen locator rather than construct a partial reference."""
+    before = anchor.get('before')
+    if (
+        anchor.get('snapshot_hash') != current['snapshot_hash']
+        or anchor.get('reference_id') != first['reference_id']
+        or anchor.get('brief_version_id') != current['brief_id']
+        or anchor.get('original_sha256') != original.sha256
+        or type(anchor.get('paragraph_index')) is not int
+        or not isinstance(before, str)
+        or before != first.get('literal')
+        or before != 'Stuk 1'
+    ):
+        raise RuntimeError('CORRECTION_FIXTURE_ANCHOR_MISMATCH')
+    command = {
+        'snapshot_hash': anchor['snapshot_hash'], 'original_sha256': anchor['original_sha256'],
+        'reference_id': anchor['reference_id'], 'paragraph_index': anchor['paragraph_index'],
+        'before': before, 'after': 'Stuk 99',
+        'request_id': str(uuid4()),
+    }
+    if anchor.get('locator_identity') is not None:
+        command['locator_identity'] = anchor['locator_identity']
+    return command
+
+
 def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc):
     """Opt-in installed-schema acceptance; reserve cleanup ownership before upload."""
     first = current['findings'][0]
-    command = {'snapshot_hash': current['snapshot_hash'], 'original_sha256': bundle[0].sha256,
-               'reference_id': first['reference_id'], 'paragraph_index': 0,
-               'before': 'PDF p. 1', 'after': 'PDF p. 99', 'request_id': str(uuid4())}
+    anchor = json_request(
+        token, 'GET', base + f"/snapshots/{current['snapshot_hash']}/references/{first['reference_id']}/correction-anchor",
+    )
+    command = fixture_correction_command(anchor, first, current, bundle[0])
     json_request(token, 'POST', base + '/reviews', {
         'snapshot_hash': current['snapshot_hash'], 'reference_id': first['reference_id'],
         'request_id': str(uuid4()), 'decision': 'CONFIRMED_QUALIFIED',
@@ -100,7 +127,16 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     canonical = json.dumps({'case': case, 'brief': brief, **values}, sort_keys=True,
                            separators=(',', ':'), ensure_ascii=False)
     command_sha = hashlib.sha256(canonical.encode()).hexdigest()
-    derivative = base64.b64decode(preview['content_base64'], validate=True)
+    derivative = corrected_docx_preview(
+        bundle[0].content, expected_sha256=command['original_sha256'],
+        paragraph_index=command['paragraph_index'], before=command['before'], after=command['after'],
+    )
+    if (
+        preview.get('derivative_sha256') != hashlib.sha256(derivative).hexdigest()
+        or preview.get('derivative_byte_length') != len(derivative)
+        or preview.get('committed') is not False
+    ):
+        raise RuntimeError('CORRECTION_PREVIEW_DIGEST_OR_LENGTH_MISMATCH')
     reservation = {'command_sha256': command_sha, 'snapshot_hash': command['snapshot_hash'],
         'parent_version_id': brief, 'parent_sha256': command['original_sha256'],
         'reference_id': first['reference_id'], 'sha256': hashlib.sha256(derivative).hexdigest(),
