@@ -116,12 +116,15 @@ def gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Gate:
     report = store.reports[(BRIEF, SNAP)]
     for i, page in enumerate((UNSELECTED_EVIDENCE, SELECTED_EVIDENCE), 1):
         digest = hashlib.sha256(f"synthetic-pdf-{i}".encode()).hexdigest()
+        literal = f"Pièce {i}, p. 1"
+        start = (FIRST + "\n" + SECOND).index(literal)
         report["sources"].append(
             {
                 "role": "exhibit",
                 "document_id": f"exhibit-{i}",
                 "version_id": f"version-{i}",
                 "filename": f"piece-{i}.pdf",
+                "page_count": 1,
                 "sha256": digest,
             }
         )
@@ -131,7 +134,9 @@ def gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Gate:
                 "finding_kind": "exhibit",
                 "identity": "resolved",
                 "raw_citation": f"Pièce {i}, p. 1",
-                "literal": f"Pièce {i}, p. 1",
+                "literal": literal,
+                "region": "word/document.xml",
+                "offsets": {"start": start, "end": start + len(literal)},
                 "paragraph_ordinal": i,
                 "page_mapping": "mapped",
                 "pdf_page": 1,
