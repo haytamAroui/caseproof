@@ -6,12 +6,21 @@ assertions. Equal text does not prove that formatting survived extraction.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from application.litigation.representation_normalization import NORMALIZATION, normalize_region
+from application.litigation.representation_normalization import (
+    NORMALIZATION,
+    normalize_region,
+)
 
 
 def normalize_for_comparison(text: str) -> str:
     """Same folding as region selection, retaining raw text separately."""
     return normalize_region(text).text
+
+
+# An OCR reading at or above this confidence is the OCR's own statement about the
+# glyphs. Below it, a single disagreeing token inside a quotation is recorded as an
+# unreliable reading rather than a representation conflict: one unconfirmed token is a
+# statement about the OCR, not about the document.
 
 
 class RepresentationState(StrEnum):
