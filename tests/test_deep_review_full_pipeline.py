@@ -197,7 +197,8 @@ def test_targeted_decision1_disabled_by_default_and_respects_priority_and_budget
             "rows": [
                 {
                     "reference_id": ref_legal,
-                    "article": "8.4",
+                    "article": "8.4", "citation": "article 8.4 du Code civil", "region": "word/document.xml",
+                    "start": 2, "end": 2 + len("article 8.4 du Code civil"), "corpus_version": "v1",
                     "status": "UNDETERMINED",
                     "reason": "article_exists_in_corpus_no_quotation_checked_claim_not_verified",
                     "draft_context": draft,
@@ -209,16 +210,16 @@ def test_targeted_decision1_disabled_by_default_and_respects_priority_and_budget
             ],
         },
     }
-    claims_list: list[dict[str, Any]] = [
-        {
-            "queue_item_id": "lclaim-" + "a" * 32,
-            "claim_kind": "legal_reasoning",
-            "discovered_by": "pass1",
-            "quote_omits_paragraph_qualifier": False,
-            "decision1_eligibility": "eligible_on_selection",
-            "containing_paragraph": draft,
-            "tier1_context": {"reference_id": ref_legal, "tier1_status": "UNDETERMINED"},
-        },
+    queue = run_luna_multipass_review(
+        DossierReviewSnapshot("case-1", "brief-1", _SNAP, "b" * 64, (IndexedParagraph(1, draft),),
+                              (), frozen_report, _DEST, "test"),
+        budget=MultipassBudget(enable_pass2=False), call_budget=AtomicCallBudget(1),
+        pass1_extract=lambda _: {"claims": [{"paragraph_ordinal": 1, "exact_quote": draft,
+                                           "invoked_reference_raw": "article 8.4 du Code civil",
+                                           "claim_kind": "legal_reasoning"}]},
+    )
+    claims_list = queue["claims"]
+    claims_list.append(
         {
             "queue_item_id": "lclaim-" + "b" * 32,
             "claim_kind": "quantified",
@@ -227,15 +228,8 @@ def test_targeted_decision1_disabled_by_default_and_respects_priority_and_budget
             "decision1_eligibility": "skipped_tier1_already_caught",
             "containing_paragraph": "Pièce 1 p. 1",
             "tier1_context": {"reference_id": "ref-0000", "tier1_status": "quote_not_found"},
-        },
-    ]
-    queue: dict[str, Any] = {
-        "case_id": "case-1",
-        "brief_id": "brief-1",
-        "snapshot_hash": _SNAP,
-        "destination": _DEST,
-        "claims": claims_list,
-    }
+        }
+    )
     assert classify_decision1_priority(claims_list[0])[0] == "high"
     assert classify_decision1_priority(claims_list[1]) == ("skip", "tier1_already_caught")
 
@@ -291,7 +285,7 @@ def test_targeted_decision1_disabled_by_default_and_respects_priority_and_budget
             },
         },
     )
-    assert conflict_display["display_category"] == "supported_lead"
+    assert conflict_display["display_category"] == "no_anomaly_flagged"
     assert conflict_display["tier1_projection"]["tier1_status"] == "FAIL"
     assert conflict_display["tier1_projection"]["ai_conflict_with_tier1_rejection"] is True
     assert conflict_display["tier1_override_permitted"] is False
@@ -385,7 +379,8 @@ def test_four_compartment_export_keeps_compartments_separate_and_default_docx_un
             "rows": [
                 {
                     "reference_id": ref_id,
-                    "article": "8.5",
+                    "article": "8.5", "citation": "Article 8.5 du Code civil", "region": "word/document.xml",
+                    "start": 0, "end": len("Article 8.5 du Code civil"), "corpus_version": "v1",
                     "status": "FAIL",
                     "reason": "quotation_absent_from_corpus_article_text",
                     "draft_context": draft_para,

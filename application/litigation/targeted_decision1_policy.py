@@ -22,12 +22,15 @@ from application.litigation.legal_model_review import LegalReviewInput
 from application.litigation.luna_multipass_orchestrator import (
     AtomicCallBudget,
     ConsentRevokedError,
+    IndexedParagraph,
+    anchored_claim_id,
     combine_tier1_and_ai_advisory,
+    resolve_claim_tier1_context,
 )
 
 PriorityLevel = Literal["high", "normal", "skip"]
 DisplayCategory = Literal[
-    "supported_lead",
+    "no_anomaly_flagged",
     "partially_supported_lead",
     "contradicted_or_unsupported_lead",
     "insufficient_evidence",
@@ -107,7 +110,7 @@ def project_decision1_display(
             if isinstance(draft_span, Mapping) and isinstance(draft_span.get("quote"), str):
                 anchored_draft_quote = draft_span["quote"]
             if disp == "no_issue_suggested":
-                category = "supported_lead"
+                category = "no_anomaly_flagged"
             elif disp == "possible_overstatement":
                 category = "partially_supported_lead"
             elif disp == "possibly_unsupported":
@@ -125,6 +128,63 @@ def project_decision1_display(
         "legal_support_verified": False,
         "release_authorized": False,
     }
+
+
+def _source_bound_quote(
+    queue: Mapping[str, Any], claim: Mapping[str, Any], frozen_report: Mapping[str, Any]
+) -> str | None:
+    """Recheck the trusted queue selection against this frozen report before any model dispatch."""
+    if any(
+        not isinstance(queue.get(k), str) or not queue[k] or queue[k] != frozen_report.get(k)
+        for k in ("case_id", "brief_id", "snapshot_hash")
+    ):
+        return None
+    if (
+        claim.get("snapshot_hash") != queue["snapshot_hash"]
+        or claim.get("brief_id") != queue["brief_id"]
+        or not isinstance(queue.get("draft_sha256"), str)
+        or claim.get("draft_sha256") != queue["draft_sha256"]
+    ):
+        return None
+    quote, text = claim.get("exact_quote"), claim.get("containing_paragraph")
+    ref = claim.get("invoked_reference_raw")
+    start, end = claim.get("start"), claim.get("end")
+    ordinal, part = claim.get("paragraph_ordinal"), claim.get("part")
+    if (
+        not isinstance(quote, str)
+        or not isinstance(text, str)
+        or not isinstance(ref, str)
+        or type(start) is not int
+        or type(end) is not int
+        or not 0 <= start < end <= len(text)
+        or text[start:end] != quote
+        or text.find(quote) != start
+        or text.find(quote, start + 1) != -1
+        or type(ordinal) is not int
+        or not isinstance(part, str)
+        or not part
+    ):
+        return None
+    try:
+        para = IndexedParagraph(ordinal, text, part, region_start=claim.get("paragraph_region_start"))
+    except ValueError:
+        return None
+    if claim.get("paragraph_sha256") != para.text_sha256:
+        return None
+    context, eligibility = resolve_claim_tier1_context(
+        paragraph=para,
+        claim_start=start,
+        claim_end=end,
+        invoked_reference_raw=ref,
+        frozen_report=frozen_report,
+    )
+    if eligibility != "eligible_on_selection" or context != claim.get("tier1_context"):
+        return None
+    if claim.get("queue_item_id") != anchored_claim_id(
+        case_id=queue["case_id"], brief_id=queue["brief_id"], draft_sha256=queue["draft_sha256"], claim=claim
+    ):
+        return None
+    return quote
 
 
 class _StageBudgetExhausted(RuntimeError):
@@ -242,10 +302,10 @@ def run_targeted_decision1(
             )
             continue
 
-        draft_ctx = str(legal_row.get("draft_context") or claim.get("containing_paragraph") or "")
+        draft_ctx = _source_bound_quote(queue, claim, frozen_report)
         article_text = str(legal_row.get("article_excerpt") or "")
         article_sha = str(legal_row.get("source_sha256") or "")
-        if not draft_ctx.strip() or not article_text.strip() or not article_sha:
+        if not draft_ctx or not article_text.strip() or not article_sha:
             skipped_policy += 1
             results.append(
                 {

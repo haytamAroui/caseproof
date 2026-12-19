@@ -49,11 +49,12 @@ def _snapshot(
     frozen_report: dict[str, Any] | None = None,
     unscanned: tuple[str, ...] = (),
 ) -> DossierReviewSnapshot:
-    indexed = tuple(IndexedParagraph(ordinal=i, text=t) for i, t in enumerate(paragraphs, 1))
+    indexed = tuple(IndexedParagraph(ordinal=i, text=t, region_start=sum(len(v) + 1 for v in paragraphs[: i - 1]))
+                    for i, t in enumerate(paragraphs, 1))
     report = frozen_report if frozen_report is not None else {"findings": [], "legal_check": {"rows": []}}
     return DossierReviewSnapshot(
-        case_id="case-1",
-        brief_id="brief-1",
+        case_id=report.get("case_id", "case-1"),
+        brief_id=report.get("brief_id", "brief-1"),
         snapshot_hash=_SNAP,
         draft_sha256=_DRAFT_SHA,
         paragraphs=indexed,
@@ -474,7 +475,7 @@ def test_decision1_eligibility_skips_page_mismatch_and_blocks_scan_and_missing_a
             {
                 "reference_id": "ref-0000",
                 "finding_kind": "exhibit",
-                "raw_citation": "Pièce 1",
+                "literal": "Pièce 1", "region": "word/document.xml", "offsets": {"start": 0, "end": 7},
                 "quoted_text": "Total dû : 1.200,00 EUR.",
                 "page_mapping": "mapped",
                 "pdf_page": 1,
@@ -483,7 +484,8 @@ def test_decision1_eligibility_skips_page_mismatch_and_blocks_scan_and_missing_a
             {
                 "reference_id": "ref-0001",
                 "finding_kind": "exhibit",
-                "raw_citation": "Pièce 2",
+                "literal": "Pièce 2", "region": "word/document.xml",
+                "offsets": {"start": len(p1) + 1, "end": len(p1) + 8},
                 "quoted_text": "Montant confirmé : 1.200,00 EUR",
                 "page_mapping": "mapped",
                 "pdf_page": 1,

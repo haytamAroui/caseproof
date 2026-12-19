@@ -67,7 +67,7 @@ ALLOWED_CLAIM_KINDS: frozenset[str] = frozenset(
 )
 
 _NUMBER_CUE = re.compile(
-    r"\b\d{1,3}(?:[.\s\u00a0]\d{3})*(?:,\d{1,2})?\s*(?:€|EUR|%|jours?|dagen|mois|maanden|ans?|jaar)\b"
+    r"\b\d{1,3}(?:[.\s\u00a0]\d{3})*(?:,\d{1,2})?\s*(?:[€%](?!\w)|(?:EUR|jours?|dagen|mois|maanden|ans?|jaar)\b)"
     r"|\b\d{1,3}(?:[.\s\u00a0]\d{3})+,\d{2}\b",
     re.IGNORECASE,
 )
@@ -127,10 +127,13 @@ class IndexedParagraph:
     text: str
     part: str = "word/document.xml"
     text_sha256: str = ""
+    region_start: int | None = None  # Unicode offset in this exact Word part, before filtering blank lines
 
     def __post_init__(self) -> None:
         if type(self.ordinal) is not int or self.ordinal < 1:
             raise ValueError("paragraph ordinal must be a positive integer")
+        if self.region_start is not None and (type(self.region_start) is not int or self.region_start < 0):
+            raise ValueError("invalid Word paragraph offset")
         if not isinstance(self.text, str):
             raise ValueError("paragraph text must be a string")
         computed = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
@@ -250,6 +253,9 @@ class DossierReviewSnapshot:
             raise ValueError("valid 64-char hex snapshot_hash required")
         if _HEX_SHA256.fullmatch(self.draft_sha256) is None:
             raise ValueError("valid 64-char hex draft_sha256 required")
+        for name in ("case_id", "brief_id", "snapshot_hash"):
+            if name in self.frozen_report and self.frozen_report[name] != getattr(self, name):
+                raise ValueError("frozen report scope mismatch")
         if not self.destination or len(self.destination) > 128:
             raise ValueError("valid destination label required")
         if not self.model or len(self.model) > 128:
@@ -311,18 +317,6 @@ def _chunk_paragraphs(
     return blocks
 
 
-def _span_iou(a: tuple[int, int], b: tuple[int, int]) -> float:
-    inter = max(0, min(a[1], b[1]) - max(a[0], b[0]))
-    if inter == 0:
-        return 0.0
-    union = max(a[1], b[1]) - min(a[0], b[0])
-    return inter / union if union > 0 else 0.0
-
-
-def _span_contained(inner: tuple[int, int], outer: tuple[int, int]) -> bool:
-    return outer[0] <= inner[0] and inner[1] <= outer[1]
-
-
 def _quote_omits_qualifier(paragraph_text: str, start: int, end: int) -> bool:
     for match in _RESERVATION_CUE.finditer(paragraph_text):
         if match.end() <= start or match.start() >= end:
@@ -330,29 +324,125 @@ def _quote_omits_qualifier(paragraph_text: str, start: int, end: int) -> bool:
     return False
 
 
-def _find_tier1_context(
+def _sha(value: object) -> bool:
+    return isinstance(value, str) and _HEX_SHA256.fullmatch(value) is not None
+
+
+def _unique_reference_start(para: str, invoked: str, start: int, end: int) -> int | None:
+    """Match the exact declared reference inside this claim, on whole-token boundaries.
+
+    Inspect boundaries in the full paragraph: an LLM can truncate 'Pièce 10'
+    to 'Pièce 1' even in an otherwise verbatim substring.
+    """
+    pattern = re.compile(r"(?<!\w)" + re.escape(invoked) + r"(?!\w|[./-]\d)")
+    hits = [m.start() for m in pattern.finditer(para) if start <= m.start() and m.end() <= end]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _frozen_rows(value: object) -> list[Mapping[str, Any]]:
+    return [r for r in value if isinstance(r, Mapping)] if isinstance(value, list) else []
+
+
+def _matches_row(
+    row: Mapping[str, Any],
     *,
-    paragraph_text: str,
+    legal: bool,
+    paragraph: IndexedParagraph,
+    invoked: str,
+    rel_start: int,
+    claim_end: int,
+) -> bool:
+    """Join canonical frozen Word coordinates; missing evidence never borrows a sibling."""
+    if legal:
+        if row.get("draft_context") != paragraph.text or not row.get("article"):
+            return False
+        literal = row.get("citation")
+        start, end = row.get("start"), row.get("end")
+    else:
+        literal = row.get("literal") or row.get("raw_citation") or row.get("literal_citation")
+        pos = row.get("offsets")
+        start, end = (pos.get("start"), pos.get("end")) if isinstance(pos, Mapping) else (None, None)
+    if not isinstance(literal, str) or not literal:
+        return False
+    # Legal check can bind "Article 8.5 du Code civil" while the model
+    # returns its verbatim short form "Article 8.5". No partial identifier.
+    short_article = (
+        legal
+        and re.fullmatch(r"(?:art\.|article|artikel)\s*\d+(?:[./]\d+)*", invoked, re.I)
+        and literal.startswith(invoked + " ")
+    )
+    if literal != invoked and not short_article:
+        return False
+    if rel_start + len(literal) > claim_end or not paragraph.text.startswith(literal, rel_start):
+        return False
+    region = row.get("region")
+    base = paragraph.region_start
+    if base is None and paragraph.ordinal == 1:
+        base = 0
+    return (
+        base is not None
+        and region == paragraph.part
+        and type(start) is int
+        and type(end) is int
+        and start == base + rel_start
+        and end == start + len(literal)
+    )
+
+
+def _unresolved(invoked: str, reason: str) -> tuple[dict[str, Any], Decision1Eligibility]:
+    return {
+        "finding_kind": "unresolved_reference",
+        "reference_id": None,
+        "raw_citation": invoked,
+        "tier1_status": "UNVERIFIED",
+        "tier1_reason": reason,
+        "source_sha256": None,
+        "tier1_rejected_must_remain_visible": False,
+        "tier1_override_permitted": False,
+    }, "blocked_no_verified_source"
+
+
+def resolve_claim_tier1_context(
+    *,
+    paragraph: IndexedParagraph,
+    claim_start: int,
+    claim_end: int,
     invoked_reference_raw: str | None,
     frozen_report: Mapping[str, Any],
 ) -> tuple[dict[str, Any] | None, Decision1Eligibility]:
-    """Read-only join with immutable Tier-1 legal rows and exhibit findings."""
+    """Only join the unique frozen Tier-1 occurrence named inside the selected claim."""
+    if not invoked_reference_raw:
+        return None, "uncited_claim_human_review"
+    rel = _unique_reference_start(paragraph.text, invoked_reference_raw, claim_start, claim_end)
+    if rel is None:
+        return _unresolved(invoked_reference_raw, "invoked_reference_not_unique_in_claim")
     legal = frozen_report.get("legal_check")
-    legal_rows = legal.get("rows", []) if isinstance(legal, Mapping) else []
-    stripped_para = paragraph_text.strip()
-
-    matched_legal: Mapping[str, Any] | None = None
-    for row in legal_rows:
-        if not isinstance(row, Mapping):
-            continue
-        draft_ctx = row.get("draft_context")
-        if isinstance(draft_ctx, str) and draft_ctx.strip() == stripped_para:
-            # Prefer a row that actually bound an article over an unbound quote row.
-            if matched_legal is None or (
-                matched_legal.get("article") is None and row.get("article") is not None
-            ):
-                matched_legal = row
-
+    legal_rows = _frozen_rows(legal.get("rows")) if isinstance(legal, Mapping) else []
+    findings = [r for r in _frozen_rows(frozen_report.get("findings")) if r.get("finding_kind") != "legal"]
+    matches = []
+    for is_legal, rows in ((True, legal_rows), (False, findings)):
+        for row in rows:
+            match = _matches_row(
+                row,
+                legal=is_legal,
+                paragraph=paragraph,
+                invoked=invoked_reference_raw,
+                rel_start=rel,
+                claim_end=claim_end,
+            )
+            if match:
+                matches.append((is_legal, row))
+    if len(matches) != 1:
+        return _unresolved(invoked_reference_raw, "invoked_reference_not_unique_in_frozen_report")
+    is_legal, matched = matches[0]
+    ref_id = matched.get("reference_id")
+    if (
+        not isinstance(ref_id, str)
+        or not ref_id
+        or sum(1 for row in (*legal_rows, *findings) if row.get("reference_id") == ref_id) != 1
+    ):
+        return _unresolved(invoked_reference_raw, "missing_or_duplicate_reference_id")
+    matched_legal = matched if is_legal else None
     if matched_legal is not None:
         status = str(matched_legal.get("status") or "UNDETERMINED")
         reason = str(matched_legal.get("reason") or "")
@@ -361,6 +451,7 @@ def _find_tier1_context(
         untruncated_article = (
             matched_legal.get("article_excerpt_truncated") is False
             and isinstance(article_excerpt, str)
+            and 1 <= len(article_excerpt) <= 1800
             and bool(article_excerpt.strip())
             and isinstance(source_sha, str)
             and _sha256_text(article_excerpt) == source_sha
@@ -371,6 +462,7 @@ def _find_tier1_context(
             "reference_id": matched_legal.get("reference_id"),
             "article": matched_legal.get("article"),
             "corpus_version": matched_legal.get("corpus_version"),
+            "corpus_pack_sha256": legal.get("corpus_pack_sha256") if isinstance(legal, Mapping) else None,
             "tier1_status": status,
             "tier1_reason": reason,
             "source_sha256": source_sha if isinstance(source_sha, str) else None,
@@ -380,77 +472,76 @@ def _find_tier1_context(
         }
         if reason in _BLOCKED_LEGAL_REASONS or not untruncated_article:
             return context, "blocked_no_verified_source"
-        if matched_legal.get("draft_context_truncated") is not False:
+        if (
+            matched_legal.get("draft_context_truncated") is not False
+            or not _sha(context["corpus_pack_sha256"])
+            or not context["corpus_version"]
+            or status not in {"PASS", "FAIL", "UNDETERMINED"}
+        ):
             return context, "blocked_no_verified_source"
         return context, "eligible_on_selection"
 
-    findings = frozen_report.get("findings", [])
-    if isinstance(findings, Sequence):
-        ref_norm = (invoked_reference_raw or "").strip().casefold()
-        for finding in findings:
-            if not isinstance(finding, Mapping) or finding.get("finding_kind") == "legal":
-                continue
-            raw_cite = str(finding.get("raw_citation") or finding.get("literal_citation") or "").strip()
-            quoted = str(finding.get("quoted_text") or "").strip()
-            matches_para = (
-                (bool(raw_cite) and raw_cite.casefold() in stripped_para.casefold())
-                or (bool(quoted) and quoted in stripped_para)
-                or (bool(ref_norm) and bool(raw_cite) and ref_norm in raw_cite.casefold())
-            )
-            if not matches_para:
-                continue
-            fidelity = str(finding.get("fidelity") or "not_assessed")
-            visual = finding.get("visual_assessment")
-            visual_state = str(visual.get("state") or "") if isinstance(visual, Mapping) else ""
-            visual_reason = str(visual.get("reason") or "") if isinstance(visual, Mapping) else ""
-            page_mapping = str(finding.get("page_mapping") or "unmapped")
-            tier1_rejected = fidelity in {"quote_not_found", "mismatch", "representation_conflict"}
-            exhibit_ctx: dict[str, Any] = {
-                "finding_kind": "exhibit",
-                "reference_id": finding.get("reference_id"),
-                "raw_citation": raw_cite or None,
-                "page_mapping": page_mapping,
-                "pdf_page": finding.get("pdf_page"),
-                "tier1_status": fidelity,
-                "tier1_reason": visual_reason or page_mapping,
-                "source_sha256": finding.get("source_sha256"),
-                "tier1_rejected_must_remain_visible": tier1_rejected,
-                "tier1_override_permitted": False,
-            }
-            if (
-                fidelity == "ocr_unreliable"
-                or visual_state == "ocr_unreliable"
-                or visual_reason == "scan_without_independent_text_layer"
-            ):
-                return exhibit_ctx, "blocked_unreliable_source"
-            if page_mapping != "mapped" or fidelity == "quote_not_found":
-                return exhibit_ctx, "skipped_tier1_already_caught"
-            if fidelity == "representation_conflict" or visual_state == "representation_conflict":
-                return exhibit_ctx, "blocked_unreliable_source"
-            if (
-                finding.get("identity") == "resolved"
-                and finding.get("source_text_context_partial") is False
-                and isinstance(finding.get("source_text_context"), str)
-                and bool(finding["source_text_context"].strip())
-            ):
-                return exhibit_ctx, "eligible_on_selection"
-            return exhibit_ctx, "blocked_no_verified_source"
-
-    if invoked_reference_raw:
-        return (
-            {
-                "finding_kind": "unresolved_reference",
-                "reference_id": None,
-                "raw_citation": invoked_reference_raw,
-                "tier1_status": "UNVERIFIED",
-                "tier1_reason": "invoked_reference_not_resolved_in_frozen_report",
-                "source_sha256": None,
-                "tier1_rejected_must_remain_visible": False,
-                "tier1_override_permitted": False,
-            },
-            "blocked_no_verified_source",
-        )
-    return None, "uncited_claim_human_review"
+    finding = matched
+    raw_cite = finding.get("literal") or finding.get("raw_citation") or finding.get("literal_citation")
+    fidelity = str(finding.get("fidelity") or "not_assessed")
+    visual = finding.get("visual_assessment")
+    visual_state = str(visual.get("state") or "") if isinstance(visual, Mapping) else ""
+    visual_reason = str(visual.get("reason") or "") if isinstance(visual, Mapping) else ""
+    page_mapping = str(finding.get("page_mapping") or "unmapped")
+    tier1_rejected = fidelity in {"quote_not_found", "mismatch", "representation_conflict"}
+    exhibit_ctx: dict[str, Any] = {
+        "finding_kind": "exhibit",
+        "reference_id": finding.get("reference_id"),
+        "raw_citation": raw_cite or None,
+        "page_mapping": page_mapping,
+        "pdf_page": finding.get("pdf_page"),
+        "tier1_status": fidelity,
+        "tier1_reason": visual_reason or page_mapping,
+        "source_sha256": finding.get("source_sha256"),
+        "version_id": finding.get("version_id"),
+        "source_text_sha256": None,
+        "tier1_rejected_must_remain_visible": tier1_rejected,
+        "tier1_override_permitted": False,
+    }
+    if (
+        fidelity == "ocr_unreliable"
+        or visual_state == "ocr_unreliable"
+        or visual_reason
+        in {"scan_without_independent_text_layer", "source_scan_ocr_unavailable", "ocr_unreliable"}
+    ):
+        return exhibit_ctx, "blocked_unreliable_source"
+    if page_mapping != "mapped" or fidelity == "quote_not_found":
+        return exhibit_ctx, "skipped_tier1_already_caught"
+    if "representation_conflict" in (fidelity, visual_state, visual_reason):
+        return exhibit_ctx, "blocked_unreliable_source"
+    text = finding.get("source_text_context")
+    version = finding.get("version_id")
+    page = finding.get("pdf_page")
+    sources = [r for r in _frozen_rows(frozen_report.get("sources")) if r.get("version_id") == version]
+    if (
+        finding.get("identity") == "resolved"
+        and isinstance(version, str)
+        and bool(version)
+        and _sha(finding.get("source_sha256"))
+        and type(page) is int
+        and page >= 1
+        and len(sources) == 1
+        and sources[0].get("role") == "exhibit"
+        and sources[0].get("sha256") == finding["source_sha256"]
+        and type(sources[0].get("page_count")) is int
+        and page <= sources[0]["page_count"]
+        and sources[0].get("readback") != "integrity_mismatch"
+        and isinstance(sources[0].get("filename"), str)
+        and sources[0]["filename"].strip()
+        and finding.get("source_text_context_partial") is False
+        and isinstance(text, str)
+        and 1 <= len(text) <= 1800
+        and text.strip()
+        and finding.get("fidelity") in {"exact_match", "not_assessed"}
+    ):
+        exhibit_ctx["source_text_sha256"] = _sha256_text(text)
+        return exhibit_ctx, "eligible_on_selection"
+    return exhibit_ctx, "blocked_no_verified_source"
 
 
 def _anchor_candidate(
@@ -488,49 +579,92 @@ def _anchor_candidate(
     if para.text[first:end] != quote:
         return None, "quote_offset_mismatch"
 
-    tier1_ctx, eligibility = _find_tier1_context(
-        paragraph_text=para.text,
+    tier1_ctx, eligibility = resolve_claim_tier1_context(
+        paragraph=para,
+        claim_start=first,
+        claim_end=end,
         invoked_reference_raw=invoked_clean,
         frozen_report=snapshot.frozen_report,
     )
-    identity_payload = (
-        QUEUE_SCHEMA,
-        snapshot.snapshot_hash,
-        snapshot.draft_sha256,
-        para.part,
-        para.ordinal,
-        para.text_sha256,
-        first,
-        end,
-        quote,
-    )
-    queue_item_id = "lclaim-" + _sha256_text(_canonical_json(identity_payload))[:32]
+    if eligibility == "eligible_on_selection" and not all(
+        key in snapshot.frozen_report for key in ("case_id", "brief_id", "snapshot_hash")
+    ):
+        eligibility = "blocked_no_verified_source"
     omits_qualifier = _quote_omits_qualifier(para.text, first, end)
 
-    return (
-        {
-            "queue_item_id": queue_item_id,
-            "snapshot_hash": snapshot.snapshot_hash,
-            "brief_id": snapshot.brief_id,
-            "part": para.part,
-            "paragraph_ordinal": para.ordinal,
-            "paragraph_sha256": para.text_sha256,
-            "start": first,
-            "end": end,
-            "exact_quote": quote,
-            "containing_paragraph": para.text,
-            "invoked_reference_raw": invoked_clean,
-            "claim_kind": kind,
-            "discovered_by": discovered_by,
-            "quote_omits_paragraph_qualifier": omits_qualifier,
-            "tier1_context": tier1_ctx,
-            "decision1_eligibility": eligibility,
-            "tier1_override_permitted": False,
-            "legal_support_verified": False,
-            "release_authorized": False,
-        },
-        None,
+    claim: dict[str, Any] = {
+        "snapshot_hash": snapshot.snapshot_hash,
+        "brief_id": snapshot.brief_id,
+        "part": para.part,
+        "draft_sha256": snapshot.draft_sha256,
+        "paragraph_region_start": para.region_start
+        if para.region_start is not None
+        else (0 if ordinal == 1 else None),
+        "paragraph_ordinal": para.ordinal,
+        "paragraph_sha256": para.text_sha256,
+        "start": first,
+        "end": end,
+        "exact_quote": quote,
+        "containing_paragraph": para.text,
+        "invoked_reference_raw": invoked_clean,
+        "claim_kind": kind,
+        "discovered_by": discovered_by,
+        "quote_omits_paragraph_qualifier": omits_qualifier,
+        "tier1_context": tier1_ctx,
+        "decision1_eligibility": eligibility,
+        "tier1_override_permitted": False,
+        "legal_support_verified": False,
+        "release_authorized": False,
+    }
+    claim["queue_item_id"] = anchored_claim_id(
+        case_id=snapshot.case_id, brief_id=snapshot.brief_id, draft_sha256=snapshot.draft_sha256, claim=claim
     )
+    return claim, None
+
+
+def anchored_claim_id(*, case_id: str, brief_id: str, draft_sha256: str, claim: Mapping[str, Any]) -> str:
+    """Identity of immutable draft span, requested reference and frozen evidence (not model opinion)."""
+    ctx = claim.get("tier1_context")
+    binding = (
+        tuple(
+            ctx.get(k)
+            for k in (
+                "finding_kind",
+                "reference_id",
+                "corpus_pack_sha256",
+                "corpus_version",
+                "version_id",
+                "source_sha256",
+                "pdf_page",
+                "source_text_sha256",
+            )
+        )
+        if isinstance(ctx, Mapping)
+        else None
+    )
+    payload = (
+        "luna-claim-binding-v2",
+        case_id,
+        brief_id,
+        draft_sha256,
+        *(
+            claim.get(k)
+            for k in (
+                "snapshot_hash",
+                "part",
+                "paragraph_region_start",
+                "paragraph_ordinal",
+                "paragraph_sha256",
+                "start",
+                "end",
+                "exact_quote",
+                "invoked_reference_raw",
+                "claim_kind",
+            )
+        ),
+        binding,
+    )
+    return "lclaim-" + _sha256_text(_canonical_json(payload))[:32]
 
 
 def _select_pass2_targets(
@@ -568,22 +702,8 @@ def _merge_pass2_claim(
     candidate: dict[str, Any],
     existing_for_para: list[dict[str, Any]],
 ) -> bool:
-    """Return True if candidate is a duplicate/near-duplicate of an existing span."""
-    cand_span = (candidate["start"], candidate["end"])
-    for item in existing_for_para:
-        ex_span = (item["start"], item["end"])
-        if cand_span == ex_span:
-            return True
-        if _span_contained(cand_span, ex_span) or _span_iou(cand_span, ex_span) >= 0.8:
-            return True
-        if _span_contained(ex_span, cand_span):
-            # Keep the fuller verbatim span without duplicating the queue entry.
-            item["start"] = candidate["start"]
-            item["end"] = candidate["end"]
-            item["exact_quote"] = candidate["exact_quote"]
-            item["quote_omits_paragraph_qualifier"] = candidate["quote_omits_paragraph_qualifier"]
-            return True
-    return False
+    """Deduplicate identical anchors only. A wider quote is a different immutable proposal."""
+    return any(item["queue_item_id"] == candidate["queue_item_id"] for item in existing_for_para)
 
 
 def combine_tier1_and_ai_advisory(
@@ -844,7 +964,7 @@ def run_luna_multipass_review(
                 continue
             bucket = accepted_by_ordinal.setdefault(anchored["paragraph_ordinal"], [])
             if any(
-                existing["start"] == anchored["start"] and existing["end"] == anchored["end"]
+                existing["queue_item_id"] == anchored["queue_item_id"]
                 for existing in bucket
             ):
                 continue
