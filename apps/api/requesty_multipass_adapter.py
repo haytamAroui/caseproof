@@ -69,7 +69,10 @@ _PASS1_SYSTEM_PROMPT = (
     '{"paragraph_ordinal": <int>, "exact_quote": "<verbatim substring from that paragraph>", '
     '"invoked_reference_raw": "<verbatim reference or null>", '
     '"claim_kind": "factual|quantified|legal_reasoning|procedural|dispositive"}. '
-    "Never paraphrase exact_quote, never invent text, and never evaluate truth or legal validity."
+    "For an explicitly cited source, the exact_quote must include the same verbatim citation, the complete "
+    "assertion and any attached qualification. For an exhibit, set invoked_reference_raw to the exact "
+    "label and number (for example Pièce 2 or Stuk 2), without trailing page details or punctuation. "
+    "Do not attach a citation from a different assertion. Never paraphrase, invent text or evaluate validity."
 )
 
 _PASS2_SYSTEM_PROMPT = (
