@@ -1388,7 +1388,10 @@ def create_dossier_router(
                                else "caseproof-exhibit-decision1-advisory-v1"),
                     "queue_item_id": queue_item_id, "reference_id": queue_item_id, "brief_id": brief_id,
                     "snapshot_hash": snapshot_hash, "tier1_override_permitted": False,
+                    "legal_support_verified": False, "release_authorized": False,
                 }
+                if kind == "exhibit":
+                    common.update(source_kind="verified_exhibit_page", exhibit_reference_id=reference)
                 # Hash before the call; a store returning a shared mutable object cannot
                 # invalidate this baseline by mutating both sides of the comparison.
                 initial_binding = hashlib.sha256(canonical([current, report]).encode()).digest()
