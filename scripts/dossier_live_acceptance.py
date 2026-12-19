@@ -201,6 +201,10 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         reopened = json_request(fresh, 'GET', new_base + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
         if reopened != exported:
             raise RuntimeError('CORRECTION_COLD_REOPEN_CHANGED_REPORT')
+        if is_luna_fixture_dispatch(os.environ):
+            from scripts.dossier_native_consent_smoke import verify_native_consent
+
+            verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):
