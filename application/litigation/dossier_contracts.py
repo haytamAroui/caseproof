@@ -5,6 +5,8 @@ import re
 from collections import Counter
 from typing import Any
 
+from application.litigation.quote_matching import quote_occurrences
+
 CONTRACT = "caseproof-verification-contracts-v1"
 QUOTE = re.compile(r'^\s*[,;:]?\s*(?:(?:PDF|printed|gedrukte|imprimée|bundle|bundel|liasse)\s+)?(?:pp?|pages?)\.?\s*\d+\s*[,;:.]?\s*(?:(?:traduction|vertaling|translation)\s*[:\-]?\s*)?["“«]([^"”»]{1,1000})["”»]', re.I)
 TRANSLATED = re.compile(r'\b(?:traduction|vertaling|translation)\b', re.I)
@@ -39,9 +41,9 @@ def assess_fidelity(finding: dict[str, Any], page: dict[str, Any] | None) -> Non
     elif not layer or page is None or page.get("error"):
         literal, reason = "not_assessed", "source_text_unavailable_or_partial"
     else:
-        first = layer.find(quote)
-        multiple = first >= 0 and layer.find(quote, first + 1) >= 0
-        literal = "multiple_matches" if multiple else "exact_match" if first >= 0 else "quote_not_found"
+        occurrences = quote_occurrences(layer, quote)
+        literal = ("multiple_matches" if len(occurrences) > 1
+                   else "exact_match" if occurrences else "quote_not_found")
         reason = "literal_in_checked_page_representation_only"
     finding["literal_assessment"] = {"state": literal, "reason": reason,
                                     "semantic_support": "not_assessed"}
