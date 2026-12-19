@@ -189,7 +189,12 @@ describe('lunaMultipassContract', () => {
       reference_id: claim.tier1Context!.referenceId,
       source_kind: 'law',
       tier1_override_permitted: false,
-      advisory: { state: 'not_evaluated' },
+      advisory: {
+        state: 'not_evaluated',
+        reference_id: claim.queueItemId,
+        snapshot_hash: scope.snapshot,
+        brief_id: scope.briefId,
+      },
     };
     expect(parseSelectionEnvelope(envelope, scope, claim)).not.toBeNull();
     for (const delta of [
@@ -202,6 +207,61 @@ describe('lunaMultipassContract', () => {
     ])
       expect(
         parseSelectionEnvelope({ ...envelope, ...delta }, scope, claim),
+      ).toBeNull();
+  });
+
+  it('does not attach exhibit advice to another page, source version, or page text', () => {
+    const [claim] = parseLunaMultipassQueue(validQueuePayload(), scope)!.claims;
+    if (!claim?.tier1Context) throw Error('missing fixture claim');
+    const target = {
+      ...claim,
+      tier1Context: {
+        ...claim.tier1Context,
+        findingKind: 'exhibit',
+        referenceId: 'ref-1',
+        versionId: 'v1',
+        pdfPage: 2,
+        sourceSha256: 'c'.repeat(64),
+        sourceTextSha256: 'd'.repeat(64),
+      },
+    };
+    const inner = {
+      state: 'advisory_only',
+      brief_id: scope.briefId,
+      reference_id: claim.queueItemId,
+      snapshot_hash: scope.snapshot,
+      source_kind: 'verified_exhibit_page',
+      exhibit_reference_id: 'ref-1',
+      version_id: 'v1',
+      pdf_page: 2,
+      exhibit_source_sha256: 'c'.repeat(64),
+      exhibit_page_text_sha256: 'd'.repeat(64),
+    };
+    const envelope = {
+      schema: 'caseproof-selected-claim-advisory-v1',
+      case_id: scope.caseId,
+      brief_id: scope.briefId,
+      snapshot_hash: scope.snapshot,
+      queue_item_id: claim.queueItemId,
+      reference_id: 'ref-1',
+      source_kind: 'exhibit',
+      tier1_override_permitted: false,
+      advisory: inner,
+    };
+    expect(parseSelectionEnvelope(envelope, scope, target)).not.toBeNull();
+    for (const delta of [
+      { version_id: 'v2' },
+      { pdf_page: 3 },
+      { exhibit_source_sha256: 'e'.repeat(64) },
+      { exhibit_page_text_sha256: 'a'.repeat(64) },
+      { reference_id: 'sibling' },
+    ])
+      expect(
+        parseSelectionEnvelope(
+          { ...envelope, advisory: { ...inner, ...delta } },
+          scope,
+          target,
+        ),
       ).toBeNull();
   });
 

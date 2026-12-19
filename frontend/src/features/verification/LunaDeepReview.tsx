@@ -403,7 +403,8 @@ export function LunaDeepReview({
                           )}
                           <p>
                             <strong>{st.advisory.exhibitFilename}</strong> (p.{' '}
-                            {st.advisory.pdfPage}) — {st.advisory.disposition}
+                            {st.advisory.pdfPage}) —{' '}
+                            {t(`modelAdvice_${st.advisory.disposition}`)}
                           </p>
                           <blockquote>{st.advisory.sourceQuote}</blockquote>
                         </div>

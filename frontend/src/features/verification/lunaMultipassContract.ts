@@ -36,6 +36,11 @@ export type LunaTier1Context = {
   tier1Reason: string;
   article: string | null;
   sourceExcerpt: string | null;
+  versionId: string | null;
+  pdfPage: number | null;
+  sourceSha256: string | null;
+  sourceTextSha256: string | null;
+
   tier1RejectedMustRemainVisible: boolean;
 };
 
@@ -362,6 +367,20 @@ export function parseLunaMultipassQueue(
       }
       tier1Context = {
         findingKind: ctx.finding_kind,
+        versionId: typeof ctx.version_id === 'string' ? ctx.version_id : null,
+        pdfPage:
+          nonNegInt(ctx.pdf_page) && ctx.pdf_page > 0 ? ctx.pdf_page : null,
+        sourceSha256:
+          typeof ctx.source_sha256 === 'string' &&
+          /^[0-9a-f]{64}$/.test(ctx.source_sha256)
+            ? ctx.source_sha256
+            : null,
+        sourceTextSha256:
+          typeof ctx.source_text_sha256 === 'string' &&
+          /^[0-9a-f]{64}$/.test(ctx.source_text_sha256)
+            ? ctx.source_text_sha256
+            : null,
+
         referenceId:
           typeof ctx.reference_id === 'string' ? ctx.reference_id : null,
         tier1Status: ctx.tier1_status,
@@ -487,6 +506,34 @@ export function parseSelectionEnvelope(
     )
   )
     return null;
+  const advice = record(obj.advisory);
+  if (
+    !advice ||
+    advice.reference_id !== claim.queueItemId ||
+    advice.snapshot_hash !== scope.snapshot ||
+    advice.brief_id !== scope.briefId
+  )
+    return null;
+  if (obj.source_kind === 'exhibit') {
+    const source = claim.tier1Context;
+    if (
+      advice.exhibit_reference_id !== source.referenceId ||
+      advice.source_kind !== 'verified_exhibit_page'
+    )
+      return null;
+    if (
+      advice.state === 'advisory_only' &&
+      (!source.versionId ||
+        !source.pdfPage ||
+        !source.sourceSha256 ||
+        !source.sourceTextSha256 ||
+        advice.version_id !== source.versionId ||
+        advice.pdf_page !== source.pdfPage ||
+        advice.exhibit_source_sha256 !== source.sourceSha256 ||
+        advice.exhibit_page_text_sha256 !== source.sourceTextSha256)
+    )
+      return null;
+  }
   return { sourceKind: obj.source_kind, advisory: obj.advisory };
 }
 
@@ -498,7 +545,10 @@ export type ExhibitDecision1Advisory =
     }
   | {
       state: 'advisory_only';
-      disposition: string;
+      disposition:
+        | 'no_issue_suggested'
+        | 'possible_overstatement'
+        | 'possibly_unsupported';
       draftQuote: string;
       sourceQuote: string;
       exhibitFilename: string;
@@ -548,7 +598,11 @@ export function parseExhibitDecision1Advisory(
     !proj ||
     proj.tier1_override_permitted !== false ||
     proj.tier1_verdict_unchanged !== true ||
-    typeof adv.disposition !== 'string' ||
+    !(
+      adv.disposition === 'no_issue_suggested' ||
+      adv.disposition === 'possible_overstatement' ||
+      adv.disposition === 'possibly_unsupported'
+    ) ||
     !draftSpan ||
     typeof draftSpan.quote !== 'string' ||
     !sourceSpan ||

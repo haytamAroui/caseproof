@@ -334,6 +334,7 @@ for (const lang of ['fr', 'nl'] as const) {
           tier1_override_permitted: false,
           advisory: {
             schema: 'caseproof-dossier-model-advisory-response-v1',
+            brief_id: briefV1,
             snapshot_hash: snapV1,
             reference_id: id,
             state: 'advisory_only',
