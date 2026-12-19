@@ -393,7 +393,7 @@ def test_a_fractional_ocr_confidence_still_resolves():
     def reread(box):
         return {"line_text": " ".join(word.text for word in layer),
                 "words": [RasterWord(word.text, word.box, score)
-                          for word, score in zip(layer, scores)],
+                          for word, score in zip(layer, scores, strict=True)],
                 "ocr_min_score": "81.4", "dpi": REREAD_DPI, "psm": "7", "language": "fra",
                 "language_installed": True, "crop_sha256": "0" * 64, "crop_base64": "AAAA"}
 
