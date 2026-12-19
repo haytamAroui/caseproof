@@ -82,7 +82,7 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
         "CASEPROOF_RIGHTS_ENFORCE_DEV": "YES",
         "CASEPROOF_LUNA_DEV_TEST_ACTOR_ID": ACTOR,
         "CASEPROOF_LUNA_DEV_TEST_CASE_ID": CASE,
-        "CASEPROOF_LUNA_DEV_TEST_SNAPSHOT": SNAP,
+        "CASEPROOF_LUNA_DEV_TEST_BRIEF_ID": BRIEF,
     }.items():
         monkeypatch.setenv(name, value)
 
@@ -131,7 +131,7 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
                 "CASEPROOF_RIGHTS_ENFORCE_DEV": "YES",
                 "CASEPROOF_LUNA_DEV_TEST_ACTOR_ID": ACTOR,
                 "CASEPROOF_LUNA_DEV_TEST_CASE_ID": CASE,
-                "CASEPROOF_LUNA_DEV_TEST_SNAPSHOT": SNAP,
+                "CASEPROOF_LUNA_DEV_TEST_BRIEF_ID": BRIEF,
             },
             deep_review_post=gate.provider,
         )
