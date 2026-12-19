@@ -355,6 +355,24 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_no_issue_suggested:
       'No issue suggested; not a legal verification',
     lunaDeepReviewTitle: 'Passages to review',
+    lunaNotAvailable:
+      'Analysis is unavailable for this revision. The engine findings are still available.',
+    lunaStale:
+      'This revision is no longer current. Open the latest report before reviewing any more passages.',
+    lunaPartial:
+      'Only part of this review finished. The candidates already returned are shown below.',
+    lunaRefresh: 'Check progress',
+    lunaDeepReviewUnavailable_run_in_progress:
+      'Another review of this revision is already running. Check progress to retrieve the result.',
+    lunaDeepReviewUnavailable_outcome_unknown:
+      'The last request has no confirmed result. No new request will be sent automatically.',
+    lunaDeepReviewUnavailable_result_expired:
+      'The saved review has expired. It is not evidence for the current review.',
+    lunaDeepReviewUnavailable_settings_conflict:
+      'A review of this revision already exists with different settings. No second review was started.',
+    lunaBodyOnly:
+      'Coverage is for the main Word document text only. It does not certify exhibits or the rest of the dossier.',
+
     engineVerifiedFindingsTitle: 'Engine-verified findings',
     lunaDeepReviewNotVerifiedNotice:
       'Scanned by Luna does not mean verified or compliant. Engine rejections stay visible and unchanged.',
@@ -897,6 +915,24 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_no_issue_suggested:
       'Aucun problème signalé ; ce n’est pas une validation juridique',
     lunaDeepReviewTitle: 'Passages à relire',
+    lunaNotAvailable:
+      'L’analyse complémentaire n’est pas disponible pour cette révision. Les constats du moteur restent accessibles.',
+    lunaStale:
+      'Cette révision n’est plus à jour. Ouvrez le dernier rapport avant de poursuivre la revue.',
+    lunaPartial:
+      'Analyse partielle. Les passages déjà repérés sont affichés ci-dessous.',
+    lunaRefresh: 'Actualiser le suivi',
+    lunaDeepReviewUnavailable_run_in_progress:
+      'Une analyse de cette révision est déjà en cours. Actualisez le suivi pour retrouver son résultat.',
+    lunaDeepReviewUnavailable_outcome_unknown:
+      'Le résultat du dernier appel n’est pas confirmé. Aucun nouvel appel automatique ne sera envoyé.',
+    lunaDeepReviewUnavailable_result_expired:
+      'L’analyse enregistrée a expiré. Elle ne constitue pas un résultat pour cette revue.',
+    lunaDeepReviewUnavailable_settings_conflict:
+      'Une analyse de cette révision existe avec d’autres paramètres. Aucune seconde analyse n’a été lancée.',
+    lunaBodyOnly:
+      'La couverture porte uniquement sur le texte principal du document Word. Elle ne valide ni les pièces ni le reste du dossier.',
+
     engineVerifiedFindingsTitle: 'Constats vérifiés par le moteur',
     lunaDeepReviewNotVerifiedNotice:
       'Analysé par Luna ne signifie pas vérifié ni conforme. Les rejets du moteur restent visibles et inchangés.',
@@ -1447,6 +1483,24 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_no_issue_suggested:
       'Geen probleem gesignaleerd; geen juridische verificatie',
     lunaDeepReviewTitle: 'Na te lezen passages',
+    lunaNotAvailable:
+      'De aanvullende analyse is niet beschikbaar voor deze revisie. De bevindingen van de motor blijven beschikbaar.',
+    lunaStale:
+      'Deze revisie is verouderd. Open het nieuwste rapport voordat u de beoordeling voortzet.',
+    lunaPartial:
+      'De analyse is gedeeltelijk afgerond. De al gevonden passages staan hieronder.',
+    lunaRefresh: 'Voortgang vernieuwen',
+    lunaDeepReviewUnavailable_run_in_progress:
+      'Er loopt al een analyse van deze revisie. Vernieuw de voortgang om het resultaat op te halen.',
+    lunaDeepReviewUnavailable_outcome_unknown:
+      'De uitkomst van het laatste verzoek is niet bevestigd. Er wordt niet automatisch een nieuw verzoek verstuurd.',
+    lunaDeepReviewUnavailable_result_expired:
+      'De opgeslagen analyse is verlopen. Ze geldt niet als resultaat voor deze beoordeling.',
+    lunaDeepReviewUnavailable_settings_conflict:
+      'Er bestaat al een analyse met andere instellingen voor deze revisie. Er is geen tweede analyse gestart.',
+    lunaBodyOnly:
+      'De dekking betreft alleen de hoofdtekst van het Word-document. Ze bevestigt niets over de bewijsstukken of de rest van het dossier.',
+
     engineVerifiedFindingsTitle: 'Bevindingen geverifieerd door de motor',
     lunaDeepReviewNotVerifiedNotice:
       'Geanalyseerd door Luna betekent niet geverifieerd of conform. Afwijzingen van de motor blijven zichtbaar en ongewijzigd.',

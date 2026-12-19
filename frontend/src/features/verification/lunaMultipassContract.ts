@@ -66,7 +66,13 @@ export type LunaParagraphCoverage = {
 
 export type LunaRunStatus = 'ok' | 'partial' | 'unavailable';
 export type LunaUnavailableReason =
-  'authorization_missing' | 'budget_exhausted' | 'provider_error';
+  | 'authorization_missing'
+  | 'budget_exhausted'
+  | 'provider_error'
+  | 'run_in_progress'
+  | 'outcome_unknown'
+  | 'result_expired'
+  | 'settings_conflict';
 
 export type LunaMultipassQueue = {
   status: LunaRunStatus;
@@ -277,6 +283,17 @@ export function parseLunaMultipassQueue(
     });
   }
 
+  if (
+    paragraphs.length !== cov.total_paragraphs ||
+    new Set(paragraphs.map((p) => p.ordinal)).size !== paragraphs.length ||
+    paragraphs.filter((p) => p.state === 'not_examined').length !==
+      cov.not_examined_count ||
+    paragraphs.filter((p) => p.state === 'analysis_interrupted').length !==
+      cov.analysis_interrupted_count ||
+    !cov.unscanned_docx_parts.every((p) => safeText(p, 512))
+  )
+    return null;
+
   const metrics = record(obj.metrics);
   if (
     !metrics ||
@@ -301,7 +318,7 @@ export function parseLunaMultipassQueue(
     if (
       !c ||
       typeof c.queue_item_id !== 'string' ||
-      !c.queue_item_id.startsWith('lclaim-') ||
+      !/^lclaim-[0-9a-f]{32}$/.test(c.queue_item_id) ||
       c.snapshot_hash !== scope.snapshot ||
       c.brief_id !== scope.briefId ||
       c.tier1_override_permitted !== false ||
@@ -376,18 +393,29 @@ export function parseLunaMultipassQueue(
     });
   }
 
+  if (new Set(claims.map((c) => c.queueItemId)).size !== claims.length)
+    return null;
   const rawStatus = obj.status;
-  const status: LunaRunStatus =
-    rawStatus === 'ok' || rawStatus === 'partial' || rawStatus === 'unavailable'
-      ? rawStatus
-      : 'ok';
+  if (
+    rawStatus !== 'ok' &&
+    rawStatus !== 'partial' &&
+    rawStatus !== 'unavailable'
+  )
+    return null;
+  const status: LunaRunStatus = rawStatus;
   const rawReason = obj.unavailable_reason;
-  const unavailableReason: LunaUnavailableReason | null =
-    rawReason === 'authorization_missing' ||
-    rawReason === 'budget_exhausted' ||
-    rawReason === 'provider_error'
-      ? rawReason
-      : null;
+  if (
+    rawReason !== null &&
+    rawReason !== 'authorization_missing' &&
+    rawReason !== 'budget_exhausted' &&
+    rawReason !== 'provider_error' &&
+    rawReason !== 'run_in_progress' &&
+    rawReason !== 'outcome_unknown' &&
+    rawReason !== 'result_expired' &&
+    rawReason !== 'settings_conflict'
+  )
+    return null;
+  const unavailableReason: LunaUnavailableReason | null = rawReason;
   const idempotentReplay = obj.idempotent_replay === true;
 
   return {
@@ -431,6 +459,35 @@ export function parseLunaMultipassQueue(
       rejectedUnanchoredCount: metrics.rejected_unanchored_count,
     },
   };
+}
+
+// A reference may be shared by multiple claims, but a model opinion may not.
+export function parseSelectionEnvelope(
+  value: unknown,
+  scope: LunaMultipassScope,
+  claim: LunaQueueClaim,
+) {
+  const obj = record(value);
+  if (
+    !obj ||
+    obj.schema !== 'caseproof-selected-claim-advisory-v1' ||
+    obj.case_id !== scope.caseId ||
+    obj.brief_id !== scope.briefId ||
+    obj.snapshot_hash !== scope.snapshot ||
+    obj.queue_item_id !== claim.queueItemId ||
+    !claim.tier1Context?.referenceId ||
+    obj.reference_id !== claim.tier1Context.referenceId ||
+    obj.tier1_override_permitted !== false ||
+    !record(obj.advisory) ||
+    !(
+      (obj.source_kind === 'law' &&
+        claim.tier1Context.findingKind === 'legal') ||
+      (obj.source_kind === 'exhibit' &&
+        claim.tier1Context.findingKind === 'exhibit')
+    )
+  )
+    return null;
+  return { sourceKind: obj.source_kind, advisory: obj.advisory };
 }
 
 export type ExhibitDecision1Advisory =

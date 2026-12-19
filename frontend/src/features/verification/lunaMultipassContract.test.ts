@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   parseExhibitDecision1Advisory,
   parseLunaCapability,
+  parseSelectionEnvelope,
   parseLunaMultipassQueue,
   type LunaMultipassScope,
 } from './lunaMultipassContract';
@@ -22,6 +23,8 @@ function validQueuePayload(overrides: Record<string, unknown> = {}) {
     case_id: scope.caseId,
     brief_id: scope.briefId,
     snapshot_hash: scope.snapshot,
+    status: 'partial',
+    unavailable_reason: 'provider_error',
     draft_sha256: 'b'.repeat(64),
     destination: 'Requesty EU / Azure France Central',
     model: 'azure/gpt-6-luna@francecentral',
@@ -156,6 +159,50 @@ describe('lunaMultipassContract', () => {
     expect(
       parsed?.claims[0]?.tier1Context?.tier1RejectedMustRemainVisible,
     ).toBe(true);
+  });
+
+  it('rejects unknown status, incomplete paragraph ledgers, duplicated IDs and stale or sibling claim advice', () => {
+    const raw = validQueuePayload();
+    expect(
+      parseLunaMultipassQueue({ ...raw, status: 'verified' }, scope),
+    ).toBeNull();
+    expect(
+      parseLunaMultipassQueue(
+        { ...raw, coverage: { ...raw.coverage, paragraphs: [] } },
+        scope,
+      ),
+    ).toBeNull();
+    expect(
+      parseLunaMultipassQueue(
+        { ...raw, claims: [...raw.claims, ...raw.claims] },
+        scope,
+      ),
+    ).toBeNull();
+    const [claim] = parseLunaMultipassQueue(raw, scope)!.claims;
+    if (!claim) throw Error('missing fixture claim');
+    const envelope = {
+      schema: 'caseproof-selected-claim-advisory-v1',
+      case_id: scope.caseId,
+      brief_id: scope.briefId,
+      snapshot_hash: scope.snapshot,
+      queue_item_id: claim.queueItemId,
+      reference_id: claim.tier1Context!.referenceId,
+      source_kind: 'law',
+      tier1_override_permitted: false,
+      advisory: { state: 'not_evaluated' },
+    };
+    expect(parseSelectionEnvelope(envelope, scope, claim)).not.toBeNull();
+    for (const delta of [
+      { queue_item_id: 'sibling' },
+      { snapshot_hash: 'stale' },
+      { case_id: 'other' },
+      { source_kind: 'exhibit' },
+      { reference_id: 'other' },
+      { tier1_override_permitted: true },
+    ])
+      expect(
+        parseSelectionEnvelope({ ...envelope, ...delta }, scope, claim),
+      ).toBeNull();
   });
 
   it('Gate 2: rejects queue payloads from a previous Word revision (zero carryover)', () => {

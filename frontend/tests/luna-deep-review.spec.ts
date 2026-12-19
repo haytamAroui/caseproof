@@ -117,7 +117,12 @@ function makeQueue(
   opts: {
     status?: 'ok' | 'partial' | 'unavailable';
     unavailableReason?:
-      'authorization_missing' | 'budget_exhausted' | 'provider_error' | null;
+      | 'authorization_missing'
+      | 'budget_exhausted'
+      | 'provider_error'
+      | 'run_in_progress'
+      | 'outcome_unknown'
+      | null;
     claims?: Record<string, unknown>[];
   } = {},
 ) {
@@ -166,7 +171,7 @@ function makeQueue(
       containing_paragraph: copy.omissionQuote,
       invoked_reference_raw: null,
       claim_kind: 'dispositive',
-      discovered_by: 'pass2_omission_recovery',
+      discovered_by: 'pass1',
       quote_omits_paragraph_qualifier: false,
       tier1_context: null,
       decision1_eligibility: 'uncited_claim_human_review',
@@ -193,7 +198,7 @@ function makeQueue(
       analyzed_by_luna_count: opts.status === 'unavailable' ? 0 : 2,
       not_examined_count: opts.status === 'unavailable' ? 3 : 1,
       analysis_interrupted_count: 0,
-      unscanned_docx_parts: [],
+      unscanned_docx_parts: ['word/header1.xml'],
       analyzed_means_verified: false,
       pass1_halted_reason: opts.unavailableReason ?? null,
       pass2_halted_reason: null,
@@ -212,9 +217,9 @@ function makeQueue(
           state:
             opts.status === 'unavailable' ? 'not_examined' : 'analyzed_by_luna',
           pass1_status: opts.status === 'unavailable' ? 'not_run' : 'done',
-          pass2_status: opts.status === 'unavailable' ? 'not_targeted' : 'done',
-          claims_pass1: 0,
-          claims_pass2: opts.status === 'unavailable' ? 0 : 1,
+          pass2_status: 'disabled',
+          claims_pass1: opts.status === 'unavailable' ? 0 : 1,
+          claims_pass2: 0,
         },
         {
           ordinal: 3,
@@ -227,14 +232,14 @@ function makeQueue(
       ],
     },
     metrics: {
-      enable_pass2: true,
+      enable_pass2: false,
       pass1_calls_used: opts.status === 'unavailable' ? 0 : 1,
-      pass2_calls_used: opts.status === 'unavailable' ? 0 : 1,
+      pass2_calls_used: 0,
       total_calls_used: opts.status === 'unavailable' ? 0 : 2,
       budget_calls_limit: 8,
       budget_calls_used_total: opts.status === 'unavailable' ? 0 : 2,
       pass1_claims_count: opts.status === 'unavailable' ? 0 : 1,
-      pass2_new_claims_count: opts.status === 'unavailable' ? 0 : 1,
+      pass2_new_claims_count: 0,
       pass2_duplicates_merged: 0,
       rejected_unanchored_count: 0,
     },
@@ -278,12 +283,26 @@ for (const lang of ['fr', 'nl'] as const) {
     );
     await page.route('**/deep-review/luna-queue', async (route) => {
       lunaPosts += 1;
+      expect(route.request().postDataJSON()).toEqual({ enable_pass2: false });
       expect(route.request().headers()['if-match']).toBe(
         `snapshot_id:${snapV1}`,
       );
       await lunaGate;
-      await route.fulfill({ json: makeQueue(lang, briefV1, snapV1) });
+      const result = makeQueue(lang, briefV1, snapV1);
+      const secondClaim = {
+        ...result.claims[0],
+        queue_item_id: 'lclaim-' + '3'.repeat(32),
+        paragraph_ordinal: 2,
+        paragraph_sha256: '2'.repeat(64),
+        containing_paragraph: copy.omissionQuote,
+        exact_quote: copy.omissionQuote,
+        end: Array.from(copy.omissionQuote).length,
+      };
+      await route.fulfill({
+        json: { ...result, claims: [...result.claims, secondClaim] },
+      });
     });
+    const received: string[] = [];
     await page.route('**/model-advisory', (route) => {
       if (route.request().method() === 'GET') {
         return route.fulfill({
@@ -291,31 +310,52 @@ for (const lang of ['fr', 'nl'] as const) {
           json: { detail: 'not used here' },
         });
       }
+      const id = route
+        .request()
+        .url()
+        .match(
+          /\/deep-review\/claims\/(lclaim-[a-f0-9]{32})\/model-advisory$/,
+        )?.[1];
+      expect(id).toBeTruthy();
+      received.push(id!);
+      expect(route.request().postDataJSON()).toEqual({});
+      const draftQuote =
+        id === 'lclaim-' + '3'.repeat(32) ? copy.omissionQuote : copy.draft85;
       // Simulate the exact live benchmark failure: Decision-1 wrongly returns no_issue_suggested!
       return route.fulfill({
         json: {
-          schema: 'caseproof-dossier-model-advisory-response-v1',
+          schema: 'caseproof-selected-claim-advisory-v1',
+          case_id: caseId,
+          brief_id: briefV1,
           snapshot_hash: snapV1,
+          queue_item_id: id,
           reference_id: ref85,
-          state: 'advisory_only',
+          source_kind: 'law',
+          tier1_override_permitted: false,
           advisory: {
-            schema: 'caseproof-legal-model-advisory-v1',
+            schema: 'caseproof-dossier-model-advisory-response-v1',
             snapshot_hash: snapV1,
-            reference_id: ref85,
-            disposition: 'no_issue_suggested',
-            article_text_sha256: 'c'.repeat(64),
-            corpus_pack_sha256: corpusPackSha,
-            legal_support_verified: false,
-            release_authorized: false,
-            draft_span: {
-              start: 0,
-              end: Array.from(copy.draft85).length,
-              quote: copy.draft85,
-            },
-            source_span: {
-              start: 0,
-              end: Array.from(copy.source85).length,
-              quote: copy.source85,
+            reference_id: id,
+            state: 'advisory_only',
+            advisory: {
+              schema: 'caseproof-legal-model-advisory-v1',
+              snapshot_hash: snapV1,
+              reference_id: id,
+              disposition: 'no_issue_suggested',
+              article_text_sha256: 'c'.repeat(64),
+              corpus_pack_sha256: corpusPackSha,
+              legal_support_verified: false,
+              release_authorized: false,
+              draft_span: {
+                start: 0,
+                end: Array.from(draftQuote).length,
+                quote: draftQuote,
+              },
+              source_span: {
+                start: 0,
+                end: Array.from(copy.source85).length,
+                quote: copy.source85,
+              },
             },
           },
         },
@@ -341,6 +381,13 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(page.getByText('azure/gpt-6-luna')).toHaveCount(0);
 
     // 2. Release Luna background response.
+    const search = page.getByLabel(
+      lang === 'fr'
+        ? 'Filtrer les renvois (session en cours)'
+        : 'Verwijzingen filteren (huidige sessie)',
+    );
+    await search.fill('x');
+    await search.clear();
     releaseLuna();
     await expect(
       passagesRegion.getByText(copy.analyzedLabel, { exact: true }),
@@ -348,7 +395,10 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(
       passagesRegion.getByText(copy.notExaminedLabel, { exact: true }),
     ).toBeVisible();
-    await expect(passagesRegion.getByText(copy.omissionQuote)).toBeVisible();
+    await expect(
+      passagesRegion.getByText(copy.omissionQuote).first(),
+    ).toBeVisible();
+    await expect(passagesRegion.getByText('word/header1.xml')).toBeVisible();
     await expect(passagesRegion.getByText(copy.noAdvice).first()).toBeVisible();
     expect(lunaPosts).toBe(1);
 
@@ -362,10 +412,95 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(passagesRegion.getByText('FAIL').first()).toBeVisible();
 
     // 4. Click "Examiner le lien avec la source" on uncited omission -> insufficient_source notice, 0 extra Decision-1 calls.
-    await buttons.nth(1).click();
     await expect(
       passagesRegion.getByText(copy.insufficientSource),
     ).toBeVisible();
+    // Two distinct selections happen to cite the same law; the second action
+    // must use the second claim ID, not reuse the first row's opinion.
+    await expect(buttons).toHaveCount(2);
+    await buttons.nth(1).click();
+    await expect(passagesRegion.getByText(copy.conflictBanner)).toHaveCount(2);
+    expect(received).toEqual([
+      'lclaim-' + '1'.repeat(32),
+      'lclaim-' + '3'.repeat(32),
+    ]);
+  });
+
+  test(`[${lang.toUpperCase()}] refresh retrieves saved progress; partial is not unavailable; an unknown outcome is not retried`, async ({
+    page,
+  }) => {
+    const copy = LOCALES[lang];
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (route) =>
+      route.fulfill({ json: makeReport(lang, briefV1, snapV1) }),
+    );
+    await page.route('**/dossier/reviews?*', (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-review-ledger-v1',
+          case_id: caseId,
+          brief_id: briefV1,
+          snapshot_hash: snapV1,
+          decisions: [],
+        },
+      }),
+    );
+    let requests = 0;
+    await page.route('**/deep-review/luna-queue', (route) => {
+      requests++;
+      const opts =
+        requests === 1
+          ? {
+              status: 'unavailable' as const,
+              unavailableReason: 'run_in_progress' as const,
+              claims: [],
+            }
+          : requests === 2
+            ? {
+                status: 'partial' as const,
+                unavailableReason: 'budget_exhausted' as const,
+              }
+            : {
+                status: 'unavailable' as const,
+                unavailableReason: 'outcome_unknown' as const,
+                claims: [],
+              };
+      return route.fulfill({ json: makeQueue(lang, briefV1, snapV1, opts) });
+    });
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${briefV1}?snapshot=${snapV1}&lang=${lang}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    const region = page.getByRole('region', { name: copy.passagesHeading });
+    const refresh = region.getByRole('button', {
+      name: lang === 'fr' ? 'Actualiser le suivi' : 'Voortgang vernieuwen',
+    });
+    await expect(refresh).toBeVisible();
+    await refresh.click();
+    await expect(
+      region.getByText(
+        lang === 'fr'
+          ? 'Analyse partielle.'
+          : 'De analyse is gedeeltelijk afgerond.',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(region.getByText(copy.omissionQuote)).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await expect(
+      region.getByText(
+        lang === 'fr'
+          ? 'Aucun nouvel appel automatique ne sera envoyé.'
+          : 'Er wordt niet automatisch een nieuw verzoek verstuurd.',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(refresh).toHaveCount(0);
+    await expect(region.getByText(copy.omissionQuote)).toHaveCount(0);
+    expect(requests).toBe(3);
   });
 
   test(`[${lang.toUpperCase()}] AI failure does not block review, and Word reimport shows zero stale advice`, async ({

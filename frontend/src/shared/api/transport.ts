@@ -442,6 +442,7 @@ export class ApiClient {
         path.startsWith('/v2/workspace/intake/') ||
           path.includes('/dossier/releases') ||
           path.includes('/dossier/editor/') ||
+          path.includes('/deep-review/') ||
           /\/dossier\/(confirmation|checks|recheck|corrections\/(preview|commit))$/.test(
             path,
           )
@@ -502,7 +503,7 @@ export class ApiClient {
         // Optional deep-review endpoints may be disabled server-side (404) or
         // ungranted (403) without revoking an otherwise valid dossier session.
         const optionalDeepReviewBoundary =
-          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory)$/.test(
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|claims\/lclaim-[0-9a-f]{32}\/model-advisory)$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
         if (

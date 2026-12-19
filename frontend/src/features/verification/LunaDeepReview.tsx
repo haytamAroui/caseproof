@@ -7,6 +7,7 @@ import { ModelAdviceResult } from './LegalModelAdvisory';
 import {
   parseExhibitDecision1Advisory,
   parseLunaMultipassQueue,
+  parseSelectionEnvelope,
   type ExhibitDecision1Advisory,
   type LunaMultipassQueue,
   type LunaMultipassScope,
@@ -24,8 +25,6 @@ type QueueFilter = 'all' | 'pass1' | 'pass2' | 'uncited' | 'eligible';
 type SourceLinkState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'insufficient_source' }
-  | { kind: 'skipped_tier1_caught' }
   | { kind: 'error' }
   | {
       kind: 'legal_advisory';
@@ -49,9 +48,12 @@ export function LunaDeepReview({
   const { t } = useLocale();
   const session = useSession();
   const controller = useSessionController();
-  const dispatchedForKey = useRef<string | null>(null);
+  const { caseId, briefId, snapshot } = scope;
+  const [refresh, setRefresh] = useState(0);
+  const requestScope = useRef<AbortController | null>(null);
+  const pendingSelections = useRef(new Set<string>());
   const [phase, setPhase] = useState<
-    'idle' | 'disabled' | 'running' | 'ready' | 'error'
+    'idle' | 'unavailable' | 'running' | 'ready' | 'stale' | 'error'
   >('idle');
   const [queue, setQueue] = useState<LunaMultipassQueue | null>(null);
   const [filter, setFilter] = useState<QueueFilter>('all');
@@ -60,58 +62,71 @@ export function LunaDeepReview({
   );
 
   const basePath = `/v2/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(scope.briefId)}/dossier/snapshots/${encodeURIComponent(scope.snapshot)}/deep-review`;
-  const runKey = `${session.epoch}:${scope.caseId}:${scope.briefId}:${scope.snapshot}`;
 
   // Automatic background chaining on the exact same snapshot (1 click from Verify):
   // no "Activate Luna" button, no model selector, no deployment flag exposed in UI.
   useEffect(() => {
     if (!session.connected) return;
-    if (dispatchedForKey.current === runKey) return;
-    dispatchedForKey.current = runKey;
-
     const abort = new AbortController();
+    requestScope.current = abort;
     const epoch = controller.getSnapshot().epoch;
-    setPhase('running');
-    setQueue(null);
-    setLinkStates({});
-
-    void (async () => {
+    const activeScope = { caseId, briefId, snapshot };
+    // StrictMode's setup/cleanup cycle must not start a second paid request.
+    // The host deduplicates the same snapshot across real reloads/tabs.
+    void Promise.resolve().then(async () => {
+      if (abort.signal.aborted) return;
+      setPhase('running');
+      setQueue(null);
+      setLinkStates({});
+      pendingSelections.current.clear();
       try {
         const response = await api.post(
           `${basePath}/luna-queue`,
-          { enable_pass2: true },
+          { enable_pass2: false },
           abort.signal,
-          { snapshot: scope.snapshot },
+          { snapshot },
         );
         if (abort.signal.aborted) return;
         controller.assert(epoch);
-        const parsed = parseLunaMultipassQueue(response, scope);
-        if (parsed) {
-          setQueue(parsed);
-          setPhase('ready');
-        } else {
+        const parsed = parseLunaMultipassQueue(response, activeScope);
+        if (!parsed) {
           setPhase('error');
-        }
-      } catch (err) {
-        if (abort.signal.aborted) return;
-        // Deployment flag disabled server-side (404/405) -> stay completely hidden.
-        if (
-          err instanceof ApiError &&
-          (err.status === 404 || err.status === 405)
-        ) {
-          setPhase('disabled');
           return;
         }
-        setPhase('error');
+        setQueue(parsed);
+        setPhase('ready');
+      } catch (err) {
+        if (abort.signal.aborted) return;
+        if (
+          err instanceof ApiError &&
+          (err.status === 412 || err.status === 409)
+        )
+          setPhase('stale');
+        else if (
+          err instanceof ApiError &&
+          [403, 404, 405].includes(err.status)
+        )
+          setPhase('unavailable');
+        else setPhase('error');
       }
-    })();
-
+    });
     return () => {
       abort.abort();
+      requestScope.current = null;
     };
-  }, [api, basePath, controller, runKey, scope, session.connected]);
+  }, [
+    api,
+    basePath,
+    caseId,
+    briefId,
+    snapshot,
+    controller,
+    session.epoch,
+    session.connected,
+    refresh,
+  ]);
 
-  if (phase === 'idle' || phase === 'disabled') return null;
+  if (!session.connected || phase === 'idle') return null;
 
   const legalRows: ModelLegalRow[] = legalCheck?.rows ?? [];
   const corpusHash = legalCheck?.corpus_pack_sha256 ?? '';
@@ -123,125 +138,86 @@ export function LunaDeepReview({
   }
 
   async function examineSourceLink(claim: LunaQueueClaim) {
-    const current = linkStates[claim.queueItemId];
-    if (current && current.kind !== 'idle' && current.kind !== 'error') return;
-
-    if (claim.decision1Eligibility === 'skipped_tier1_already_caught') {
-      setLinkStates((prev) => ({
-        ...prev,
-        [claim.queueItemId]: { kind: 'skipped_tier1_caught' },
-      }));
-      return;
-    }
-
-    const refId = claim.tier1Context?.referenceId ?? '';
-    const matchedLegalRow =
-      claim.decision1Eligibility === 'eligible_on_selection' && refId
-        ? (legalRows.find((r) => r.reference_id === refId) ?? null)
-        : null;
-
-    if (matchedLegalRow && corpusHash) {
-      setLinkStates((prev) => ({
-        ...prev,
-        [claim.queueItemId]: { kind: 'loading' },
-      }));
-      const epoch = controller.getSnapshot().epoch;
-      try {
-        const modelPath = `/v2/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(scope.briefId)}/dossier/snapshots/${encodeURIComponent(scope.snapshot)}/references/${encodeURIComponent(matchedLegalRow.reference_id)}/model-advisory`;
-        const res = await api.post(modelPath, {}, undefined, {
-          snapshot: scope.snapshot,
-        });
-        controller.assert(epoch);
-        const parsed = parseModelAdvisory(
-          res,
-          {
-            caseId: scope.caseId,
-            briefId: scope.briefId,
-            snapshot: scope.snapshot,
-            corpusHash,
-          },
-          matchedLegalRow,
-        );
-        if (!parsed) {
-          setLinkStates((prev) => ({
-            ...prev,
-            [claim.queueItemId]: { kind: 'error' },
-          }));
-          return;
-        }
-        const conflictWithTier1Rejection =
-          (claim.tier1Context?.tier1RejectedMustRemainVisible === true ||
-            matchedLegalRow.status === 'FAIL') &&
-          parsed.state === 'advisory_only' &&
-          parsed.disposition === 'no_issue_suggested';
-        setLinkStates((prev) => ({
-          ...prev,
-          [claim.queueItemId]: {
-            kind: 'legal_advisory',
-            advisory: parsed,
-            conflictWithTier1Rejection,
-          },
-        }));
-      } catch {
-        setLinkStates((prev) => ({
-          ...prev,
-          [claim.queueItemId]: { kind: 'error' },
-        }));
-      }
-      return;
-    }
-
+    const { queueItemId, tier1Context } = claim;
+    const refId = tier1Context?.referenceId;
+    const pending = requestScope.current;
     if (
-      claim.decision1Eligibility === 'eligible_on_selection' &&
-      claim.tier1Context?.findingKind === 'exhibit' &&
-      refId
-    ) {
-      setLinkStates((prev) => ({
-        ...prev,
-        [claim.queueItemId]: { kind: 'loading' },
-      }));
-      const epoch = controller.getSnapshot().epoch;
-      try {
-        const res = await api.post(
-          `${basePath}/exhibit-advisory`,
-          {
-            queue_item_id: claim.queueItemId,
-            exhibit_reference_id: refId,
-            paragraph_ordinal: claim.paragraphOrdinal,
-          },
-          undefined,
-          { snapshot: scope.snapshot },
-        );
-        controller.assert(epoch);
-        const parsed = parseExhibitDecision1Advisory(
-          res,
-          scope,
-          claim.queueItemId,
-        );
-        if (!parsed) {
-          setLinkStates((prev) => ({
-            ...prev,
-            [claim.queueItemId]: { kind: 'error' },
-          }));
-          return;
-        }
-        setLinkStates((prev) => ({
-          ...prev,
-          [claim.queueItemId]: { kind: 'exhibit_advisory', advisory: parsed },
-        }));
-      } catch {
-        setLinkStates((prev) => ({
-          ...prev,
-          [claim.queueItemId]: { kind: 'error' },
-        }));
-      }
+      !pending ||
+      pending.signal.aborted ||
+      pendingSelections.current.has(queueItemId) ||
+      claim.decision1Eligibility !== 'eligible_on_selection' ||
+      !refId
+    )
       return;
+    pendingSelections.current.add(queueItemId);
+    setLinkStates((prev) => ({ ...prev, [queueItemId]: { kind: 'loading' } }));
+    const epoch = controller.getSnapshot().epoch;
+    try {
+      const response = await api.post(
+        `${basePath}/claims/${encodeURIComponent(queueItemId)}/model-advisory`,
+        {},
+        pending.signal,
+        { snapshot },
+      );
+      if (pending.signal.aborted) return;
+      controller.assert(epoch);
+      const envelope = parseSelectionEnvelope(response, scope, claim);
+      if (!envelope) throw Error('unbound response');
+      let next: SourceLinkState;
+      if (envelope.sourceKind === 'law') {
+        const rows = legalRows.filter((r) => r.reference_id === refId);
+        if (rows.length !== 1 || !rows[0] || !corpusHash)
+          throw Error('source unavailable');
+        const row = rows[0];
+        const advice = parseModelAdvisory(
+          envelope.advisory,
+          { ...scope, corpusHash },
+          {
+            ...row,
+            reference_id: queueItemId,
+            draft_context: claim.exactQuote,
+            draft_context_truncated: false,
+          },
+        );
+        if (!advice) throw Error('invalid advisory');
+        next = {
+          kind: 'legal_advisory',
+          advisory: advice,
+          conflictWithTier1Rejection:
+            (tier1Context?.tier1RejectedMustRemainVisible === true ||
+              row.status === 'FAIL') &&
+            advice.state === 'advisory_only' &&
+            advice.disposition === 'no_issue_suggested',
+        };
+      } else {
+        const advice = parseExhibitDecision1Advisory(
+          envelope.advisory,
+          scope,
+          queueItemId,
+        );
+        if (
+          !advice ||
+          (advice.state === 'advisory_only' &&
+            advice.draftQuote !== claim.exactQuote)
+        )
+          throw Error('invalid advisory');
+        next = { kind: 'exhibit_advisory', advisory: advice };
+      }
+      setLinkStates((prev) => ({ ...prev, [queueItemId]: next }));
+    } catch (err) {
+      if (pending.signal.aborted) return;
+      if (
+        err instanceof ApiError &&
+        (err.status === 409 || err.status === 412)
+      ) {
+        pending.abort();
+        setQueue(null);
+        setLinkStates({});
+        setPhase('stale');
+        return;
+      }
+      setLinkStates((prev) => ({ ...prev, [queueItemId]: { kind: 'error' } }));
     }
-
-    setLinkStates((prev) => ({
-      ...prev,
-      [claim.queueItemId]: { kind: 'insufficient_source' },
-    }));
   }
 
   const visibleClaims: LunaQueueClaim[] = (queue?.claims ?? []).filter((c) => {
@@ -262,12 +238,20 @@ export function LunaDeepReview({
     <section aria-label={t('lunaDeepReviewTitle')}>
       <h2>{t('lunaDeepReviewTitle')}</h2>
       {phase === 'running' && <p role="status">{t('lunaDeepReviewRunning')}</p>}
+      {phase === 'unavailable' && <Notice>{t('lunaNotAvailable')}</Notice>}
+      {phase === 'stale' && <Notice>{t('lunaStale')}</Notice>}
       {phase === 'error' && <Notice>{t('lunaDeepReviewError')}</Notice>}
       {queue && (
         <div>
           <p>{t('lunaClientSummary')}</p>
           <Notice>{t('lunaDeepReviewNotVerifiedNotice')}</Notice>
+          {queue.status === 'partial' && <Notice>{t('lunaPartial')}</Notice>}
           {unavailableKey && <Notice>{t(unavailableKey)}</Notice>}
+          {queue.unavailableReason === 'run_in_progress' && (
+            <Button onClick={() => setRefresh((n) => n + 1)}>
+              {t('lunaRefresh')}
+            </Button>
+          )}
           <dl>
             <dt>{t('lunaCoverageAnalyzed')}</dt>
             <dd>
@@ -283,19 +267,23 @@ export function LunaDeepReview({
             <dt>{t('lunaMetricsPass2')}</dt>
             <dd>{queue.metrics.pass2NewClaimsCount}</dd>
           </dl>
+          <p>{t('lunaBodyOnly')}</p>
           {queue.coverage.unscannedDocxParts.length > 0 && (
-            <Notice>
-              {t('lunaUnscannedParts')}:{' '}
-              {queue.coverage.unscannedDocxParts.join(', ')}
-            </Notice>
+            <div>
+              <p>{t('lunaUnscannedParts')}</p>
+              <ul>
+                {queue.coverage.unscannedDocxParts.map((part) => (
+                  <li key={part}>{part}</li>
+                ))}
+              </ul>
+            </div>
           )}
           <details>
             <summary>{t('lunaParagraphLedgerTitle')}</summary>
             <ul>
               {queue.coverage.paragraphs.map((p) => (
                 <li key={p.ordinal}>
-                  <strong>§{p.ordinal}</strong> — {stateLabel(p.state)} (P1:{' '}
-                  {p.pass1Status}, P2: {p.pass2Status})
+                  <strong>§{p.ordinal}</strong> — {stateLabel(p.state)}
                 </li>
               ))}
             </ul>
@@ -322,7 +310,7 @@ export function LunaDeepReview({
             </div>
           )}
           {visibleClaims.length === 0 ? (
-            <p>{t('lunaQueueEmpty')}</p>
+            queue.status === 'ok' && <p>{t('lunaQueueEmpty')}</p>
           ) : (
             <ul>
               {visibleClaims.map((claim) => {
@@ -361,25 +349,29 @@ export function LunaDeepReview({
                         </blockquote>
                       </details>
                     )}
-                    <Button
-                      disabled={st.kind !== 'idle' && st.kind !== 'error'}
-                      onClick={() => void examineSourceLink(claim)}
-                    >
-                      {t('lunaSelectForDecision1')}
-                    </Button>
+                    {claim.decision1Eligibility === 'eligible_on_selection' &&
+                    claim.tier1Context?.referenceId ? (
+                      <Button
+                        disabled={st.kind !== 'idle'}
+                        onClick={() => void examineSourceLink(claim)}
+                      >
+                        {t('lunaSelectForDecision1')}
+                      </Button>
+                    ) : (
+                      <p>
+                        {t(
+                          claim.decision1Eligibility ===
+                            'skipped_tier1_already_caught'
+                            ? 'lunaAdviceSkippedTier1Caught'
+                            : 'lunaAdviceUnavailableInsufficientSource',
+                        )}
+                      </p>
+                    )}
                     {st.kind === 'loading' && (
                       <p role="status">{t('modelAdvicePending')}</p>
                     )}
                     {st.kind === 'error' && (
                       <Notice>{t('modelAdviceUnavailable')}</Notice>
-                    )}
-                    {st.kind === 'insufficient_source' && (
-                      <Notice>
-                        {t('lunaAdviceUnavailableInsufficientSource')}
-                      </Notice>
-                    )}
-                    {st.kind === 'skipped_tier1_caught' && (
-                      <Notice>{t('lunaAdviceSkippedTier1Caught')}</Notice>
                     )}
                     {st.kind === 'legal_advisory' && (
                       <div>
