@@ -7,6 +7,7 @@ unchanged. This does not claim coverage of live Auth/RLS or use any API key.
 
 from __future__ import annotations
 
+import copy
 import re
 import runpy
 from collections.abc import Mapping
@@ -236,6 +237,14 @@ def test_native_entry_cannot_reuse_old_consent_after_revision_changes(native: Se
     with native.client() as client:
         _grant(client)
         assert not calls
+        # A new frozen result can also be generated without changing the Word
+        # version, e.g. after evidence changes. Brief-level permission is not enough.
+        alternate_snapshot = "4" * 64
+        alternate = copy.deepcopy(native.fixture.store.reports[(BRIEF, SNAP)])
+        alternate["snapshot_hash"] = alternate_snapshot
+        native.fixture.store.reports[(BRIEF, alternate_snapshot)] = alternate
+        same_brief = _queue(client, BRIEF, alternate_snapshot)
+        assert same_brief["unavailable_reason"] == "authorization_missing" and same_brief["claims"] == []
         native.fixture.store.current = NEXT_BRIEF
         old_grant = client.post(_base() + "/consent", headers=_headers(), json=_consent_body())
         assert old_grant.status_code == 412
