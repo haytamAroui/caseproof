@@ -19,6 +19,7 @@ from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import record
 from scripts.phase3_live_acceptance import direct
 from scripts.rights_signed_live import approve_owned_bundle
+from scripts.rights_signed_live import request as rights_request
 from scripts.verify_dev_ephemeral_auth import PROJECT_REF
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.verify_dev_live_txt_journey import admin_rpc, success
@@ -81,6 +82,28 @@ def validate_reopened_artifacts(page: bytes, crop: bytes, derivative: bytes) -> 
     document = Document(io.BytesIO(derivative))
     if not any('scoped review annotations' in paragraph.text for paragraph in document.paragraphs):
         raise RuntimeError('DOSSIER_REOPENED_DOCX_ANNOTATIONS_MISSING')
+
+
+def assert_fixture_correction_rights(case, reserved, parent_version, sessions, key):
+    """The protected correction inherits bounded rights; never issue a second grant."""
+    scope = {'p_case': case, 'p_document': reserved['document_id'], 'p_version': reserved['version_id']}
+    endpoint = '/rest/v1/rpc/caseproof_rights_current'
+    status, policy = rights_request(key, endpoint, scope, bearer=sessions['owner'].access_token)
+    if (
+        status != 200 or not isinstance(policy, dict)
+        or policy.get('policy_status') != 'present'
+        or policy.get('policy_version') != 1
+        or policy.get('process') is not True
+        or policy.get('export') is not True
+        or policy.get('useAcrossMatters') is not False
+        or policy.get('effective_parent_policy_versions') != [{'version_id': parent_version, 'policy_version': 1}]
+    ):
+        raise RuntimeError('CORRECTION_INHERITED_RIGHTS_NOT_VERIFIED')
+    for role in ('ungranted', 'foreign'):
+        status, _ = rights_request(key, endpoint, scope, bearer=sessions[role].access_token)
+        if status != 403:
+            raise RuntimeError('CORRECTION_INHERITED_RIGHTS_ACCESS_NOT_DENIED')
+    print('DOSSIER_CORRECTED_WORD_INHERITED_RIGHTS_VERIFIED', flush=True)
 
 
 def fixture_correction_command(anchor, first, current, original):
@@ -159,8 +182,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     if not committed['committed'] or committed['version_id'] != reserved['version_id'] or replayed['version_id'] != committed['version_id']:
         raise RuntimeError('CORRECTION_COMMIT_REPLAY_FAILED')
     new_base = base.replace(brief, committed['version_id'])
-    approve_fixture_sources(case, [reserved], credentials)
-    print('DOSSIER_CORRECTED_WORD_SEPARATELY_AUTHORIZED', flush=True)
+    assert_fixture_correction_rights(case, reserved, brief, sessions, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'])
     rechecked = json_request(token, 'POST', new_base + '/recheck')
     if rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
