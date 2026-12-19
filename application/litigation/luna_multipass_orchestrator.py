@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from application.litigation.legal_model_review import MAX_DRAFT_CONTEXT
+from domains.disputes.dossier_verification import PAGE_AFTER_REFERENCE
 
 QUEUE_SCHEMA = "caseproof-luna-multipass-queue-v1"
 PASS1_MODE = "luna_pass1_inventory_v1"
@@ -372,7 +373,24 @@ def _matches_row(
         and literal.startswith(invoked + " ")
     )
     if literal != invoked and not short_article:
-        return False
+        if legal or not invoked.startswith(literal):
+            return False
+        # The frozen exhibit offsets cover its label only. Accept an explicitly
+        # named physical PDF page iff its verbatim suffix matches the engine's
+        # own parse, and its requested + mapped pages agree. Never infer pages.
+        page_match = PAGE_AFTER_REFERENCE.fullmatch(invoked[len(literal) :])
+        requested = row.get("requested_page")
+        if (
+            page_match is None
+            or (page_match[1] or "").lower() != "pdf"
+            or not isinstance(requested, Mapping)
+            or requested.get("space") != "pdf"
+            or requested.get("kind") != "single"
+            or requested.get("label") != page_match[2]
+            or type(row.get("pdf_page")) is not int
+            or str(row["pdf_page"]) != page_match[2]
+        ):
+            return False
     if rel_start + len(literal) > claim_end or not paragraph.text.startswith(literal, rel_start):
         return False
     region = row.get("region")

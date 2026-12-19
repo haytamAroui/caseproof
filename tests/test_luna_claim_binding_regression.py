@@ -279,3 +279,25 @@ def test_provider_gets_only_selected_source_bound_assertion(tmp_path: Path) -> N
 def test_wrong_report_revision_is_rejected_before_provider_dispatch() -> None:
     with pytest.raises(ValueError, match="frozen report scope mismatch"):
         _run(IndexedParagraph(1, "Pièce 10"), {"snapshot_hash": "e" * 64}, [("Pièce 10", "Pièce 10")])
+
+
+@pytest.mark.parametrize(
+    "requested_space,physical,label,eligible",
+    [
+        ("pdf", 2, "2", True),
+        ("printed", 2, "2", False),
+        ("pdf", 1, "2", False),
+        ("pdf", 2, "1", False),
+    ],
+)
+def test_invoked_exhibit_plus_declared_pdf_locator(
+    requested_space: str, physical: int, label: str, eligible: bool
+) -> None:
+    invoked = "Pièce 10, PDF p. 2"
+    quote = invoked + " : montant payé."
+    report = _exhibits(quote, ("Pièce 10",))
+    report["findings"][0].update(
+        requested_page={"space": requested_space, "label": label, "kind": "single"}, pdf_page=physical
+    )
+    item = _run(IndexedParagraph(1, quote), report, [(quote, invoked)])["claims"][0]
+    assert (item["decision1_eligibility"] == "eligible_on_selection") is eligible
