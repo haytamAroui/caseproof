@@ -14,13 +14,31 @@ from zipfile import ZipFile
 from apps.api.dossier_journey import DossierStore
 from apps.api.mcp_adapter_contract import call_tool
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
+from infrastructure.parsers.dossier_docx_export import corrected_docx_preview
+from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import record
 from scripts.phase3_live_acceptance import direct
+from scripts.rights_signed_live import approve_owned_bundle
+from scripts.rights_signed_live import request as rights_request
+from scripts.synthetic_reviewer_handoff import TEXT, hold_fixture, receiver
 from scripts.verify_dev_ephemeral_auth import PROJECT_REF
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.verify_dev_live_txt_journey import admin_rpc, success
 from tests.fixtures.dossier_journey import EXPECTED_COUNTS, EXPECTED_IDENTITIES, confirmation, dossier_bundle
 from tests.fixtures.factory import SyntheticSource
+
+
+def approve_fixture_sources(case, sources, credentials):
+    """Use only the existing registered-run owner grant and signed version policies."""
+    owner, ungranted = credentials['owner'], credentials['ungranted']
+    approve_owned_bundle(
+        admin_key=os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'],
+        publishable=os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
+        run=os.environ['CASEPROOF_P3_RUN_ID'],
+        case=case, sources=sources,
+        owner_email=owner.email, owner_password=owner.password,
+        ungranted_email=ungranted.email, ungranted_password=ungranted.password,
+    )
 
 
 def request(token, method, path, payload=None):
@@ -47,6 +65,45 @@ def json_request(token, method, path, payload=None):
     return json.loads(raw)
 
 
+def verify_protected_signed_release(token, sessions, base, report) -> None:
+    """Release one explicitly partial synthetic report with the protected signer."""
+    snapshot = report['snapshot_hash']
+    release_id = str(uuid4())
+    path = base + '/releases'
+    command = {
+        'release_id': release_id, 'snapshot_hash': snapshot, 'release_type': 'partial_review',
+        'partial_acknowledged': True, 'release_acknowledged': True,
+        'acknowledgement_version': 'caseproof-release-ack-v1',
+    }
+    initial = json_request(token, 'POST', path, command)
+    if initial.get('state') != 'released':
+        raise RuntimeError('PROTECTED_RELEASE_NOT_PERSISTED')
+    manifest = initial['manifest']
+    if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
+            or manifest.get('review_count') != 1 or len(manifest.get('server_receipt', '')) != 64
+            or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'):
+        raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
+    recovered = json_request(token, 'GET', path + '/' + release_id)
+    if recovered.get('manifest') != manifest:
+        raise RuntimeError('PROTECTED_RELEASE_READBACK_MISMATCH')
+    artifact_path = path + f'/{release_id}/artifacts/docx'
+    status, original = request(token, 'GET', artifact_path)
+    expected = manifest['artifacts']['docx']
+    if (status != 200 or hashlib.sha256(original).hexdigest() != expected['sha256']
+            or len(original) != expected['byte_length']):
+        raise RuntimeError('PROTECTED_RELEASE_DOCX_INTEGRITY_MISMATCH')
+    from docx import Document
+
+    docx = Document(io.BytesIO(original))
+    if not any('scoped review annotations' in p.text for p in docx.paragraphs):
+        raise RuntimeError('PROTECTED_RELEASE_DOCX_CANNOT_REOPEN')
+    for role in ('ungranted', 'foreign'):
+        status, _ = request(sessions[role].access_token, 'GET', artifact_path)
+        if status not in (403, 404):
+            raise RuntimeError('PROTECTED_RELEASE_PRIVATE_ACCESS_NOT_MASKED')
+    print('DOSSIER_PROTECTED_SIGNED_PARTIAL_DOCX_RELEASE_AND_HASH_VERIFIED', flush=True)
+
+
 def validate_reopened_artifacts(page: bytes, crop: bytes, derivative: bytes) -> None:
     """Independently decode downloaded artifacts; magic bytes alone are insufficient."""
     from docx import Document
@@ -67,12 +124,60 @@ def validate_reopened_artifacts(page: bytes, crop: bytes, derivative: bytes) -> 
         raise RuntimeError('DOSSIER_REOPENED_DOCX_ANNOTATIONS_MISSING')
 
 
+def assert_fixture_correction_rights(case, reserved, parent_version, sessions, key):
+    """The protected correction inherits bounded rights; never issue a second grant."""
+    scope = {'p_case': case, 'p_document': reserved['document_id'], 'p_version': reserved['version_id']}
+    endpoint = '/rest/v1/rpc/caseproof_rights_current'
+    status, policy = rights_request(key, endpoint, scope, bearer=sessions['owner'].access_token)
+    if (
+        status != 200 or not isinstance(policy, dict)
+        or policy.get('policy_status') != 'present'
+        or policy.get('policy_version') != 1
+        or policy.get('process') is not True
+        or policy.get('export') is not True
+        or policy.get('useAcrossMatters') is not False
+        or policy.get('effective_parent_policy_versions') != [{'version_id': parent_version, 'policy_version': 1}]
+    ):
+        raise RuntimeError('CORRECTION_INHERITED_RIGHTS_NOT_VERIFIED')
+    for role in ('ungranted', 'foreign'):
+        status, _ = rights_request(key, endpoint, scope, bearer=sessions[role].access_token)
+        if status != 403:
+            raise RuntimeError('CORRECTION_INHERITED_RIGHTS_ACCESS_NOT_DENIED')
+    print('DOSSIER_CORRECTED_WORD_INHERITED_RIGHTS_VERIFIED', flush=True)
+
+
+def fixture_correction_command(anchor, first, current, original):
+    """Use the server's frozen locator rather than construct a partial reference."""
+    before = anchor.get('before')
+    if (
+        anchor.get('snapshot_hash') != current['snapshot_hash']
+        or anchor.get('reference_id') != first['reference_id']
+        or anchor.get('brief_version_id') != current['brief_id']
+        or anchor.get('original_sha256') != original.sha256
+        or type(anchor.get('paragraph_index')) is not int
+        or not isinstance(before, str)
+        or before != first.get('literal')
+        or before != 'Stuk 1'
+    ):
+        raise RuntimeError('CORRECTION_FIXTURE_ANCHOR_MISMATCH')
+    command = {
+        'snapshot_hash': anchor['snapshot_hash'], 'original_sha256': anchor['original_sha256'],
+        'reference_id': anchor['reference_id'], 'paragraph_index': anchor['paragraph_index'],
+        'before': before, 'after': 'Stuk 99',
+        'request_id': str(uuid4()),
+    }
+    if anchor.get('locator_identity') is not None:
+        command['locator_identity'] = anchor['locator_identity']
+    return command
+
+
 def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc):
     """Opt-in installed-schema acceptance; reserve cleanup ownership before upload."""
     first = current['findings'][0]
-    command = {'snapshot_hash': current['snapshot_hash'], 'original_sha256': bundle[0].sha256,
-               'reference_id': first['reference_id'], 'paragraph_index': 0,
-               'before': 'PDF p. 1', 'after': 'PDF p. 99', 'request_id': str(uuid4())}
+    anchor = json_request(
+        token, 'GET', base + f"/snapshots/{current['snapshot_hash']}/references/{first['reference_id']}/correction-anchor",
+    )
+    command = fixture_correction_command(anchor, first, current, bundle[0])
     json_request(token, 'POST', base + '/reviews', {
         'snapshot_hash': current['snapshot_hash'], 'reference_id': first['reference_id'],
         'request_id': str(uuid4()), 'decision': 'CONFIRMED_QUALIFIED',
@@ -85,7 +190,16 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     canonical = json.dumps({'case': case, 'brief': brief, **values}, sort_keys=True,
                            separators=(',', ':'), ensure_ascii=False)
     command_sha = hashlib.sha256(canonical.encode()).hexdigest()
-    derivative = base64.b64decode(preview['content_base64'], validate=True)
+    derivative = corrected_docx_preview(
+        bundle[0].content, expected_sha256=command['original_sha256'],
+        paragraph_index=command['paragraph_index'], before=command['before'], after=command['after'],
+    )
+    if (
+        preview.get('derivative_sha256') != hashlib.sha256(derivative).hexdigest()
+        or preview.get('derivative_byte_length') != len(derivative)
+        or preview.get('committed') is not False
+    ):
+        raise RuntimeError('CORRECTION_PREVIEW_DIGEST_OR_LENGTH_MISMATCH')
     reservation = {'command_sha256': command_sha, 'snapshot_hash': command['snapshot_hash'],
         'parent_version_id': brief, 'parent_sha256': command['original_sha256'],
         'reference_id': first['reference_id'], 'sha256': hashlib.sha256(derivative).hexdigest(),
@@ -108,6 +222,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     if not committed['committed'] or committed['version_id'] != reserved['version_id'] or replayed['version_id'] != committed['version_id']:
         raise RuntimeError('CORRECTION_COMMIT_REPLAY_FAILED')
     new_base = base.replace(brief, committed['version_id'])
+    assert_fixture_correction_rights(case, reserved, brief, sessions, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'])
     rechecked = json_request(token, 'POST', new_base + '/recheck')
     if rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
@@ -126,6 +241,10 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         reopened = json_request(fresh, 'GET', new_base + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
         if reopened != exported:
             raise RuntimeError('CORRECTION_COLD_REOPEN_CHANGED_REPORT')
+        if is_luna_fixture_dispatch(os.environ):
+            from scripts.dossier_native_consent_smoke import verify_native_consent
+
+            verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):
@@ -138,7 +257,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
 
 
 def main():
-    if os.getenv('GITHUB_REF') not in {'refs/heads/fix/m1-multisource-live-acceptance', 'refs/heads/feat/complete-dossier-journey', 'refs/heads/fix/dossier-ranges-mixed', 'refs/heads/main', 'refs/heads/feat/f1-live-acceptance', 'refs/heads/feat/f1-v31-session-recovery', 'refs/heads/feat/f2-live-acceptance', 'refs/heads/feat/f2-v31-evidence-inspection', 'refs/heads/feat/final-hardening-and-verification', 'refs/heads/feat/canonical-mcp-report-gate-20261031', 'refs/heads/feat/f1-f2-backend-contract-hardening', 'refs/pull/174/merge'} or os.getenv('GITHUB_REPOSITORY') != 'haytamAroui/caseproof':
+    if not is_luna_fixture_dispatch(os.environ) and (os.getenv('GITHUB_REF') not in {'refs/heads/fix/m1-multisource-live-acceptance', 'refs/heads/feat/complete-dossier-journey', 'refs/heads/fix/dossier-ranges-mixed', 'refs/heads/main', 'refs/heads/feat/f1-live-acceptance', 'refs/heads/feat/f1-v31-session-recovery', 'refs/heads/feat/f2-live-acceptance', 'refs/heads/feat/f2-v31-evidence-inspection', 'refs/heads/feat/final-hardening-and-verification', 'refs/heads/feat/canonical-mcp-report-gate-20261031', 'refs/heads/feat/f1-f2-backend-contract-hardening', 'refs/pull/174/merge'} or os.getenv('GITHUB_REPOSITORY') != 'haytamAroui/caseproof'):
         raise RuntimeError('protected dossier branch required')
     key = os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY']
     signin = SupabasePasswordSignin(PROJECT_REF, key)
@@ -155,7 +274,8 @@ def main():
                        {'org_id': os.environ['CASEPROOF_P3_ORG_ID'], 'name': 'Synthetic Belgian dossier',
                         'request_id': str(uuid4())})['case_id']
         record(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], os.environ['CASEPROOF_P3_RUN_ID'], 'matter', case, 'CREATED')
-        bundle = list(dossier_bundle())
+        handoff_key = receiver()
+        bundle = list(dossier_bundle(first_paragraph=TEXT) if handoff_key is not None else dossier_bundle())
         unreadable = os.getenv('CASEPROOF_DOSSIER_UNREADABLE') == 'YES'
         edge_cases = os.getenv('CASEPROOF_DOSSIER_EDGE_CASES') == 'YES'
         if edge_cases:
@@ -180,6 +300,8 @@ def main():
         if status != 200:
             raise RuntimeError('DOSSIER_REGISTRATION_FAILED')
         registered = json.loads(raw)['sources']
+        approve_fixture_sources(case, registered, credentials)
+        print('DOSSIER_ORIGINAL_VERSIONS_EXPLICITLY_AUTHORIZED', flush=True)
         versions = {s['role']: s['version_id'] for s in registered if s['role'] != 'exhibit'}
         text, scan = registered[2], registered[3]
         base = f'/v2/matters/{case}/briefs/{versions["draft"]}/dossier'
@@ -245,7 +367,7 @@ def main():
             or paragraph.get('brief_id') != versions['draft']
             or paragraph.get('snapshot_hash') != report['snapshot_hash']
             or paragraph.get('original_sha256') != bundle[0].sha256
-            or paragraph.get('text') != 'Zie Stuk 1, PDF p. 1.'
+            or paragraph.get('text') != (TEXT if handoff_key is not None else 'Zie Stuk 1, PDF p. 1.')
             or paragraph.get('review_recorded') is not False
         ):
             raise RuntimeError('DOSSIER_PARAGRAPH_INSPECTION_SCOPE_MISMATCH')
@@ -322,6 +444,23 @@ def main():
         if json_request(token, 'GET', paragraph_path) != paragraph:
             raise RuntimeError('DOSSIER_COLD_RESTART_CHANGED_PARAGRAPH_INSPECTION')
         print('DOSSIER_COLD_RESTART_FRESH_SIGNIN_IDENTICAL_REPORT_PASSED', flush=True)
+        if (is_luna_fixture_dispatch(os.environ)
+                and os.getenv('CASEPROOF_DOSSIER_CORRECTION') == 'YES'):
+            from scripts.workspace_f6_live import fixture_export_grant
+
+            admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']
+            run = os.environ['CASEPROOF_P3_RUN_ID']
+            owner_id = str(sessions['owner'].user_id)
+            fixture_export_grant(admin_key, run, owner_id, case, True)
+            try:
+                if handoff_key is not None:
+                    hold_fixture(handoff_key, case=case, brief=versions['draft'], report=report,
+                                 user=sessions['owner'], credentials=credentials['owner'],
+                                 rows=[{'version_id': row['version_id'], 'sha256': src.sha256}
+                                       for row, src in zip(registered, bundle, strict=True)])
+                verify_protected_signed_release(token, sessions, base, report)
+            finally:
+                fixture_export_grant(admin_key, run, owner_id, case, False)
         if os.getenv('CASEPROOF_F1_BROWSER_LIVE') == 'YES':
             from scripts.workspace_browser_live import WorkspaceBrowserAcceptance
             browser_acceptance = WorkspaceBrowserAcceptance(case, report['snapshot_hash'])

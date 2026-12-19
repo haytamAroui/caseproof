@@ -10,54 +10,60 @@ from time import monotonic
 from uuid import UUID
 
 from application.capacity_envelope import CAPACITY_POLICY
+from scripts.dossier_live_scope import is_luna_fixture_dispatch
 from scripts.m05_registry import call, forget, record
+from scripts.synthetic_reviewer_handoff import RUN, receiver
 from scripts.teardown_test_run import teardown
-from scripts.verify_dev_ephemeral_auth import GoTrueDevAdmin
+from scripts.verify_dev_ephemeral_auth import DevAuthPasswordRejected, GoTrueDevAdmin
 from scripts.verify_dev_live_txt_journey import admin_rpc
 from tests.fixtures.run_lifecycle import credentials, new_run_id
 
 
 def main() -> int:
     started = monotonic()
-    if os.getenv("GITHUB_REPOSITORY") != "haytamAroui/caseproof" or os.getenv("GITHUB_REF") not in {
-        "refs/heads/fix/m1-multisource-live-acceptance",
-        "refs/heads/feat/canonical-mcp-report-gate-20261031",
-        "refs/heads/feat/verification-contract-report",
-        "refs/heads/feat/complete-representation-gate",
-        "refs/heads/feat/complete-dossier-journey",
-        "refs/heads/fix/dossier-ranges-mixed",
-        "refs/heads/main",
-        "refs/heads/feat/f1-live-acceptance",
-        "refs/heads/feat/f1-v31-session-recovery",
-        "refs/heads/feat/f2-live-acceptance",
-        "refs/heads/feat/f2-v31-evidence-inspection",
-        "refs/heads/feat/f3-complete-intake",
-        "refs/heads/feat/final-hardening-and-verification",
-        "refs/heads/feat/f1-f2-backend-contract-hardening",
-        "refs/pull/174/merge",
-        "refs/pull/175/merge",
-        "refs/pull/176/merge",
-        "refs/pull/177/merge",
-        "refs/heads/feat/f5-correction-recheck-workspace",
-        "refs/pull/178/merge",
-        "refs/pull/182/merge",
-        "refs/pull/183/merge",
-        "refs/pull/184/merge",
-        "refs/heads/feat/f6-reviewed-export-and-historical-reopen",
-        "refs/heads/feat/p5-p6-readability-drift-pilot",
-        "refs/pull/185/merge",
-        "refs/pull/187/merge",
-        "refs/pull/189/merge",
-        "refs/pull/190/merge",
-        "refs/pull/191/merge",
-        "refs/pull/197/merge",
-        "refs/pull/198/merge",
-        "refs/pull/203/merge",
-        "refs/pull/204/merge",
-    }:
+    if not is_luna_fixture_dispatch(os.environ) and (
+        os.getenv("GITHUB_REPOSITORY") != "haytamAroui/caseproof" or os.getenv("GITHUB_REF") not in {
+            "refs/heads/fix/m1-multisource-live-acceptance",
+            "refs/heads/feat/canonical-mcp-report-gate-20261031",
+            "refs/heads/feat/verification-contract-report",
+            "refs/heads/feat/complete-representation-gate",
+            "refs/heads/feat/complete-dossier-journey",
+            "refs/heads/fix/dossier-ranges-mixed",
+            "refs/heads/main",
+            "refs/heads/feat/f1-live-acceptance",
+            "refs/heads/feat/f1-v31-session-recovery",
+            "refs/heads/feat/f2-live-acceptance",
+            "refs/heads/feat/f2-v31-evidence-inspection",
+            "refs/heads/feat/f3-complete-intake",
+            "refs/heads/feat/final-hardening-and-verification",
+            "refs/heads/feat/f1-f2-backend-contract-hardening",
+            "refs/pull/174/merge",
+            "refs/pull/175/merge",
+            "refs/pull/176/merge",
+            "refs/pull/177/merge",
+            "refs/heads/feat/f5-correction-recheck-workspace",
+            "refs/pull/178/merge",
+            "refs/pull/182/merge",
+            "refs/pull/183/merge",
+            "refs/pull/184/merge",
+            "refs/heads/feat/f6-reviewed-export-and-historical-reopen",
+            "refs/heads/feat/p5-p6-readability-drift-pilot",
+            "refs/pull/185/merge",
+            "refs/pull/187/merge",
+            "refs/pull/189/merge",
+            "refs/pull/190/merge",
+            "refs/pull/191/merge",
+            "refs/pull/197/merge",
+            "refs/pull/198/merge",
+            "refs/pull/203/merge",
+            "refs/pull/204/merge",
+        }
+    ):
         raise RuntimeError("protected M0.5 branch required")
     key = os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"]
     run = new_run_id()
+    if receiver() is not None:
+        RUN.write_text(run, encoding="ascii")
     record(key, run, "run", run)
     admin = GoTrueDevAdmin(key)
     actors = {}
@@ -68,7 +74,12 @@ def main() -> int:
             # Reserve identity before remote creation; GoTrue generates its ID.
             # Unknown HTTP outcomes must be reconciled by exact run-tagged email.
             record(key, run, "auth_user", role + ":" + email, "RESERVED")
-            user_id = admin.create_confirmed(email=email, password=password)
+            try:
+                user_id = admin.create_confirmed(email=email, password=password)
+            except DevAuthPasswordRejected:
+                # Definitive GoTrue refusal is not an uncertain remote outcome.
+                forget(key, run, "auth_user", role + ":" + email)
+                raise
             actors[role] = user_id
             record(key, run, "auth_user", role + ":" + user_id, "CREATED")
             forget(key, run, "auth_user", role + ":" + email)
@@ -100,6 +111,8 @@ def main() -> int:
         try:
             teardown(run, key)
         except Exception as exc:
+            if failure:
+                print("M05_PRIMARY_FAILURE:" + failure, file=sys.stderr)
             print("M05_TEARDOWN_FAILED:" + type(exc).__name__, file=sys.stderr)
             return 1
     if call(key, "verify", run) is not True:

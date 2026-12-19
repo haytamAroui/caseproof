@@ -72,6 +72,8 @@ def test_static_runtime_is_opt_in_and_keeps_api_out_of_spa(tmp_path):
     assert response.status_code == 200
     assert "connect-src 'self'" in response.headers['content-security-policy']
     assert response.headers['cache-control'] == 'no-store'
+    asset = client.get('/workspace/assets/main.js')
+    assert asset.status_code == 200 and asset.text == '/* synthetic */'
     assert client.get('/workspace/assets/missing.js').status_code == 404
     assert client.get('/v2/unknown').status_code == 404
     assert TestClient(create_litigation_development_app(), client=('127.0.0.1', 1234)).get('/workspace').status_code == 404

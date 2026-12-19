@@ -18,3 +18,10 @@ export type {
   InventoryReviewException,
   InventoryConfirmation,
 } from './intake';
+
+export {
+  checkedDraftMatches,
+  changeDeepReviewConsent,
+  readDeepReviewConsentPolicy,
+  type DeepReviewConsentPolicy,
+} from './deepReviewConsent';

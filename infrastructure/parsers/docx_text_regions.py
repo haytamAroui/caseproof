@@ -37,6 +37,7 @@ class ParagraphPreview:
 class TextRegion:
     part: str
     text: str
+    paragraph_spans: tuple[tuple[int, int, int], ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,8 @@ def extract_docx_text_regions(
             # Hyperlink text is included; field results, revisions and shapes are not certified.
             paragraphs: list[str] = []
             ordinal = 0
+            retained_spans: list[tuple[int, int, int]] = []
+            region_offset = 0
             paragraph_rows = main_rows if region.kind == "MAIN_BODY" else other_rows
             pending = [root]
             while pending:
@@ -108,10 +111,13 @@ def extract_docx_text_regions(
                         else:
                             children.extend(reversed(list(child)))
                     paragraph = "".join(fragments)
+                    ordinal += 1
                     if fragments:
                         paragraphs.append(paragraph)
+                        if include_paragraphs:
+                            retained_spans.append((ordinal, region_offset, region_offset + len(paragraph)))
+                        region_offset += len(paragraph) + 1
                     if include_paragraphs or count_paragraphs:
-                        ordinal += 1
                         paragraphs_encountered += 1
                         if include_paragraphs and len(paragraph_rows) < MAX_PARAGRAPH_ROWS:
                             paragraph_rows.append(ParagraphPreview(
@@ -120,7 +126,7 @@ def extract_docx_text_regions(
                             ))
                 else:
                     pending.extend(reversed(list(node)))
-            extracted.append(TextRegion(region.part, "\n".join(paragraphs)))
+            extracted.append(TextRegion(region.part, "\n".join(paragraphs), tuple(retained_spans)))
     # A parsed paragraph stream is not proof that all Word story content was read.
     # Unknown/structured parts, revisions and an absent main body must keep
     # reference-discovery coverage explicitly incomplete.
