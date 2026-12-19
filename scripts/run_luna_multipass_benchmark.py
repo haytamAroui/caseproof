@@ -15,11 +15,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from application.litigation.luna_multipass_orchestrator import (
+    HARD_MAX_CALLS_CAP,
+    AtomicCallBudget,
+    BudgetExhaustedError,
+)
 from application.litigation.multipass_benchmark import (
     builtin_synthetic_fr_nl_cases,
     run_three_arm_benchmark,
 )
-from apps.api.requesty_legal_review import DOSSIER_EXTRACTOR_MODEL, provider_ports
+from apps.api.requesty_legal_review import DOSSIER_EXTRACTOR_MODEL, Post, _transport, provider_ports
 from apps.api.requesty_multipass_adapter import multipass_provider_ports
 
 
@@ -97,18 +102,37 @@ def _simulated_ports() -> tuple[Any, Any, Any, Any]:
     return pass1, pass2, d1_extract, d1_decide
 
 
+def _budgeted_post(budget: AtomicCallBudget, single_attempt: Post) -> Post:
+    """Reserve before each transport attempt, including failures; never refund or retry."""
+
+    def post(key: str, url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if not budget.reserve("http_post"):
+            raise BudgetExhaustedError("benchmark transport budget exhausted")
+        return single_attempt(key, url, payload)
+
+    return post
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run 3-arm Luna multi-pass + Decision-1 comparison.")
     parser.add_argument("--mode", choices=("simulated", "live"), default="simulated")
     parser.add_argument("--subset", choices=("held_out", "regression", "all"), default="all")
-    parser.add_argument("--authorize-billable-calls", type=int, default=0)
+    parser.add_argument(
+        "--authorize-billable-calls",
+        type=int,
+        help="One ceiling for this entire invocation, across both paid arms and all subsets.",
+    )
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
     cases = builtin_synthetic_fr_nl_cases()
+    transport_budget = None
     if args.mode == "simulated":
         p1, p2, d1_ext, d1_dec = _simulated_ports()
-        ceiling = max(args.authorize_billable_calls, 24)
+        ceiling = 24 if args.authorize_billable_calls is None else args.authorize_billable_calls
+        if not 0 <= ceiling <= HARD_MAX_CALLS_CAP:
+            print(f"Refused: simulated ceiling must be between 0 and {HARD_MAX_CALLS_CAP}.", file=sys.stderr)
+            return 2
     else:
         if os.getenv("CASEPROOF_LIVE_MULTIPASS_BENCHMARK") != "YES":
             print("Refused: set CASEPROOF_LIVE_MULTIPASS_BENCHMARK=YES for live calls.", file=sys.stderr)
@@ -117,13 +141,18 @@ def main(argv: list[str] | None = None) -> int:
         if not api_key:
             print("Refused: CASEPROOF_BENCH_REQUESTY_KEY is missing.", file=sys.stderr)
             return 2
-        if args.authorize_billable_calls <= 0 or args.authorize_billable_calls > 40:
+        if (
+            args.authorize_billable_calls is None
+            or not 1 <= args.authorize_billable_calls <= HARD_MAX_CALLS_CAP
+        ):
             print("Refused: --authorize-billable-calls must be between 1 and 40.", file=sys.stderr)
             return 2
         model = os.getenv("CASEPROOF_BENCH_EXTRACTOR_MODEL", DOSSIER_EXTRACTOR_MODEL)
-        p1, p2 = multipass_provider_ports(api_key, model)
-        d1_ext, d1_dec = provider_ports(api_key, model)
         ceiling = args.authorize_billable_calls
+        transport_budget = AtomicCallBudget(ceiling)
+        post = _budgeted_post(transport_budget, _transport)
+        p1, p2 = multipass_provider_ports(api_key, model, post=post)
+        d1_ext, d1_dec = provider_ports(api_key, model, post=post)
 
     report = run_three_arm_benchmark(
         cases,
@@ -133,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         decision1_extract=d1_ext,
         decision1_decide=d1_dec,
         subset_filter=args.subset,
+        transport_budget=transport_budget,
     )
     report["mode"] = args.mode
     report["synthetic_fixture"] = True

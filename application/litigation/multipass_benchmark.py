@@ -128,6 +128,8 @@ def evaluate_pass2_go_no_go(
 
     if overrides > 0:
         recommendation = "blocked_tier1_override_detected"
+    elif arm2_metrics.get("budget_incomplete") or arm3_metrics.get("budget_incomplete"):
+        recommendation = "inconclusive_budget_exhausted"
     elif unique_omissions == 0:
         recommendation = "keep_on_demand_only"
     elif false_alerts_added > unique_omissions or review_seconds_delta > unique_omissions * 120:
@@ -154,13 +156,20 @@ def run_three_arm_benchmark(
     decision1_extract: ProviderCall,
     decision1_decide: ProviderCall,
     subset_filter: Literal["held_out", "regression", "all"] = "all",
+    transport_budget: AtomicCallBudget | None = None,
 ) -> dict[str, Any]:
-    """Run all three arms on the supplied cases without merging subsets."""
+    """Share one authorization across all cases, subsets and arms; score subsets separately."""
     selected = [c for c in cases if subset_filter == "all" or c.subset == subset_filter]
     subsets_present = sorted({c.subset for c in selected})
 
+    # Logical stage reservations and actual HTTP attempts are separate counters:
+    # even a future port that retries internally must traverse the live transport meter.
+    run_budget = AtomicCallBudget(max_calls_total=call_ceiling)
+
     def _run_arm(arm: ArmName, arm_cases: Sequence[BenchmarkDossierCase]) -> dict[str, Any]:
-        arm_budget = AtomicCallBudget(max_calls_total=call_ceiling)
+        start = run_budget.snapshot()
+        transport_denied_before = transport_budget.snapshot()["denied"] if transport_budget is not None else 0
+        budget_incomplete = False
         luna_in_chars = 0
         luna_out_chars = 0
         d1_in_chars = 0
@@ -256,7 +265,7 @@ def run_three_arm_benchmark(
                     max_pass2_calls=call_ceiling if enable_pass2 else 0,
                     enable_pass2=enable_pass2,
                 ),
-                call_budget=arm_budget,
+                call_budget=run_budget,
                 pass1_extract=_counting_p1,
                 pass2_omissions=_counting_p2 if enable_pass2 else None,
             )
@@ -268,10 +277,18 @@ def run_three_arm_benchmark(
                     max_targeted_items=4,
                     include_tier1_rejected_items=False,
                 ),
-                call_budget=arm_budget,
+                call_budget=run_budget,
                 extract=decision1_extract,
                 decide=_counting_d1_decide,
             )
+
+            coverage = queue["coverage"]
+            if (
+                coverage["pass1_halted_reason"] == "budget_exhausted"
+                or coverage["pass2_halted_reason"] == "budget_exhausted"
+                or d1_out["skipped_budget_count"]
+            ):
+                budget_incomplete = True
 
             # Assert Tier-1 report was NEVER mutated.
             if report_copy != report_before or (case.expected_tier1_rejection and not _has_tier1_rejection(report_copy)):
@@ -327,7 +344,9 @@ def run_three_arm_benchmark(
                 }
             )
 
-        b_snap = arm_budget.snapshot()
+        b_snap = run_budget.snapshot()
+        if transport_budget is not None and transport_budget.snapshot()["denied"] > transport_denied_before:
+            budget_incomplete = True
         return {
             "arm": arm,
             "cases_evaluated": len(arm_cases),
@@ -342,9 +361,10 @@ def run_three_arm_benchmark(
             "tier1_overrides_count": tier1_overrides,
             "total_queue_items": total_queue_items,
             "estimated_lawyer_review_seconds": review_seconds,
-            "calls_used": b_snap["used"],
+            "budget_incomplete": budget_incomplete,
+            "calls_used": b_snap["used"] - start["used"],
             "calls_ceiling": b_snap["limit"],
-            "calls_denied": b_snap["denied"],
+            "calls_denied": b_snap["denied"] - start["denied"],
             "computed_max_usd_cost": compute_max_usd_cost(
                 luna_input_chars=luna_in_chars,
                 luna_output_chars=luna_out_chars,
@@ -368,6 +388,9 @@ def run_three_arm_benchmark(
 
     return {
         "schema": "caseproof-luna-three-arm-benchmark-v1",
+        "call_budget": run_budget.snapshot(),
+        # No network transport exists in simulated mode. Never label simulated calls as HTTP.
+        "physical_attempts": transport_budget.snapshot() if transport_budget is not None else None,
         "subsets_scored_separately": True,
         "subsets": by_subset,
     }
