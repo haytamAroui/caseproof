@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import io
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -20,18 +21,22 @@ from typing import Any
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
+from reportlab.pdfgen.canvas import Canvas
 
 from application.litigation.content_release import ContentRelease
+from application.litigation.dossier_contracts import assess_fidelity
 from apps.api import litigation_development_app as development
 from apps.api.requesty_legal_review import CHAT_ENDPOINT, DECISION_ENDPOINT, DOSSIER_REQUESTY_DESTINATION
 from apps.api.signed_live_composition import signed_dev_app_ports
+from tests.test_dossier_journey import assess
 from tests.test_luna_multipass_api import MultipassFixtureStore
 
 CASE, BRIEF, SNAP = "case-1", "brief-v1", "1" * 64
 NEXT_BRIEF, NEXT_SNAP = "brief-v2", "2" * 64
 TOKEN = "signed"  # accepted only by the fixture store
-FIRST = "Pièce 1, p. 1 : la dette est de 340 euros."
-SECOND = "Pièce 2, p. 1 : le paiement a eu lieu en juin."
+FIRST = "Pièce 1, PDF p. 1 : la dette est de 340 euros."
+SECOND = "Pièce 2, PDF p. 1 : le paiement a eu lieu en juin."
 SELECTED_EVIDENCE = "Le paiement de juin figure dans le registre B."
 UNSELECTED_EVIDENCE = "Registre A : une dette de 340 euros."
 
@@ -82,7 +87,7 @@ class Gate:
                 {
                     "paragraph_ordinal": i,
                     "exact_quote": p["text"],
-                    "invoked_reference_raw": f"Pièce {i}, p. 1",
+                    "invoked_reference_raw": f"Pièce {i}",
                     "claim_kind": "factual",
                 }
                 for i, p in enumerate(paragraphs, 1)
@@ -117,39 +122,41 @@ class Gate:
 def gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Gate:
     store = MultipassFixtureStore([FIRST, SECOND], ["Révision corrigée : 120 euros."])
     report = store.reports[(BRIEF, SNAP)]
-    for i, page in enumerate((UNSELECTED_EVIDENCE, SELECTED_EVIDENCE), 1):
-        digest = hashlib.sha256(f"synthetic-pdf-{i}".encode()).hexdigest()
-        literal = f"Pièce {i}, p. 1"
-        start = (FIRST + "\n" + SECOND).index(literal)
+    entries: list[dict[str, Any]] = []
+    layers: dict[str, str] = {}
+    for i, text in enumerate((UNSELECTED_EVIDENCE, SELECTED_EVIDENCE), 1):
+        output = io.BytesIO()
+        pdf = Canvas(output, invariant=True)
+        pdf.drawString(40, 750, text)
+        pdf.save()
+        version = f"version-{i}"
+        pages = PdfReader(io.BytesIO(output.getvalue())).pages
+        layers[version] = pages[0].extract_text().strip()
         report["sources"].append(
             {
                 "role": "exhibit",
                 "document_id": f"exhibit-{i}",
-                "version_id": f"version-{i}",
+                "version_id": version,
                 "filename": f"piece-{i}.pdf",
-                "page_count": 1,
-                "sha256": digest,
+                "page_count": len(pages),
+                "sha256": hashlib.sha256(output.getvalue()).hexdigest(),
             }
         )
-        report["findings"].append(
-            {
-                "reference_id": f"ref-{i:04d}",
-                "finding_kind": "exhibit",
-                "identity": "resolved",
-                "raw_citation": f"Pièce {i}, p. 1",
-                "literal": literal,
-                "region": "word/document.xml",
-                "offsets": {"start": start, "end": start + len(literal)},
-                "paragraph_ordinal": i,
-                "page_mapping": "mapped",
-                "pdf_page": 1,
-                "fidelity": "exact_match",
-                "version_id": f"version-{i}",
-                "source_sha256": digest,
-                "source_text_context": page,
-                "source_text_context_partial": False,
-            }
+        entries.append({"label": "piece", "number": str(i), "source_version_id": version, "pages": []})
+    # Never invent a reference ID, matching Word span, page mapping or PDF digest in
+    # order to make a positive gate pass. Use the same functions as DossierStore.load.
+    findings = assess(
+        store.raw_by_brief[BRIEF],
+        report["sources"],
+        {"payload": {"inventory_complete": True, "entries": entries}},
+    )["findings"]
+    assert len(findings) == 2
+    for finding in findings:
+        finding.update(
+            quoted_text=None, translation_review_required=False, visual_assessment={"state": "not_assessed"}
         )
+        assess_fidelity(finding, {"layer_text": layers[finding["version_id"]]})
+    report["findings"] = findings
     # Exercise the actual development app & signed host factory, not a bespoke test router.
     monkeypatch.setattr(development, "DossierStore", lambda *args, **kwargs: store)
     env = {
@@ -242,7 +249,8 @@ def test_signed_gate_only_selected_claim_and_its_source_reach_decision(gate: Gat
         actual = ok.json()
         assert actual["queue_item_id"] == qid
         assert actual["source_kind"] == "exhibit"
-        assert actual["reference_id"] == "ref-0002"
+        expected_finding = next(f for f in frozen["findings"] if f["literal"] == "Pièce 2")
+        assert actual["reference_id"] == expected_finding["reference_id"]
         assert actual["advisory"]["state"] == "advisory_only"
         assert [url for url, _ in gate.calls] == [CHAT_ENDPOINT, DECISION_ENDPOINT]
         state = gate.calls[-1][1]["state"]
