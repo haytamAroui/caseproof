@@ -7,11 +7,14 @@ unchanged. This does not claim coverage of live Auth/RLS or use any API key.
 
 from __future__ import annotations
 
+import re
 import runpy
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +22,7 @@ from fastapi.testclient import TestClient
 from application.data_rights import Action, RightsPolicy
 from apps.api import litigation_development_app as development
 from apps.api import signed_live_composition as composition
-from apps.api.access_control import InvalidBearer
+from apps.api.access_control import AccessFailure, AccessRejected, InvalidBearer
 from apps.api.data_rights_signed import SignedRightsPolicyReader
 from apps.api.requesty_legal_review import CHAT_ENDPOINT, DECISION_ENDPOINT, DOSSIER_REQUESTY_DESTINATION
 from apps.api.supabase_auth_verifier import HttpsSupabaseUserLookup, SupabaseAuthUserVerifier
@@ -47,6 +50,7 @@ POLICY = f"/v2/matters/{CASE}/briefs/{BRIEF}/dossier/deep-review/consent-policy"
 class Session:
     fixture: Gate
     processing_permitted: bool = True
+    reviewer_permitted: bool = True
 
     def client(self) -> TestClient:
         # Use the actual runnable application bootstrap, not a bespoke test
@@ -82,7 +86,7 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
     def verify_bearer(_self: Any, token: str) -> SimpleNamespace:
         if token != TOKEN:
             raise InvalidBearer("fixture: not the signed user")
-        return SimpleNamespace(subject_id=ACTOR)
+        return SimpleNamespace(subject_id=ACTOR, expires_at=datetime.now(UTC) + timedelta(minutes=10))
 
     def verified_user(_self: Any, token: str) -> dict[str, str]:
         verify_bearer(None, token)
@@ -94,11 +98,24 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
         assert bearer == TOKEN and case_id == CASE and document_id and version_id
         return RightsPolicy(1, "synthetic authorization only", {Action.PROCESS: session.processing_permitted})
 
+    def revision_status(
+        bearer: str, case_id: str, request_id: str, action: str, payload: dict[str, Any]
+    ) -> dict[str, str]:
+        assert bearer == TOKEN and case_id == CASE and UUID(request_id)
+        assert action == "status", "issue and lookup must not write a draft revision"
+        assert set(payload) == {"command_sha256"} and re.fullmatch(r"[a-f0-9]{64}", payload["command_sha256"])
+        if not session.reviewer_permitted:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        return {"state": "absent"}
+
     def dossier_store(*_args: Any, rights_gate: Any, **_kwargs: Any) -> Any:
         # Reuse the readback fixture and preserve the host-installed rights gate.
         # Mutations must still go through SignedRightsGate against that backend.
         gate.store.rights_gate = rights_gate
-        gate.store.release_actor = lambda bearer: {"actor_id": verify_bearer(None, bearer).subject_id}
+        gate.store.revisions = SimpleNamespace(
+            verifier=SimpleNamespace(verify_bearer=lambda token: verify_bearer(None, token)),
+            reserve=revision_status,
+        )
         return gate.store
 
     compose = composition.signed_dev_app_ports
@@ -216,6 +233,9 @@ def test_native_entry_cannot_reuse_old_consent_after_revision_changes(native: Se
         assert result["unavailable_reason"] == "authorization_missing" and result["claims"] == []
         assert result["metrics"]["budget_calls_used_total"] == 0
         assert not calls
+        # The previous revision may no longer be loaded; withdrawing its prior
+        # consent must not require reopening the protected bytes.
+        _revoke(client)
 
 
 def test_native_entry_cannot_grant_when_source_processing_is_not_permitted(native: Session) -> None:
@@ -238,4 +258,23 @@ def test_native_entry_revoked_processing_rights_block_dispatch_on_active_consent
         native.processing_permitted = False
         response = client.post(_base() + "/luna-queue", headers=_headers(), json={"enable_pass2": False})
         assert response.status_code in {403, 404}, response.text
+        assert not native.fixture.calls
+
+
+def test_native_entry_requires_a_reviewer_at_issue_and_at_dispatch(native: Session) -> None:
+    with native.client() as client:
+        native.reviewer_permitted = False
+        denied = client.post(_base() + "/consent", headers=_headers(), json=_consent_body())
+        assert denied.status_code in {403, 404}, denied.text
+        native.reviewer_permitted = True
+        _grant(client)
+        assert _get_capability(client)["available"] is True
+        native.reviewer_permitted = False
+        denied_dispatch = client.post(
+            _base() + "/luna-queue", headers=_headers(), json={"enable_pass2": False}
+        )
+        assert denied_dispatch.status_code in {403, 404} or (
+            denied_dispatch.status_code == 200
+            and denied_dispatch.json()["unavailable_reason"] == "authorization_missing"
+        )
         assert not native.fixture.calls
