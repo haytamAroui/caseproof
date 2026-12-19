@@ -65,6 +65,45 @@ def json_request(token, method, path, payload=None):
     return json.loads(raw)
 
 
+def verify_protected_signed_release(token, sessions, base, report) -> None:
+    """Release one explicitly partial synthetic report with the protected signer."""
+    snapshot = report['snapshot_hash']
+    release_id = str(uuid4())
+    path = base + '/releases'
+    command = {
+        'release_id': release_id, 'snapshot_hash': snapshot, 'release_type': 'partial_review',
+        'partial_acknowledged': True, 'release_acknowledged': True,
+        'acknowledgement_version': 'caseproof-release-ack-v1',
+    }
+    initial = json_request(token, 'POST', path, command)
+    if initial.get('state') != 'released':
+        raise RuntimeError('PROTECTED_RELEASE_NOT_PERSISTED')
+    manifest = initial['manifest']
+    if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
+            or manifest.get('review_count') != 1 or len(manifest.get('server_receipt', '')) != 64
+            or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'):
+        raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
+    recovered = json_request(token, 'GET', path + '/' + release_id)
+    if recovered.get('manifest') != manifest:
+        raise RuntimeError('PROTECTED_RELEASE_READBACK_MISMATCH')
+    artifact_path = path + f'/{release_id}/artifacts/docx'
+    status, original = request(token, 'GET', artifact_path)
+    expected = manifest['artifacts']['docx']
+    if (status != 200 or hashlib.sha256(original).hexdigest() != expected['sha256']
+            or len(original) != expected['byte_length']):
+        raise RuntimeError('PROTECTED_RELEASE_DOCX_INTEGRITY_MISMATCH')
+    from docx import Document
+
+    docx = Document(io.BytesIO(original))
+    if not any('scoped review annotations' in p.text for p in docx.paragraphs):
+        raise RuntimeError('PROTECTED_RELEASE_DOCX_CANNOT_REOPEN')
+    for role in ('ungranted', 'foreign'):
+        status, _ = request(sessions[role].access_token, 'GET', artifact_path)
+        if status not in (403, 404):
+            raise RuntimeError('PROTECTED_RELEASE_PRIVATE_ACCESS_NOT_MASKED')
+    print('DOSSIER_PROTECTED_SIGNED_PARTIAL_DOCX_RELEASE_AND_HASH_VERIFIED', flush=True)
+
+
 def validate_reopened_artifacts(page: bytes, crop: bytes, derivative: bytes) -> None:
     """Independently decode downloaded artifacts; magic bytes alone are insufficient."""
     from docx import Document
@@ -405,7 +444,8 @@ def main():
         if json_request(token, 'GET', paragraph_path) != paragraph:
             raise RuntimeError('DOSSIER_COLD_RESTART_CHANGED_PARAGRAPH_INSPECTION')
         print('DOSSIER_COLD_RESTART_FRESH_SIGNIN_IDENTICAL_REPORT_PASSED', flush=True)
-        if handoff_key is not None:
+        if (is_luna_fixture_dispatch(os.environ)
+                and os.getenv('CASEPROOF_DOSSIER_CORRECTION') == 'YES'):
             from scripts.workspace_f6_live import fixture_export_grant
 
             admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']
@@ -413,10 +453,12 @@ def main():
             owner_id = str(sessions['owner'].user_id)
             fixture_export_grant(admin_key, run, owner_id, case, True)
             try:
-                hold_fixture(handoff_key, case=case, brief=versions['draft'], report=report,
-                             user=sessions['owner'], credentials=credentials['owner'],
-                             rows=[{'version_id': row['version_id'], 'sha256': src.sha256}
-                                   for row, src in zip(registered, bundle, strict=True)])
+                if handoff_key is not None:
+                    hold_fixture(handoff_key, case=case, brief=versions['draft'], report=report,
+                                 user=sessions['owner'], credentials=credentials['owner'],
+                                 rows=[{'version_id': row['version_id'], 'sha256': src.sha256}
+                                       for row, src in zip(registered, bundle, strict=True)])
+                verify_protected_signed_release(token, sessions, base, report)
             finally:
                 fixture_export_grant(admin_key, run, owner_id, case, False)
         if os.getenv('CASEPROOF_F1_BROWSER_LIVE') == 'YES':
