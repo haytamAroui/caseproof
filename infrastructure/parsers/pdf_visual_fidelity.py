@@ -499,7 +499,7 @@ class PDFVisualFidelity:
                             'pixel_edit': pixel_edit, 'edit': edit, 'missing_reading': missing_reading,
                             'low_quality': low_quality, 'agreement': agreement,
                             'normalized': normalized})
-        for index, entry in enumerate(entries):
+        for entry in entries:
             word, matches, visual = entry['word'], entry['matches'], entry['visual']
             score, edit = entry['score'], entry['edit']
             vector_edit, pixel_edit = entry['vector_edit'], entry['pixel_edit']

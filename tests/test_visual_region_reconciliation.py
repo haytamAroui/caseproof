@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -318,7 +319,8 @@ def test_a_misread_token_resolves_after_a_higher_resolution_line_reread():
     assert token["reread"]["line_text"] == "Le montant dû est 1.200,00 EUR"
     assert token["reread"]["token_text"] == "dû"
     assert token["reread"]["line_agreement"] is True
-    assert int(token["reread"]["ocr_min_score"]) >= 85
+    # Tesseract 5 reports fractional confidence ("95.297821"); parse, never int().
+    assert Decimal(token["reread"]["ocr_min_score"]) >= 85
     assert token["reread"]["crop_base64"]
     page = {"layer_text": " ".join(region["extracted_text"] for region in regions),
             "regions": regions, "vector_geometry_supported": True}
@@ -377,6 +379,34 @@ def test_the_second_reading_is_one_blind_read_per_uncertain_token():
     assert token["reread"]["status"] == "unresolved"
     assert token["reread"]["high_confidence"] is False
     assert token["quality"]["ocr_min_score"] == "71"
+
+
+def test_a_fractional_ocr_confidence_still_resolves():
+    """Tesseract 5 reports fractional confidence ("95.297821"); it must parse, not fail.
+
+    Tesseract 4 writes whole numbers, Tesseract 5 writes decimals, and both are the same
+    reading. The gate parses with Decimal; a test that called int() on the score crashed
+    on the newer engine while every behavioural assertion passed.
+    """
+    scores = ["96.1", "95.297821", "81.4", "85.0", "96.6"]
+
+    def reread(box):
+        return {"line_text": " ".join(word.text for word in layer),
+                "words": [RasterWord(word.text, word.box, score)
+                          for word, score in zip(layer, scores)],
+                "ocr_min_score": "81.4", "dpi": REREAD_DPI, "psm": "7", "language": "fra",
+                "language_installed": True, "crop_sha256": "0" * 64, "crop_base64": "AAAA"}
+
+    layer, ocr = _fr_tokens("da", "71")
+    image, png, raw = _page(_clean_pdf())
+    result = PDFVisualFidelity().compare(image, png, raw, 1, layer, ocr, reread=reread)
+    token = next(region for region in result["regions"] if region["extracted_text"] == "dû")
+    assert token["reread"]["status"] == "agrees"
+    assert token["reread"]["token_text"] == "dû"
+    assert Decimal(token["reread"]["ocr_min_score"]) >= 85
+    assert token["reread"]["ocr_min_score"] == "95.297821"
+    assert token["state"] == "not_assessed"
+    assert token["reason"] == "higher_resolution_reading_agrees"
 
 
 def test_an_unavailable_reread_leaves_the_token_unverified():

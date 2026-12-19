@@ -15,8 +15,8 @@ from application.litigation.brief_checks import (
     VersionedBrief,
     check_brief_references,
 )
-from application.litigation.quote_matching import quote_occurrences
 from application.litigation.library import EvidencePreview, EvidenceRow
+from application.litigation.quote_matching import quote_occurrences
 from domains.disputes.exhibits import ExhibitEntry, ExhibitPage, ExhibitRegister
 
 QUOTE = "Totaal te betalen: 1.200,00 EUR."
