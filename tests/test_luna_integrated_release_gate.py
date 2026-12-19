@@ -165,7 +165,9 @@ def _queue(client: TestClient, brief: str = BRIEF, snap: str = SNAP) -> dict[str
 
 def test_signed_gate_requires_actual_matching_grant_and_current_revision(gate: Gate) -> None:
     with gate.client() as client:
-        assert _queue(client)["unavailable_reason"] == "authorization_missing"
+        denied = _queue(client)
+        assert denied["unavailable_reason"] == "authorization_missing"
+        assert denied["metrics"]["budget_calls_used_total"] == 0
         assert not gate.calls
         gate.grant()
         assert len(_queue(client)["claims"]) == 2  # a denied probe must not poison an authorized run
@@ -193,10 +195,15 @@ def test_signed_gate_one_extraction_per_revision_even_across_two_hosts(gate: Gat
             responses = list(pool.map(run, [first, second]))
         assert any(len(result["claims"]) == 2 for result in responses)
         assert [url for url, _ in gate.calls] == [CHAT_ENDPOINT]
-    # A worker restart may require human recovery rather than storing sensitive
-    # claim text. It may never silently bill for an already dispatched extraction.
+    # A newly constructed host must replay the authorized stored result and the
+    # original call count; a changed option is not a new implied authorization.
     with gate.client() as restarted:
-        _queue(restarted)
+        replay = _queue(restarted)
+        assert replay["idempotent_replay"] is True
+        assert {r["exact_quote"] for r in replay["claims"]} == {FIRST, SECOND}
+        assert replay["metrics"]["budget_calls_used_total"] == 1
+        changed = restarted.post(_base() + "/luna-queue", headers=_headers(), json={"enable_pass2": True})
+        assert changed.status_code in {200, 409, 412}
         assert [url for url, _ in gate.calls] == [CHAT_ENDPOINT]
 
 
