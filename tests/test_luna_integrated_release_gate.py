@@ -51,6 +51,7 @@ class Gate:
     grants: dict[str | None, ContentRelease] = field(default_factory=dict)
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     lock: Lock = field(default_factory=Lock)
+    time_out_at_decision: bool = False
 
     def grant(self, ref: str | None = None) -> None:
         self.grants[ref] = ContentRelease(
@@ -88,6 +89,8 @@ class Gate:
             ]
             return {"choices": [{"message": {"content": json.dumps({"claims": claims})}}]}
         assert url == DECISION_ENDPOINT
+        if self.time_out_at_decision:
+            raise TimeoutError("synthetic: dispatched, no response")
         option = next(iter(body["state"]["source_options"]))
         return {
             "answers": {
@@ -248,3 +251,27 @@ def test_signed_gate_only_selected_claim_and_its_source_reach_decision(gate: Gat
         disclosed = json.dumps(state, ensure_ascii=False)
         assert FIRST not in disclosed and UNSELECTED_EVIDENCE not in disclosed
         assert gate.store.reports[(BRIEF, SNAP)] == frozen
+
+
+def test_signed_gate_selected_decision_timeout_cannot_charge_twice(gate: Gate) -> None:
+    gate.grant()
+    gate.time_out_at_decision = True
+    with gate.client() as first:
+        selected = next(row for row in _queue(first)["claims"] if row["exact_quote"] == SECOND)
+        qid = selected["queue_item_id"]
+        gate.grant(qid)
+        endpoint = _base() + f"/claims/{qid}/model-advisory"
+        first_result = first.post(endpoint, headers=_headers(), json={})
+        assert first_result.status_code in {200, 409, 502, 503, 504}
+        if first_result.status_code == 200:
+            assert first_result.json()["advisory"]["state"] == "not_evaluated"
+        assert [url for url, _ in gate.calls] == [CHAT_ENDPOINT, DECISION_ENDPOINT]
+    # The remote provider might have processed the call. A refresh/new worker is
+    # not explicit approval for a second dispatch, even if it would now succeed.
+    gate.time_out_at_decision = False
+    with gate.client() as restarted:
+        repeated = restarted.post(endpoint, headers=_headers(), json={})
+        assert repeated.status_code in {200, 409, 502, 503, 504}
+        if repeated.status_code == 200:
+            assert repeated.json()["advisory"]["state"] == "not_evaluated"
+        assert [url for url, _ in gate.calls] == [CHAT_ENDPOINT, DECISION_ENDPOINT]
