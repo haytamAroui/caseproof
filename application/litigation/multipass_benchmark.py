@@ -129,21 +129,56 @@ class _PairedPass:
         return result
 
 
+_PROVIDER_ERROR_REASONS = frozenset(
+    {
+        "verifier_unavailable",
+        "extractor_unavailable",
+        "invalid_verifier_response",
+        "invalid_draft_anchor",
+        "invalid_source_anchor",
+    }
+)
+
+
+def _decision_outcome(item: Mapping[str, Any]) -> str:
+    decision = item.get("decision1")
+    if not isinstance(decision, Mapping):
+        reason = str(item.get("reason") or "unknown")
+        if reason == "budget_exhausted":
+            return "budget_skip"
+        if reason in {
+            "manual_selection_only",
+            "targeted_automation_disabled_selection_only",
+            "item_cap_reached",
+        }:
+            return f"unselected:{reason}"
+        return f"policy_skip:{reason}"
+    if decision.get("state") == "advisory_only":
+        return "advisory"
+    reason = str(decision.get("reason") or "unknown")
+    if reason in _PROVIDER_ERROR_REASONS:
+        return f"provider_error:{reason}"
+    if reason == "insufficient_context":
+        return "abstained:insufficient_context"
+    return f"unevaluable:{reason}"
+
+
 def _probe_observation(items: Sequence[Mapping[str, Any]]) -> str:
     """Score only the single intended probe. Skips, failures and ambiguous outputs are not hits."""
     if len(items) != 1:
         return "no_candidate" if not items else "ambiguous_candidates"
     it = items[0]
-    decision = it.get("decision1")
-    if not isinstance(decision, Mapping):
-        return "budget_skip" if it.get("reason") == "budget_exhausted" else "policy_skip"
-    if decision.get("state") == "advisory_only":
-        # Keep the metric descriptive even on reports made with the earlier label.
+    outcome = _decision_outcome(it)
+    if outcome == "advisory":
         label = str(it["display"]["display_category"])
-        return "no_anomaly_flagged" if label == "supported_lead" else label
-    if decision.get("reason") == "insufficient_context":
+        if label == "supported_lead":
+            return "no_anomaly_flagged"
+        if label == "partially_supported_lead":
+            return "contradicted_or_unsupported_lead"
+        return label
+    if outcome == "abstained:insufficient_context":
         return "insufficient_evidence"
-    return str(decision.get("reason") or "not_evaluated")
+    return outcome
 
 
 def estimate_payload_cost_usd(
@@ -248,6 +283,7 @@ def run_three_arm_benchmark(
         replays = 0
         d1_port_calls: Counter[str] = Counter()
         policy_reasons: Counter[str] = Counter()
+        outcome_counts: Counter[str] = Counter()
         gold_pairs: Counter[str] = Counter()
         scored_probes = correct_probes = abstentions = advisories = skipped_for_budget = 0
         luna_in_chars = 0
@@ -384,21 +420,15 @@ def run_three_arm_benchmark(
             replays += pair.replayed
             skipped_for_budget += int(d1_out["skipped_budget_count"])
             for item in d1_out["items"]:
-                decision = item.get("decision1")
-                if isinstance(decision, Mapping):
-                    if decision.get("state") == "advisory_only":
-                        advisories += 1
-                    else:
-                        abstentions += 1
-                        if decision.get("reason") in {
-                            "verifier_unavailable",
-                            "extractor_unavailable",
-                            "invalid_verifier_response",
-                            "invalid_draft_anchor",
-                            "invalid_source_anchor",
-                        }:
-                            run_interrupted = True
-                elif item["reason"] != "budget_exhausted":
+                outcome = _decision_outcome(item)
+                outcome_counts[outcome] += 1
+                if outcome == "advisory":
+                    advisories += 1
+                elif outcome.startswith(("abstained:", "unevaluable:", "provider_error:")):
+                    abstentions += 1
+                    if outcome.startswith("provider_error:"):
+                        run_interrupted = True
+                elif outcome.startswith("policy_skip:"):
                     policy_reasons[str(item["reason"])] += 1
             observation = None
             if case.expected_advice is not None:
@@ -510,6 +540,7 @@ def run_three_arm_benchmark(
                 "advisories": advisories,
                 "not_evaluated": abstentions,
                 "policy_skips_by_reason": dict(policy_reasons),
+                "outcomes_by_status_and_reason": dict(outcome_counts),
                 "budget_skips": skipped_for_budget,
                 "labelled_cases": scored_probes,
                 "expected_outcomes_observed": correct_probes,
@@ -546,7 +577,7 @@ def run_three_arm_benchmark(
         "physical_attempts": transport_budget.snapshot() if transport_budget is not None else None,
         "paired_design": "identical frozen pass-1 outcomes; arm 3 does not redispatch pass 1",
         "call_accounting": "calls_used counts new reservation stages; frozen replay is separate; only physical_attempts measures HTTP",
-        "interpretation": "Fixture labels and assumed review times do not establish field accuracy or time saved. Decision-1 outcomes are not paired between arms.",
+        "interpretation": "Fixture labels and assumed review times do not establish field accuracy or time saved. Decision-1 outcomes are not paired between arms; discovery/selection skips do not assess the model.",
         "cost_basis": "payload character proxy at indicative rates; excludes prompt wrappers; not invoiced cost or an upper bound",
         "subsets_scored_separately": True,
         "subsets": by_subset,
