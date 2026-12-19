@@ -12,6 +12,7 @@ import math
 import os
 import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from importlib.metadata import version
@@ -24,12 +25,27 @@ from pypdf import PdfReader
 from pypdf.generic import ContentStream
 
 from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
-from application.litigation.representation_normalization import NORMALIZATION, normalize_region
+from application.litigation.representation_normalization import (
+    HIGH_CONFIDENCE_SCORE,
+    NORMALIZATION,
+    normalize_region,
+)
 from infrastructure.parsers.pdf_ocr import RASTER_DPI, OCRUnavailable, _run, parse_tsv
 from infrastructure.parsers.visual_edit_candidates import has_midline_candidate
 
 ENGINE = "caseproof-dual-view-v2"
 MAX_REGIONS = int(CAPACITY_POLICY["max_visual_regions_per_page"])
+# A better reading, never a weaker rule: an uncertain token is re-read at this
+# resolution, at most this many tokens per page.
+REREAD_DPI = 400
+REREAD_LIMIT = 8
+REREAD_MAX_PIXELS = 400_000
+# Reasons a better reading can settle: a token the 150 dpi pass read differently, could
+# not read, or read poorly. A painted line is in the pixels, so a re-read cannot fix it.
+REREAD_REASONS = ('text_disagreement', 'no_visual_text', 'low_ocr_quality')
+# The single second read: French model, one line per crop. Never a loop over modes.
+REREAD_LANGUAGE = 'fra'
+REREAD_PSM = '7'
 MAX_PAGE_CROP_BYTES = int(CAPACITY_POLICY["max_visual_crop_bytes"])
 
 
@@ -58,7 +74,7 @@ _GLUED_AFTER = r".,;:!?…·»”’)\]"
 _GLUED_BEFORE = r"«“‘(\["
 
 
-def join_reading(words: list['RasterWord']) -> str:
+def join_reading(words: list[RasterWord]) -> str:
     """One reading's words as a reader sees them: punctuation keeps no gap.
 
     The OCR may deliver a period as its own token or glue a colon to the previous
@@ -90,14 +106,14 @@ def characters_only(text: str) -> str:
     return ''.join(normalize_region(text).text.split())
 
 
-def assign_ocr_words(layer: list['RasterWord'], ocr: list['RasterWord']) -> list[list['RasterWord']]:
+def assign_ocr_words(layer: list[RasterWord], ocr: list[RasterWord]) -> list[list[RasterWord]]:
     """Give every OCR word to exactly the layer word it overlaps most.
 
     Joining every overlapping OCR word (the previous rule) attached a neighbour's
     text to a word whose box merely touched it, which reads as a disagreement
     between two identical readings.
     """
-    owner: dict[int, list['RasterWord']] = {index: [] for index in range(len(layer))}
+    owner: dict[int, list[RasterWord]] = {index: [] for index in range(len(layer))}
     best: dict[int, tuple[int, int]] = {}
     for index, word in enumerate(ocr):
         for position, candidate in enumerate(layer):
@@ -210,6 +226,159 @@ def _layer_words(xml: bytes, width: int, height: int) -> list[RasterWord]:
     return words
 
 
+TESSDATA_DIRS = ('/usr/share/tesseract-ocr/5/tessdata', '/usr/share/tesseract-ocr/4.00/tessdata',
+                 '/usr/share/tessdata', '/usr/local/share/tessdata')
+
+
+def language_installed(language: str = REREAD_LANGUAGE) -> bool:
+    """Is the language model present in the same OCR environment as the app?
+
+    The OCR worker image installs tesseract-ocr-fra; this check records whether the
+    model a re-read needs is actually there, so a missing model is a stated reason
+    rather than a silent refusal.
+    """
+    roots = []
+    prefix = os.getenv('TESSDATA_PREFIX')
+    if prefix:
+        roots += [Path(prefix), Path(prefix) / 'tessdata']
+    roots += [Path(root) for root in TESSDATA_DIRS]
+    return any((root / f'{language}.traineddata').is_file() for root in roots)
+
+
+def line_groups(words: list[RasterWord]) -> list[list[RasterWord]]:
+    """Group layer words into visual lines, so a re-read can crop a whole line."""
+    lines: list[list[RasterWord]] = []
+    for word in sorted(words, key=lambda w: (w.box[1], w.box[0])):
+        top, bottom = word.box[1], word.box[3]
+        for line in lines:
+            line_top = min(w.box[1] for w in line)
+            line_bottom = max(w.box[3] for w in line)
+            overlap = min(bottom, line_bottom) - max(top, line_top)
+            if overlap > 0 and overlap * 2 >= min(bottom - top, line_bottom - line_top):
+                line.append(word)
+                break
+        else:
+            lines.append([word])
+    return lines
+
+
+def reread_line(binaries: dict[str, str | None], source: Path, root: Path, page_number: int,
+                line_box: tuple[int, int, int, int], width: int, height: int,
+                scale: float) -> dict[str, Any] | None:
+    """One blind second reading of the line that holds an uncertain token.
+
+    Rendered from the original PDF at 400 dpi, never an upscaled capture, so a page that
+    is itself a low-definition scan gains nothing and stays unverified. The crop carries
+    the neighbouring words and a small margin, and the French model reads it in a
+    single-line page mode. The expected text is never given to the OCR.
+    """
+    margin = 8
+    left = max(0, int(line_box[0] * scale) - margin)
+    top = max(0, int(line_box[1] * scale) - margin)
+    right = min(int(width * scale), int(line_box[2] * scale) + margin)
+    bottom = min(int(height * scale), int(line_box[3] * scale) + margin)
+    if right <= left or bottom <= top or (right - left) * (bottom - top) > REREAD_MAX_PIXELS:
+        return None
+    prefix = root / f'reread-{page_number}-{left}-{top}'
+    try:
+        _run([str(binaries['pdftoppm']), '-f', str(page_number), '-l', str(page_number),
+              '-singlefile', '-cropbox', '-r', str(REREAD_DPI), '-x', str(left), '-y', str(top),
+              '-W', str(right - left), '-H', str(bottom - top), '-png', str(source), str(prefix)],
+             timeout=12)
+        image_path = prefix.with_suffix('.png')
+        if not image_path.exists():
+            return None
+        base = Path(str(prefix) + '-line')
+        _run([str(binaries['tesseract']), str(image_path), str(base), '-l', REREAD_LANGUAGE,
+              '--psm', REREAD_PSM, 'tsv'], timeout=20)
+        table = base.with_suffix('.tsv')
+        if not table.exists():
+            return None
+        crop = image_path.read_bytes()
+        words = parse_tsv(table.read_bytes(), width=right - left, height=bottom - top)
+        # Report the reading in the page's own 150 dpi pixel basis.
+        placed = [RasterWord(word.text, (int(word.left / scale) + int(left / scale),
+                                         int(word.top / scale) + int(top / scale),
+                                         int((word.left + word.width) / scale) + int(left / scale),
+                                         int((word.top + word.height) / scale) + int(top / scale)),
+                            word.confidence) for word in words]
+        score = min((Decimal(word.score or '-1') for word in placed), default=Decimal(-1))
+        return {'line_text': ' '.join(word.text for word in placed).strip(), 'words': placed,
+                'ocr_min_score': str(score), 'dpi': REREAD_DPI, 'psm': REREAD_PSM,
+                'language': REREAD_LANGUAGE, 'language_installed': language_installed(),
+                'crop_sha256': digest(crop), 'crop_base64': base64.b64encode(crop).decode()}
+    except (OCRUnavailable, OSError, ValueError):
+        return None
+
+
+def _decimal(value: Any) -> Decimal:
+    try:
+        return Decimal(str(value))
+    except (ArithmeticError, TypeError, ValueError):
+        return Decimal(-1)
+
+
+def _score(region: dict[str, Any]) -> Decimal:
+    quality = region.get('quality')
+    return _decimal(quality.get('ocr_min_score')) if isinstance(quality, dict) else Decimal(-1)
+
+
+def apply_reread(regions: list[dict[str, Any]], lines: list[dict[str, Any] | None],
+                 reread: Callable[..., dict[str, Any] | None]) -> None:
+    """One second reading for each uncertain token, and a match only when it agrees.
+
+    A token is a candidate when its 150 dpi reading disagrees with the page's own text,
+    could not be read, or was read below high confidence. The line is read blind and
+    compared afterwards: the token and its neighbours must carry the page's own
+    characters, and the token's own reading must be the OCR's high-confidence statement.
+    Both readings stay in the trace, with the crop; anything else stays unverified.
+    """
+    used = 0
+    for index, region in enumerate(regions):
+        if used >= REREAD_LIMIT:
+            return
+        if region.get('reason') not in REREAD_REASONS or region.get('edit_candidate'):
+            continue
+        if _score(region) >= HIGH_CONFIDENCE_SCORE:
+            continue
+        context = lines[index] if index < len(lines) else None
+        if not context:
+            continue
+        used += 1
+        attempt = reread(context['box'])
+        if attempt is None:
+            region['reread'] = {'dpi': REREAD_DPI, 'psm': REREAD_PSM, 'language': REREAD_LANGUAGE,
+                                'status': 'unavailable', 'reason': 'line_reread_unavailable'}
+            continue
+        expected = characters_only(' '.join(word.text for word in context['words']))
+        line_agrees = bool(attempt['line_text']) and characters_only(attempt['line_text']) == expected
+        assigned = assign_ocr_words(context['words'], attempt['words'])
+        matches = assigned[context['index']] if context['index'] < len(assigned) else []
+        token_text = join_reading(matches)
+        token_score = min((_decimal(word.score) for word in matches), default=Decimal(-1))
+        token_agrees = bool(token_text) and (
+            normalize_region(token_text).text == normalize_region(region['extracted_text']).text)
+        high = token_score >= HIGH_CONFIDENCE_SCORE
+        resolved = bool(line_agrees and token_agrees and high)
+        # A better reading that still contradicts the page's text is evidence about the
+        # document, not an OCR wobble, so it keeps the conflict and says why.
+        contradicts = bool(token_text) and high and not token_agrees
+        region['reread'] = {'dpi': attempt['dpi'], 'psm': attempt['psm'], 'language': attempt['language'],
+                            'language_installed': attempt.get('language_installed'),
+                            'line_text': attempt['line_text'], 'line_agreement': line_agrees,
+                            'token_text': token_text, 'ocr_min_score': str(token_score),
+                            'high_confidence': high,
+                            'crop_sha256': attempt['crop_sha256'], 'crop_base64': attempt['crop_base64'],
+                            'status': 'agrees' if resolved else 'disagrees' if contradicts else 'unresolved'}
+        if contradicts:
+            region['reason'] = 'higher_resolution_reading_disagrees'
+        if resolved:
+            region['state'] = 'not_assessed'
+            region['reason'] = 'higher_resolution_reading_agrees'
+            region['quality'] = {**region.get('quality', {}), 'ocr_min_score': str(token_score),
+                                 'text_agreement': True}
+
+
 class PDFVisualFidelity:
     """No network or models; independent text and image paths for every PDF type."""
 
@@ -265,18 +434,27 @@ class PDFVisualFidelity:
                   '-l', 'nld+fra+eng', 'tsv'], timeout=20)
             ocr = [RasterWord(w.text, (w.left, w.top, w.left+w.width, w.top+w.height), w.confidence)
                    for w in parse_tsv(prefix.with_suffix('.tsv').read_bytes(), width=image.width, height=image.height)]
-        # Layer bounding boxes on cropped pages may retain the MediaBox
-        # basis. Do not combine incompatible representations as a match.
-        if crop != mediabox:
-            layer = []
-        result = self.compare(image, png, raw, page_number, layer, ocr)
+            # Layer bounding boxes on cropped pages may retain the MediaBox
+            # basis. Do not combine incompatible representations as a match.
+            if crop != mediabox:
+                layer = []
+            scale = REREAD_DPI / RASTER_DPI
+
+            def reread(box: tuple[int, int, int, int]) -> dict[str, Any] | None:
+                return reread_line(binaries, source, root, page_number, box,
+                                   image.width, image.height, scale)
+
+            # The re-read renders from the same source file, so it runs while the
+            # temporary copy still exists.
+            result = self.compare(image, png, raw, page_number, layer, ocr, reread=reread)
         result['raster_provenance'] = provenance
         for region in [*result.get('regions', []), *([result['page_context']] if result.get('page_context') else [])]:
             region['raster_provenance'] = provenance
         return result
 
     def compare(self, image: Image.Image, png: bytes, raw: bytes, page_number: int,
-                layer: list[RasterWord], ocr: list[RasterWord]) -> dict[str, Any]:
+                layer: list[RasterWord], ocr: list[RasterWord],
+                reread: Callable[..., dict[str, Any] | None] | None = None) -> dict[str, Any]:
         lines, vector_supported = _vector_lines(raw, page_number, image.width, image.height)
         regions = []
         representation_id = digest((digest(raw) + str(page_number) + ENGINE + NORMALIZATION +
@@ -292,6 +470,11 @@ class PDFVisualFidelity:
         same_characters = bool(layer and ocr) and (
             characters_only(' '.join(w.text for w in layer))
             == characters_only(' '.join(w.text for w in ocr)))
+        line_context: dict[int, dict[str, Any]] = {}
+        if layer:
+            for line in line_groups(layer):
+                for line_index, member in enumerate(line):
+                    line_context[id(member)] = {'words': line, 'index': line_index}
         position = 0
         entries: list[dict[str, Any]] = []
         for index, word in enumerate(targets[:MAX_REGIONS]):
@@ -378,6 +561,19 @@ class PDFVisualFidelity:
                        'anchor_scope': 'page_context_only', 'detector': ENGINE,
                        'runtime_image': os.getenv('CASEPROOF_OCR_BUILD', 'unrecorded'),
                        'crop_sha256': digest(png), 'crop_base64': base64.b64encode(png).decode()}
+        if callable(reread):
+            reread_lines: list[dict[str, Any] | None] = []
+            for entry in entries[:len(regions)]:
+                line_entry = line_context.get(id(entry['word']))
+                if not line_entry:
+                    reread_lines.append(None)
+                    continue
+                line_words = line_entry['words']
+                reread_lines.append({
+                    'box': (min(w.box[0] for w in line_words), min(w.box[1] for w in line_words),
+                            max(w.box[2] for w in line_words), max(w.box[3] for w in line_words)),
+                    'words': line_words, 'index': line_entry['index']})
+            apply_reread(regions, reread_lines, reread)
         return {'schema': 'caseproof.visual-page.v2', 'engine': ENGINE,
                 'runtime_image': os.getenv('CASEPROOF_OCR_BUILD', 'unrecorded'),
                 'pypdf_version': version('pypdf'), 'normalization_version': NORMALIZATION,

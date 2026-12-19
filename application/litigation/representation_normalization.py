@@ -6,6 +6,10 @@ from dataclasses import dataclass
 
 NORMALIZATION = "caseproof-visual-nfc-ligature-whitespace-v2"
 
+# The OCR confidence at which a reading is the engine's own statement about the
+# glyphs. One constant, shared by the verdict rules and the higher-resolution re-read.
+HIGH_CONFIDENCE_SCORE = 85
+
 
 @dataclass(frozen=True, slots=True)
 class NormalizedRegion:

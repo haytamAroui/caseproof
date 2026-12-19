@@ -172,3 +172,24 @@ def test_one_low_confidence_misread_token_is_not_verified_and_never_a_conflict(l
     assert observation.state is CitationCheckState.OCR_UNRELIABLE
     assert observation.state is not CitationCheckState.REPRESENTATION_CONFLICT
     assert report.exact_count == 0
+
+
+@pytest.mark.parametrize("language", ["fr", "nl"])
+def test_a_word_genuinely_changed_and_confirmed_by_the_second_reading_is_not_conforme(language):
+    """Control for the signed FR/NL re-run: the citation is the true one.
+
+    The page's own pixels carry a different word at that place, and the second, higher
+    resolution reading agrees with the pixels. A better reading may make a true citation
+    pass; it must never make a changed word pass.
+    """
+    quote = CASES[language]["quote"]
+    changed = quote.replace("dû", "da") if language == "fr" else quote.replace("betalen", "betaald")
+    assert changed != quote
+
+    def comparisons(row, text):
+        return [_comparison(row, text, quote, state="representation_conflict", visual=changed)]
+    report = _report(language, comparisons=comparisons)
+    observation = report.observations[0]
+    assert observation.state is CitationCheckState.REPRESENTATION_CONFLICT
+    assert observation.visual_assessment == "representation_conflict"
+    assert report.exact_count == 0

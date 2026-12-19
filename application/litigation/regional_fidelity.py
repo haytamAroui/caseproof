@@ -4,8 +4,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from application.litigation.representation_fidelity import HIGH_CONFIDENCE_SCORE
-from application.litigation.representation_normalization import normalize_region
+from application.litigation.representation_normalization import HIGH_CONFIDENCE_SCORE, normalize_region
 
 
 def _confidence(region: dict[str, Any]) -> Decimal | None:
@@ -31,6 +30,10 @@ def _lone_uncertain(conflicts: list[dict[str, Any]]) -> dict[str, Any] | None:
         return None
     region = conflicts[0]
     if region.get('edit_candidate'):
+        return None
+    # A contradiction the better reading confirmed is evidence about the document, not
+    # an uncertain reading of it.
+    if region.get('reason') == 'higher_resolution_reading_disagrees':
         return None
     score = _confidence(region)
     if score is None or score >= HIGH_CONFIDENCE_SCORE:
