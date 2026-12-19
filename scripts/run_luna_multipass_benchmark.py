@@ -35,7 +35,16 @@ def _simulated_ports() -> tuple[Any, Any, Any, Any]:
             text: str = para["text"]
             # Simulate realistic Pass-1 recall: captures first sentence/clause,
             # misses trailing reservations or uncovered dispositive paragraphs.
-            if "sous réserve" in text:
+            if text.startswith(("Article 1 :", "Artikel 1 :")):
+                claims.append(
+                    {
+                        "paragraph_ordinal": para["ordinal"],
+                        "exact_quote": text,
+                        "invoked_reference_raw": text.split(" :")[0],
+                        "claim_kind": "legal_reasoning",
+                    }
+                )
+            elif "sous réserve" in text:
                 quote = text.split(", sous réserve")[0]
                 claims.append(
                     {
@@ -96,7 +105,13 @@ def _simulated_ports() -> tuple[Any, Any, Any, Any]:
     def d1_extract(data: dict[str, Any]) -> dict[str, Any]:
         return {"claim_quote": data["draft_context"]}
 
-    def d1_decide(_: dict[str, Any]) -> dict[str, Any]:
+    def d1_decide(payload: dict[str, Any]) -> dict[str, Any]:
+        # Deliberately scripted reference responses; this tests scoring, not model accuracy.
+        claim = payload["draft_claim"]
+        if "notification par courrier" in claim or "kennisgeving per post" in claim:
+            return {"disposition": "insufficient_context", "source_option": "none"}
+        if "trente jours" in claim or "dertig dagen" in claim:
+            return {"disposition": "possibly_unsupported", "source_option": "p1"}
         return {"disposition": "no_issue_suggested", "source_option": "p1"}
 
     return pass1, pass2, d1_extract, d1_decide
@@ -129,7 +144,9 @@ def main(argv: list[str] | None = None) -> int:
     transport_budget = None
     if args.mode == "simulated":
         p1, p2, d1_ext, d1_dec = _simulated_ports()
-        ceiling = 24 if args.authorize_billable_calls is None else args.authorize_billable_calls
+        ceiling = (
+            HARD_MAX_CALLS_CAP if args.authorize_billable_calls is None else args.authorize_billable_calls
+        )
         if not 0 <= ceiling <= HARD_MAX_CALLS_CAP:
             print(f"Refused: simulated ceiling must be between 0 and {HARD_MAX_CALLS_CAP}.", file=sys.stderr)
             return 2

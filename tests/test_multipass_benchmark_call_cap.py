@@ -118,8 +118,17 @@ def test_live_refuses_an_invalid_authorization_before_transport(
     assert cli.main(["--mode", "live", *flags]) == 2
 
 
-def test_last_slot_used_without_truncating_the_comparison(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["--subset", "regression", "--authorize-billable-calls", "2"]) == 0
-    report = json.loads(capsys.readouterr().out)
+def test_last_slot_used_without_truncating_the_comparison() -> None:
+    # Use one clean-control fixture: one fresh P1, identical replay, no P2 or D1.
+    case = next(c for c in builtin_synthetic_fr_nl_cases() if c.kind == "clean_control")
+    p1, p2, ext, dec = cli._simulated_ports()
+    report = run_three_arm_benchmark(
+        [case],
+        call_ceiling=1,
+        pass1_extract=p1,
+        pass2_omissions=p2,
+        decision1_extract=ext,
+        decision1_decide=dec,
+    )
     assert report["call_budget"]["remaining"] == report["call_budget"]["denied"] == 0
-    assert report["subsets"]["regression"]["pass2_go_no_go"]["recommendation"] == "keep_on_demand_only"
+    assert report["subsets"]["held_out"]["pass2_go_no_go"]["recommendation"] == "keep_on_demand_only"

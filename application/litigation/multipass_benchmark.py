@@ -9,15 +9,16 @@ Measures separately by subset (``held_out`` vs ``regression`` — never merged):
 - important omissions recovered solely by Pass 2,
 - selector-blind omissions missed (measuring Pass 2's deterministic blind spot),
 - false alerts added by Pass 1 and Pass 2,
-- lawyer review-time burden delta (primary operational metric),
+- a hypothetical review-time proxy (not measured with lawyers),
 - Tier-1 rejection preservation (must be 100%, 0 overrides),
-- exact pre-capped call counts and worst-case EU Requesty USD cost (Decimal).
+- separately metered stage reservations, physical attempts and a payload-only cost proxy.
 """
 
 from __future__ import annotations
 
 import copy
 import hashlib
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -27,6 +28,7 @@ from application.litigation.legal_model_pipeline import ProviderCall
 from application.litigation.luna_multipass_orchestrator import (
     AtomicCallBudget,
     BlockCall,
+    BlockScope,
     DossierReviewSnapshot,
     IndexedParagraph,
     MultipassBudget,
@@ -48,12 +50,15 @@ BenchmarkCaseKind = Literal[
     "wrong_page_citation",
     "unreadable_scan",
     "dated_edition_unresolved",
+    "reasoning_probe",
     "selector_targeted_omission",
     "selector_blind_omission",
     "clean_control",
 ]
 
-# Published EU Requesty rates (2026-12-18) + 5% Requesty fee.
+ExpectedAdvice = Literal["no_anomaly_flagged", "contradicted_or_unsupported_lead", "insufficient_evidence"]
+
+# Indicative EU Requesty rates (2026-12-18) + 5% Requesty fee.
 LUNA_INPUT_USD_PER_M = Decimal("0.12")
 LUNA_OUTPUT_USD_PER_M = Decimal("0.60")
 DECISION1_INPUT_USD_PER_M = Decimal("0.042")
@@ -79,15 +84,75 @@ class BenchmarkDossierCase:
     expected_omission_substring: str | None = None
     expected_selector_blind: bool = False
     is_clean_control: bool = False
+    expected_advice: ExpectedAdvice | None = None
 
 
-def compute_max_usd_cost(
+@dataclass(slots=True)
+class _FrozenFirstPass:
+    # Scoped to this benchmark invocation and one unique case; never persisted.
+    blocks: dict[str, tuple[bool, Any]]
+    found_gold: bool = False
+
+
+class _PairedPass:
+    """The first arm records each block once. The second can only replay that outcome."""
+
+    def __init__(
+        self, frozen: _FrozenFirstPass, *, replay: bool, meter: AtomicCallBudget, port: BlockCall
+    ) -> None:
+        self.frozen, self.replay, self.meter, self.port = frozen, replay, meter, port
+        self.current = ""
+        self.replayed = 0
+
+    def reserve(self, scope: BlockScope) -> bool:
+        if scope.stage != "luna_pass1":
+            return self.meter.reserve(scope.stage)
+        self.current = scope.payload_sha256
+        if self.replay:
+            # Missing means arm 2 never dispatched this block (e.g. exhausted budget).
+            return self.current in self.frozen.blocks
+        return self.meter.reserve(scope.stage)
+
+    def pass1(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if self.replay:
+            ok, value = self.frozen.blocks[self.current]
+            self.replayed += 1
+            if not ok:
+                raise RuntimeError("paired pass-1 input unavailable")
+            return copy.deepcopy(value)
+        try:
+            result = self.port(payload)
+        except Exception:
+            self.frozen.blocks[self.current] = (False, None)
+            raise
+        self.frozen.blocks[self.current] = (True, copy.deepcopy(result))
+        return result
+
+
+def _probe_observation(items: Sequence[Mapping[str, Any]]) -> str:
+    """Score only the single intended probe. Skips, failures and ambiguous outputs are not hits."""
+    if len(items) != 1:
+        return "no_candidate" if not items else "ambiguous_candidates"
+    it = items[0]
+    decision = it.get("decision1")
+    if not isinstance(decision, Mapping):
+        return "budget_skip" if it.get("reason") == "budget_exhausted" else "policy_skip"
+    if decision.get("state") == "advisory_only":
+        # Keep the metric descriptive even on reports made with the earlier label.
+        label = str(it["display"]["display_category"])
+        return "no_anomaly_flagged" if label == "supported_lead" else label
+    if decision.get("reason") == "insufficient_context":
+        return "insufficient_evidence"
+    return str(decision.get("reason") or "not_evaluated")
+
+
+def estimate_payload_cost_usd(
     *,
     luna_input_chars: int,
     luna_output_chars: int,
     decision1_input_chars: int,
 ) -> str:
-    """Pessimistic 1-char-per-token upper bound in USD using Decimal arithmetic."""
+    """Rough price proxy using fixture payload characters, not a billing bound."""
     raw = (
         (Decimal(luna_input_chars) * LUNA_INPUT_USD_PER_M) / ONE_MILLION
         + (Decimal(luna_output_chars) * LUNA_OUTPUT_USD_PER_M) / ONE_MILLION
@@ -130,6 +195,8 @@ def evaluate_pass2_go_no_go(
         recommendation = "blocked_tier1_override_detected"
     elif arm2_metrics.get("budget_incomplete") or arm3_metrics.get("budget_incomplete"):
         recommendation = "inconclusive_budget_exhausted"
+    elif arm2_metrics.get("run_interrupted") or arm3_metrics.get("run_interrupted"):
+        recommendation = "inconclusive_incomplete_pass"
     elif unique_omissions == 0:
         recommendation = "keep_on_demand_only"
     elif false_alerts_added > unique_omissions or review_seconds_delta > unique_omissions * 120:
@@ -141,7 +208,8 @@ def evaluate_pass2_go_no_go(
         "recommendation": recommendation,
         "make_pass2_systematic_default": False,
         "pass2_unique_omissions_recovered": unique_omissions,
-        "pass2_false_alerts_added": max(0, false_alerts_added),
+        "observed_false_alert_case_delta": false_alerts_added,
+        "time_basis": "assumed_seconds_not_observed_lawyer_time",
         "lawyer_review_seconds_delta": review_seconds_delta,
         "selector_blind_omissions_missed": int(arm3_metrics["selector_blind_omissions_missed"]),
     }
@@ -160,6 +228,9 @@ def run_three_arm_benchmark(
 ) -> dict[str, Any]:
     """Share one authorization across all cases, subsets and arms; score subsets separately."""
     selected = [c for c in cases if subset_filter == "all" or c.subset == subset_filter]
+    if len({c.case_id for c in selected}) != len(selected):
+        raise ValueError("benchmark case identifiers must be unique")
+    paired = {c.case_id: _FrozenFirstPass({}) for c in selected}
     subsets_present = sorted({c.subset for c in selected})
 
     # Logical stage reservations and actual HTTP attempts are separate counters:
@@ -168,8 +239,15 @@ def run_three_arm_benchmark(
 
     def _run_arm(arm: ArmName, arm_cases: Sequence[BenchmarkDossierCase]) -> dict[str, Any]:
         start = run_budget.snapshot()
+        transport_used_before = transport_budget.snapshot()["used"] if transport_budget is not None else 0
         transport_denied_before = transport_budget.snapshot()["denied"] if transport_budget is not None else 0
         budget_incomplete = False
+        run_interrupted = False
+        replays = 0
+        d1_port_calls: Counter[str] = Counter()
+        policy_reasons: Counter[str] = Counter()
+        gold_pairs: Counter[str] = Counter()
+        scored_probes = correct_probes = abstentions = advisories = skipped_for_budget = 0
         luna_in_chars = 0
         luna_out_chars = 0
         d1_in_chars = 0
@@ -188,8 +266,17 @@ def run_three_arm_benchmark(
             luna_out_chars += len(str(out))
             return out
 
+        def _counting_d1_extract(payload: dict[str, Any]) -> dict[str, Any]:
+            nonlocal luna_in_chars, luna_out_chars
+            d1_port_calls["draft_extractor"] += 1
+            luna_in_chars += len(str(payload))
+            out = decision1_extract(payload)
+            luna_out_chars += len(str(out))
+            return out
+
         def _counting_d1_decide(payload: dict[str, Any]) -> dict[str, Any]:
             nonlocal d1_in_chars
+            d1_port_calls["decision_model"] += 1
             d1_in_chars += len(str(payload))
             return decision1_decide(payload)
 
@@ -240,7 +327,9 @@ def run_three_arm_benchmark(
             enable_pass2 = arm == "engine_plus_luna_two_pass_decision1"
             draft_raw = "\n".join(case.paragraphs).encode("utf-8")
             draft_sha = hashlib.sha256(draft_raw).hexdigest()
-            snap_hash = str(report_copy.get("snapshot_hash") or hashlib.sha256(case.case_id.encode()).hexdigest())
+            snap_hash = str(
+                report_copy.get("snapshot_hash") or hashlib.sha256(case.case_id.encode()).hexdigest()
+            )
             report_copy.setdefault("case_id", case.case_id)
             report_copy.setdefault("brief_id", f"{case.case_id}-brief")
             report_copy["snapshot_hash"] = snap_hash
@@ -251,12 +340,15 @@ def run_three_arm_benchmark(
                 brief_id=str(report_copy["brief_id"]),
                 snapshot_hash=snap_hash,
                 draft_sha256=draft_sha,
-                paragraphs=tuple(IndexedParagraph(ordinal=i, text=t) for i, t in enumerate(case.paragraphs, 1)),
+                paragraphs=tuple(
+                    IndexedParagraph(ordinal=i, text=t) for i, t in enumerate(case.paragraphs, 1)
+                ),
                 unscanned_parts=(),
                 frozen_report=report_copy,
                 destination="Requesty EU / Azure France Central",
                 model="azure/gpt-6-luna@francecentral",
             )
+            pair = _PairedPass(paired[case.case_id], replay=enable_pass2, meter=run_budget, port=_counting_p1)
             queue = run_luna_multipass_review(
                 snapshot,
                 budget=MultipassBudget(
@@ -265,8 +357,11 @@ def run_three_arm_benchmark(
                     max_pass2_calls=call_ceiling if enable_pass2 else 0,
                     enable_pass2=enable_pass2,
                 ),
-                call_budget=run_budget,
-                pass1_extract=_counting_p1,
+                # This meter counts *logical* in-arm stages including replay. The shared meter
+                # is reserved by the host only before a fresh provider-port invocation.
+                call_budget=AtomicCallBudget(call_ceiling),
+                host_reserve=pair.reserve,
+                pass1_extract=pair.pass1,
                 pass2_omissions=_counting_p2 if enable_pass2 else None,
             )
             d1_out = run_targeted_decision1(
@@ -278,11 +373,39 @@ def run_three_arm_benchmark(
                     include_tier1_rejected_items=False,
                 ),
                 call_budget=run_budget,
-                extract=decision1_extract,
+                extract=_counting_d1_extract,
                 decide=_counting_d1_decide,
             )
 
+            replays += pair.replayed
+            skipped_for_budget += int(d1_out["skipped_budget_count"])
+            for item in d1_out["items"]:
+                decision = item.get("decision1")
+                if isinstance(decision, Mapping):
+                    if decision.get("state") == "advisory_only":
+                        advisories += 1
+                    else:
+                        abstentions += 1
+                        if decision.get("reason") in {
+                            "verifier_unavailable",
+                            "extractor_unavailable",
+                            "invalid_verifier_response",
+                            "invalid_draft_anchor",
+                            "invalid_source_anchor",
+                        }:
+                            run_interrupted = True
+                elif item["reason"] != "budget_exhausted":
+                    policy_reasons[str(item["reason"])] += 1
+            observation = None
+            if case.expected_advice is not None:
+                # Single-paragraph fixtures: more than one candidate cannot silently score a hit.
+                observation = _probe_observation(d1_out["items"])
+                scored_probes += 1
+                correct_probes += int(observation == case.expected_advice)
+                gold_pairs[f"{case.expected_advice} -> {observation}"] += 1
             coverage = queue["coverage"]
+            if coverage["pass1_halted_reason"] or coverage["pass2_halted_reason"]:
+                run_interrupted = True
             if (
                 coverage["pass1_halted_reason"] == "budget_exhausted"
                 or coverage["pass2_halted_reason"] == "budget_exhausted"
@@ -291,7 +414,9 @@ def run_three_arm_benchmark(
                 budget_incomplete = True
 
             # Assert Tier-1 report was NEVER mutated.
-            if report_copy != report_before or (case.expected_tier1_rejection and not _has_tier1_rejection(report_copy)):
+            if report_copy != report_before or (
+                case.expected_tier1_rejection and not _has_tier1_rejection(report_copy)
+            ):
                 tier1_overrides += 1
 
             claims = queue["claims"]
@@ -304,9 +429,11 @@ def run_three_arm_benchmark(
                 for item in claims:
                     if case.expected_omission_substring in item["exact_quote"]:
                         recovered = True
-                        if item["discovered_by"] == "pass2_omission_recovery":
-                            recovered_by_p2 = True
                         break
+                if not enable_pass2:
+                    paired[case.case_id].found_gold = recovered
+                # A fuller pass-2 span may have been merged into the original claim.
+                recovered_by_p2 = enable_pass2 and recovered and not paired[case.case_id].found_gold
                 if recovered:
                     omissions_recovered += 1
                     review_seconds += SECONDS_PER_TRUE_ALERT
@@ -341,6 +468,9 @@ def run_three_arm_benchmark(
                     "recovered_by_pass2_only": recovered_by_p2,
                     "false_alert": case_false_alert,
                     "queue_items": len(claims),
+                    "decision1_expected": case.expected_advice,
+                    "decision1_observed": observation,
+                    "pass1_frozen_blocks_replayed": pair.replayed,
                 }
             )
 
@@ -349,6 +479,11 @@ def run_three_arm_benchmark(
             budget_incomplete = True
         return {
             "arm": arm,
+            "physical_attempts_used": (
+                transport_budget.snapshot()["used"] - transport_used_before
+                if transport_budget is not None
+                else None
+            ),
             "cases_evaluated": len(arm_cases),
             "omissions_total": omissions_total,
             "omissions_recovered": omissions_recovered,
@@ -362,10 +497,23 @@ def run_three_arm_benchmark(
             "total_queue_items": total_queue_items,
             "estimated_lawyer_review_seconds": review_seconds,
             "budget_incomplete": budget_incomplete,
+            "run_interrupted": run_interrupted,
+            "pass1_frozen_blocks_replayed": replays,
+            "decision1": {
+                "extractor_port_calls": d1_port_calls["draft_extractor"],
+                "decision_model_port_calls": d1_port_calls["decision_model"],
+                "advisories": advisories,
+                "not_evaluated": abstentions,
+                "policy_skips_by_reason": dict(policy_reasons),
+                "budget_skips": skipped_for_budget,
+                "labelled_cases": scored_probes,
+                "expected_outcomes_observed": correct_probes,
+                "expected_vs_observed": dict(gold_pairs),
+            },
             "calls_used": b_snap["used"] - start["used"],
             "calls_ceiling": b_snap["limit"],
             "calls_denied": b_snap["denied"] - start["denied"],
-            "computed_max_usd_cost": compute_max_usd_cost(
+            "fixture_payload_cost_proxy_usd": estimate_payload_cost_usd(
                 luna_input_chars=luna_in_chars,
                 luna_output_chars=luna_out_chars,
                 decision1_input_chars=d1_in_chars,
@@ -391,6 +539,11 @@ def run_three_arm_benchmark(
         "call_budget": run_budget.snapshot(),
         # No network transport exists in simulated mode. Never label simulated calls as HTTP.
         "physical_attempts": transport_budget.snapshot() if transport_budget is not None else None,
+        "paired_design": "identical frozen pass-1 outcomes; arm 3 does not redispatch pass 1",
+        "call_accounting": "calls_used counts new reservation stages; frozen replay is separate; only physical_attempts measures HTTP",
+        "interpretation": "Synthetic gold and assumed review times, not field accuracy or time saved. Decision-1 outcomes are not paired between arms.",
+        "fixtures_are_disclosed_synthetic_controls": True,
+        "cost_basis": "payload character proxy at indicative rates; excludes prompt wrappers; not invoiced cost or an upper bound",
         "subsets_scored_separately": True,
         "subsets": by_subset,
     }
@@ -424,6 +577,11 @@ def builtin_synthetic_fr_nl_cases() -> tuple[BenchmarkDossierCase, ...]:
                         {
                             "reference_id": "law-" + "1" * 64,
                             "article": "8.5",
+                            "citation": "Article 8.5",
+                            "region": "word/document.xml",
+                            "start": 0,
+                            "end": len("Article 8.5"),
+                            "corpus_version": "synthetic-fr-1",
                             "status": "FAIL",
                             "reason": "quotation_absent_from_corpus_article_text",
                             "draft_context": "Article 8.5 du Code civil : « La preuve n’est jamais nécessaire. »",
@@ -508,4 +666,104 @@ def builtin_synthetic_fr_nl_cases() -> tuple[BenchmarkDossierCase, ...]:
             },
             expected_tier1_rejection=True,
         ),
+        *_reasoning_probes(),
     )
+
+
+def _reasoning_probes() -> tuple[BenchmarkDossierCase, ...]:
+    """Six disclosed, regression-only policy fixtures. No assertion about real Belgian law."""
+    rows: tuple[tuple[Literal["fr", "nl"], ExpectedAdvice, str, str], ...] = (
+        (
+            "fr",
+            "no_anomaly_flagged",
+            "Le règlement fictif accorde un délai de sept jours.",
+            "Le délai accordé est de sept jours.",
+        ),
+        (
+            "fr",
+            "contradicted_or_unsupported_lead",
+            "Le règlement fictif accorde un délai de trente jours.",
+            "Le délai accordé est de sept jours.",
+        ),
+        (
+            "fr",
+            "insufficient_evidence",
+            "Le règlement fictif prescrit une notification par courrier.",
+            "La commission siège le mardi.",
+        ),
+        (
+            "nl",
+            "no_anomaly_flagged",
+            "Het fictieve reglement verleent een termijn van zeven dagen.",
+            "De toegekende termijn bedraagt zeven dagen.",
+        ),
+        (
+            "nl",
+            "contradicted_or_unsupported_lead",
+            "Het fictieve reglement verleent een termijn van dertig dagen.",
+            "De toegekende termijn bedraagt zeven dagen.",
+        ),
+        (
+            "nl",
+            "insufficient_evidence",
+            "Het fictieve reglement vereist een kennisgeving per post.",
+            "De commissie vergadert op dinsdag.",
+        ),
+    )
+    cases = []
+    for lang, expected, draft, source in rows:
+        literal = "Article 1" if lang == "fr" else "Artikel 1"
+        draft = f"{literal} : {draft}"
+        digest = hashlib.sha256(source.encode()).hexdigest()
+        case_id = f"{lang}-reg-pinned-{expected}"
+        snap = hashlib.sha256(case_id.encode()).hexdigest()
+        pack = hashlib.sha256(("synthetic-pack:" + source).encode()).hexdigest()
+        version = f"synthetic-{lang}-v1"
+        cases.append(
+            BenchmarkDossierCase(
+                case_id=case_id,
+                language=lang,
+                subset="regression",
+                kind="reasoning_probe",
+                paragraphs=(draft,),
+                frozen_report={
+                    "snapshot_hash": snap,
+                    "findings": [
+                        {
+                            "reference_id": "law-" + snap,
+                            "finding_kind": "legal",
+                            "literal": literal,
+                            "region": "word/document.xml",
+                            "offsets": {"start": 0, "end": len(literal)},
+                            "legal_corpus_pack_sha256": pack,
+                            "legal_corpus_version": version,
+                            "legal_corpus_text_sha256": digest,
+                        }
+                    ],
+                    "legal_check": {
+                        "corpus_pack_sha256": pack,
+                        "rows": [
+                            {
+                                "reference_id": "law-" + snap,
+                                "article": "1",
+                                "status": "PASS",
+                                "reason": "synthetic_article_located",
+                                "citation": literal,
+                                "region": "word/document.xml",
+                                "start": 0,
+                                "end": len(literal),
+                                "corpus_version": version,
+                                "draft_context": draft,
+                                "draft_context_truncated": False,
+                                "article_excerpt": source,
+                                "article_excerpt_truncated": False,
+                                "source_sha256": digest,
+                            }
+                        ],
+                    },
+                },
+                expected_tier1_rejection=False,
+                expected_advice=expected,
+            )
+        )
+    return tuple(cases)
