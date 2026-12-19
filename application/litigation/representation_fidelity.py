@@ -14,6 +14,13 @@ def normalize_for_comparison(text: str) -> str:
     return normalize_region(text).text
 
 
+# An OCR reading at or above this confidence is the OCR's own statement about the
+# glyphs. Below it, a single disagreeing token inside a quotation is recorded as an
+# unreliable reading rather than a representation conflict: one unconfirmed token is a
+# statement about the OCR, not about the document.
+HIGH_CONFIDENCE_SCORE = 85
+
+
 class RepresentationState(StrEnum):
     NOT_ASSESSED = "not_assessed"
     REPRESENTATION_CONFLICT = "representation_conflict"

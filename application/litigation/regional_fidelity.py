@@ -1,9 +1,41 @@
 """Pure application-supplied regional fidelity selection, never page-wide approval."""
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from application.litigation.representation_fidelity import HIGH_CONFIDENCE_SCORE
 from application.litigation.representation_normalization import normalize_region
+
+
+def _confidence(region: dict[str, Any]) -> Decimal | None:
+    quality = region.get('quality')
+    if not isinstance(quality, dict):
+        return None
+    try:
+        return Decimal(str(quality.get('ocr_min_score')))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+def _lone_uncertain(conflicts: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The single disagreeing token whose reading is not the OCR's own statement.
+
+    One unconfirmed token inside a quotation says something about the OCR, not about
+    the document. Two disagreeing tokens, a reading the OCR made with high confidence,
+    or an edit candidate all remain a representation conflict. Both states keep the
+    quotation from being certified, so this changes the reason and the reviewer's next
+    step, never a verdict.
+    """
+    if len(conflicts) != 1:
+        return None
+    region = conflicts[0]
+    if region.get('edit_candidate'):
+        return None
+    score = _confidence(region)
+    if score is None or score >= HIGH_CONFIDENCE_SCORE:
+        return None
+    return region
 
 
 def select_visual_assessment(page: dict[str, Any] | None, quote: str | None) -> dict[str, Any]:
@@ -51,10 +83,17 @@ def select_visual_assessment(page: dict[str, Any] | None, quote: str | None) -> 
     if not selected or min(r['text_start'] for r in selected) > start or max(r['text_end'] for r in selected) < end:
         result['reason'] = 'region_budget_or_alignment_gap'
         return result
+    conflicts = [r for r in selected if r['state'] == 'representation_conflict']
+    lone = _lone_uncertain(conflicts)
+    if lone is not None:
+        demoted = {**lone, 'state': 'ocr_unreliable', 'reason': 'single_token_reading_uncertain'}
+        selected = [demoted if r is lone else r for r in selected]
     result['regions'] = selected
     result['raw_span'] = [start,end]
     result['reason'] = 'uncalibrated_agreement'
-    if any(r['state'] == 'representation_conflict' for r in selected):
+    if lone is not None:
+        result.update(state='ocr_unreliable', reason='single_token_reading_uncertain')
+    elif conflicts:
         result.update(state='representation_conflict', reason='regional_representation_conflict')
     elif any(r['state'] == 'ocr_unreliable' for r in selected):
         result.update(state='ocr_unreliable', reason='regional_ocr_unreliable')

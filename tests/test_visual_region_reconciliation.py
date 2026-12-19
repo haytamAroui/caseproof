@@ -13,6 +13,7 @@ import io
 
 from PIL import Image
 
+from application.litigation.regional_fidelity import select_visual_assessment
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity, RasterWord
 from tests.fixtures.visual_fidelity import corpus
 
@@ -110,30 +111,80 @@ def test_the_page_reading_identity_is_recorded_per_region():
     assert hashlib.sha256(__import__('base64').b64decode(region['crop_base64'])).hexdigest() == region['crop_sha256']
 
 
-def test_one_low_confidence_misread_is_recorded_as_token_uncertainty():
-    # The live FR case: the text layer says "dû", the raster read "da" at 71.
-    layer = [RasterWord('Total', (100, 100, 140, 112)), RasterWord('dû', (145, 100, 165, 112))]
-    ocr = [RasterWord('Total', (101, 100, 139, 112), '96'), RasterWord('da', (146, 100, 164, 112), '71')]
+def _assess(layer, ocr, quote):
+    """The page as the check builds it: the token-joined layer text plus its regions."""
     regions = _states(_clean_pdf(), layer, ocr)
-    # Never a conflict, and never a match: the token stays unverified, with its reason.
-    assert [r['state'] for r in regions] == ['not_assessed', 'ocr_unreliable']
-    assert regions[1]['reason'] == 'single_token_reading_uncertain'
-    # The disagreement stays visible in the region row for the reviewer.
-    assert regions[1]['extracted_text'] == 'dû'
-    assert regions[1]['visual_text'] == 'da'
-    assert regions[1]['quality']['text_agreement'] is False
+    page = {"layer_text": " ".join(w.text for w in layer), "regions": regions,
+            "vector_geometry_supported": True}
+    return select_visual_assessment(page, quote), regions
+
+
+FR_QUOTE = "Total dû : 1.200,00 EUR."
+
+
+def _fr_tokens(misread: str, score: str):
+    layer = [RasterWord(text, (100 + 40 * i, 100, 138 + 40 * i, 112))
+             for i, text in enumerate(["Total", "dû", ":", "1.200,00", "EUR."])]
+    ocr = [RasterWord(text, (101 + 40 * i, 100, 137 + 40 * i, 112), confidence)
+           for i, (text, confidence) in enumerate(
+               [("Total", "96"), (misread, score), (":", "81"), ("1.200,00", "85"), ("EUR.", "96")])]
+    return layer, ocr
+
+
+def test_the_live_fr_shape_is_an_unverified_token_not_a_representation_conflict():
+    """Four tokens agree (96/81/85/96) and one was misread at 71: the live FR report."""
+    layer, ocr = _fr_tokens("da", "71")
+    assessment, regions = _assess(layer, ocr, FR_QUOTE)
+    assert assessment["state"] == "ocr_unreliable"
+    assert assessment["reason"] == "single_token_reading_uncertain"
+    demoted = [r for r in assessment["regions"] if r["state"] == "ocr_unreliable"]
+    assert len(demoted) == 1
+    assert demoted[0]["extracted_text"] == "dû"
+    assert demoted[0]["visual_text"] == "da"
+    assert demoted[0]["reason"] == "single_token_reading_uncertain"
+    assert demoted[0]["quality"]["ocr_min_score"] == "71"
+    assert [r["state"] for r in regions].count("representation_conflict") == 1
+    from application.litigation.dossier_contracts import assess_fidelity
+
+    finding = {"quoted_text": FR_QUOTE, "translation_review_required": False,
+               "visual_assessment": assessment, "fidelity": "not_assessed"}
+    assess_fidelity(finding, {"layer_text": " ".join(w.text for w in layer)})
+    assert finding["literal_assessment"]["state"] == "exact_match"
+    assert finding["fidelity"] == "ocr_unreliable"
 
 
 def test_one_high_confidence_disagreement_is_still_a_representation_conflict():
-    layer = [RasterWord('Total', (100, 100, 140, 112)), RasterWord('1.200,00', (145, 100, 205, 112))]
-    ocr = [RasterWord('Total', (101, 100, 139, 112), '96'), RasterWord('1.900,00', (146, 100, 204, 112), '92')]
-    regions = _states(_clean_pdf(), layer, ocr)
-    assert regions[1]['state'] == 'representation_conflict'
-    assert regions[1]['reason'] == 'text_disagreement'
+    layer, ocr = _fr_tokens("da", "92")
+    assessment, _ = _assess(layer, ocr, FR_QUOTE)
+    assert assessment["state"] == "representation_conflict"
+    assert assessment["reason"] == "regional_representation_conflict"
 
 
 def test_two_disagreeing_tokens_conflict_even_at_low_confidence():
-    layer = [RasterWord('dû', (100, 100, 120, 112)), RasterWord('1.200,00', (145, 100, 205, 112))]
-    ocr = [RasterWord('da', (101, 100, 119, 112), '71'), RasterWord('1.900,00', (146, 100, 204, 112), '66')]
-    regions = _states(_clean_pdf(), layer, ocr)
-    assert [r['state'] for r in regions] == ['representation_conflict', 'representation_conflict']
+    layer = [RasterWord("dû", (100, 100, 120, 112)), RasterWord("1.200,00", (145, 100, 205, 112))]
+    ocr = [RasterWord("da", (101, 100, 119, 112), "71"), RasterWord("1.900,00", (146, 100, 204, 112), "66")]
+    assessment, _ = _assess(layer, ocr, "dû 1.200,00")
+    assert assessment["state"] == "representation_conflict"
+    assert assessment["reason"] == "regional_representation_conflict"
+
+
+def test_another_disagreeing_token_elsewhere_on_the_page_does_not_cancel_the_quote_rule():
+    """The live page carries a header line above the quotation.
+
+    Whether a lone unconfirmed token is a conflict or an unreliable reading depends on
+    the quotation being judged, not on the rest of the page: a header token the raster
+    also misread must not turn the quotation's token back into a conflict.
+    """
+    layer = [RasterWord("PIECE", (40, 60, 90, 72)), RasterWord("A", (95, 60, 105, 72)),
+             RasterWord("STUK", (40, 80, 90, 92))]
+    layer += [RasterWord(text, (100 + 40 * i, 100, 138 + 40 * i, 112))
+              for i, text in enumerate(["Total", "dû", ":", "1.200,00", "EUR."])]
+    ocr = [RasterWord("P1ECE", (41, 60, 89, 72), "45"), RasterWord("A", (96, 60, 104, 72), "90"),
+           RasterWord("STUK", (41, 80, 89, 92), "92")]
+    ocr += [RasterWord(text, (101 + 40 * i, 100, 137 + 40 * i, 112), confidence)
+            for i, (text, confidence) in enumerate(
+                [("Total", "96"), ("da", "71"), (":", "81"), ("1.200,00", "85"), ("EUR.", "96")])]
+    assessment, _ = _assess(layer, ocr, FR_QUOTE)
+    assert assessment["state"] == "ocr_unreliable"
+    assert assessment["reason"] == "single_token_reading_uncertain"
+    assert [r["extracted_text"] for r in assessment["regions"] if r["state"] != "not_assessed"] == ["dû"]
