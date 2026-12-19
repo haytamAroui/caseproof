@@ -80,6 +80,9 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
         **gate.env,
         "CASEPROOF_LUNA_NATIVE_CONSENT_DEV": "YES",
         "CASEPROOF_RIGHTS_ENFORCE_DEV": "YES",
+        "CASEPROOF_LUNA_DEV_TEST_ACTOR_ID": ACTOR,
+        "CASEPROOF_LUNA_DEV_TEST_CASE_ID": CASE,
+        "CASEPROOF_LUNA_DEV_TEST_SNAPSHOT": SNAP,
     }.items():
         monkeypatch.setenv(name, value)
 
@@ -122,7 +125,14 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
 
     def signed_ports(_ambient: Mapping[str, str]) -> dict[str, Any]:
         return compose(
-            {**gate.env, "CASEPROOF_LUNA_NATIVE_CONSENT_DEV": "YES", "CASEPROOF_RIGHTS_ENFORCE_DEV": "YES"},
+            {
+                **gate.env,
+                "CASEPROOF_LUNA_NATIVE_CONSENT_DEV": "YES",
+                "CASEPROOF_RIGHTS_ENFORCE_DEV": "YES",
+                "CASEPROOF_LUNA_DEV_TEST_ACTOR_ID": ACTOR,
+                "CASEPROOF_LUNA_DEV_TEST_CASE_ID": CASE,
+                "CASEPROOF_LUNA_DEV_TEST_SNAPSHOT": SNAP,
+            },
             deep_review_post=gate.provider,
         )
 
