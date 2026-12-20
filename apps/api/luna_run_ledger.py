@@ -1,4 +1,4 @@
-"""Private, same-host SQLite run journal. Never reclaim a dispatched run automatically."""
+"""Private SQLite or PostgreSQL run journal. Never reclaim a dispatched run automatically."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def digest_key(*parts: object) -> str:
 
 
 class ReviewRunLedger:
-    """One local file shared by every worker, not a distributed/replicated database.
+    """Same-host SQLite by default, or an explicitly configured private PostgreSQL schema.
 
     Only scoped digests and spending counters are plain. Quotes are encrypted
     with a separately provisioned key, cleared on journal access after expiry.
@@ -34,7 +34,12 @@ class ReviewRunLedger:
     In-memory mode is only for explicitly injected disposable advisors/tests.
     """
 
-    def __init__(self, path: Path | None = None, encryption_key: bytes | None = None) -> None:
+    def __init__(
+        self, path: Path | None = None, encryption_key: bytes | None = None, *, postgres_dsn: str | None = None,
+    ) -> None:
+        self._postgres = postgres_dsn
+        if postgres_dsn is not None and (not postgres_dsn.strip() or path is not None or not encryption_key):
+            raise ValueError("one ledger backend and independent encryption key required")
         if path is not None:
             if not encryption_key or not path.is_absolute():
                 raise ValueError("private absolute ledger path and independent encryption key required")
@@ -61,7 +66,7 @@ class ReviewRunLedger:
         self._path = path
         self._memory = (
             sqlite3.connect(":memory:", isolation_level=None, check_same_thread=False)
-            if path is None
+            if path is None and postgres_dsn is None
             else None
         )
         with self._txn() as db:
@@ -69,19 +74,23 @@ class ReviewRunLedger:
                 "CREATE TABLE IF NOT EXISTS ledger_identity(slot INTEGER PRIMARY KEY, key_id TEXT NOT NULL)"
             )
             key_id = hashlib.sha256(key).hexdigest()
-            db.execute("INSERT OR IGNORE INTO ledger_identity VALUES(1,?)", (key_id,))
+            db.execute("INSERT INTO ledger_identity VALUES(1,?) ON CONFLICT(slot) DO NOTHING", (key_id,))
             if db.execute("SELECT key_id FROM ledger_identity WHERE slot=1").fetchone() != (key_id,):
                 raise ValueError("private journal key does not match; explicit recovery required")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS review_run(k TEXT PRIMARY KEY, policy TEXT NOT NULL,"
-                " owner TEXT NOT NULL, started INTEGER NOT NULL, status TEXT NOT NULL, body BLOB)"
+                " owner TEXT NOT NULL, started BIGINT NOT NULL, status TEXT NOT NULL, body BYTEA)"
             )
             db.execute(
                 "CREATE TABLE IF NOT EXISTS spend(k TEXT, stage TEXT, n INTEGER NOT NULL, PRIMARY KEY(k,stage))"
             )
 
     @contextmanager
-    def _txn(self) -> Iterator[sqlite3.Connection]:
+    def _txn(self) -> Iterator[Any]:
+        if self._postgres is not None:
+            with _postgres_transaction(self._postgres) as session:
+                yield session
+            return
         with self._lock:
             db = (
                 self._memory
@@ -162,7 +171,7 @@ class _LedgerBudget(AtomicCallBudget):
         super().__init__(limit, stage_limits=stages)
         self.ledger, self.key, self.limit, self.stages = ledger, key, limit, dict(stages)
 
-    def _counts(self, db: sqlite3.Connection) -> dict[str, int]:
+    def _counts(self, db: Any) -> dict[str, int]:
         return dict(db.execute("SELECT stage,n FROM spend WHERE k=?", (self.key,)))
 
     def reserve(self, stage: str) -> bool:
@@ -175,7 +184,7 @@ class _LedgerBudget(AtomicCallBudget):
                 stage, self.limit
             )
             db.execute(
-                "INSERT INTO spend VALUES(?,?,1) ON CONFLICT(k,stage) DO UPDATE SET n=n+1",
+                "INSERT INTO spend VALUES(?,?,1) ON CONFLICT(k,stage) DO UPDATE SET n=spend.n+1",
                 (self.key, stage if ok else "!denied"),
             )
             return ok
@@ -192,3 +201,40 @@ class _LedgerBudget(AtomicCallBudget):
             "by_stage": counts,
             "denied": denied,
         }
+
+
+class _PostgresSession:
+    """Only receives internal ledger statements. Values always remain bound parameters."""
+
+    def __init__(self, connection: Any) -> None:
+        self.connection = connection
+
+    def execute(self, statement: str, values: tuple[Any, ...] = ()) -> Any:
+        return self.connection.execute(statement.replace("?", "%s"), values)
+
+
+@contextmanager
+def _postgres_transaction(dsn: str) -> Iterator[_PostgresSession]:
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+
+    settings = conninfo_to_dict(dsn)
+    if settings.get("host") not in {"127.0.0.1", "::1"}:
+        settings["sslmode"] = "verify-full"
+    settings["connect_timeout"] = "5"
+    with psycopg.connect(**settings) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        conn.execute("SET LOCAL lock_timeout = '5s'")
+        conn.execute("SET LOCAL statement_timeout = '10s'")
+        conn.execute("SET LOCAL search_path = pg_catalog, caseproof_luna, pg_temp")
+        # Serialize only short journal operations across hosts. Provider I/O is outside this scope.
+        conn.execute("SELECT pg_advisory_xact_lock(164792035, 267)")
+        private = conn.execute(
+            "SELECT nspowner = (current_user::regrole)::oid AND NOT EXISTS ("
+            "SELECT FROM aclexplode(coalesce(nspacl, acldefault('n', nspowner))) a "
+            "WHERE a.grantee <> nspowner) FROM pg_namespace WHERE nspname='caseproof_luna'"
+        ).fetchone()
+        if private != (True,):
+            raise ValueError("private owner-only caseproof_luna schema required")
+        conn.execute("SET LOCAL search_path = caseproof_luna, pg_catalog, pg_temp")
+        yield _PostgresSession(conn)

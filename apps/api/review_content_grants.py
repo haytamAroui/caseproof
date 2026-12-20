@@ -55,11 +55,11 @@ class ReviewContentGrantStore:
         with self.ledger._txn() as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS content_grant(k TEXT PRIMARY KEY,scope TEXT NOT NULL,"
-                " issued REAL NOT NULL, expires REAL NOT NULL, revoked REAL, terms TEXT NOT NULL, token TEXT NOT NULL, run_key TEXT NOT NULL)"
+                " issued DOUBLE PRECISION NOT NULL, expires DOUBLE PRECISION NOT NULL, revoked DOUBLE PRECISION, terms TEXT NOT NULL, token TEXT NOT NULL, run_key TEXT NOT NULL)"
             )
             db.execute("CREATE INDEX IF NOT EXISTS content_grant_scope ON content_grant(scope)")
             db.execute(
-                "CREATE TABLE IF NOT EXISTS content_grant_event(k TEXT NOT NULL, observed REAL NOT NULL,"
+                "CREATE TABLE IF NOT EXISTS content_grant_event(k TEXT NOT NULL, observed DOUBLE PRECISION NOT NULL,"
                 " action TEXT NOT NULL, terms TEXT NOT NULL)"
             )
             db.execute("CREATE INDEX IF NOT EXISTS content_grant_event_date ON content_grant_event(observed)")

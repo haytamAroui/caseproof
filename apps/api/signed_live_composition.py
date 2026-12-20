@@ -237,7 +237,10 @@ def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLooku
     key = env.get("CASEPROOF_REQUESTY_EU_KEY", "")
     ledger_path = Path(env.get("CASEPROOF_LUNA_LEDGER_PATH", ""))
     ledger_key = env.get("CASEPROOF_LUNA_LEDGER_FERNET_KEY", "").encode()
-    ledger = ReviewRunLedger(ledger_path, ledger_key)
+    dsn = env.get("CASEPROOF_LUNA_POSTGRES_DSN")
+    if dsn is not None and env.get("CASEPROOF_LUNA_LEDGER_PATH"):
+        raise ValueError("choose a single Luna ledger backend")
+    ledger = ReviewRunLedger(None if dsn is not None else ledger_path, ledger_key, postgres_dsn=dsn)
     native_store = ReviewContentGrantStore(ledger, fixture_scope=fixture_scope) if native else None
     read_release = native_store.lookup if native_store is not None else lookup
     assert read_release is not None

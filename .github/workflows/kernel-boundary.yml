@@ -141,6 +141,8 @@ jobs:
           uv run --locked python -m scripts.verify_s2_008a_database
           uv run --locked python -m scripts.verify_s2_008a3_reader
           uv run --locked python -m scripts.verify_s2_009b_database
+      - name: Verify Luna cross-host budget, encrypted replay and revocation
+        run: uv run --locked python -m scripts.verify_luna_postgres
       - name: Verify Vault coordinator with real PostgreSQL and private bytes
         run: uv run --locked python -m scripts.verify_vault_integration
       - name: Resolve persisted text evidence after process restart
