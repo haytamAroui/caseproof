@@ -51,7 +51,7 @@ export class ApiClient {
     path: string,
     body: unknown,
     signal?: AbortSignal,
-    mutation?: { snapshot: string; idempotencyKey?: string },
+    mutation?: { snapshot?: string; idempotencyKey?: string },
   ): Promise<unknown> {
     return this.read(path, signal, undefined, body, mutation);
   }
@@ -418,7 +418,7 @@ export class ApiClient {
     signal?: AbortSignal,
     binding?: BinaryBinding,
     body?: unknown,
-    mutation?: { snapshot: string; idempotencyKey?: string },
+    mutation?: { snapshot?: string; idempotencyKey?: string },
   ): Promise<unknown> {
     if (
       !path.startsWith('/v2/') ||
@@ -429,7 +429,8 @@ export class ApiClient {
       throw Error('Only same-origin application API paths are allowed');
     if (
       mutation &&
-      (!/^[0-9a-f]{64}$/.test(mutation.snapshot) ||
+      ((mutation.snapshot !== undefined &&
+        !/^[0-9a-f]{64}$/.test(mutation.snapshot)) ||
         (mutation.idempotencyKey !== undefined &&
           !/^[0-9a-f-]{36}$/.test(mutation.idempotencyKey)))
     )
@@ -459,7 +460,7 @@ export class ApiClient {
         headers: {
           Authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          ...(mutation
+          ...(mutation?.snapshot
             ? { 'If-Match': `snapshot_id:${mutation.snapshot}` }
             : {}),
           ...(mutation?.idempotencyKey
@@ -499,13 +500,20 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/references\/law-[0-9a-f]{64}\/model-advisory(?:\/selected-claim)?$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
+        // Lacking the separate rights:manage grant or masked source rights
+        // must not sign out an otherwise valid matter session.
+        const sourceRightsBoundary =
+          /^\/v2\/matters\/[^/]+\/sources\/[^/]+\/versions\/[^/]+\/rights$/.test(
+            new URL(path, 'https://caseproof.invalid').pathname,
+          );
         if (
           response.status === 401 ||
           ((response.status === 403 || response.status === 404) &&
             !recoveryRead &&
             !exportGrantBoundary &&
             !editorBoundary &&
-            !optionalModelRead)
+            !optionalModelRead &&
+            !sourceRightsBoundary)
         )
           this.session.clear();
         if (

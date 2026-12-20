@@ -1,0 +1,186 @@
+{
+  "$defs": {
+    "ParentPolicyVersionView": {
+      "additionalProperties": false,
+      "properties": {
+        "policy_version": {
+          "minimum": 1,
+          "title": "Policy Version",
+          "type": "integer"
+        },
+        "version_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version_id",
+        "policy_version"
+      ],
+      "title": "ParentPolicyVersionView",
+      "type": "object"
+    },
+    "SourceRightsView": {
+      "additionalProperties": false,
+      "properties": {
+        "authorization_reference_present": {
+          "title": "Authorization Reference Present",
+          "type": "boolean"
+        },
+        "case_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "const": "CLIENT_CONFIDENTIAL",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Classification"
+        },
+        "document_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "effective_parent_policy_versions": {
+          "items": {
+            "$ref": "#/$defs/ParentPolicyVersionView"
+          },
+          "maxItems": 32,
+          "title": "Effective Parent Policy Versions",
+          "type": "array"
+        },
+        "export": {
+          "title": "Export",
+          "type": "boolean"
+        },
+        "indexForSearch": {
+          "title": "Indexforsearch",
+          "type": "boolean"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "const": "CLIENT_UPLOAD",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "policy_status": {
+          "enum": [
+            "missing",
+            "present"
+          ],
+          "title": "Policy Status",
+          "type": "string"
+        },
+        "policy_version": {
+          "minimum": 0,
+          "title": "Policy Version",
+          "type": "integer"
+        },
+        "process": {
+          "title": "Process",
+          "type": "boolean"
+        },
+        "schema": {
+          "const": "caseproof-source-rights-v1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "useAcrossMatters": {
+          "title": "Useacrossmatters",
+          "type": "boolean"
+        },
+        "version_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "case_id",
+        "document_id",
+        "version_id",
+        "policy_status",
+        "policy_version",
+        "authorization_reference_present",
+        "process",
+        "indexForSearch",
+        "useAcrossMatters",
+        "export",
+        "effective_parent_policy_versions"
+      ],
+      "title": "SourceRightsView",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "current": {
+      "$ref": "#/$defs/SourceRightsView"
+    },
+    "document_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "policy_version": {
+      "minimum": 1,
+      "title": "Policy Version",
+      "type": "integer"
+    },
+    "replay": {
+      "title": "Replay",
+      "type": "boolean"
+    },
+    "request_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "schema": {
+      "const": "caseproof-source-rights-receipt-v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "version_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Version Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "case_id",
+    "document_id",
+    "version_id",
+    "request_id",
+    "policy_version",
+    "replay",
+    "current"
+  ],
+  "title": "SourceRightsWriteReceipt",
+  "type": "object"
+}

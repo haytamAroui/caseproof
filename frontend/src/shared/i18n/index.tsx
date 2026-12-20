@@ -597,6 +597,65 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Created (Brussels)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Detected exhibit tabs',
+    rightsToggleOpen: 'Processing rights',
+    rightsToggleClose: 'Hide processing rights',
+    rightsPanelHeading: 'Source processing rights (ADR 0036)',
+    rightsScopeNote:
+      'Firm-controlled policy for CLIENT_UPLOAD / CLIENT_CONFIDENTIAL sources. Processing and export stay blocked until a policy is recorded. The firm authorization reference is stored server-side and never displayed back. Recording a policy is a firm authorization record, not a qualified electronic signature.',
+    rightsLoading: 'Reading current processing rights…',
+    rightsRefreshBtn: 'Refresh rights',
+    rightsRefreshingBtn: 'Refreshing rights…',
+    rightsStatusLabel: 'Policy status',
+    rightsStatusMissing: 'Not recorded (blocked by default)',
+    rightsStatusPresentPrefix: 'Recorded · v',
+    rightsClassificationLabel: 'Origin & classification',
+    rightsClassificationNone: 'Not recorded',
+    rightsAuthRefStatusLabel: 'Firm authorization reference',
+    rightsAuthRefPresent: 'Recorded server-side (never displayed)',
+    rightsAuthRefAbsent: 'Not recorded',
+    rightsPermProcess: 'Process (verify, extract text & OCR)',
+    rightsPermExport: 'Export within this matter',
+    rightsPermIndex: 'Index for matter search',
+    rightsPermCrossMatter: 'Use across matters',
+    rightsAllowed: 'Allowed',
+    rightsBlocked: 'Blocked',
+    rightsInheritedHeading: 'Inherited parent policy versions',
+    rightsInheritedNote:
+      'Effective rights for this derived version also depend on these parent source policy versions:',
+    rightsFormLegend: 'Record a new policy version',
+    rightsRefInputLabel:
+      'Firm authorization reference (engagement letter or mandate ID)',
+    rightsRefInputPlaceholder: 'e.g. ENGAGEMENT-2026-041',
+    rightsRefInputHint:
+      'Required when processing is enabled (max 256 characters, no control characters). Stored server-side only and never displayed back.',
+    rightsRefReenterHint:
+      'A reference is already stored server-side. Re-enter your firm authorization reference when saving a new version with processing enabled.',
+    rightsPermissionsLegend: 'Permitted actions for this source version',
+    rightsSubmitCreateBtn: 'Record processing rights (v1)',
+    rightsSubmitUpdatePrefix: 'Record policy update (v',
+    rightsSubmittingBtn: 'Recording rights…',
+    rightsSavedNoticePrefix:
+      'Processing rights saved and freshly read back as version v',
+    rightsReplayedNoticePrefix: 'Idempotent submission confirmed for version v',
+    rightsErrorRefRequired:
+      'Enter a non-empty firm authorization reference before enabling processing.',
+    rightsErrorRefInvalid:
+      'Firm authorization reference must be at most 256 characters and contain no control characters.',
+    rightsLoadDenied:
+      'Processing rights for this source version are unavailable or masked for your current permissions. Your workspace session remains active.',
+    rightsLoadFailed:
+      'Current processing rights could not be read. Refresh to inspect the latest server state.',
+    rightsWriteForbidden:
+      'Recording processing rights requires the reviewer rights:manage grant on this matter. Your workspace session remains active.',
+    rightsWriteUnavailable:
+      'This source version is masked or no longer eligible for rights recording. Refresh to verify current matter state.',
+    rightsWriteConflict:
+      'Policy version changed on the server (conflict 409). Refresh rights to inspect the latest version before recording a new update.',
+    rightsWriteValidation:
+      'The server rejected this rights policy payload. Check the firm authorization reference and selected permissions.',
+    rightsWriteUnknown:
+      'The server outcome is unknown. Do not assume rights were recorded. You can safely retry the unchanged submission with the same idempotency key or refresh current rights.',
+    rightsRetryUnchangedBtn: 'Retry unchanged submission',
   },
   fr: {
     skip: 'Aller au contenu',
@@ -1190,6 +1249,66 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Créé le (Bruxelles)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Onglets des pièces détectées',
+    rightsToggleOpen: 'Droits de traitement',
+    rightsToggleClose: 'Masquer les droits de traitement',
+    rightsPanelHeading: 'Droits de traitement de la pièce (ADR 0036)',
+    rightsScopeNote:
+      'Politique contrôlée par le cabinet pour les sources CLIENT_UPLOAD / CLIENT_CONFIDENTIAL. Le traitement et l’export restent bloqués tant qu’aucune politique n’est enregistrée. La référence d’autorisation du cabinet est conservée côté serveur et n’est jamais réaffichée. Cet enregistrement atteste d’une autorisation du cabinet et ne constitue pas une signature électronique qualifiée.',
+    rightsLoading: 'Lecture des droits de traitement actuels…',
+    rightsRefreshBtn: 'Actualiser les droits',
+    rightsRefreshingBtn: 'Actualisation des droits…',
+    rightsStatusLabel: 'Statut de la politique',
+    rightsStatusMissing: 'Non enregistrée (bloqué par défaut)',
+    rightsStatusPresentPrefix: 'Enregistrée · v',
+    rightsClassificationLabel: 'Origine et classification',
+    rightsClassificationNone: 'Non enregistrée',
+    rightsAuthRefStatusLabel: 'Référence d’autorisation du cabinet',
+    rightsAuthRefPresent: 'Enregistrée côté serveur (jamais affichée)',
+    rightsAuthRefAbsent: 'Non enregistrée',
+    rightsPermProcess: 'Traiter (vérifier, extraire le texte et OCR)',
+    rightsPermExport: 'Exporter dans ce dossier',
+    rightsPermIndex: 'Indexer pour la recherche du dossier',
+    rightsPermCrossMatter: 'Utiliser dans d’autres dossiers',
+    rightsAllowed: 'Autorisé',
+    rightsBlocked: 'Bloqué',
+    rightsInheritedHeading: 'Versions de politique parentes héritées',
+    rightsInheritedNote:
+      'Les droits effectifs de cette version dérivée dépendent également de ces versions de politique parentes :',
+    rightsFormLegend: 'Enregistrer une nouvelle version de politique',
+    rightsRefInputLabel:
+      'Référence d’autorisation du cabinet (lettre de mission ou mandat)',
+    rightsRefInputPlaceholder: 'ex. MANDAT-2026-041',
+    rightsRefInputHint:
+      'Obligatoire lorsque le traitement est activé (256 caractères max., sans caractère de contrôle). Conservée côté serveur uniquement et jamais réaffichée.',
+    rightsRefReenterHint:
+      'Une référence est déjà enregistrée côté serveur. Saisissez à nouveau la référence d’autorisation du cabinet pour enregistrer une nouvelle version avec traitement activé.',
+    rightsPermissionsLegend: 'Actions autorisées pour cette version de pièce',
+    rightsSubmitCreateBtn: 'Enregistrer les droits de traitement (v1)',
+    rightsSubmitUpdatePrefix: 'Enregistrer la mise à jour (v',
+    rightsSubmittingBtn: 'Enregistrement des droits…',
+    rightsSavedNoticePrefix:
+      'Droits de traitement enregistrés et relus depuis le serveur en version v',
+    rightsReplayedNoticePrefix:
+      'Soumission idempotente confirmée pour la version v',
+    rightsErrorRefRequired:
+      'Saisissez une référence d’autorisation du cabinet non vide avant d’activer le traitement.',
+    rightsErrorRefInvalid:
+      'La référence d’autorisation du cabinet doit compter au maximum 256 caractères sans caractère de contrôle.',
+    rightsLoadDenied:
+      'Les droits de traitement de cette version sont indisponibles ou masqués pour vos autorisations actuelles. Votre session reste active.',
+    rightsLoadFailed:
+      'Impossible de lire les droits de traitement actuels. Actualisez pour vérifier l’état serveur.',
+    rightsWriteForbidden:
+      'L’enregistrement des droits de traitement requiert l’autorisation rights:manage (réviseur) sur ce dossier. Votre session reste active.',
+    rightsWriteUnavailable:
+      'Cette version de pièce est masquée ou n’est plus éligible à l’enregistrement des droits. Actualisez pour vérifier l’état du dossier.',
+    rightsWriteConflict:
+      'La version de politique a changé côté serveur (conflit 409). Actualisez les droits pour consulter la dernière version avant toute mise à jour.',
+    rightsWriteValidation:
+      'Le serveur a rejeté cette demande de politique de droits. Vérifiez la référence d’autorisation du cabinet et les permissions sélectionnées.',
+    rightsWriteUnknown:
+      'Le résultat serveur est inconnu. Ne présumez pas que les droits ont été enregistrés. Vous pouvez relancer sans risque la soumission inchangée avec la même clé d’idempotence ou actualiser les droits.',
+    rightsRetryUnchangedBtn: 'Relancer la soumission inchangée',
   },
   nl: {
     skip: 'Naar inhoud',
@@ -1787,6 +1906,65 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Aangemaakt (Brussel)',
     reportsColActions: 'Acties',
     exhibitTabsLabel: 'Tabbladen van gedetecteerde stukken',
+    rightsToggleOpen: 'Verwerkingsrechten',
+    rightsToggleClose: 'Verwerkingsrechten verbergen',
+    rightsPanelHeading: 'Verwerkingsrechten van het bronstuk (ADR 0036)',
+    rightsScopeNote:
+      'Door het kantoor beheerd beleid voor bronstukken CLIENT_UPLOAD / CLIENT_CONFIDENTIAL. Verwerking en export blijven geblokkeerd totdat een beleid is geregistreerd. De kantoorreferentie van de machtiging wordt aan de serverzijde bewaard en nooit terug getoond. Deze registratie is een kantoormachtiging en geen gekwalificeerde elektronische handtekening.',
+    rightsLoading: 'Huidige verwerkingsrechten lezen…',
+    rightsRefreshBtn: 'Rechten vernieuwen',
+    rightsRefreshingBtn: 'Rechten vernieuwen…',
+    rightsStatusLabel: 'Beleidsstatus',
+    rightsStatusMissing: 'Niet geregistreerd (standaard geblokkeerd)',
+    rightsStatusPresentPrefix: 'Geregistreerd · v',
+    rightsClassificationLabel: 'Oorsprong en classificatie',
+    rightsClassificationNone: 'Niet geregistreerd',
+    rightsAuthRefStatusLabel: 'Kantoorreferentie machtiging',
+    rightsAuthRefPresent: 'Geregistreerd aan serverzijde (nooit getoond)',
+    rightsAuthRefAbsent: 'Niet geregistreerd',
+    rightsPermProcess: 'Verwerken (controleren, tekstextractie en OCR)',
+    rightsPermExport: 'Exporteren binnen dit dossier',
+    rightsPermIndex: 'Indexeren voor dossierzoekopdrachten',
+    rightsPermCrossMatter: 'Gebruiken over dossiers heen',
+    rightsAllowed: 'Toegestaan',
+    rightsBlocked: 'Geblokkeerd',
+    rightsInheritedHeading: 'Overgeërfde bovenliggende beleidsversies',
+    rightsInheritedNote:
+      'De effectieve rechten voor deze afgeleide versie hangen ook af van deze bovenliggende beleidsversies:',
+    rightsFormLegend: 'Nieuwe beleidsversie registreren',
+    rightsRefInputLabel:
+      'Kantoorreferentie machtiging (opdrachtbrief of mandaatnummer)',
+    rightsRefInputPlaceholder: 'bv. MANDAAT-2026-041',
+    rightsRefInputHint:
+      'Verplicht wanneer verwerking is ingeschakeld (max. 256 tekens, geen besturingstekens). Alleen aan serverzijde bewaard en nooit terug getoond.',
+    rightsRefReenterHint:
+      'Er is al een referentie aan de serverzijde bewaard. Voer uw kantoorreferentie opnieuw in om een nieuwe versie met verwerking op te slaan.',
+    rightsPermissionsLegend: 'Toegestane handelingen voor deze bronversie',
+    rightsSubmitCreateBtn: 'Verwerkingsrechten registreren (v1)',
+    rightsSubmitUpdatePrefix: 'Beleidsupdate registreren (v',
+    rightsSubmittingBtn: 'Rechten registreren…',
+    rightsSavedNoticePrefix:
+      'Verwerkingsrechten opgeslagen en opnieuw gelezen als versie v',
+    rightsReplayedNoticePrefix: 'Idempotente inzending bevestigd voor versie v',
+    rightsErrorRefRequired:
+      'Voer een niet-lege kantoorreferentie in voordat u verwerking inschakelt.',
+    rightsErrorRefInvalid:
+      'De kantoorreferentie mag maximaal 256 tekens bevatten en geen besturingstekens.',
+    rightsLoadDenied:
+      'Verwerkingsrechten voor deze bronversie zijn niet beschikbaar of afgeschermd voor uw huidige machtigingen. Uw sessie blijft actief.',
+    rightsLoadFailed:
+      'Huidige verwerkingsrechten konden niet worden gelezen. Vernieuw om de laatste serverstatus te controleren.',
+    rightsWriteForbidden:
+      'Het registreren van verwerkingsrechten vereist de rechtenmachtiging rights:manage (beoordelaar) op dit dossier. Uw sessie blijft actief.',
+    rightsWriteUnavailable:
+      'Deze bronversie is afgeschermd of niet langer beschikbaar voor rechtenregistratie. Vernieuw om de huidige dossierstatus te controleren.',
+    rightsWriteConflict:
+      'De beleidsversie is op de server gewijzigd (conflict 409). Vernieuw de rechten om de nieuwste versie te bekijken voordat u een update opslaat.',
+    rightsWriteValidation:
+      'De server heeft dit rechtenbeleid geweigerd. Controleer de kantoorreferentie en de geselecteerde machtigingen.',
+    rightsWriteUnknown:
+      'Het serverresultaat is onbekend. Ga er niet van uit dat de rechten zijn opgeslagen. U kunt dezelfde ongewijzigde inzending veilig opnieuw proberen met dezelfde idempotentiesleutel of de rechten vernieuwen.',
+    rightsRetryUnchangedBtn: 'Ongewijzigde inzending opnieuw proberen',
   },
 };
 
