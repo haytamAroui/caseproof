@@ -612,6 +612,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRecordedNote:
       'This version’s own latest saved decision. Changes below update only this version.',
     rightsRecordedByPrefix: 'Recorded by ',
+    rightsInheritedRowNotice:
+      'Automatically copied from an earlier version when this revision was created. It is not a separate manual decision on this version.',
     rightsTimezoneBrussels: 'Brussels',
     rightsStatusLabel: 'Decision status',
     rightsStatusMissing: 'Not recorded (blocked by default)',
@@ -628,6 +630,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRestrictedByParent: 'Restricted by an earlier version',
     rightsParentMissingNotice:
       'Effective rights are currently blocked because an earlier version of this document has no recorded mandate yet. This version’s own saved decision is preserved below.',
+    rightsParentMismatchNotice:
+      'Effective rights are currently blocked because an earlier version of this document has a different origin or confidentiality classification. This version’s own saved decision is preserved below.',
     rightsInheritedHeading: 'Earlier versions also restricting this file',
     rightsInheritedNote:
       'A restriction saved on an earlier version continues to apply until updated there:',
@@ -647,6 +651,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsSubmittingBtn: 'Recording rights…',
     rightsSavedNoticePrefix:
       'Processing rights saved and confirmed as version v',
+    rightsSupersededNoticePrefix: 'Your update was saved as version v',
+    rightsSupersededNoticeMid: ', but a newer version is already active now: v',
     rightsReplayedNoticePrefix: 'Duplicate submission ignored for version v',
     rightsErrorRefRequired:
       'Enter a non-empty firm mandate reference before enabling processing.',
@@ -665,7 +671,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsWriteValidation:
       'These settings could not be saved. Check the firm mandate reference and selected permissions.',
     rightsWriteUnknown:
-      'We could not confirm whether your update was saved. Retry unchanged to safely check without creating a duplicate.',
+      'We could not confirm whether your update was saved. Retry unchanged to safely check without creating a duplicate, or refresh rights to check the latest saved state.',
+    rightsErrorInvalidCommand:
+      'This submission could not be validated locally. Check the firm mandate reference and try again.',
     rightsRetryUnchangedBtn: 'Retry unchanged submission',
   },
   fr: {
@@ -1275,6 +1283,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRecordedNote:
       'Dernière décision propre à cette version. Les modifications ci-dessous ne mettent à jour que cette version.',
     rightsRecordedByPrefix: 'Enregistré par ',
+    rightsInheritedRowNotice:
+      'Copié automatiquement depuis une version antérieure lors de la création de cette révision. Il ne s’agit pas d’une décision manuelle distincte sur cette version.',
     rightsTimezoneBrussels: 'Bruxelles',
     rightsStatusLabel: 'Statut de la décision',
     rightsStatusMissing: 'Non enregistrée (bloqué par défaut)',
@@ -1291,6 +1301,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRestrictedByParent: 'Restreint par une version antérieure',
     rightsParentMissingNotice:
       'Les droits effectifs sont actuellement bloqués car aucune décision n’est enregistrée sur une version antérieure de ce document. La décision propre à cette version est conservée ci-dessous.',
+    rightsParentMismatchNotice:
+      'Les droits effectifs sont actuellement bloqués car une version antérieure de ce document présente une origine ou une classification différente. La décision propre à cette version est conservée ci-dessous.',
     rightsInheritedHeading: 'Versions antérieures appliquant une restriction',
     rightsInheritedNote:
       'Toute restriction enregistrée sur une version antérieure continue de s’appliquer tant qu’elle n’y est pas modifiée :',
@@ -1309,6 +1321,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsSubmittingBtn: 'Enregistrement des droits…',
     rightsSavedNoticePrefix:
       'Droits de traitement enregistrés et confirmés en version v',
+    rightsSupersededNoticePrefix:
+      'Votre mise à jour a été enregistrée en version v',
+    rightsSupersededNoticeMid:
+      ', mais une version plus récente est déjà active : v',
     rightsReplayedNoticePrefix: 'Envoi en double ignoré pour la version v',
     rightsErrorRefRequired:
       'Saisissez une référence du mandat du cabinet non vide avant d’activer le traitement.',
@@ -1327,7 +1343,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsWriteValidation:
       'Ces paramètres n’ont pas pu être enregistrés. Vérifiez la référence du mandat du cabinet et les droits choisis.',
     rightsWriteUnknown:
-      'Impossible de confirmer si votre mise à jour a été enregistrée. Relancez sans modification pour vérifier sans créer de doublon.',
+      'Impossible de confirmer si votre mise à jour a été enregistrée. Relancez sans modification pour vérifier sans créer de doublon, ou actualisez les droits pour vérifier le dernier état enregistré.',
+    rightsErrorInvalidCommand:
+      'Cette saisie n’a pas pu être validée localement. Vérifiez la référence du mandat du cabinet et réessayez.',
     rightsRetryUnchangedBtn: 'Relancer la soumission inchangée',
   },
   nl: {
@@ -1941,6 +1959,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRecordedNote:
       'De laatste eigen beslissing voor deze versie. Wijzigingen hieronder werken alleen deze versie bij.',
     rightsRecordedByPrefix: 'Geregistreerd door ',
+    rightsInheritedRowNotice:
+      'Automatisch overgenomen van een eerdere versie bij het aanmaken van deze revisie. Dit is geen afzonderlijke handmatige beslissing op deze versie.',
     rightsTimezoneBrussels: 'Brussel',
     rightsStatusLabel: 'Status van de beslissing',
     rightsStatusMissing: 'Niet geregistreerd (standaard geblokkeerd)',
@@ -1957,6 +1977,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRestrictedByParent: 'Beperkt door een eerdere versie',
     rightsParentMissingNotice:
       'De effectieve rechten zijn momenteel geblokkeerd omdat voor een eerdere versie van dit document nog geen mandaat is geregistreerd. De eigen beslissing van deze versie blijft hieronder bewaard.',
+    rightsParentMismatchNotice:
+      'De effectieve rechten zijn momenteel geblokkeerd omdat een eerdere versie van dit document een andere oorsprong of classificatie heeft. De eigen beslissing van deze versie blijft hieronder bewaard.',
     rightsInheritedHeading: 'Eerdere versies met een beperking',
     rightsInheritedNote:
       'Een beperking op een eerdere versie blijft van toepassing totdat die daar wordt aangepast:',
@@ -1975,6 +1997,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsSubmittingBtn: 'Rechten registreren…',
     rightsSavedNoticePrefix:
       'Verwerkingsrechten opgeslagen en bevestigd als versie v',
+    rightsSupersededNoticePrefix: 'Uw update is opgeslagen als versie v',
+    rightsSupersededNoticeMid: ', maar er is al een nieuwere versie actief: v',
     rightsReplayedNoticePrefix: 'Dubbele inzending genegeerd voor versie v',
     rightsErrorRefRequired:
       'Voer een niet-lege mandaatreferentie van het kantoor in voordat u verwerking inschakelt.',
@@ -1993,7 +2017,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsWriteValidation:
       'Deze instellingen konden niet worden opgeslagen. Controleer de mandaatreferentie van het kantoor en de gekozen toestemmingen.',
     rightsWriteUnknown:
-      'We konden niet bevestigen of uw update is opgeslagen. Probeer ongewijzigd opnieuw om veilig te controleren zonder duplicaat.',
+      'We konden niet bevestigen of uw update is opgeslagen. Probeer ongewijzigd opnieuw om veilig te controleren zonder duplicaat, of vernieuw de rechten om de laatste opgeslagen status te bekijken.',
+    rightsErrorInvalidCommand:
+      'Deze invoer kon lokaal niet worden gevalideerd. Controleer de mandaatreferentie van het kantoor en probeer opnieuw.',
     rightsRetryUnchangedBtn: 'Ongewijzigde inzending opnieuw proberen',
   },
 };

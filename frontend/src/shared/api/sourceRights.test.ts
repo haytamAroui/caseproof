@@ -63,8 +63,10 @@ describe('source rights runtime contract boundary', () => {
         version_id: scope.versionId,
         recorded: missingProjection,
         effective: missingProjection,
+        effective_block_reason: 'self_missing',
         recorded_by_user_id: null,
         recorded_at: null,
+        inherited_from_version_id: null,
         effective_parent_policy_versions: [],
       },
       scope,
@@ -80,8 +82,10 @@ describe('source rights runtime contract boundary', () => {
         version_id: scope.versionId,
         recorded: presentProjection({ policy_version: 2, export: true }),
         effective: presentProjection({ policy_version: 2, export: false }),
+        effective_block_reason: null,
         recorded_by_user_id: recordedBy,
         recorded_at: recordedAt,
+        inherited_from_version_id: null,
         effective_parent_policy_versions: [
           {
             version_id: '55555555-5555-4555-8555-555555555555',
@@ -105,8 +109,10 @@ describe('source rights runtime contract boundary', () => {
         version_id: scope.versionId,
         recorded: presentProjection({ policy_version: 1, export: true }),
         effective: missingProjection,
+        effective_block_reason: 'parent_missing',
         recorded_by_user_id: recordedBy,
         recorded_at: recordedAt,
+        inherited_from_version_id: '55555555-5555-4555-8555-555555555555',
         effective_parent_policy_versions: [],
       },
       scope,
@@ -208,8 +214,70 @@ describe('source rights runtime contract boundary', () => {
           version_id: scope.versionId,
           recorded: missingProjection,
           effective: missingProjection,
+          effective_block_reason: 'self_missing',
           recorded_by_user_id: recordedBy,
           recorded_at: recordedAt,
+          inherited_from_version_id: null,
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Impossible calendar date in recorded_at is rejected.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: presentProjection({ policy_version: 1 }),
+          effective: missingProjection,
+          effective_block_reason: 'parent_missing',
+          recorded_by_user_id: recordedBy,
+          recorded_at: '2026-02-31T00:00:00Z',
+          inherited_from_version_id: null,
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Missing projection with non-null origin is rejected.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: { ...missingProjection, origin: 'CLIENT_UPLOAD' },
+          effective: missingProjection,
+          effective_block_reason: 'self_missing',
+          recorded_by_user_id: null,
+          recorded_at: null,
+          inherited_from_version_id: null,
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Torn root read (recorded present, effective missing, self_missing) is rejected.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: presentProjection({ policy_version: 1 }),
+          effective: missingProjection,
+          effective_block_reason: 'self_missing',
+          recorded_by_user_id: recordedBy,
+          recorded_at: recordedAt,
+          inherited_from_version_id: null,
           effective_parent_policy_versions: [],
         },
         scope,
@@ -231,6 +299,27 @@ describe('source rights runtime contract boundary', () => {
         useAcrossMatters: false,
       }),
     ).toThrow(ContractError);
+
+    for (const badRef of [
+      'DPA\x7f1',
+      'DPA\u00851',
+      'DPA\u202e1',
+      'DPA\ud8001',
+    ]) {
+      expect(() =>
+        assertSourceRightsCommand({
+          request_id: requestId,
+          expected_version: 0,
+          origin: 'CLIENT_UPLOAD',
+          classification: 'CLIENT_CONFIDENTIAL',
+          authorization_reference: badRef,
+          process: true,
+          export: false,
+          indexForSearch: false,
+          useAcrossMatters: false,
+        }),
+      ).toThrow(ContractError);
+    }
 
     const command = assertSourceRightsCommand({
       request_id: requestId,
@@ -261,8 +350,10 @@ describe('source rights runtime contract boundary', () => {
           version_id: scope.versionId,
           recorded: presentProjection({ policy_version: 1 }),
           effective: missingProjection,
+          effective_block_reason: 'parent_missing',
           recorded_by_user_id: recordedBy,
           recorded_at: recordedAt,
+          inherited_from_version_id: null,
           effective_parent_policy_versions: [],
         },
       },

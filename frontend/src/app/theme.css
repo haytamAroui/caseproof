@@ -4470,6 +4470,11 @@ dialog {
   margin: 0 0 12px;
 }
 
+.source-rights-inherited-note {
+  margin: 6px 0 8px;
+  color: var(--warning);
+}
+
 .source-rights-meta {
   margin: 6px 0 10px;
   font-size: 12px;

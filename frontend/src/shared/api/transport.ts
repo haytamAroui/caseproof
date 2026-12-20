@@ -39,6 +39,12 @@ export class ApiError extends Error {
     );
   }
 }
+const SOURCE_RIGHTS_PATH_RE =
+  /^\/v2\/matters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/sources\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/versions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/rights$/;
+
+const UUID4_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 export class ApiClient {
   constructor(
     private session: SessionController,
@@ -62,15 +68,12 @@ export class ApiClient {
     signal?: AbortSignal,
   ): Promise<unknown> {
     if (
-      !path.startsWith('/v2/') ||
-      path.includes('://') ||
-      /[\\\r\n?#]/.test(path) ||
-      !/^\/v2\/matters\/[^/]+\/sources\/[^/]+\/versions\/[^/]+\/rights$/.test(
-        new URL(path, 'https://caseproof.invalid').pathname,
-      ) ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-        idempotencyKey,
-      )
+      !SOURCE_RIGHTS_PATH_RE.test(path) ||
+      !UUID4_RE.test(idempotencyKey) ||
+      typeof body !== 'object' ||
+      body === null ||
+      Array.isArray(body) ||
+      (body as { request_id?: unknown }).request_id !== idempotencyKey
     )
       throw Error('Invalid source rights mutation');
     return this.read(path, signal, undefined, body, undefined, idempotencyKey);
@@ -457,12 +460,8 @@ export class ApiClient {
       throw Error('Invalid mutation correspondence');
     if (
       sourceRightsIdempotencyKey !== undefined &&
-      (!/^\/v2\/matters\/[^/]+\/sources\/[^/]+\/versions\/[^/]+\/rights$/.test(
-        new URL(path, 'https://caseproof.invalid').pathname,
-      ) ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-          sourceRightsIdempotencyKey,
-        ))
+      (!SOURCE_RIGHTS_PATH_RE.test(path) ||
+        !UUID4_RE.test(sourceRightsIdempotencyKey))
     )
       throw Error('Invalid source rights mutation');
     const epoch = this.session.getSnapshot().epoch;
@@ -534,10 +533,7 @@ export class ApiClient {
           );
         // Lacking the separate rights:manage grant or masked source rights
         // must not sign out an otherwise valid matter session.
-        const sourceRightsBoundary =
-          /^\/v2\/matters\/[^/]+\/sources\/[^/]+\/versions\/[^/]+\/rights$/.test(
-            new URL(path, 'https://caseproof.invalid').pathname,
-          );
+        const sourceRightsBoundary = SOURCE_RIGHTS_PATH_RE.test(path);
         if (
           response.status === 401 ||
           ((response.status === 403 || response.status === 404) &&

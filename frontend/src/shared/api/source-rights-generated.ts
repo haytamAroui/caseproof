@@ -11,12 +11,14 @@ export type PolicyStatus = "missing" | "present";
 export type PolicyVersion = number;
 export type Process = boolean;
 export type Useacrossmatters = boolean;
+export type EffectiveBlockReason = ("self_missing" | "parent_missing" | "parent_classification_mismatch") | null;
 export type PolicyVersion1 = number;
 export type VersionId = string;
 /**
  * @maxItems 32
  */
 export type EffectiveParentPolicyVersions = ParentPolicyVersionView[];
+export type InheritedFromVersionId = string | null;
 export type RecordedAt = string | null;
 export type RecordedByUserId = string | null;
 export type Schema = "caseproof-source-rights-v1";
@@ -26,7 +28,9 @@ export interface SourceRightsView {
   case_id: CaseId;
   document_id: DocumentId;
   effective: SourceRightsProjection;
+  effective_block_reason?: EffectiveBlockReason;
   effective_parent_policy_versions: EffectiveParentPolicyVersions;
+  inherited_from_version_id?: InheritedFromVersionId;
   recorded: SourceRightsProjection;
   recorded_at?: RecordedAt;
   recorded_by_user_id?: RecordedByUserId;

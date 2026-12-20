@@ -470,9 +470,43 @@ insert into storage.objects values('caseproof-originals-dev','{org}/{case}/lefto
     """, env)
     _run("update caseproof._rights_enforcement_control set enabled=false", env)
     print('RIGHTS_RESTRICTED_PARENT_DERIVATIVE_EXPORT_DENIED_PASSED', flush=True)
+    # Valid version with NO rights policy returns missing + self_missing.
+    unrecorded_ver = str(uuid4())
+    _run(f"""
+        insert into caseproof.document_versions(
+          id,org_id,document_id,version_number,original_sha256_hex,byte_length,media_type
+        ) values('{unrecorded_ver}','{org}','{other_doc}',3,repeat('f',64),10,'application/pdf');
+    """, env)
+    snap_missing = _run(actor(owner, f"""
+      select concat_ws(':',
+        s->'recorded'->>'policy_status',
+        s->'effective'->>'policy_status',
+        s->>'effective_block_reason',
+        (s->'recorded_by_user_id' = 'null'::jsonb)::text,
+        (s->'recorded_at' = 'null'::jsonb)::text,
+        (s->'inherited_from_version_id' = 'null'::jsonb)::text)
+      from (select public.caseproof_rights_snapshot('{other}','{other_doc}','{unrecorded_ver}') s) q
+    """), env)
+    if snap_missing != 'missing:missing:self_missing:true:true:true':
+        raise AssertionError(f'missing snapshot mismatch: {snap_missing}')
+    # Inherited derivative row: snapshot must expose inherited_from_version_id
+    # before any manual override on the child version.
+    snap_inherited = _run(actor(owner, f"""
+      select concat_ws(':',
+        s->'recorded'->>'policy_status',
+        s->'recorded'->>'policy_version',
+        s->'recorded'->>'export',
+        s->>'inherited_from_version_id',
+        (s->'effective_block_reason' = 'null'::jsonb)::text,
+        ((s->'recorded') ? 'authorization_reference')::text)
+      from (select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}') s) q
+    """), env)
+    if snap_inherited != f'present:1:false:{other_version}:true:false':
+        raise AssertionError(f'inherited snapshot mismatch: {snap_inherited}')
     # Recorded vs effective projection: updating the child's own policy to
-    # export=true must remain visible in caseproof_rights_recorded while
-    # caseproof_rights_current keeps effective export=false due to parent.
+    # export=true must remain visible in snapshot.recorded while
+    # snapshot.effective keeps export=false due to parent, and clears
+    # inherited_from_version_id.
     child_override = json.dumps({
         "origin": "CLIENT_UPLOAD", "classification": "CLIENT_CONFIDENTIAL",
         "authorization_reference": "synthetic-child-private-ref",
@@ -487,22 +521,42 @@ insert into storage.objects values('caseproof-originals-dev','{org}/{case}/lefto
     """), env)
     rec_check = _run(actor(owner, f"""
       select concat_ws(':',
-        r->>'policy_status', r->>'policy_version', r->>'export',
-        (r ? 'authorization_reference')::text,
-        r->>'authorization_reference_present',
-        (r->>'recorded_by_user_id' = '{owner}')::text,
-        (coalesce(r->>'recorded_at','') <> '')::text,
-        e->>'policy_status', e->>'policy_version', e->>'export')
-      from (
-        select public.caseproof_rights_recorded('{other}','{other_doc}','{child}') r,
-               public.caseproof_rights_current('{other}','{other_doc}','{child}') e
-      ) q
+        s->'recorded'->>'policy_status', s->'recorded'->>'policy_version', s->'recorded'->>'export',
+        ((s->'recorded') ? 'authorization_reference')::text,
+        s->'recorded'->>'authorization_reference_present',
+        (s->>'recorded_by_user_id' = '{owner}')::text,
+        (coalesce(s->>'recorded_at','') <> '')::text,
+        (s->'inherited_from_version_id' = 'null'::jsonb)::text,
+        s->'effective'->>'policy_status', s->'effective'->>'policy_version', s->'effective'->>'export',
+        (s->'effective_block_reason' = 'null'::jsonb)::text,
+        jsonb_array_length(s->'effective_parent_policy_versions')::text)
+      from (select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}') s) q
     """), env)
-    if rec_check != 'present:2:true:false:true:true:true:present:2:false':
-        raise AssertionError(f'recorded vs effective mismatch: {rec_check}')
-    _run(actor(guest, f"select public.caseproof_rights_recorded('{other}','{other_doc}','{child}')"),
+    if rec_check != 'present:2:true:false:true:true:true:true:present:2:false:true:1':
+        raise AssertionError(f'recorded vs effective snapshot mismatch: {rec_check}')
+    # Guest without matter grant is denied 42501.
+    _run(actor(guest, f"select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')"),
          env, should_pass=False)
-    print('RIGHTS_RECORDED_VS_EFFECTIVE_PROJECTION_PASSED', flush=True)
+    # Viewer with case:read + evidence:read (NO rights:manage) CAN inspect snapshot.
+    _run(f"""
+      insert into caseproof._m1_matter_grants(org_id,case_id,user_id,role,permissions)
+      values('{org}','{other}','{guest}','viewer',array['case:read','evidence:read'])
+      on conflict (org_id,case_id,user_id) do update
+        set active=true, role='viewer', permissions=array['case:read','evidence:read'];
+    """, env)
+    reader_snap = _run(actor(guest, f"""
+      select (public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')->'recorded'->>'policy_version')
+    """), env)
+    if reader_snap != '2':
+        raise AssertionError(f'viewer snapshot failed: {reader_snap}')
+    # Active purge hides snapshot (42501), matching caseproof_rights_manage.
+    _run(f"update caseproof.cases set purge_started_at=clock_timestamp() where id='{other}'", env)
+    _run(actor(owner, f"select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')"),
+         env, should_pass=False)
+    _run(f"update caseproof.cases set purge_started_at=null where id='{other}'", env)
+    # Clean up temporary viewer grant so downstream retention checks stay untouched.
+    _run(f"delete from caseproof._m1_matter_grants where org_id='{org}' and case_id='{other}' and user_id='{guest}'", env)
+    print('RIGHTS_ATOMIC_SNAPSHOT_RECORDED_VS_EFFECTIVE_PASSED', flush=True)
     # A prior queued page job may remain after permissions are revoked,
     # but it must not resume processing or emit new OCR artifacts.
     page_request = str(uuid4())

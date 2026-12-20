@@ -112,6 +112,23 @@
         "effective": {
           "$ref": "#/$defs/SourceRightsProjection"
         },
+        "effective_block_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "self_missing",
+                "parent_missing",
+                "parent_classification_mismatch"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Block Reason"
+        },
         "effective_parent_policy_versions": {
           "items": {
             "$ref": "#/$defs/ParentPolicyVersionView"
@@ -119,6 +136,19 @@
           "maxItems": 32,
           "title": "Effective Parent Policy Versions",
           "type": "array"
+        },
+        "inherited_from_version_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inherited From Version Id"
         },
         "recorded": {
           "$ref": "#/$defs/SourceRightsProjection"

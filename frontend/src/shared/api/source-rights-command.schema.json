@@ -22,7 +22,7 @@
       "type": "string"
     },
     "expected_version": {
-      "maximum": 9223372036854775805,
+      "maximum": 9007199254740991,
       "minimum": 0,
       "title": "Expected Version",
       "type": "integer"

@@ -91,7 +91,23 @@ function rightsView(
     version_id: string;
     policy_version: number;
   }[] = [],
+  options: {
+    blockReason?:
+      | 'self_missing'
+      | 'parent_missing'
+      | 'parent_classification_mismatch'
+      | null;
+    inheritedFromVersionId?: string | null;
+  } = {},
 ) {
+  const blockReason =
+    options.blockReason !== undefined
+      ? options.blockReason
+      : recorded.policy_status === 'missing'
+        ? 'self_missing'
+        : effective.policy_status === 'missing'
+          ? 'parent_missing'
+          : null;
   return {
     schema: 'caseproof-source-rights-v1',
     case_id: caseId,
@@ -99,12 +115,17 @@ function rightsView(
     version_id: versionId,
     recorded,
     effective,
+    effective_block_reason: blockReason,
     recorded_by_user_id:
       recorded.policy_status === 'present'
         ? '55555555-5555-4555-8555-555555555555'
         : null,
     recorded_at:
       recorded.policy_status === 'present' ? '2026-12-20T07:40:00+00:00' : null,
+    inherited_from_version_id:
+      recorded.policy_status === 'present'
+        ? (options.inheritedFromVersionId ?? null)
+        : null,
     effective_parent_policy_versions: effectiveParentPolicyVersions,
   };
 }
@@ -319,8 +340,22 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     page.getByRole('button', { name: 'Retry unchanged submission' }),
   ).toBeVisible();
   expect(postLog).toHaveLength(2);
-  await expect(refresh).toBeDisabled();
-  await expect(toggle).toBeDisabled();
+  // In unknown state, Refresh and Hide stay accessible so users are never trapped,
+  // while collapsing/reopening or editing-and-reverting preserves the frozen request_id.
+  await expect(refresh).toBeEnabled();
+  await expect(toggle).toBeEnabled();
+  await page
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
+    .fill(`${privateRefV2}-tmp`);
+  await expect(
+    page.getByRole('button', { name: 'Retry unchanged submission' }),
+  ).toHaveCount(0);
+  await page
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
+    .fill(privateRefV2);
+  await expect(
+    page.getByRole('button', { name: 'Retry unchanged submission' }),
+  ).toBeVisible();
 
   await page
     .getByRole('button', { name: 'Retry unchanged submission' })
@@ -618,4 +653,78 @@ test('renders FR and NL locales cleanly with plain legal wording, non-QES notice
   }
 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('labels auto-inherited trigger rows, distinguishes parent mismatch, and reports superseded receipts', async ({
+  page,
+}) => {
+  const docId = docIds[0]!;
+  const verId = versionIds[0]!;
+  let current = rightsView(
+    docId,
+    verId,
+    presentProjection({ policy_version: 1, export: true }),
+    missingProjection(),
+    [],
+    {
+      blockReason: 'parent_classification_mismatch',
+      inheritedFromVersionId: parentVersionId,
+    },
+  );
+
+  await page.route(
+    `**/v2/matters/${caseId}/sources/${docId}/versions/${verId}/rights`,
+    async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: current });
+        return;
+      }
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      current = rightsView(
+        docId,
+        verId,
+        presentProjection({ policy_version: 3, export: false }),
+        presentProjection({ policy_version: 3, export: false }),
+      );
+      await route.fulfill({
+        json: {
+          schema: 'caseproof-source-rights-receipt-v1',
+          case_id: caseId,
+          document_id: docId,
+          version_id: verId,
+          request_id: body.request_id,
+          policy_version: 2,
+          replay: false,
+          current,
+        },
+      });
+    },
+  );
+
+  await connect(page, `/workspace/matters/${caseId}/sources?lang=en`);
+  await page
+    .getByRole('button', { name: 'Processing rights: draft.docx' })
+    .click();
+  await expect(
+    page.getByText(
+      'Automatically copied from an earlier version when this revision was created.',
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText('different origin or confidentiality classification', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('Recorded by ', { exact: false })).toHaveCount(0);
+
+  await page
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
+    .fill('ENGAGEMENT-SUPERSEDED');
+  await page.getByRole('button', { name: 'Record update (v2)' }).click();
+  await expect(
+    page.getByText(
+      'Your update was saved as version v2, but a newer version is already active now: v3.',
+    ),
+  ).toBeVisible();
 });

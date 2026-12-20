@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiClient,
   ApiError,
+  ContractError,
   assertSourceRightsCommand,
   parseSourceRights,
   parseSourceRightsReceipt,
@@ -13,9 +14,10 @@ import type {
   SourceRightsView,
   SourceRightsWriteReceipt,
 } from '../../shared/api';
+import { hasForbiddenReferenceChar } from '../../shared/api/sourceRights';
 import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
-import { Button, IconTone, Notice } from '../../shared/ui';
+import { Button, IconTone, Notice, UnsavedChanges } from '../../shared/ui';
 
 type SourceRightsPanelProps = {
   api: ApiClient;
@@ -27,8 +29,14 @@ type SourceRightsPanelProps = {
 
 type WritePhase = 'idle' | 'saving' | 'unknown';
 
+type PendingRequest = {
+  requestId: string;
+  fingerprint: string;
+};
+
 type LastReceipt = {
   policyVersion: number;
+  currentVersion: number;
   replay: boolean;
 };
 
@@ -48,13 +56,6 @@ function commandFingerprint(params: {
     params.indexForSearch,
     params.useAcrossMatters,
   ]);
-}
-
-function hasControlChars(value: string): boolean {
-  for (const ch of value) {
-    if (ch.charCodeAt(0) < 32) return true;
-  }
-  return false;
 }
 
 function formatRecordedAt(iso: string, locale: 'fr' | 'nl' | 'en'): string {
@@ -81,6 +82,28 @@ export function SourceRightsPanel({
   const [lastReceipt, setLastReceipt] = useState<LastReceipt | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [phase, setPhase] = useState<WritePhase>('idle');
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [frozenEditorVersion, setFrozenEditorVersion] = useState<number | null>(
+    null,
+  );
+  const [pendingFingerprint, setPendingFingerprint] = useState<string | null>(
+    null,
+  );
+
+  // Owned by the panel so background query refreshes or collapse/reopen never
+  // destroy an in-flight/unknown submission's idempotency key.
+  const pendingRequestRef = useRef<PendingRequest | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
+
   const panelId = useId();
   const headingId = useId();
   const effectiveHeadingId = useId();
@@ -101,16 +124,30 @@ export function SourceRightsPanel({
   const current = query.isError ? undefined : query.data;
   const toggleText = open ? t('rightsToggleClose') : t('rightsToggleOpen');
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
+    if (phase === 'saving') return;
     setLastReceipt(null);
-    setResetKey((n) => n + 1);
-    void query.refetch();
+    const result = await query.refetch();
+    if (!mountedRef.current) return;
+    if (!result.isError && result.data) {
+      pendingRequestRef.current = null;
+      setPendingFingerprint(null);
+      setPhase('idle');
+      setFrozenEditorVersion(null);
+      setEditorDirty(false);
+      setResetKey((n) => n + 1);
+    }
   };
 
   const handleSaved = (receipt: SourceRightsWriteReceipt) => {
     queryClient.setQueryData<SourceRightsView>(queryKey, receipt.current);
+    pendingRequestRef.current = null;
+    setPendingFingerprint(null);
+    setFrozenEditorVersion(null);
+    setEditorDirty(false);
     setLastReceipt({
       policyVersion: receipt.policy_version,
+      currentVersion: receipt.current.recorded.policy_version,
       replay: receipt.replay,
     });
     setResetKey((n) => n + 1);
@@ -121,21 +158,27 @@ export function SourceRightsPanel({
     query.error instanceof ApiError &&
     (query.error.status === 403 || query.error.status === 404);
 
-  const parentMissingBlock =
-    current !== undefined &&
-    current.recorded.policy_status === 'present' &&
-    current.effective.policy_status === 'missing';
+  const blockReason = current?.effective_block_reason ?? null;
+  const isInheritedRow = Boolean(current?.inherited_from_version_id);
 
   const hasParentContext =
     current !== undefined &&
-    (current.effective_parent_policy_versions.length > 0 || parentMissingBlock);
+    (current.effective_parent_policy_versions.length > 0 ||
+      blockReason === 'parent_missing' ||
+      blockReason === 'parent_classification_mismatch');
+
+  const editorVersion =
+    phase !== 'idle' && frozenEditorVersion !== null
+      ? frozenEditorVersion
+      : (current?.recorded.policy_version ?? 0);
 
   return (
     <div className="source-rights-container">
+      <UnsavedChanges dirty={editorDirty || phase !== 'idle'} />
       <div className="source-rights-trigger">
         <Button
           className="source-rights-toggle"
-          disabled={phase !== 'idle'}
+          disabled={phase === 'saving'}
           aria-expanded={open}
           aria-controls={panelId}
           aria-label={`${toggleText}: ${filename}`}
@@ -156,8 +199,8 @@ export function SourceRightsPanel({
               {t('rightsPanelHeading')} — <span>{filename}</span>
             </h3>
             <Button
-              disabled={query.isFetching || phase !== 'idle'}
-              onClick={handleRefresh}
+              disabled={query.isFetching || phase === 'saving'}
+              onClick={() => void handleRefresh()}
               className="source-rights-refresh"
             >
               {query.isFetching
@@ -177,17 +220,24 @@ export function SourceRightsPanel({
           )}
 
           {lastReceipt && (
-            <Notice>
-              {lastReceipt.replay
-                ? `${t('rightsReplayedNoticePrefix')}${lastReceipt.policyVersion}.`
-                : `${t('rightsSavedNoticePrefix')}${lastReceipt.policyVersion}.`}
+            <Notice
+              error={lastReceipt.currentVersion > lastReceipt.policyVersion}
+            >
+              {lastReceipt.currentVersion > lastReceipt.policyVersion
+                ? `${t('rightsSupersededNoticePrefix')}${lastReceipt.policyVersion}${t('rightsSupersededNoticeMid')}${lastReceipt.currentVersion}.`
+                : lastReceipt.replay
+                  ? `${t('rightsReplayedNoticePrefix')}${lastReceipt.policyVersion}.`
+                  : `${t('rightsSavedNoticePrefix')}${lastReceipt.policyVersion}.`}
             </Notice>
           )}
 
           {current && (
             <>
-              {parentMissingBlock && (
+              {blockReason === 'parent_missing' && (
                 <Notice error>{t('rightsParentMissingNotice')}</Notice>
+              )}
+              {blockReason === 'parent_classification_mismatch' && (
+                <Notice error>{t('rightsParentMismatchNotice')}</Notice>
               )}
 
               <section
@@ -208,7 +258,13 @@ export function SourceRightsPanel({
               >
                 <h4 id={recordedHeadingId}>{t('rightsRecordedHeading')}</h4>
                 <p className="source-rights-hint">{t('rightsRecordedNote')}</p>
-                {current.recorded.policy_status === 'present' &&
+                {isInheritedRow && (
+                  <p className="source-rights-hint source-rights-inherited-note">
+                    {t('rightsInheritedRowNotice')}
+                  </p>
+                )}
+                {!isInheritedRow &&
+                  current.recorded.policy_status === 'present' &&
                   current.recorded_by_user_id &&
                   current.recorded_at && (
                     <p className="source-rights-meta tabular-nums">
@@ -237,7 +293,7 @@ export function SourceRightsPanel({
               )}
 
               <SourceRightsEditor
-                key={`${versionId}:${current.recorded.policy_version}:${resetKey}`}
+                key={`${versionId}:${editorVersion}:${resetKey}`}
                 api={api}
                 caseId={caseId}
                 documentId={documentId}
@@ -246,7 +302,23 @@ export function SourceRightsPanel({
                 hasParentContext={hasParentContext}
                 refreshing={query.isFetching}
                 phase={phase}
-                setPhase={setPhase}
+                setPhase={(next) => {
+                  if (mountedRef.current) {
+                    setPhase(next);
+                    if (next === 'idle') setFrozenEditorVersion(null);
+                  }
+                }}
+                onLockEditorVersion={() =>
+                  setFrozenEditorVersion(current.recorded.policy_version)
+                }
+                pendingFingerprint={pendingFingerprint}
+                setPendingFingerprint={(fp) => {
+                  if (mountedRef.current) setPendingFingerprint(fp);
+                }}
+                pendingRequestRef={pendingRequestRef}
+                abortRef={abortRef}
+                mountedRef={mountedRef}
+                onDirtyChange={setEditorDirty}
                 onDraftEdit={() => setLastReceipt(null)}
                 onSaved={handleSaved}
               />
@@ -414,6 +486,13 @@ function SourceRightsEditor({
   refreshing,
   phase,
   setPhase,
+  onLockEditorVersion,
+  pendingFingerprint,
+  setPendingFingerprint,
+  pendingRequestRef,
+  abortRef,
+  mountedRef,
+  onDirtyChange,
   onDraftEdit,
   onSaved,
 }: {
@@ -426,6 +505,13 @@ function SourceRightsEditor({
   refreshing: boolean;
   phase: WritePhase;
   setPhase: (phase: WritePhase) => void;
+  onLockEditorVersion: () => void;
+  pendingFingerprint: string | null;
+  setPendingFingerprint: (fingerprint: string | null) => void;
+  pendingRequestRef: React.MutableRefObject<PendingRequest | null>;
+  abortRef: React.MutableRefObject<AbortController | null>;
+  mountedRef: React.MutableRefObject<boolean>;
+  onDirtyChange: (dirty: boolean) => void;
   onDraftEdit: () => void;
   onSaved: (receipt: SourceRightsWriteReceipt) => void;
 }) {
@@ -448,20 +534,36 @@ function SourceRightsEditor({
   const [writeError, setWriteError] = useState('');
   const unknownOutcome = phase === 'unknown';
 
-  const abortRef = useRef<AbortController | null>(null);
   const lockRef = useRef(false);
-  const pendingRequestRef = useRef<{
-    requestId: string;
-    fingerprint: string;
-  } | null>(null);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  const currentFingerprint = (refVal: string) => {
+    const trimmed = refVal.trim();
+    return commandFingerprint({
+      expectedVersion: recorded.policy_version,
+      authorizationReference: trimmed.length > 0 ? trimmed : null,
+      process: allowProcess,
+      allowExport,
+      indexForSearch: allowIndex,
+      useAcrossMatters: allowCrossMatter,
+    });
+  };
 
-  const markEdited = () => {
+  const markEdited = (
+    nextRef: string,
+    nextProcess: boolean,
+    nextExport: boolean,
+    nextIndex: boolean,
+    nextCrossMatter: boolean,
+  ) => {
     setRefError('');
     setWriteError('');
-    pendingRequestRef.current = null;
-    setPhase('idle');
+    const dirty =
+      nextRef.length > 0 ||
+      nextProcess !== recorded.process ||
+      nextExport !== recorded.export ||
+      nextIndex !== recorded.indexForSearch ||
+      nextCrossMatter !== recorded.useAcrossMatters;
+    onDirtyChange(dirty);
     onDraftEdit();
   };
 
@@ -474,7 +576,10 @@ function SourceRightsEditor({
       refInput.current?.focus();
       return;
     }
-    if (trimmedRef.length > 256 || hasControlChars(authorizationReference)) {
+    if (
+      trimmedRef.length > 256 ||
+      hasForbiddenReferenceChar(authorizationReference)
+    ) {
       setRefError(t('rightsErrorRefInvalid'));
       setWriteError('');
       refInput.current?.focus();
@@ -482,48 +587,43 @@ function SourceRightsEditor({
     }
 
     const normalizedRef = trimmedRef.length > 0 ? trimmedRef : null;
-    const fingerprint = commandFingerprint({
-      expectedVersion: recorded.policy_version,
-      authorizationReference: normalizedRef,
-      process: allowProcess,
-      allowExport,
-      indexForSearch: allowIndex,
-      useAcrossMatters: allowCrossMatter,
-    });
-
-    let requestId: string;
-    if (
-      pendingRequestRef.current &&
-      pendingRequestRef.current.fingerprint === fingerprint
-    ) {
-      requestId = pendingRequestRef.current.requestId;
-    } else {
-      requestId = crypto.randomUUID();
-      pendingRequestRef.current = { requestId, fingerprint };
-    }
-
-    const scope = { caseId, documentId, versionId };
-    const command = assertSourceRightsCommand({
-      request_id: requestId,
-      expected_version: recorded.policy_version,
-      origin: 'CLIENT_UPLOAD',
-      classification: 'CLIENT_CONFIDENTIAL',
-      authorization_reference: normalizedRef,
-      process: allowProcess,
-      export: allowExport,
-      indexForSearch: allowIndex,
-      useAcrossMatters: allowCrossMatter,
-    });
+    const fingerprint = currentFingerprint(authorizationReference);
 
     const control = new AbortController();
     abortRef.current = control;
     lockRef.current = true;
+    onLockEditorVersion();
     setPhase('saving');
     setRefError('');
     setWriteError('');
     const epoch = session.getSnapshot().epoch;
 
     try {
+      let requestId: string;
+      if (
+        pendingRequestRef.current &&
+        pendingRequestRef.current.fingerprint === fingerprint
+      ) {
+        requestId = pendingRequestRef.current.requestId;
+      } else {
+        requestId = crypto.randomUUID();
+        pendingRequestRef.current = { requestId, fingerprint };
+        setPendingFingerprint(fingerprint);
+      }
+
+      const scope = { caseId, documentId, versionId };
+      const command = assertSourceRightsCommand({
+        request_id: requestId,
+        expected_version: recorded.policy_version,
+        origin: 'CLIENT_UPLOAD',
+        classification: 'CLIENT_CONFIDENTIAL',
+        authorization_reference: normalizedRef,
+        process: allowProcess,
+        export: allowExport,
+        indexForSearch: allowIndex,
+        useAcrossMatters: allowCrossMatter,
+      });
+
       const raw = await api.postSourceRights(
         sourceRightsPath(scope),
         command,
@@ -533,29 +633,40 @@ function SourceRightsEditor({
       session.assert(epoch);
       const receipt = parseSourceRightsReceipt(raw, scope, requestId);
       pendingRequestRef.current = null;
-      setAuthorizationReference('');
-      onSaved(receipt);
+      if (mountedRef.current) {
+        setAuthorizationReference('');
+        onDirtyChange(false);
+        onSaved(receipt);
+      }
     } catch (error) {
-      if (session.getSnapshot().epoch === epoch) {
-        if (error instanceof ApiError) {
+      if (session.getSnapshot().epoch === epoch && mountedRef.current) {
+        if (error instanceof ContractError) {
+          pendingRequestRef.current = null;
+          setPendingFingerprint(null);
+          setWriteError(t('rightsErrorInvalidCommand'));
+        } else if (error instanceof ApiError) {
           if (error.status === 403) {
             pendingRequestRef.current = null;
+            setPendingFingerprint(null);
             setWriteError(t('rightsWriteForbidden'));
           } else if (error.status === 404) {
             pendingRequestRef.current = null;
+            setPendingFingerprint(null);
             setWriteError(t('rightsWriteUnavailable'));
           } else if (error.status === 409) {
             pendingRequestRef.current = null;
+            setPendingFingerprint(null);
             setWriteError(t('rightsWriteConflict'));
           } else if (error.status === 422) {
             pendingRequestRef.current = null;
+            setPendingFingerprint(null);
             setWriteError(t('rightsWriteValidation'));
           }
         }
       }
     } finally {
       lockRef.current = false;
-      if (session.getSnapshot().epoch === epoch) {
+      if (session.getSnapshot().epoch === epoch && mountedRef.current) {
         setPhase(pendingRequestRef.current ? 'unknown' : 'idle');
       }
     }
@@ -566,6 +677,10 @@ function SourceRightsEditor({
     : recorded.policy_version === 0
       ? t('rightsSubmitCreateBtn')
       : `${t('rightsSubmitUpdatePrefix')}${recorded.policy_version + 1})`;
+
+  const pendingMatchesDraft =
+    pendingFingerprint !== null &&
+    pendingFingerprint === currentFingerprint(authorizationReference);
 
   return (
     <form
@@ -599,8 +714,15 @@ function SourceRightsEditor({
           aria-invalid={Boolean(refError)}
           aria-describedby={refError ? `${refHintId} ${refErrorId}` : refHintId}
           onChange={(event) => {
-            setAuthorizationReference(event.target.value);
-            markEdited();
+            const next = event.target.value;
+            setAuthorizationReference(next);
+            markEdited(
+              next,
+              allowProcess,
+              allowExport,
+              allowIndex,
+              allowCrossMatter,
+            );
           }}
         />
         <p id={refHintId} className="source-rights-hint">
@@ -623,8 +745,15 @@ function SourceRightsEditor({
             checked={allowProcess}
             disabled={busy || refreshing}
             onChange={(event) => {
-              setAllowProcess(event.target.checked);
-              markEdited();
+              const next = event.target.checked;
+              setAllowProcess(next);
+              markEdited(
+                authorizationReference,
+                next,
+                allowExport,
+                allowIndex,
+                allowCrossMatter,
+              );
             }}
           />
           <span>{t('rightsPermProcess')}</span>
@@ -635,8 +764,15 @@ function SourceRightsEditor({
             checked={allowExport}
             disabled={busy || refreshing}
             onChange={(event) => {
-              setAllowExport(event.target.checked);
-              markEdited();
+              const next = event.target.checked;
+              setAllowExport(next);
+              markEdited(
+                authorizationReference,
+                allowProcess,
+                next,
+                allowIndex,
+                allowCrossMatter,
+              );
             }}
           />
           <span>{t('rightsPermExport')}</span>
@@ -647,8 +783,15 @@ function SourceRightsEditor({
             checked={allowIndex}
             disabled={busy || refreshing}
             onChange={(event) => {
-              setAllowIndex(event.target.checked);
-              markEdited();
+              const next = event.target.checked;
+              setAllowIndex(next);
+              markEdited(
+                authorizationReference,
+                allowProcess,
+                allowExport,
+                next,
+                allowCrossMatter,
+              );
             }}
           />
           <span>{t('rightsPermIndex')}</span>
@@ -659,8 +802,15 @@ function SourceRightsEditor({
             checked={allowCrossMatter}
             disabled={busy || refreshing}
             onChange={(event) => {
-              setAllowCrossMatter(event.target.checked);
-              markEdited();
+              const next = event.target.checked;
+              setAllowCrossMatter(next);
+              markEdited(
+                authorizationReference,
+                allowProcess,
+                allowExport,
+                allowIndex,
+                next,
+              );
             }}
           />
           <span>{t('rightsPermCrossMatter')}</span>
@@ -669,7 +819,7 @@ function SourceRightsEditor({
 
       {writeError && <Notice error>{writeError}</Notice>}
 
-      {unknownOutcome && (
+      {unknownOutcome && pendingMatchesDraft && (
         <div className="source-rights-unknown">
           <Notice error>{t('rightsWriteUnknown')}</Notice>
           <Button

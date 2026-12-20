@@ -416,6 +416,19 @@ def create_litigation_development_app(
                     return JSONResponse({"error": "intake_body_too_large"}, status_code=413)
                 chunks.append(chunk)
             request._body = b"".join(chunks)
+        if (
+            request.method == "POST"
+            and request.url.path.startswith("/v2/matters/")
+            and request.url.path.endswith("/rights")
+        ):
+            chunks = []
+            size = 0
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > 8192:
+                    return JSONResponse({"error": "rights_body_too_large"}, status_code=413)
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"

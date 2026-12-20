@@ -539,7 +539,24 @@ describe('source rights boundary and idempotent mutation headers', () => {
       api.postSourceRights('/v2/workspace/intake/matters', {}, key),
     ).rejects.toThrow('Invalid source rights mutation');
     await expect(
-      api.postSourceRights(rightsPath, {}, 'not-a-uuid4'),
+      api.postSourceRights(`${rightsPath}\t`, { request_id: key }, key),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(`${rightsPath}?x=1`, { request_id: key }, key),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(
+        rightsPath,
+        { request_id: '66666666-6666-4666-8666-666666666666' },
+        key,
+      ),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(
+        rightsPath,
+        { request_id: 'not-a-uuid4' },
+        'not-a-uuid4',
+      ),
     ).rejects.toThrow('Invalid source rights mutation');
     await expect(
       api.post(rightsPath, {}, undefined, { snapshot: '' }),
