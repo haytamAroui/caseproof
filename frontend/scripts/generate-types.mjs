@@ -44,6 +44,17 @@ for (const [name, type, stem] of [
     'CorrectionCommitBody',
     'correction-commit-v1-generated',
   ],
+  ['source-rights', 'SourceRightsView', 'source-rights-generated'],
+  [
+    'source-rights-command',
+    'SourceRightsWriteCommand',
+    'source-rights-command-generated',
+  ],
+  [
+    'source-rights-receipt',
+    'SourceRightsWriteReceipt',
+    'source-rights-receipt-generated',
+  ],
 ]) {
   const source = new URL(
       `../src/shared/api/${name}.schema.json`,

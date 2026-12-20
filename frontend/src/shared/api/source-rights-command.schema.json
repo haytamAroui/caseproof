@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "authorization_reference": {
+      "anyOf": [
+        {
+          "maxLength": 256,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Authorization Reference"
+    },
+    "classification": {
+      "const": "CLIENT_CONFIDENTIAL",
+      "default": "CLIENT_CONFIDENTIAL",
+      "title": "Classification",
+      "type": "string"
+    },
+    "expected_version": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "title": "Expected Version",
+      "type": "integer"
+    },
+    "export": {
+      "title": "Export",
+      "type": "boolean"
+    },
+    "indexForSearch": {
+      "default": false,
+      "title": "Indexforsearch",
+      "type": "boolean"
+    },
+    "origin": {
+      "const": "CLIENT_UPLOAD",
+      "default": "CLIENT_UPLOAD",
+      "title": "Origin",
+      "type": "string"
+    },
+    "process": {
+      "title": "Process",
+      "type": "boolean"
+    },
+    "request_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "useAcrossMatters": {
+      "default": false,
+      "title": "Useacrossmatters",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "request_id",
+    "expected_version",
+    "process",
+    "export"
+  ],
+  "title": "SourceRightsWriteCommand",
+  "type": "object"
+}

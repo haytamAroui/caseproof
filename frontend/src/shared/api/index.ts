@@ -18,6 +18,20 @@ export type {
   InventoryReviewException,
   InventoryConfirmation,
 } from './intake';
+export {
+  sourceRightsPath,
+  parseSourceRights,
+  assertSourceRightsCommand,
+  parseSourceRightsReceipt,
+} from './sourceRights';
+export type {
+  SourceRightsScope,
+  SourceRightsProjection,
+  SourceRightsView,
+  ParentPolicyVersionView,
+  SourceRightsWriteCommand,
+  SourceRightsWriteReceipt,
+} from './sourceRights';
 
 export {
   checkedDraftMatches,

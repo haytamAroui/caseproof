@@ -39,6 +39,12 @@ export class ApiError extends Error {
     );
   }
 }
+const SOURCE_RIGHTS_PATH_RE =
+  /^\/v2\/matters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/sources\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/versions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/rights$/;
+
+const UUID4_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 export class ApiClient {
   constructor(
     private session: SessionController,
@@ -55,6 +61,23 @@ export class ApiClient {
   ): Promise<unknown> {
     return this.read(path, signal, undefined, body, mutation);
   }
+  async postSourceRights(
+    path: string,
+    body: unknown,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    if (
+      !SOURCE_RIGHTS_PATH_RE.test(path) ||
+      !UUID4_RE.test(idempotencyKey) ||
+      typeof body !== 'object' ||
+      body === null ||
+      Array.isArray(body) ||
+      (body as { request_id?: unknown }).request_id !== idempotencyKey
+    )
+      throw Error('Invalid source rights mutation');
+    return this.read(path, signal, undefined, body, undefined, idempotencyKey);
+  }
   async delete(
     path: string,
     body: unknown,
@@ -68,7 +91,15 @@ export class ApiClient {
     ) {
       throw Error('Unsupported deletion scope');
     }
-    return this.read(path, signal, undefined, body, mutation, 'DELETE');
+    return this.read(
+      path,
+      signal,
+      undefined,
+      body,
+      mutation,
+      undefined,
+      'DELETE',
+    );
   }
   async pdf(
     path: string,
@@ -434,6 +465,7 @@ export class ApiClient {
     binding?: BinaryBinding,
     body?: unknown,
     mutation?: { snapshot: string; idempotencyKey?: string },
+    sourceRightsIdempotencyKey?: string,
     method = body === undefined ? 'GET' : 'POST',
   ): Promise<unknown> {
     if (
@@ -450,6 +482,12 @@ export class ApiClient {
           !/^[0-9a-f-]{36}$/.test(mutation.idempotencyKey)))
     )
       throw Error('Invalid mutation correspondence');
+    if (
+      sourceRightsIdempotencyKey !== undefined &&
+      (!SOURCE_RIGHTS_PATH_RE.test(path) ||
+        !UUID4_RE.test(sourceRightsIdempotencyKey))
+    )
+      throw Error('Invalid source rights mutation');
     const epoch = this.session.getSnapshot().epoch;
     const { controller, release } = this.session.requestController();
     const combined = AbortSignal.any([
@@ -476,12 +514,14 @@ export class ApiClient {
         headers: {
           Authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          ...(mutation
+          ...(mutation?.snapshot
             ? { 'If-Match': `snapshot_id:${mutation.snapshot}` }
             : {}),
           ...(mutation?.idempotencyKey
             ? { 'Idempotency-Key': mutation.idempotencyKey }
-            : {}),
+            : sourceRightsIdempotencyKey
+              ? { 'Idempotency-Key': sourceRightsIdempotencyKey }
+              : {}),
         },
         signal: combined,
         credentials: 'omit',
@@ -516,6 +556,9 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/references\/law-[0-9a-f]{64}\/model-advisory(?:\/selected-claim)?$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
+        // Lacking the separate rights:manage grant or masked source rights
+        // must not sign out an otherwise valid matter session.
+        const sourceRightsBoundary = SOURCE_RIGHTS_PATH_RE.test(path);
         // Optional deep-review endpoints may be disabled server-side (404) or
         // ungranted (403) without revoking an otherwise valid dossier session.
         const optionalDeepReviewBoundary =
@@ -529,6 +572,7 @@ export class ApiClient {
             !exportGrantBoundary &&
             !editorBoundary &&
             !optionalModelRead &&
+            !sourceRightsBoundary &&
             !optionalDeepReviewBoundary)
         )
           this.session.clear();

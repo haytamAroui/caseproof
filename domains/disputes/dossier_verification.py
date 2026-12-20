@@ -11,7 +11,7 @@ ALGORITHM = "caseproof-dossier-v4"
 # Canonical page-suffix pattern after an exhibit reference. Public so the
 # signed-path reference adapter reuses the SAME accepted syntax; never fork it.
 PAGE_AFTER_REFERENCE = re.compile(
-    r"^\s*[,;:]?\s*(?:(PDF|printed|gedrukte|imprimée|bundle|bundel|liasse)\s+)?(?:pp?|pages?)\.?\s*([0-9]+|[IVXLCDMivxlcdm]{1,12})\b",
+    r"^\s*[,;:]?\s*(?:(PDF|printed|gedrukte|imprimée|bundle|bundel|liasse)\s+)?(?:pp?|pages?|blz|pagina)\.?\s*([0-9]+|[IVXLCDMivxlcdm]{1,12})\b",
     re.I,
 )
 
@@ -83,7 +83,11 @@ def build_findings(
             )
             tail = regions.get(ref.region, "")[ref.end + page.end() :]
             unsupported_sequence = bool(
-                re.match(r"^\s*(?:[-–—−]|[,;]\s*\d|(?:and|en|et|to|tot|à)\s+\d)", tail, re.I)
+                re.match(
+                    r"^\s*(?:[-–—−]|[,;]\s*\d|(?:and|en|et|to|tot\s+en\s+met|t/m|tot|au|jusqu['’]à|à)\s+\d)",
+                    tail,
+                    re.I,
+                )
             )
             requested = {
                 "space": space,

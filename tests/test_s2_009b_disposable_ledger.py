@@ -83,6 +83,7 @@ def test_ci_has_ephemeral_fixture_only_and_no_remote_migration() -> None:
         "20261113000000_caseproof_platform_hardening.sql",
         "20261124030604_caseproof_signed_matter_conditions.sql",
         "20261124030659_caseproof_signed_review_omission_disposition.sql",
+        "20261220032500_caseproof_rights_recorded_projection.sql",
         "20261031112127_signed_page_worker.sql",
         "20261031234906_dossier_draft_revisions.sql",
         "20261031235117_dossier_draft_revision_fk_indexes.sql",
