@@ -266,9 +266,10 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             from scripts.dossier_native_consent_smoke import verify_native_consent
             from scripts.workspace_f6_live import fixture_export_grant
 
-            verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
-            # Review the corrected final revision freshly (never inherit old decisions) and verify
-            # protected signing, download, OOXML reopen and manifest/receipt bindings on it.
+            # Review and sign the corrected final revision on the live server BEFORE
+            # verify_native_consent(), because verify_native_consent() spins up an isolated
+            # TestClient with its own ephemeral receipt_hmac_secret that writes a separate
+            # snapshot to the matter.
             if not reopened.get('findings'):
                 raise RuntimeError('CORRECTION_FINAL_FINDINGS_MISSING')
             final_first = reopened['findings'][0]
@@ -295,6 +296,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 )
             finally:
                 fixture_export_grant(admin_key, run, owner_id, case, False)
+            verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):

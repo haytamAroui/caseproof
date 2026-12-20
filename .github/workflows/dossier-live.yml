@@ -124,5 +124,5 @@ jobs:
           run_id="$(cat /tmp/caseproof-handoff/run-id)"
           uv run --locked python -m scripts.teardown_test_run --run-id "$run_id"
           uv run --locked python -c 'import os,sys; from scripts.m05_registry import call; assert call(os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"], "verify", sys.argv[1]) is True' "$run_id"
-          grep -E 'DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED|DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED|ZERO_RESIDUAL_VERIFIED|M05_EXPECTED_OR_UNEXPECTED_FAILURE' /tmp/caseproof-handoff/run.log | grep -Eo '[A-Z][A-Z_]{10,}'
+          grep -E 'DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED|DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED|ZERO_RESIDUAL_VERIFIED|M05_EXPECTED_OR_UNEXPECTED_FAILURE|DOSSIER_HTTP_FAILURE' /tmp/caseproof-handoff/run.log | grep -Eo 'DOSSIER_HTTP_FAILURE:[0-9]+:[A-Z]+:[a-z0-9_-]+|[A-Z][A-Z_]{10,}'
           test "$(cat /tmp/caseproof-handoff/exit-status)" = 0
