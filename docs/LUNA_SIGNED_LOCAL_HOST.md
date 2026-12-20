@@ -60,3 +60,40 @@ are encrypted; access after 24 hours returns `result_expired`, purging expired
 payloads on journal access while preserving spend and replay tombstones. Operations
 must define volume/backup retention and recovery before any real dossier pilot.
 Read-only review and deterministic findings remain independent of model availability.
+
+## Reference workflow for a pinned Word revision
+
+```mermaid
+flowchart TD
+    subgraph Engine
+        A[Authorized frozen dossier] --> B[Deterministic findings]
+    end
+    subgraph OptionalAI[Optional AI]
+        C[Revision consent and budget] --> D[Luna inventory]
+        D --> E[Targeted omissions if eligible]
+        D --> F[Anchored claims]
+        E --> F
+        F -->|Selected claim and grant| G[Decision-1 advice]
+    end
+    subgraph Reviewer
+        H[Review evidence] --> I[Correct Word and reimport]
+        H --> J[Check scope, snapshot and export rights]
+        J --> K[Signed release]
+    end
+    B --> H
+    A -->|Opt in| C
+    F --> H
+    G --> H
+    I --> A
+```
+
+The reviewer can inspect findings while Luna is running or unavailable.
+The browser requests omission recovery with the initial inventory. The server
+selects paragraphs within the existing call limits. An empty second pass
+does not establish exhaustive coverage. A selected opinion cannot overturn a
+deterministic rejection. Withdrawal hides the queue while its outcome is
+uncertain. Reimport requires fresh authorization for the new revision.
+
+A complete release requires completed review. A separately acknowledged partial
+release remains partial. The four-compartment review summary is distinct from
+the canonical signed release. AI output cannot authorize either release scope.

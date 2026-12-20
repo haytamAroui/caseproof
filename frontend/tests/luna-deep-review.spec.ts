@@ -258,7 +258,7 @@ function makeQueue(
           state:
             opts.status === 'unavailable' ? 'not_examined' : 'analyzed_by_luna',
           pass1_status: opts.status === 'unavailable' ? 'not_run' : 'done',
-          pass2_status: 'disabled',
+          pass2_status: 'not_targeted',
           claims_pass1: opts.status === 'unavailable' ? 0 : 1,
           claims_pass2: 0,
         },
@@ -273,7 +273,7 @@ function makeQueue(
       ],
     },
     metrics: {
-      enable_pass2: false,
+      enable_pass2: true,
       pass1_calls_used: opts.status === 'unavailable' ? 0 : 1,
       pass2_calls_used: 0,
       total_calls_used: opts.status === 'unavailable' ? 0 : 2,
@@ -346,7 +346,7 @@ for (const lang of ['fr', 'nl'] as const) {
     );
     await page.route('**/deep-review/luna-queue', async (route) => {
       lunaPosts += 1;
-      expect(route.request().postDataJSON()).toEqual({ enable_pass2: false });
+      expect(route.request().postDataJSON()).toEqual({ enable_pass2: true });
       expect(route.request().headers()['if-match']).toBe(
         `snapshot_id:${snapV1}`,
       );
@@ -354,6 +354,7 @@ for (const lang of ['fr', 'nl'] as const) {
       const result = makeQueue(lang, briefV1, snapV1);
       const secondClaim = {
         ...result.claims[0],
+        discovered_by: 'pass2_omission_recovery',
         queue_item_id: 'lclaim-' + '3'.repeat(32),
         paragraph_ordinal: 2,
         paragraph_sha256: '2'.repeat(64),
@@ -375,17 +376,28 @@ for (const lang of ['fr', 'nl'] as const) {
         json: {
           ...result,
           claims: [...result.claims, secondClaim, qualifiedClaim],
+          metrics: {
+            ...result.metrics,
+            pass1_claims_count: 3,
+            pass2_calls_used: 1,
+            pass2_new_claims_count: 1,
+          },
           coverage: {
             ...result.coverage,
             total_paragraphs: 4,
             analyzed_by_luna_count: 3,
             paragraphs: [
-              ...result.coverage.paragraphs.slice(0, 2),
+              result.coverage.paragraphs[0],
+              {
+                ...result.coverage.paragraphs[1],
+                pass2_status: 'done',
+                claims_pass2: 1,
+              },
               {
                 ordinal: 3,
                 state: 'analyzed_by_luna',
                 pass1_status: 'done',
-                pass2_status: 'disabled',
+                pass2_status: 'not_targeted',
                 claims_pass1: 1,
                 claims_pass2: 0,
               },
@@ -496,6 +508,24 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(passagesRegion.getByText('word/header1.xml')).toBeVisible();
     await expect(passagesRegion.getByText(copy.noAdvice).first()).toBeVisible();
     expect(lunaPosts).toBe(1);
+    // Review recovered claims directly, before any Decision-1 request.
+    await passagesRegion
+      .getByRole('button', {
+        name: lang === 'fr' ? 'Omissions passe 2' : 'Omissies ronde 2',
+      })
+      .click();
+    await expect(passagesRegion.getByRole('listitem')).toHaveCount(1);
+    await expect(passagesRegion.getByRole('listitem')).toContainText(
+      copy.omissionQuote,
+    );
+    expect(received).toEqual([]);
+    expect(grants).toEqual([]);
+    await passagesRegion
+      .getByRole('button', {
+        name: lang === 'fr' ? 'Tous' : 'Alle',
+        exact: true,
+      })
+      .click();
     // Even when Tier 1 has a source and the queue says the claim is eligible,
     // a truncated qualifier must not offer Decision-1 or request consent.
     const qualifiedCard = passagesRegion

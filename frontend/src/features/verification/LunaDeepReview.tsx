@@ -110,7 +110,7 @@ export function LunaDeepReview({
       try {
         const response = await api.post(
           `${basePath}/luna-queue`,
-          { enable_pass2: false },
+          { enable_pass2: true },
           abort.signal,
           { snapshot },
         );
@@ -213,6 +213,7 @@ export function LunaDeepReview({
     if (
       !pending ||
       pending.signal.aborted ||
+      withdrawal !== 'idle' ||
       pendingSelections.current.has(queueItemId) ||
       !canSelectForAdvice(claim) ||
       !refId ||
@@ -347,7 +348,7 @@ export function LunaDeepReview({
             {t('lunaWithdrawConsent')}
           </Button>
         )}
-      {queue && withdrawal !== 'pending' && (
+      {queue && withdrawal === 'idle' && (
         <div>
           <p>{t('lunaClientSummary')}</p>
           <Notice>{t('lunaDeepReviewNotVerifiedNotice')}</Notice>
