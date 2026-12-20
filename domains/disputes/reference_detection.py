@@ -10,8 +10,11 @@ from dataclasses import dataclass
 
 _REFERENCE = re.compile(
     r"(?<![\w])(?P<label>stuk(?:ken)?|pi[eè]ce(?:s)?)"
-    r"\s*(?:n[°ºo.]?\s*)?(?P<number>[0-9]{1,4})"
-    r"(?P<suffix>\s*(?:bis|ter))?(?![0-9])",
+    r"\s*(?:n(?:°|º|o\.?|r\.?|rs\.?)\s*)?"
+    r"(?P<number>[0-9]{1,4}(?:\.[0-9]{1,3})?)"
+    r"(?P<subhyphen>-[0-9]{1,3})?"
+    r"(?P<suffix>\s*(?:bis|ter|quater|quinquies|sexies|septies|octies|novies|decies)|[a-zA-Z])?"
+    r"(?![\w]|[./][0-9])",
     re.IGNORECASE,
 )
 
@@ -32,14 +35,30 @@ def detect_exhibit_references(text: str, *, region: str) -> tuple[ExhibitReferen
         raise ValueError("region must identify the source representation")
     found: list[ExhibitReference] = []
     for match in _REFERENCE.finditer(text):
-        number = match.group("number") + (match.group("suffix") or "").strip().lower()
+        base = match.group("number")
+        subhyphen = match.group("subhyphen") or ""
+        suffix = (match.group("suffix") or "").strip().lower()
+        start, end = match.start(), match.end()
+        if subhyphen:
+            left_part = base.split(".", 1)[0]
+            right_part = subhyphen[1:]
+            if int(left_part) > int(right_part):
+                # Descending hyphenated number (e.g. "Stuk 4-2") is a sub-exhibit, never truncated to "4".
+                number = base + subhyphen + suffix
+            else:
+                # Ascending hyphenated pair (e.g. "Pièce 1-3") is a range; keep only the anchor
+                # without consuming the range tail so grouped-reference warnings can inspect it.
+                number = base
+                end = match.end("number")
+        else:
+            number = base + suffix
         found.append(
             ExhibitReference(
                 label=match.group("label").lower(),
                 number=number,
-                raw=match.group(0),
-                start=match.start(),
-                end=match.end(),
+                raw=text[start:end],
+                start=start,
+                end=end,
                 region=region,
             )
         )

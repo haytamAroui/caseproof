@@ -10,6 +10,7 @@ import hashlib
 import io
 import math
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -96,14 +97,15 @@ def join_reading(words: list[RasterWord]) -> str:
 
 
 def characters_only(text: str) -> str:
-    """The characters of a reading in order; whitespace is a token boundary.
+    """The characters of a reading in order, preserving digit-group boundaries.
 
-    Two readings that carry the same characters in the same order read the same
-    glyphs, however the OCR happened to split them into tokens. Any changed
-    character, digit or separator still differs here, so this never hides a
-    difference in what the page says.
+    OCR whitespace wobble around punctuation and letters is ignored, but a space
+    between two digits is preserved (collapsed to a single space) so "10 50" never
+    matches "105 0" and "2 500" never matches "25 00".
     """
-    return ''.join(normalize_region(text).text.split())
+    normalized = normalize_region(text).text
+    compact = re.sub(r"(?<!\d)\s+|\s+(?!\d)", "", normalized)
+    return re.sub(r"\s+", " ", compact)
 
 
 def assign_ocr_words(layer: list[RasterWord], ocr: list[RasterWord]) -> list[list[RasterWord]]:

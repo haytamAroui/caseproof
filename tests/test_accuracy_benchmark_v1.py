@@ -62,6 +62,13 @@ def test_permanent_fabricated_fr_art_8_5_regression() -> None:
     assert reg["status"] == "FAIL"
 
 
+def test_zero_critical_false_confirmations_regression_guard() -> None:
+    report = run_benchmark(DEFAULT_MANIFEST)
+    cfc = report["deterministic_engine"]["acceptance_metrics"]["critical_false_confirmations"]
+    assert cfc["critical_cases"] == 45
+    assert cfc["observed"] == 0
+
+
 def test_controlled_recheck_and_export_layers_pass() -> None:
     report = run_benchmark(DEFAULT_MANIFEST)
     assert report["recheck_consistency"]["total"] == 2
