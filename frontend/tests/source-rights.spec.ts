@@ -134,6 +134,10 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     missingProjection(),
   );
   let getCalls = 0;
+  let releaseUpdate!: () => void;
+  const holdUpdate = new Promise<void>((resolve) => {
+    releaseUpdate = resolve;
+  });
   const postLog: {
     body: Record<string, unknown>;
     idempotencyKey: string | null;
@@ -184,6 +188,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
       }
 
       if (postLog.length === 2) {
+        await holdUpdate;
         await route.abort('failed');
         return;
       }
@@ -292,7 +297,18 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     )
     .fill(privateRefV2);
   await page.getByLabel('Index for matter search').check();
+  const refresh = page.getByRole('button', { name: 'Refresh rights' });
+  const toggle = page.locator('.source-rights-toggle[aria-expanded="true"]');
   await page.getByRole('button', { name: 'Record update (v2)' }).click();
+  try {
+    await expect.poll(() => postLog.length).toBe(2);
+    await expect(refresh).toBeDisabled();
+    await expect(toggle).toBeDisabled();
+    await refresh.evaluate((button: HTMLButtonElement) => button.click());
+    expect(getCalls).toBe(1);
+  } finally {
+    releaseUpdate();
+  }
 
   await expect(
     page.getByText('We could not confirm whether your update was saved.', {
@@ -303,6 +319,8 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     page.getByRole('button', { name: 'Retry unchanged submission' }),
   ).toBeVisible();
   expect(postLog).toHaveLength(2);
+  await expect(refresh).toBeDisabled();
+  await expect(toggle).toBeDisabled();
 
   await page
     .getByRole('button', { name: 'Retry unchanged submission' })
@@ -312,6 +330,9 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
   ).toBeVisible();
   await expect(page.getByText('Recorded · v2').first()).toBeVisible();
   expect(postLog).toHaveLength(3);
+  await expect(refresh).toBeEnabled();
+  await expect(toggle).toBeEnabled();
+  expect(postLog[2]?.body).toEqual(postLog[1]?.body);
   expect(postLog[2]?.body.request_id).toBe(postLog[1]?.body.request_id);
   expect(postLog[2]?.idempotencyKey).toBe(postLog[1]?.idempotencyKey);
   expect(postLog[2]?.body.expected_version).toBe(1);

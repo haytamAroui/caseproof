@@ -25,6 +25,8 @@ type SourceRightsPanelProps = {
   filename: string;
 };
 
+type WritePhase = 'idle' | 'saving' | 'unknown';
+
 type LastReceipt = {
   policyVersion: number;
   replay: boolean;
@@ -67,6 +69,7 @@ export function SourceRightsPanel({
   const [open, setOpen] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<LastReceipt | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  const [phase, setPhase] = useState<WritePhase>('idle');
   const panelId = useId();
   const headingId = useId();
   const effectiveHeadingId = useId();
@@ -77,6 +80,8 @@ export function SourceRightsPanel({
   const query = useQuery({
     queryKey,
     enabled: open,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false,
     queryFn: async ({ signal }) =>
       parseSourceRights(await api.get(sourceRightsPath(scope), signal), scope),
@@ -119,6 +124,7 @@ export function SourceRightsPanel({
       <div className="source-rights-trigger">
         <Button
           className="source-rights-toggle"
+          disabled={phase !== 'idle'}
           aria-expanded={open}
           aria-controls={panelId}
           aria-label={`${toggleText}: ${filename}`}
@@ -139,7 +145,7 @@ export function SourceRightsPanel({
               {t('rightsPanelHeading')} — <span>{filename}</span>
             </h3>
             <Button
-              disabled={query.isFetching}
+              disabled={query.isFetching || phase !== 'idle'}
               onClick={handleRefresh}
               className="source-rights-refresh"
             >
@@ -218,6 +224,8 @@ export function SourceRightsPanel({
                 recorded={current.recorded}
                 hasParentContext={hasParentContext}
                 refreshing={query.isFetching}
+                phase={phase}
+                setPhase={setPhase}
                 onDraftEdit={() => setLastReceipt(null)}
                 onSaved={handleSaved}
               />
@@ -383,6 +391,8 @@ function SourceRightsEditor({
   recorded,
   hasParentContext,
   refreshing,
+  phase,
+  setPhase,
   onDraftEdit,
   onSaved,
 }: {
@@ -393,6 +403,8 @@ function SourceRightsEditor({
   recorded: SourceRightsProjection;
   hasParentContext: boolean;
   refreshing: boolean;
+  phase: WritePhase;
+  setPhase: (phase: WritePhase) => void;
   onDraftEdit: () => void;
   onSaved: (receipt: SourceRightsWriteReceipt) => void;
 }) {
@@ -410,10 +422,10 @@ function SourceRightsEditor({
   const [allowCrossMatter, setAllowCrossMatter] = useState(
     recorded.useAcrossMatters,
   );
-  const [busy, setBusy] = useState(false);
+  const busy = phase === 'saving';
   const [refError, setRefError] = useState('');
   const [writeError, setWriteError] = useState('');
-  const [unknownOutcome, setUnknownOutcome] = useState(false);
+  const unknownOutcome = phase === 'unknown';
 
   const abortRef = useRef<AbortController | null>(null);
   const lockRef = useRef(false);
@@ -427,8 +439,8 @@ function SourceRightsEditor({
   const markEdited = () => {
     setRefError('');
     setWriteError('');
-    setUnknownOutcome(false);
     pendingRequestRef.current = null;
+    setPhase('idle');
     onDraftEdit();
   };
 
@@ -438,14 +450,12 @@ function SourceRightsEditor({
     if (allowProcess && !trimmedRef) {
       setRefError(t('rightsErrorRefRequired'));
       setWriteError('');
-      setUnknownOutcome(false);
       refInput.current?.focus();
       return;
     }
     if (trimmedRef.length > 256 || hasControlChars(authorizationReference)) {
       setRefError(t('rightsErrorRefInvalid'));
       setWriteError('');
-      setUnknownOutcome(false);
       refInput.current?.focus();
       return;
     }
@@ -487,10 +497,9 @@ function SourceRightsEditor({
     const control = new AbortController();
     abortRef.current = control;
     lockRef.current = true;
-    setBusy(true);
+    setPhase('saving');
     setRefError('');
     setWriteError('');
-    setUnknownOutcome(false);
     const epoch = session.getSnapshot().epoch;
 
     try {
@@ -520,16 +529,14 @@ function SourceRightsEditor({
           } else if (error.status === 422) {
             pendingRequestRef.current = null;
             setWriteError(t('rightsWriteValidation'));
-          } else {
-            setUnknownOutcome(true);
           }
-        } else {
-          setUnknownOutcome(true);
         }
       }
     } finally {
       lockRef.current = false;
-      if (session.getSnapshot().epoch === epoch) setBusy(false);
+      if (session.getSnapshot().epoch === epoch) {
+        setPhase(pendingRequestRef.current ? 'unknown' : 'idle');
+      }
     }
   };
 
