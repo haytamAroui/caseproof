@@ -30,6 +30,104 @@ def ack_fixture(actor: str, release_id: str, snapshot: str) -> dict[str, str]:
     }
 
 
+def _verify_rights_snapshot_concurrency(guest, owner, org, case, doc, version, restrictive_policy):
+    """Call the installed RPC using the signed role; no pause hooks in the RPC."""
+    snapshot = "select public.caseproof_rights_snapshot(%s::uuid,%s::uuid,%s::uuid)"
+    args = (case, doc, version)
+
+    def signed(connection, user):
+        connection.execute("set local role authenticated")
+        connection.execute("select set_config('request.jwt.claim.sub',%s,true)", (user,))
+        connection.execute("select set_config('request.jwt.claims',%s,true)",
+                           ('{"role":"authenticated"}',))
+
+    def race(writer_action):
+        with psycopg.connect() as reader, psycopg.connect() as writer:
+            # At READ COMMITTED, a new SQL statement gets a new snapshot. Hold
+            # this statement after its snapshot begins but before the RPC runs.
+            reader.execute("set transaction isolation level read committed")
+            reader.execute("set local statement_timeout='15s'")
+            signed(reader, guest)
+            key = uuid4().int & ((1 << 63) - 1)
+            writer.execute("select pg_advisory_xact_lock(%s::bigint)", (key,))
+            observed = []
+            errors = []
+
+            def read_pinned():
+                try:
+                    row = reader.execute(
+                        "with gate as materialized ("
+                        "select %s::uuid as version, pg_advisory_xact_lock(%s::bigint)) "
+                        "select public.caseproof_rights_snapshot(%s::uuid,%s::uuid,gate.version) "
+                        "from gate", (version, key, case, doc),
+                    ).fetchone()
+                    observed.append(row[0])
+                except Exception as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=read_pinned)
+            thread.start()
+            try:
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    blocked = writer.execute(
+                        "select pg_backend_pid()=any(pg_blocking_pids(%s))",
+                        (reader.info.backend_pid,),
+                    ).fetchone()[0]
+                    if blocked:
+                        break
+                    time.sleep(0.02)
+                else:
+                    raise AssertionError("snapshot reader did not reach deterministic barrier")
+                writer_action(writer)
+                writer.commit()  # commits change and releases barrier atomically
+            finally:
+                writer.rollback()  # also releases barrier if setup/writer failed
+                thread.join(timeout=17)
+            if thread.is_alive():
+                raise AssertionError("rights reader did not finish")
+            if errors:
+                raise errors[0]
+            return observed[0]
+
+    def inspect():
+        with psycopg.connect() as reader:
+            signed(reader, guest)
+            return reader.execute(snapshot, args).fetchone()[0]
+
+    def restrict_policy(writer):
+        signed(writer, owner)
+        writer.execute("select public.caseproof_rights_manage(%s,%s,%s,2,%s,%s::jsonb)",
+                       (*args, str(uuid4()), restrictive_policy))
+
+    before = inspect()
+    old = race(restrict_policy)
+    after = inspect()
+    if old != before or not before["recorded"]["export"] or after["recorded"]["export"]:
+        raise AssertionError("a policy change leaked into the in-flight snapshot")
+    if (after["recorded"]["policy_version"], after["effective"]["policy_version"]) != (3, 3):
+        raise AssertionError("next statement did not see the complete new policy")
+
+    def revoke_view(writer):
+        changed = writer.execute(
+            "update caseproof._m1_matter_grants set active=false "
+            "where org_id=%s and case_id=%s and user_id=%s and active",
+            (org, case, guest),
+        )
+        if changed.rowcount != 1:
+            raise AssertionError("test viewer grant was not active")
+
+    if race(revoke_view) != after:
+        raise AssertionError("revocation changed a statement already in flight")
+    try:
+        inspect()
+    except psycopg.errors.InsufficientPrivilege:
+        pass  # a new statement MUST see the committed grant revocation
+    else:
+        raise AssertionError("revoked viewer could still start a rights read")
+    print("RIGHTS_SNAPSHOT_CONCURRENT_POLICY_AND_GRANT_REVOCATION_PASSED", flush=True)
+
+
 def main():
     env = _env()
     _run(SCHEMA_BOOTSTRAP + """
@@ -549,6 +647,7 @@ insert into storage.objects values('caseproof-originals-dev','{org}/{case}/lefto
     """), env)
     if reader_snap != '2':
         raise AssertionError(f'viewer snapshot failed: {reader_snap}')
+    _verify_rights_snapshot_concurrency(guest, owner, org, other, other_doc, child, restricted)
     # Active purge hides snapshot (42501), matching caseproof_rights_manage.
     _run(f"update caseproof.cases set purge_started_at=clock_timestamp() where id='{other}'", env)
     _run(actor(owner, f"select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')"),
