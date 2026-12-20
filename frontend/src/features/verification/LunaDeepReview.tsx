@@ -10,6 +10,7 @@ import {
 import { useLocale } from '../../shared/i18n';
 import { useSession, useSessionController } from '../../shared/session';
 import { Button, Notice } from '../../shared/ui';
+import { compareExhibits, type ExhibitReading } from './exhibitComparison';
 import { ModelAdviceResult } from './LegalModelAdvisory';
 import {
   parseExhibitDecision1Advisory,
@@ -302,6 +303,27 @@ export function LunaDeepReview({
     }
   }
 
+  const readings: ExhibitReading[] = [];
+  for (const claim of queue?.claims ?? []) {
+    const st = linkStates[claim.queueItemId];
+    const digest = claim.tier1Context?.sourceSha256;
+    const reference = claim.invokedReferenceRaw;
+    if (
+      digest &&
+      reference &&
+      st?.kind === 'exhibit_advisory' &&
+      st.advisory.state === 'advisory_only' &&
+      st.advisory.pdfPage === claim.tier1Context?.pdfPage
+    ) {
+      readings.push({
+        id: claim.queueItemId,
+        digest,
+        reference,
+        advice: st.advisory,
+      });
+    }
+  }
+
   const visibleClaims: LunaQueueClaim[] = (queue?.claims ?? []).filter((c) => {
     if (filter === 'pass1') return c.discoveredBy === 'pass1';
     if (filter === 'pass2') return c.discoveredBy === 'pass2_omission_recovery';
@@ -351,6 +373,20 @@ export function LunaDeepReview({
       {queue && withdrawal === 'idle' && (
         <div>
           <p>{t('lunaClientSummary')}</p>
+          {compareExhibits(readings).map(([text, group]) => (
+            <section key={text}>
+              <h3>{t('lunaCompare')}</h3>
+              <p>{text}</p>
+              {group.map(({ id, advice }) => (
+                <div key={id}>
+                  <strong>{advice.exhibitFilename}</strong>
+                  {` (p. ${advice.pdfPage}) — `}
+                  {t(`modelAdvice_${advice.disposition}`)}
+                  <blockquote>{advice.sourceQuote}</blockquote>
+                </div>
+              ))}
+            </section>
+          ))}
           <Notice>{t('lunaDeepReviewNotVerifiedNotice')}</Notice>
           {queue.status === 'partial' && <Notice>{t('lunaPartial')}</Notice>}
           {unavailableKey && <Notice>{t(unavailableKey)}</Notice>}

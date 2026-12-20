@@ -43,3 +43,36 @@ def language_metrics(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             "all_claim_precision": None,  # no exhaustive independent span labels in this corpus
         }
     return result
+
+
+def score_reviewed_spans(queue: Mapping[str, Any], labels: Mapping[str, Any]) -> dict[str, Any]:
+    """Score independently annotated complete Word spans against a pinned Luna queue."""
+    import re
+    from collections import Counter
+
+    if labels.get("complete") is not True or labels.get("language") not in ("fr", "nl"):
+        raise ValueError("complete FR/NL annotations required")
+    for key in ("snapshot_hash", "draft_sha256"):
+        if not re.fullmatch("[a-f0-9]{64}", str(labels.get(key))) or queue.get(key) != labels[key]:
+            raise ValueError("revision mismatch")
+
+    def span(item: Mapping[str, Any]) -> tuple[str, int, int, int]:
+        part, ordinal, start, end = (item.get(k) for k in ("part", "paragraph_ordinal", "start", "end"))
+        if (not isinstance(part, str) or not part or type(ordinal) is not int or ordinal < 1
+                or type(start) is not int or type(end) is not int or not 0 <= start < end):
+            raise ValueError("invalid annotated span")
+        return part, ordinal, start, end
+
+    if not isinstance(labels.get("claims"), list) or not isinstance(queue.get("claims"), list):
+        raise ValueError("claim lists required")
+    expected = Counter(span(row) for row in labels["claims"])
+    if any(n > 1 for n in expected.values()):
+        raise ValueError("duplicate annotation")
+    observed = Counter(span(row) for row in queue["claims"])
+    hits = sum((expected & observed).values())
+    return {
+        "language": labels["language"], "snapshot_hash": queue["snapshot_hash"],
+        "exact_span": _scores(hits, sum(observed.values()) - hits, len(expected) - hits),
+        "missed_locations": sorted((expected - observed).keys()),
+        "extra_locations": sorted((observed - expected).elements()),
+    }

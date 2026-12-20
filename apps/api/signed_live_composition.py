@@ -244,10 +244,16 @@ def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLooku
     native_store = ReviewContentGrantStore(ledger, fixture_scope=fixture_scope) if native else None
     read_release = native_store.lookup if native_store is not None else lookup
     assert read_release is not None
+    from application.litigation.luna_multipass_orchestrator import DEFAULT_MAX_CALLS_TOTAL
+
+    cap = int(env.get("CASEPROOF_LUNA_SNAPSHOT_CALL_CAP", str(DEFAULT_MAX_CALLS_TOTAL)))
+    if not 0 <= cap <= DEFAULT_MAX_CALLS_TOTAL:
+        raise ValueError("invalid snapshot call cap")
     multipass = make_requesty_luna_multipass_advisor(
+        max_calls_per_snapshot=cap,
         api_key=key, issue_release=lambda b, c, v, s, d: read_release(b, c, v, s, None, d),
         # Per-stage and total reservations are already enforced in this host's
-        # atomic SQLite journal. Also refuse an expired grant at dispatch.
+        # shared atomic journal. Also refuse an expired grant at dispatch.
         reserve_call=lambda grant, _stage: grant.expires_at > datetime.now(UTC),
         scoped_release_lookup=read_release, native_consent=native_store, run_ledger=ledger, post=post,
     )
