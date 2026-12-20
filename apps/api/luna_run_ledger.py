@@ -216,13 +216,13 @@ class _PostgresSession:
 @contextmanager
 def _postgres_transaction(dsn: str) -> Iterator[_PostgresSession]:
     import psycopg
-    from psycopg.conninfo import conninfo_to_dict
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
     settings = conninfo_to_dict(dsn)
     if settings.get("host") not in {"127.0.0.1", "::1"}:
         settings["sslmode"] = "verify-full"
     settings["connect_timeout"] = "5"
-    with psycopg.connect(**settings) as conn:
+    with psycopg.connect(make_conninfo(**settings)) as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
         conn.execute("SET LOCAL lock_timeout = '5s'")
         conn.execute("SET LOCAL statement_timeout = '10s'")

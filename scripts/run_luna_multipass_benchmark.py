@@ -130,7 +130,8 @@ def _simulated_ports() -> tuple[Any, Any, Any, Any]:
 
 
 def _budgeted_post(
-    budget: AtomicCallBudget, single_attempt: Post, outcomes: Counter[str] | None = None
+    budget: AtomicCallBudget, single_attempt: Post, outcomes: Counter[str] | None = None,
+    samples: list[dict[str, Any]] | None = None,
 ) -> Post:
     """Reserve before each transport attempt, including failures; never refund or retry."""
 
@@ -138,6 +139,8 @@ def _budgeted_post(
         if not budget.reserve("http_post"):
             raise BudgetExhaustedError("benchmark transport budget exhausted")
         endpoint = "decision1" if url == DECISION_ENDPOINT else "chat" if url == CHAT_ENDPOINT else "other"
+        started = perf_counter()
+        sample: dict[str, Any] = {"endpoint": endpoint, "tokens": None, "cost_usd": None}
         try:
             response = single_attempt(key, url, payload)
         except ProviderTransportError as exc:
@@ -149,6 +152,18 @@ def _budgeted_post(
             if outcomes is not None:
                 outcomes[f"{endpoint}:transport_unknown"] += 1
             raise
+        finally:
+            sample["latency_ms"] = round((perf_counter() - started) * 1000, 3)
+            if samples is not None:
+                samples.append(sample)
+        usage = response.get("usage") if isinstance(response, dict) else None
+        if isinstance(usage, dict):
+            tokens = usage.get("total_tokens")
+            cost = usage.get("cost_usd")
+            if type(tokens) is int and tokens >= 0:
+                sample["tokens"] = tokens
+            if type(cost) in (float, int) and 0 <= cost < float("inf"):
+                sample["cost_usd"] = cost
         if outcomes is not None:
             outcomes[f"{endpoint}:json_received"] += 1
         return response
@@ -174,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     started = perf_counter()
     outcomes: Counter[str] = Counter()
+    samples: list[dict[str, Any]] = []
     cases = builtin_synthetic_fr_nl_cases()
     transport_budget = None
     if args.mode == "simulated":
@@ -201,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
         model = os.getenv("CASEPROOF_BENCH_EXTRACTOR_MODEL", DOSSIER_EXTRACTOR_MODEL)
         ceiling = args.authorize_billable_calls
         transport_budget = AtomicCallBudget(ceiling)
-        post = _budgeted_post(transport_budget, _transport, outcomes)
+        post = _budgeted_post(transport_budget, _transport, outcomes, samples)
         p1, p2 = multipass_provider_ports(api_key, model, post=post)
         d1_ext, d1_dec = provider_ports(api_key, model, post=post)
 
@@ -220,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             subset_filter=args.subset,
             transport_budget=transport_budget,
         )
+    report["provider_samples"] = samples if args.mode == "live" else None
     report["mode"] = args.mode
     report["synthetic_fixture"] = True
     report["transport_outcomes"] = dict(outcomes) if args.mode == "live" else None

@@ -25,6 +25,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 
 from application.litigation.legal_model_pipeline import ProviderCall
+from application.litigation.luna_measurement import language_metrics
 from application.litigation.luna_multipass_orchestrator import (
     AtomicCallBudget,
     BlockCall,
@@ -498,6 +499,8 @@ def run_three_arm_benchmark(
                     "subset": case.subset,
                     "kind": case.kind,
                     "engine_rejected": engine_rejected,
+                    "omission_labelled": case.expected_omission_substring is not None,
+                    "clean_control": case.is_clean_control,
                     "omission_recovered": recovered,
                     "recovered_by_pass2_only": recovered_by_p2,
                     "false_alert": case_false_alert,
@@ -555,6 +558,7 @@ def run_three_arm_benchmark(
                 decision1_input_chars=d1_in_chars,
             ),
             "per_case": per_case,
+            "by_language": language_metrics(per_case) if arm != "engine_only" else None,
         }
 
     by_subset: dict[str, Any] = {}
