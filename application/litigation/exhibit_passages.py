@@ -98,7 +98,10 @@ _NEGATION = re.compile(r"\b(?:pas|jamais|non|ne|n'|aucun|aucune|niet|nooit|geen|
 
 def _cue(text: str, cues: tuple[str, ...]) -> str | None:
     low = text.casefold()
-    return next((c for c in cues if c in low), None)
+    return next(
+        (c for c in cues if re.search(r"(?<!\w)" + re.escape(c) + r"(?!\w)", low) is not None),
+        None,
+    )
 
 
 def status_mismatch(claim: str, excerpt: str) -> dict[str, str] | None:

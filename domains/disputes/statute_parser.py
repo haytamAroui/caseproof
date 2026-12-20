@@ -46,8 +46,8 @@ _DAY = r"(?:[1-9]|[12][0-9]|3[01])"
 _FR_DAY = r"(?:1er|[1-9]|[12][0-9]|3[01])"
 _YEAR = r"(?:18|19|20)[0-9]{2}"
 
-_NL_ACT = rf"(?P<nl_act>Wet\s+van\s+(?P<nl_date>{_DAY}\s+(?:{_NL_MONTHS})\s+{_YEAR}))"
-_FR_ACT = rf"(?P<fr_act>Loi\s+du\s+(?P<fr_date>{_FR_DAY}\s+(?:{_FR_MONTHS})\s+{_YEAR}))"
+_NL_ACT = rf"(?P<nl_act>[Ww]et\s+van\s+(?P<nl_date>{_DAY}\s+(?:{_NL_MONTHS})\s+{_YEAR}))"
+_FR_ACT = rf"(?P<fr_act>[Ll]oi\s+du\s+(?P<fr_date>{_FR_DAY}\s+(?:{_FR_MONTHS})\s+{_YEAR}))"
 
 _CODE_SPEC: tuple[tuple[str, str, Literal["nl", "fr"], str], ...] = (
     ("nl_gerw_abbr", r"Ger\.\s*W\.", "nl", "Ger.W."),
@@ -55,7 +55,7 @@ _CODE_SPEC: tuple[tuple[str, str, Literal["nl", "fr"], str], ...] = (
     ("fr_cjud_abbr", r"C\.\s*jud\.", "fr", "Ger.W."),
     ("fr_cjud_full", r"(?:du\s+)?Code\s+judiciaire", "fr", "Ger.W."),
     ("fr_cciv_abbr", r"C\.\s*civ\.", "fr", "C.civ."),
-    ("fr_cciv_full", r"(?:du\s+)?Code\s+civil", "fr", "C.civ."),
+    ("fr_cciv_full", r"(?:du\s+)?(?:Nouveau\s+)?Code\s+civil", "fr", "C.civ."),
     ("nl_bw_abbr", r"(?:N?BW|B\.\s*W\.)", "nl", "C.civ."),
     ("nl_bw_full", r"(?:van\s+het\s+)?(?:Nieuw\s+)?Burgerlijk\s+Wetboek", "nl", "C.civ."),
     ("nl_wer_abbr", r"WER", "nl", "WER"),
@@ -66,8 +66,8 @@ _CODE_SPEC: tuple[tuple[str, str, Literal["nl", "fr"], str], ...] = (
 
 _CODE_UNION = "|".join(f"(?P<{name}>{pattern})" for name, pattern, _, _ in _CODE_SPEC)
 _ACT_IN_ARTICLE = (
-    rf"(?:van\s+de\s+)?(?P<art_nl_act>Wet\s+van\s+(?P<art_nl_date>{_DAY}\s+(?:{_NL_MONTHS})\s+{_YEAR}))"
-    rf"|(?:de\s+la\s+)?(?P<art_fr_act>Loi\s+du\s+(?P<art_fr_date>{_FR_DAY}\s+(?:{_FR_MONTHS})\s+{_YEAR}))"
+    rf"(?:van\s+de\s+)?(?P<art_nl_act>[Ww]et\s+van\s+(?P<art_nl_date>{_DAY}\s+(?:{_NL_MONTHS})\s+{_YEAR}))"
+    rf"|(?:de\s+la\s+)?(?P<art_fr_act>[Ll]oi\s+du\s+(?P<art_fr_date>{_FR_DAY}\s+(?:{_FR_MONTHS})\s+{_YEAR}))"
 )
 
 _ARTICLE_CITATION_PATTERN = re.compile(
@@ -75,7 +75,7 @@ _ARTICLE_CITATION_PATTERN = re.compile(
     r"(?P<prefix>Art\.|Artikel|Article|art\.|artikel|article)"
     r"\s+"
     rf"(?P<article>{_ARTICLE_TOKEN})"
-    r"(?:\s*,?\s*§\s*(?P<paragraph>[1-9][0-9]{0,2}(?:bis|ter|quater)?))?"
+    r"(?:\s*,?\s*(?P<para_kind>§|al(?:in[ée]a|\.)|lid)\s*(?P<paragraph>[1-9][0-9]{0,2}(?:bis|ter|quater)?))?"
     r"\s+"
     rf"(?:{_CODE_UNION}|{_ACT_IN_ARTICLE})"
     r"(?![\w])"
@@ -114,7 +114,7 @@ class StatuteCitation(BaseModel):
     article: str = Field(min_length=1, max_length=64)
     paragraph: str | None = Field(
         default=None,
-        pattern=r"^§\s*[1-9][0-9]{0,2}(?:bis|ter|quater)?$",
+        pattern=r"^(?:§|al\.|lid)\s*[1-9][0-9]{0,2}(?:bis|ter|quater)?$",
     )
     language: Literal["nl", "fr"]
     raw_text: str = Field(min_length=1, max_length=512)
@@ -150,8 +150,15 @@ def _validate_act_date(date_str: str) -> str:
 def _build_from_article_match(match: re.Match[str]) -> StatuteCitation:
     prefix = match.group("prefix").capitalize()
     article = match.group("article")
+    para_kind = match.group("para_kind")
     para_num = match.group("paragraph")
-    paragraph = f"§ {para_num}" if para_num is not None else None
+    if para_num is not None:
+        norm_kind = "al." if para_kind and para_kind.lower().startswith("al") else (
+            "lid" if para_kind and para_kind.lower() == "lid" else "§"
+        )
+        paragraph: str | None = f"{norm_kind} {para_num}"
+    else:
+        paragraph = None
 
     code: str | None = None
     code_lang: Literal["nl", "fr"] | None = None

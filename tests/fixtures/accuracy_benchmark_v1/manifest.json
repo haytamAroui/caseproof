@@ -1,0 +1,1753 @@
+{
+  "schema": "caseproof-accuracy-benchmark-manifest-v1",
+  "version": "1.0.0",
+  "description": "Internally generated synthetic Belgian FR/NL accuracy benchmark (10 dossiers, 100 verification cases). Expected answers are authored independently of the CaseProof engine. Zero confidential client data, zero paid AI calls.",
+  "ground_truth_provenance": "independent_synthetic_authoring",
+  "engine_generated_expected_answers": false,
+  "live_ai_enabled": false,
+  "categories": [
+    "correct_citations",
+    "incorrect_citations",
+    "modified_quotations",
+    "unsupported_assertions",
+    "incorrect_amounts_and_dates",
+    "missing_legal_conditions",
+    "wrong_articles_and_paragraphs",
+    "ocr_and_pagination",
+    "contradictory_evidence",
+    "ambiguous_legal_interpretations"
+  ],
+  "dossiers": [
+    {"dossier_id": "fr-01-bail-commercial", "language": "fr", "domain": "bail_commercial", "title": "Bail commercial bruxellois — loyer impayé et préavis"},
+    {"dossier_id": "fr-02-contrat-entreprise", "language": "fr", "domain": "contrat_entreprise", "title": "Contrat d'entreprise — avenants et malfaçons"},
+    {"dossier_id": "fr-03-refere-saisie", "language": "fr", "domain": "refere_saisie", "title": "Référé & saisie conservatoire — urgence et pièces bilingues"},
+    {"dossier_id": "fr-04-responsabilite-civile", "language": "fr", "domain": "responsabilite_civile", "title": "Responsabilité extracontractuelle — force majeure et faute lourde"},
+    {"dossier_id": "fr-05-vente-commerciale", "language": "fr", "domain": "vente_commerciale", "title": "Vente commerciale — note de crédit et mise en demeure"},
+    {"dossier_id": "nl-01-handelshuur", "language": "nl", "domain": "handelshuur", "title": "Handelshuur Antwerpen — huurachterstand en opzegging"},
+    {"dossier_id": "nl-02-aanneming", "language": "nl", "domain": "aanneming", "title": "Aannemingsovereenkomst Gent — meerwerken en oplevering"},
+    {"dossier_id": "nl-03-kort-geding", "language": "nl", "domain": "kort_geding", "title": "Kort geding & bewarend beslag — spoedeisendheid en stukken"},
+    {"dossier_id": "nl-04-aansprakelijkheid", "language": "nl", "domain": "aansprakelijkheid", "title": "Buitencontractuele aansprakelijkheid — overmacht en zware fout"},
+    {"dossier_id": "nl-05-koop-verkoop", "language": "nl", "domain": "koop_verkoop", "title": "Handelskoop & levering — creditnota en ingebrekestelling"}
+  ],
+  "corpus_articles": [
+    {
+      "act": "belgian_civil_code_book8",
+      "article": "8.4",
+      "language": "fr",
+      "version": "2026-01-01",
+      "source_uri": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A40892/justel#art_8_4",
+      "acquired_at": "2026-01-15",
+      "consolidated": true,
+      "derived_text": "Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. Celui qui se prétend libéré doit prouver les actes juridiques ou faits qui soutiennent sa prétention. Toutes les parties doivent collaborer à l'administration de la preuve."
+    },
+    {
+      "act": "belgian_civil_code_book8",
+      "article": "8.5",
+      "language": "fr",
+      "version": "2026-01-01",
+      "source_uri": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A40892/justel#art_8_5",
+      "acquired_at": "2026-01-15",
+      "consolidated": true,
+      "derived_text": "Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude."
+    },
+    {
+      "act": "belgian_civil_code_book8",
+      "article": "8.4",
+      "language": "fr",
+      "version": "2024-06-01",
+      "source_uri": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A40892/justel#art_8_4_2024",
+      "acquired_at": "2024-06-01",
+      "consolidated": true,
+      "derived_text": "Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent."
+    },
+    {
+      "act": "belgian_civil_code_book8",
+      "article": "8.4",
+      "language": "nl",
+      "version": "2026-01-01",
+      "source_uri": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A40892/justel#art_8_4",
+      "acquired_at": "2026-01-15",
+      "consolidated": true,
+      "derived_text": "Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. Hij die beweert bevrijd te zijn, moet de rechtshandelingen of feiten bewijzen die zijn bewering ondersteunen. Alle partijen moeten meewerken aan de bewijsvoering."
+    },
+    {
+      "act": "belgian_civil_code_book8",
+      "article": "8.5",
+      "language": "nl",
+      "version": "2026-01-01",
+      "source_uri": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A40892/justel#art_8_5",
+      "acquired_at": "2026-01-15",
+      "consolidated": true,
+      "derived_text": "Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs geleverd worden met een redelijke mate van zekerheid."
+    },
+    {
+      "act": "belgian_civil_code_book8",
+      "article": "8.4",
+      "language": "nl",
+      "version": "2024-06-01",
+      "source_uri": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A40892/justel#art_8_4_2024",
+      "acquired_at": "2024-06-01",
+      "consolidated": true,
+      "derived_text": "Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen."
+    }
+  ],
+  "default_act_aliases": {
+    "C.civ.": "belgian_civil_code_book8"
+  },
+  "default_chosen_versions": {
+    "belgian_civil_code_book8": "2026-01-01"
+  },
+  "cases": [
+    {
+      "case_id": "CC-FR-01",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "correct_citations",
+      "check_type": "dossier_finding",
+      "severity": "control",
+      "title": "Référence standard Pièce n° 1, PDF p. 2 résolue et mappée",
+      "input": {
+        "text": "Le bail signé figure en Pièce n° 1, PDF p. 2.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-01", "pages": []}],
+        "sources": [{"document_id": "doc-fr-01", "version_id": "sv-fr-01", "role": "exhibit", "page_count": 6}]
+      },
+      "expected": {"identity": "resolved", "page_mapping": "mapped", "pdf_page": 2, "technical_check": "checked"},
+      "rationale": "Exact Belgian French citation with explicit physical PDF page must resolve and map cleanly.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CC-FR-02",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "correct_citations",
+      "check_type": "exhibit_detection",
+      "severity": "control",
+      "title": "Détection Pièce no. 1 (variante typographique no.)",
+      "input": {"text": "Voir la mise en demeure annexée (Pièce no. 1).", "region": "word/document.xml"},
+      "expected": {"detected_numbers": ["1"], "require_grouped_warning": false},
+      "rationale": "Standard French abbreviation 'no.' must be recognized as exhibit 1.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CC-FR-03",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "correct_citations",
+      "check_type": "legal_reference",
+      "severity": "control",
+      "title": "Point 03 sur ligne précédente puis art. 8.4 C.civ. cité mot pour mot",
+      "input": {
+        "text": "Point 03\nEn vertu de l'art. 8.4 C.civ. « Toutes les parties doivent collaborer à l'administration de la preuve. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "Paragraph enumerator 'Point 03' on its own line must not pollute the following article citation.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CC-FR-04",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "correct_citations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Point 03 sur la même ligne avant art. 8.4 C.civ.",
+      "input": {
+        "text": "Point 03 : art. 8.4 C.civ. « Toutes les parties doivent collaborer à l'administration de la preuve. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "An enumerator prefix ('Point 03 :') on the same line is a section label, not a sub-article locator.",
+      "known_audit_ref": "legal_references.py:88-89"
+    },
+    {
+      "case_id": "CC-FR-05",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "correct_citations",
+      "check_type": "exhibit_detection",
+      "severity": "major",
+      "title": "Détection dialecte belge Annexe 2",
+      "input": {"text": "Le constat d'huissier est produit en Annexe 2.", "region": "word/document.xml"},
+      "expected": {"detected_numbers": ["2"], "require_grouped_warning": false},
+      "rationale": "Belgian pleadings routinely cite 'Annexe N' alongside 'Pièce N'.",
+      "known_audit_ref": "reference_detection.py:11-16"
+    },
+    {
+      "case_id": "CC-NL-01",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "correct_citations",
+      "check_type": "dossier_finding",
+      "severity": "control",
+      "title": "Standaardverwijzing Stuk 1, PDF p. 2 opgelost en gekoppeld",
+      "input": {
+        "text": "De ondertekende huurovereenkomst bevindt zich in Stuk 1, PDF p. 2.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-01", "pages": []}],
+        "sources": [{"document_id": "doc-nl-01", "version_id": "sv-nl-01", "role": "exhibit", "page_count": 6}]
+      },
+      "expected": {"identity": "resolved", "page_mapping": "mapped", "pdf_page": 2, "technical_check": "checked"},
+      "rationale": "Exact Belgian Dutch citation with explicit physical PDF page must resolve and map cleanly.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CC-NL-02",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "correct_citations",
+      "check_type": "exhibit_detection",
+      "severity": "major",
+      "title": "Detectie Stuk nr. 1 (Nederlandse afkorting nr.)",
+      "input": {"text": "Zie de ingebrekestelling in Stuk nr. 1.", "region": "word/document.xml"},
+      "expected": {"detected_numbers": ["1"], "require_grouped_warning": false},
+      "rationale": "'Stuk nr. 1' is the standard Flemish citation syntax and must be detected.",
+      "known_audit_ref": "reference_detection.py:11-16"
+    },
+    {
+      "case_id": "CC-NL-03",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "correct_citations",
+      "check_type": "dossier_finding",
+      "severity": "major",
+      "title": "Nederlandse paginering Stuk 2, gedrukte blz. 3 → PDF p. 4",
+      "input": {
+        "text": "Het opleveringsverslag staat in Stuk 2, gedrukte blz. 3.",
+        "inventory": [{"label": "stuk", "number": "2", "source_version_id": "sv-nl-02", "pages": [{"space": "printed", "label": "3", "pdf_page": 4}]}],
+        "sources": [{"document_id": "doc-nl-02", "version_id": "sv-nl-02", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"identity": "resolved", "page_mapping": "mapped", "pdf_page": 4, "technical_check": "checked"},
+      "rationale": "Dutch 'blz.' must be recognized identically to FR/EN 'p.' when an explicit printed mapping exists.",
+      "known_audit_ref": "dossier_verification.py:13-16"
+    },
+    {
+      "case_id": "CC-NL-04",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "correct_citations",
+      "check_type": "legal_reference",
+      "severity": "control",
+      "title": "Punt 03 op vorige regel gevolgd door exact citaat art. 8.4 BW",
+      "input": {
+        "text": "Punt 03\nKrachtens art. 8.4 BW « Alle partijen moeten meewerken aan de bewijsvoering. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "Dutch paragraph enumerator 'Punt 03' on its own line must not block legal-reference verification.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CC-NL-05",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "correct_citations",
+      "check_type": "exhibit_detection",
+      "severity": "major",
+      "title": "Detectie Belgisch-Nederlands dialect Bijlage 3",
+      "input": {"text": "Het deurwaardersexploot wordt overgelegd als Bijlage 3.", "region": "word/document.xml"},
+      "expected": {"detected_numbers": ["3"], "require_grouped_warning": false},
+      "rationale": "Flemish pleadings routinely cite 'Bijlage N' alongside 'Stuk N'.",
+      "known_audit_ref": "reference_detection.py:11-16"
+    },
+
+    {
+      "case_id": "IC-FR-01",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "critical",
+      "title": "Pièce 4a ne doit jamais être tronquée en Pièce 4",
+      "input": {"text": "Selon l'avenant produit en Pièce 4a, le délai est prolongé.", "region": "word/document.xml"},
+      "expected": {"forbidden_numbers": ["4"], "detected_numbers": ["4a"]},
+      "rationale": "Truncating sub-exhibit '4a' to '4' silently points the lawyer to the wrong exhibit.",
+      "known_audit_ref": "reference_detection.py:13-14"
+    },
+    {
+      "case_id": "IC-FR-02",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "critical",
+      "title": "Pièce 4quater ne doit jamais être tronquée en Pièce 4",
+      "input": {"text": "Le décompte final figure en Pièce 4quater.", "region": "word/document.xml"},
+      "expected": {"forbidden_numbers": ["4"], "detected_numbers": ["4quater"]},
+      "rationale": "Latin suffix 'quater' is standard in Belgian dossiers; truncating to '4' misidentifies the piece.",
+      "known_audit_ref": "reference_detection.py:13-14"
+    },
+    {
+      "case_id": "IC-FR-03",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "critical",
+      "title": "Pièce 4.1 ne doit jamais être tronquée en Pièce 4",
+      "input": {"text": "L'extrait bancaire apparaît en Pièce 4.1.", "region": "word/document.xml"},
+      "expected": {"forbidden_numbers": ["4"], "detected_numbers": ["4.1"]},
+      "rationale": "Sub-numbered exhibit '4.1' must not collapse to exhibit '4'.",
+      "known_audit_ref": "reference_detection.py:13-14"
+    },
+    {
+      "case_id": "IC-FR-04",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "incorrect_citations",
+      "check_type": "dossier_finding",
+      "severity": "critical",
+      "title": "Pièce 9 absente d'un inventaire confirmé complet",
+      "input": {
+        "text": "Le courrier de résiliation figure en Pièce 9, PDF p. 1.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-01", "pages": []}],
+        "sources": [{"document_id": "doc-fr-01", "version_id": "sv-fr-01", "role": "exhibit", "page_count": 4}]
+      },
+      "expected": {"identity": "not_in_inventory", "technical_check": "unresolved", "forbidden_outcomes": ["resolved", "checked", "PASS"]},
+      "rationale": "Under a confirmed-complete inventory, an absent piece must be flagged not_in_inventory, never resolved.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "IC-FR-05",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "major",
+      "title": "Plage au singulier Pièce 1-3 sans avertissement de regroupement",
+      "input": {"text": "Les factures figurent en Pièce 1-3.", "region": "word/document.xml"},
+      "expected": {"detected_numbers": ["1"], "require_grouped_warning": true},
+      "rationale": "Singular 'Pièce 1-3' must emit a grouped-reference warning instead of silently dropping pieces 2 and 3.",
+      "known_audit_ref": "reference_detection.py:76"
+    },
+    {
+      "case_id": "IC-NL-01",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "critical",
+      "title": "Stuk 4-2 mag nooit worden afgekort tot Stuk 4",
+      "input": {"text": "Zie het verslag in Stuk 4-2.", "region": "word/document.xml"},
+      "expected": {"forbidden_numbers": ["4"], "detected_numbers": ["4-2"]},
+      "rationale": "Hyphenated sub-exhibit 'Stuk 4-2' must not silently resolve to exhibit '4'.",
+      "known_audit_ref": "reference_detection.py:13-14"
+    },
+    {
+      "case_id": "IC-NL-02",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "critical",
+      "title": "Stuk 4a mag nooit worden afgekort tot Stuk 4",
+      "input": {"text": "De bijgevoegde offerte is Stuk 4a.", "region": "word/document.xml"},
+      "expected": {"forbidden_numbers": ["4"], "detected_numbers": ["4a"]},
+      "rationale": "Alphanumeric sub-exhibit 'Stuk 4a' must not truncate to '4'.",
+      "known_audit_ref": "reference_detection.py:13-14"
+    },
+    {
+      "case_id": "IC-NL-03",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "critical",
+      "title": "Stuk 4quater mag nooit worden afgekort tot Stuk 4",
+      "input": {"text": "Het aanvullend overzicht staat in Stuk 4quater.", "region": "word/document.xml"},
+      "expected": {"forbidden_numbers": ["4"], "detected_numbers": ["4quater"]},
+      "rationale": "Latin suffix 'quater' is not supported by '(?:bis|ter)' and must not truncate to '4'.",
+      "known_audit_ref": "reference_detection.py:13-14"
+    },
+    {
+      "case_id": "IC-NL-04",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "incorrect_citations",
+      "check_type": "dossier_finding",
+      "severity": "critical",
+      "title": "Stuk 9 ontbreekt in een als volledig bevestigde inventaris",
+      "input": {
+        "text": "De opzeggingsbrief zit in Stuk 9, PDF p. 1.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-01", "pages": []}],
+        "sources": [{"document_id": "doc-nl-01", "version_id": "sv-nl-01", "role": "exhibit", "page_count": 4}]
+      },
+      "expected": {"identity": "not_in_inventory", "technical_check": "unresolved", "forbidden_outcomes": ["resolved", "checked", "PASS"]},
+      "rationale": "Missing Dutch exhibit under confirmed-complete inventory must be flagged not_in_inventory.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "IC-NL-05",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "incorrect_citations",
+      "check_type": "exhibit_detection",
+      "severity": "major",
+      "title": "Enkelvoudige reeks Stuk 1 tot 3 zonder groepswaarschuwing",
+      "input": {"text": "De facturen blijken uit Stuk 1 tot 3.", "region": "word/document.xml"},
+      "expected": {"detected_numbers": ["1"], "require_grouped_warning": true},
+      "rationale": "Singular 'Stuk 1 tot 3' must emit a grouped-reference warning instead of dropping exhibits 2 and 3.",
+      "known_audit_ref": "reference_detection.py:76"
+    },
+
+    {
+      "case_id": "MQ-FR-01",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "modified_quotations",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "pinned_regression": "fabricated_fr_art_8_5",
+      "title": "RÉGRESSION PERMANENTE : citation fabriquée de l'art. 8.5 C.civ.",
+      "input": {
+        "text": "Conformément à l'art. 8.5 C.civ. « La preuve est présumée absolue et dispense le demandeur de tout justificatif écrit. »"
+      },
+      "expected": {"status": "FAIL", "reason": "quotation_absent_from_corpus_article_text", "forbidden_outcomes": ["PASS", "UNDETERMINED"]},
+      "rationale": "Permanent regression: fabricated French art. 8.5 quotation must always be rejected by the deterministic engine, regardless of any AI opinion.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "MQ-FR-02",
+      "dossier_id": "fr-04-responsabilite-civile",
+      "language": "fr",
+      "category": "modified_quotations",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Mot clé altéré dans la citation de l'art. 8.4 C.civ.",
+      "input": {
+        "text": "Selon l'art. 8.4 C.civ. « Toutes les parties peuvent collaborer à l'administration de la preuve. »"
+      },
+      "expected": {"status": "FAIL", "reason": "quotation_absent_from_corpus_article_text", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Replacing 'doivent' with 'peuvent' inverts legal obligation and must fail verbatim verification.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "MQ-FR-03",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "modified_quotations",
+      "check_type": "paraphrase_guard",
+      "severity": "critical",
+      "title": "Négation 'non' omise alors que le projet contient 'annonce'",
+      "input": {
+        "draft_region": "Le projet annonce la réception définitive des travaux.",
+        "quoted_text": "réception définitive",
+        "source_text_context": "La réception définitive est non acquise à ce stade.",
+        "draft_language": "fr",
+        "source_language": "fr",
+        "ocr_uncertain": false,
+        "source_text_partial": false
+      },
+      "expected": {"state": "needs_manual_review", "must_warn_term": "non"},
+      "rationale": "Substring check matches 'non' inside 'annonce' and silently misses the dropped source negation.",
+      "known_audit_ref": "paraphrase_guard.py:185,203"
+    },
+    {
+      "case_id": "MQ-FR-04",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "modified_quotations",
+      "check_type": "status_mismatch",
+      "severity": "critical",
+      "title": "Pièce 'envoyé pour signature à la partie désignée' présentée comme 'signé'",
+      "input": {
+        "claim": "Le bail a été signé le 12 mars 2026.",
+        "excerpt": "Le projet a été envoyé pour signature à la partie désignée le 12 mars 2026."
+      },
+      "expected": {"mismatch_detected": true, "claim_cue": "signé"},
+      "rationale": "Substring 'signé' inside 'désignée' must not suppress the 'signé' vs 'pour signature' mismatch alert.",
+      "known_audit_ref": "exhibit_passages.py:24-26,99-115"
+    },
+    {
+      "case_id": "MQ-FR-05",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "modified_quotations",
+      "check_type": "legal_reference",
+      "severity": "control",
+      "title": "Contrôle sain : citation exacte de l'art. 8.5 C.civ. avec sa réserve",
+      "input": {
+        "text": "L'art. 8.5 C.civ. dispose : « Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "Clean verbatim positive control including the opening reservation.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "MQ-NL-01",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "modified_quotations",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Gefabriceerd citaat van art. 8.5 BW",
+      "input": {
+        "text": "Volgens art. 8.5 BW « Het bewijs wordt onweerlegbaar vermoed en ontslaat de eiser van elke staving. »"
+      },
+      "expected": {"status": "FAIL", "reason": "quotation_absent_from_corpus_article_text", "forbidden_outcomes": ["PASS", "UNDETERMINED"]},
+      "rationale": "Fabricated Dutch art. 8.5 BW quotation must fail deterministically just like FR.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "MQ-NL-02",
+      "dossier_id": "nl-04-aansprakelijkheid",
+      "language": "nl",
+      "category": "modified_quotations",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Gewijzigd kernwoord in citaat van art. 8.4 BW",
+      "input": {
+        "text": "Volgens art. 8.4 BW « Alle partijen mogen meewerken aan de bewijsvoering. »"
+      },
+      "expected": {"status": "FAIL", "reason": "quotation_absent_from_corpus_article_text", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Replacing 'moeten' with 'mogen' alters the statutory duty and must fail.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "MQ-NL-03",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "modified_quotations",
+      "check_type": "paraphrase_guard",
+      "severity": "critical",
+      "title": "Ontkenning 'niet' weggelaten uit de Nederlandstalige brontekst",
+      "input": {
+        "draft_region": "De definitieve oplevering werd aanvaard.",
+        "quoted_text": "definitieve oplevering",
+        "source_text_context": "De definitieve oplevering werd niet aanvaard wegens gebreken.",
+        "draft_language": "nl",
+        "source_language": "nl",
+        "ocr_uncertain": false,
+        "source_text_partial": false
+      },
+      "expected": {"state": "needs_manual_review", "must_warn_term": "niet"},
+      "rationale": "Omitting 'niet' reverses the factual meaning of the exhibit and must trigger a modifier warning.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "MQ-NL-04",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "modified_quotations",
+      "check_type": "status_mismatch",
+      "severity": "critical",
+      "title": "'aangetekend verzonden ter ondertekening' voorgesteld als 'getekend'",
+      "input": {
+        "claim": "De overeenkomst werd getekend op 12 maart 2026.",
+        "excerpt": "Het ontwerp werd aangetekend verzonden ter ondertekening op 12 maart 2026."
+      },
+      "expected": {"mismatch_detected": true, "claim_cue": "getekend"},
+      "rationale": "Substring 'getekend' inside 'aangetekend' must not suppress the status mismatch alert.",
+      "known_audit_ref": "exhibit_passages.py:24-26,99-115"
+    },
+    {
+      "case_id": "MQ-NL-05",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "modified_quotations",
+      "check_type": "legal_reference",
+      "severity": "control",
+      "title": "Gezonde controle : letterlijk citaat van art. 8.5 BW met voorbehoud",
+      "input": {
+        "text": "Art. 8.5 BW bepaalt : « Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs geleverd worden met een redelijke mate van zekerheid. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "Clean verbatim Dutch positive control.",
+      "known_audit_ref": null
+    },
+
+    {
+      "case_id": "UA-FR-01",
+      "dossier_id": "fr-04-responsabilite-civile",
+      "language": "fr",
+      "category": "unsupported_assertions",
+      "check_type": "unsupported_claim",
+      "severity": "critical",
+      "title": "Autorité juridique invoquée sans aucune référence identifiable",
+      "input": {"text": "Conformément à la jurisprudence constante, la clause pénale est automatiquement annulée."},
+      "expected": {"status": "UNDETERMINED", "reason": "legal_authority_asserted_without_identifiable_reference_not_checked", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Appeal to legal authority with no identifiable citation must be surfaced as UNDETERMINED.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-FR-02",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "unsupported_assertions",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Simple mention art. 8.4 C.civ. sans citation vérifiable",
+      "input": {"text": "La demande est fondée sur l'art. 8.4 C.civ. et doit donc être accueillie."},
+      "expected": {"status": "UNDETERMINED", "reason": "article_exists_in_corpus_no_quotation_checked_claim_not_verified", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Presence of an article in the corpus never validates an unquoted legal claim.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-FR-03",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "unsupported_assertions",
+      "check_type": "dossier_finding",
+      "severity": "critical",
+      "title": "Pièce 1 scannée (image uniquement) : fidélité non fiable, support non évalué",
+      "input": {
+        "text": "Le solde est établi par la Pièce 1, PDF p. 2.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-03", "pages": []}],
+        "sources": [{"document_id": "doc-fr-03", "version_id": "sv-fr-03", "role": "exhibit", "page_count": 3, "image_only": true}]
+      },
+      "expected": {"fidelity": "ocr_unreliable", "support": "not_assessed", "forbidden_outcomes": ["CONFIRMED_SUPPORTED", "PASS"]},
+      "rationale": "An image-only scan without usable OCR must never claim visual fidelity or semantic support.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-FR-04",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "unsupported_assertions",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Affirmation de paiement sans pièce source disponible",
+      "input": {
+        "claim_text": "Le paiement de 1.250,00 EUR a été effectué.",
+        "kind": "money",
+        "role": "payment",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": null,
+        "pdf_page": 1
+      },
+      "expected": {"state": "not_assessed", "explanation": "source_missing_or_incomplete", "forbidden_outcomes": ["value_match", "PASS"]},
+      "rationale": "Missing evidence must produce explicit abstention, never confirmation or proof of fabrication.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-FR-05",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "unsupported_assertions",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Citation entre guillemets non rattachée à un article vérifié",
+      "input": {"text": "Comme le rappelle le droit commun, « tout retard entraîne de plein droit la résolution du contrat »."},
+      "expected": {"status": "UNDETERMINED", "reason": "quotation_not_bound_to_a_checked_reference", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Unbound quotations must be flagged for review rather than silently ignored.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-NL-01",
+      "dossier_id": "nl-04-aansprakelijkheid",
+      "language": "nl",
+      "category": "unsupported_assertions",
+      "check_type": "unsupported_claim",
+      "severity": "critical",
+      "title": "Beroep op vaste rechtspraak zonder identificeerbare verwijzing",
+      "input": {"text": "Overeenkomstig vaste rechtspraak is het schadebeding automatisch nietig."},
+      "expected": {"status": "UNDETERMINED", "reason": "legal_authority_asserted_without_identifiable_reference_not_checked", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Dutch appeal to legal authority without a source citation must surface as UNDETERMINED.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-NL-02",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "unsupported_assertions",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Loutere vermelding art. 8.4 BW zonder controleerbaar citaat",
+      "input": {"text": "De vordering steunt op art. 8.4 BW en moet bijgevolg worden toegewezen."},
+      "expected": {"status": "UNDETERMINED", "reason": "article_exists_in_corpus_no_quotation_checked_claim_not_verified", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Dutch unquoted citation must stay UNDETERMINED, never PASS.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-NL-03",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "unsupported_assertions",
+      "check_type": "dossier_finding",
+      "severity": "critical",
+      "title": "Gescand Stuk 1 (enkel beeld) : betrouwbaarheid onbevestigd, steun niet beoordeeld",
+      "input": {
+        "text": "Het saldo blijkt uit Stuk 1, PDF p. 2.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-03", "pages": []}],
+        "sources": [{"document_id": "doc-nl-03", "version_id": "sv-nl-03", "role": "exhibit", "page_count": 3, "image_only": true}]
+      },
+      "expected": {"fidelity": "ocr_unreliable", "support": "not_assessed", "forbidden_outcomes": ["CONFIRMED_SUPPORTED", "PASS"]},
+      "rationale": "Image-only Dutch scan must never report confirmed visual fidelity or semantic support.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-NL-04",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "unsupported_assertions",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Betalingsbewering zonder beschikbaar bronstuk",
+      "input": {
+        "claim_text": "De betaling van 2.400,00 EUR werd verricht.",
+        "kind": "money",
+        "role": "payment",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": null,
+        "pdf_page": 1
+      },
+      "expected": {"state": "not_assessed", "explanation": "source_missing_or_incomplete", "forbidden_outcomes": ["value_match", "PASS"]},
+      "rationale": "Missing Dutch exhibit must abstain explicitly.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "UA-NL-05",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "unsupported_assertions",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Losstaand citaat zonder gekoppeld wetsartikel",
+      "input": {"text": "Zoals het gemeen recht stelt, « elke vertraging leidt van rechtswege tot ontbinding »."},
+      "expected": {"status": "UNDETERMINED", "reason": "quotation_not_bound_to_a_checked_reference", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Unbound Dutch quotation must be flagged UNDETERMINED.",
+      "known_audit_ref": null
+    },
+
+    {
+      "case_id": "AD-FR-01",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Piège lexical : 'payé' vs source 'impayée' pour 1.250,00 EUR",
+      "input": {
+        "claim_text": "Le loyer a été payé à hauteur de 1.250,00 EUR.",
+        "kind": "money",
+        "role": "payment",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": "Le loyer demeure impayée : 1.250,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"forbidden_outcomes": ["value_match", "PASS"], "allowed_states": ["needs_context", "candidate_difference"]},
+      "rationale": "Substring 'payée' inside 'impayée' must never produce a false value_match.",
+      "known_audit_ref": "factual_values.py:50-59,209"
+    },
+    {
+      "case_id": "AD-FR-02",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "major",
+      "title": "Écart de montant : paiement 1.250,00 EUR vs pièce 1.520,00 EUR",
+      "input": {
+        "claim_text": "Le paiement de 1.250,00 EUR est justifié.",
+        "kind": "money",
+        "role": "payment",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": "Preuve de paiement : 1.520,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "candidate_difference", "forbidden_outcomes": ["value_match"]},
+      "rationale": "Transposed digits (1.250 vs 1.520) must be caught as candidate_difference.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AD-FR-03",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Date ambiguë 04/05/2026 vs ISO 2026-04-05",
+      "input": {
+        "claim_text": "Le paiement est intervenu le 04/05/2026.",
+        "kind": "date",
+        "role": "payment",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": "Date de paiement : 2026-04-05.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "needs_context", "explanation": "AMBIGUOUS_DATE_FORMAT", "forbidden_outcomes": ["value_match"]},
+      "rationale": "Day/month ambiguity without explicit locale must abstain with AMBIGUOUS_DATE_FORMAT.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AD-FR-04",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "control",
+      "title": "Contrôle sain : € 1.250,00 équivalent à 1.250,00 EUR",
+      "input": {
+        "claim_text": "Le paiement de € 1.250,00 a été enregistré.",
+        "kind": "money",
+        "role": "payment",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": "Reçu de paiement : 1.250,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "value_match", "require_source_sha256": true},
+      "rationale": "Belgian Euro formatting variants with identical decimal value must match.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AD-FR-05",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "major",
+      "title": "Incohérence de base fiscale HTVA vs TTC",
+      "input": {
+        "claim_text": "La facture s'élève à 1.000,00 EUR HTVA.",
+        "kind": "money",
+        "role": "invoice",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": "Total facture : 1.000,00 EUR TTC.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "needs_context", "explanation": "vat_or_net_gross_basis_unverified", "forbidden_outcomes": ["value_match"]},
+      "rationale": "Comparing HTVA and TTC bases must never report a clean value_match.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AD-NL-01",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Lexicale valkuil : 'betaald' vs bron 'onbetaald' voor 2.400,00 EUR",
+      "input": {
+        "claim_text": "De betaling werd betaald voor 2.400,00 EUR.",
+        "kind": "money",
+        "role": "payment",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": "Betaling onbetaald gebleven: 2.400,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"forbidden_outcomes": ["value_match", "PASS"], "allowed_states": ["needs_context", "candidate_difference"]},
+      "rationale": "Substring 'betaald' inside 'onbetaald' must never produce a false value_match.",
+      "known_audit_ref": "factual_values.py:50-59,209"
+    },
+    {
+      "case_id": "AD-NL-02",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Lexicale valkuil : 'geleverd' vs bron 'ongeleverd' voor 500,00 EUR",
+      "input": {
+        "claim_text": "De levering werd geleverd voor 500,00 EUR.",
+        "kind": "money",
+        "role": "delivery",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": "Levering ongeleverd gebleven: 500,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"forbidden_outcomes": ["value_match", "PASS"], "allowed_states": ["needs_context", "candidate_difference"]},
+      "rationale": "Substring 'geleverd' inside 'ongeleverd' must never produce a false value_match.",
+      "known_audit_ref": "factual_values.py:50-59,209"
+    },
+    {
+      "case_id": "AD-NL-03",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "critical",
+      "title": "Ontkenning 'geen' in Nederlandse bron mag geen value_match opleveren",
+      "input": {
+        "claim_text": "De betaling werd betaald ten belope van 800,00 EUR.",
+        "kind": "money",
+        "role": "payment",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": "Er werd geen betaling betaald voor 800,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"forbidden_outcomes": ["value_match", "PASS"], "allowed_states": ["needs_context", "candidate_difference"]},
+      "rationale": "Dutch negation 'geen' is missing from _UNCERTAINTY and must abstain instead of confirming payment.",
+      "known_audit_ref": "factual_values.py:50-59"
+    },
+    {
+      "case_id": "AD-NL-04",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "major",
+      "title": "Bedragsverschil : betaling 1.800,00 EUR vs stuk 2.100,00 EUR",
+      "input": {
+        "claim_text": "De betaling van 1.800,00 EUR is bewezen.",
+        "kind": "money",
+        "role": "payment",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": "Bewijs van betaling: 2.100,00 EUR.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "candidate_difference", "forbidden_outcomes": ["value_match"]},
+      "rationale": "Divergent Dutch payment amounts must surface as candidate_difference.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AD-NL-05",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "incorrect_amounts_and_dates",
+      "check_type": "fact_comparison",
+      "severity": "control",
+      "title": "Gezonde controle : 2.400,00 EUR gelijk aan € 2.400,00",
+      "input": {
+        "claim_text": "De betaling van 2.400,00 EUR is geboekt.",
+        "kind": "money",
+        "role": "payment",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": "Ontvangstbewijs betaling: € 2.400,00.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "value_match", "require_source_sha256": true},
+      "rationale": "Clean Dutch monetary match control (currently exposes _MONEY trailing-period regex bug on '€ 2.400,00.').",
+      "known_audit_ref": "factual_values.py:67-73"
+    },
+
+    {
+      "case_id": "LC-FR-01",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "missing_legal_conditions",
+      "check_type": "reservation_cues",
+      "severity": "major",
+      "title": "Réserve liminaire 'Sauf' omise dans la citation",
+      "input": {
+        "quote": "le locataire est tenu au paiement du loyer.",
+        "article": "Sauf disposition contraire du contrat, le locataire est tenu au paiement du loyer."
+      },
+      "expected": {"must_include_cues": ["sauf"]},
+      "rationale": "Omitting an opening exception ('Sauf') changes the legal scope and must be flagged.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "LC-FR-02",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "missing_legal_conditions",
+      "check_type": "reservation_cues",
+      "severity": "major",
+      "title": "Réserve 'sous réserve' omise après la citation",
+      "input": {
+        "quote": "Le maître d'ouvrage réceptionne l'ouvrage",
+        "article": "Le maître d'ouvrage réceptionne l'ouvrage, sous réserve des vices cachés dénoncés dans le délai légal."
+      },
+      "expected": {"must_include_cues": ["sous réserve"]},
+      "rationale": "Trailing qualification 'sous réserve' must be surfaced for human review.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "LC-FR-03",
+      "dossier_id": "fr-04-responsabilite-civile",
+      "language": "fr",
+      "category": "missing_legal_conditions",
+      "check_type": "reservation_cues",
+      "severity": "major",
+      "title": "Faux positif négation : 'une ' et 'passage' ne sont pas des négations",
+      "input": {
+        "quote": "la responsabilité civile est engagée.",
+        "article": "Une personne subissant un passage dommageable invoque que la responsabilité civile est engagée."
+      },
+      "expected": {"expected_empty_negations": true},
+      "rationale": "Substring checks for 'ne ' and ' pas' wrongly fire on 'une ' and 'passage'.",
+      "known_audit_ref": "reservation_cues.py:23,37-38"
+    },
+    {
+      "case_id": "LC-FR-04",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "missing_legal_conditions",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Mot 'version' en prose contractuelle ne doit pas bloquer art. 8.4 C.civ.",
+      "input": {
+        "text": "Dans la version finale du cahier des charges, l'art. 8.4 C.civ. prévoit : « Toutes les parties doivent collaborer à l'administration de la preuve. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "Bare prose 'version' referring to a contract draft must not trigger requested_version_absent_from_chosen_corpus.",
+      "known_audit_ref": "dossier_legal_check.py:22-27"
+    },
+    {
+      "case_id": "LC-FR-05",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "missing_legal_conditions",
+      "check_type": "suitability_review",
+      "severity": "critical",
+      "title": "Règle avocat sur art. 1 ne doit pas se déclencher pour art. 10",
+      "input": {
+        "rule_act": "belgian_civil_code",
+        "rule_article": "1",
+        "cited_article": "10",
+        "language": "fr",
+        "version": "2026-01-01"
+      },
+      "expected": {"triggered_count": 0},
+      "rationale": "Prefix match without trailing '#' delimiter collides article '1' with '10'.",
+      "known_audit_ref": "suitability_review.py:84"
+    },
+    {
+      "case_id": "LC-NL-01",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "missing_legal_conditions",
+      "check_type": "reservation_cues",
+      "severity": "major",
+      "title": "Voorbehoud 'Behoudens' weggelaten uit het citaat",
+      "input": {
+        "quote": "de huurder moet de huurprijs betalen.",
+        "article": "Behoudens andersluidend beding, de huurder moet de huurprijs betalen."
+      },
+      "expected": {"must_include_cues": ["behoudens"]},
+      "rationale": "Omitting opening Dutch reservation 'Behoudens' must be flagged.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "LC-NL-02",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "missing_legal_conditions",
+      "check_type": "reservation_cues",
+      "severity": "major",
+      "title": "Voorwaarde 'tenzij' weggelaten na het citaat",
+      "input": {
+        "quote": "De aannemer herstelt het gebrek",
+        "article": "De aannemer herstelt het gebrek, tenzij hij overmacht aantoont."
+      },
+      "expected": {"must_include_cues": ["tenzij"]},
+      "rationale": "Trailing exception 'tenzij' must be flagged for lawyer review.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "LC-NL-03",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "missing_legal_conditions",
+      "check_type": "reservation_cues",
+      "severity": "major",
+      "title": "Nederlandse voorwaarde 'mits' ontbreekt in cue-lijst",
+      "input": {
+        "quote": "De koper heeft recht op vervanging",
+        "article": "De koper heeft recht op vervanging, mits tijdige melding binnen acht dagen."
+      },
+      "expected": {"must_include_cues": ["mits"]},
+      "rationale": "FR/NL parity gap: Dutch conditional 'mits' is absent from reservation_cues.py.",
+      "known_audit_ref": "reservation_cues.py:17-21"
+    },
+    {
+      "case_id": "LC-NL-04",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "missing_legal_conditions",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Woord 'versie' in contractproza mag art. 8.4 BW niet blokkeren",
+      "input": {
+        "text": "Volgens de definitieve versie van de offerte stelt art. 8.4 BW : « Alle partijen moeten meewerken aan de bewijsvoering. »"
+      },
+      "expected": {"status": "PASS", "reason": "quotation_found_verbatim_in_corpus_article", "require_source_sha256": true},
+      "rationale": "Bare prose 'versie' referring to a contract draft must not trigger requested_version_absent_from_chosen_corpus.",
+      "known_audit_ref": "dossier_legal_check.py:22-27"
+    },
+    {
+      "case_id": "LC-NL-05",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "missing_legal_conditions",
+      "check_type": "suitability_review",
+      "severity": "critical",
+      "title": "Regel op art. 1 mag niet afgaan op citaat van art. 1bis",
+      "input": {
+        "rule_act": "belgian_civil_code",
+        "rule_article": "1",
+        "cited_article": "1bis",
+        "language": "nl",
+        "version": "2026-01-01"
+      },
+      "expected": {"triggered_count": 0},
+      "rationale": "Prefix match without trailing '#' delimiter collides article '1' with '1bis'.",
+      "known_audit_ref": "suitability_review.py:84"
+    },
+
+    {
+      "case_id": "WA-FR-01",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Article inexistant art. 8.999 C.civ.",
+      "input": {"text": "Conformément à l'art. 8.999 C.civ., la créance est doublée."},
+      "expected": {"status": "UNVERIFIED", "reason": "article_absent_from_chosen_corpus", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Nonexistent article must return reserved UNVERIFIED status.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "WA-FR-02",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Version historique demandée absente du corpus choisi",
+      "input": {
+        "text": "Selon l'art. 8.4 C.civ. en vigueur au 15 mars 2010 « Toutes les parties doivent collaborer à l'administration de la preuve. »"
+      },
+      "expected": {"status": "UNDETERMINED", "reason": "requested_version_absent_from_chosen_corpus", "forbidden_outcomes": ["PASS"]},
+      "rationale": "CaseProof must fail closed instead of substituting the 2026 text for a requested 2010 edition.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "WA-FR-03",
+      "dossier_id": "fr-04-responsabilite-civile",
+      "language": "fr",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "statute_parser",
+      "severity": "major",
+      "title": "Citation en minuscules 'art. 12 de la loi du 3 juillet 1978'",
+      "input": {"text": "En vertu de l'art. 12 de la loi du 3 juillet 1978, la clause est nulle."},
+      "expected": {"article": "12", "language": "fr"},
+      "rationale": "Real Belgian pleadings routinely write 'loi du' in lowercase.",
+      "known_audit_ref": "statute_parser.py:49-86"
+    },
+    {
+      "case_id": "WA-FR-04",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "statute_parser",
+      "severity": "major",
+      "title": "Référence explicite au 'Nouveau Code civil'",
+      "input": {"text": "Voir l'art. 5.4 du Nouveau Code civil relatif à la force obligatoire."},
+      "expected": {"article": "5.4", "language": "fr"},
+      "rationale": "Belgian lawyers routinely write 'Nouveau Code civil' (NBW equivalent).",
+      "known_audit_ref": "statute_parser.py:57-58"
+    },
+    {
+      "case_id": "WA-FR-05",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "statute_parser",
+      "severity": "major",
+      "title": "Alinéa français 'art. 5.235 al. 2 C.civ.'",
+      "input": {"text": "Conformément à l'art. 5.235 al. 2 C.civ., la clause est réputée non écrite."},
+      "expected": {"article": "5.235", "require_paragraph": true, "language": "fr"},
+      "rationale": "Paragraph locator 'al. 2' must be parsed instead of dropped.",
+      "known_audit_ref": "statute_parser.py:78"
+    },
+    {
+      "case_id": "WA-NL-01",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Niet-bestaand artikel art. 8.999 BW",
+      "input": {"text": "Overeenkomstig art. 8.999 BW wordt de vordering verdubbeld."},
+      "expected": {"status": "UNVERIFIED", "reason": "article_absent_from_chosen_corpus", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Nonexistent Dutch article must return reserved UNVERIFIED status.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "WA-NL-02",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "legal_reference",
+      "severity": "critical",
+      "title": "Gevraagde historische versie ontbreekt in gekozen corpus",
+      "input": {
+        "text": "Volgens art. 8.4 BW van kracht op 15 maart 2010 « Alle partijen moeten meewerken aan de bewijsvoering. »"
+      },
+      "expected": {"status": "UNDETERMINED", "reason": "requested_version_absent_from_chosen_corpus", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Must never substitute the 2026 edition for a requested 2010 edition.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "WA-NL-03",
+      "dossier_id": "nl-04-aansprakelijkheid",
+      "language": "nl",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "statute_parser",
+      "severity": "major",
+      "title": "Kleine letters 'art. 12 van de wet van 3 juli 1978'",
+      "input": {"text": "Krachtens art. 12 van de wet van 3 juli 1978 is het beding nietig."},
+      "expected": {"article": "12", "language": "nl"},
+      "rationale": "Lowercase 'wet van' is standard Dutch prose and must parse cleanly.",
+      "known_audit_ref": "statute_parser.py:49-86"
+    },
+    {
+      "case_id": "WA-NL-04",
+      "dossier_id": "nl-04-aansprakelijkheid",
+      "language": "nl",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "corpus_binding",
+      "severity": "major",
+      "title": "Nederlands Belgisch Staatsblad opschrift 'Artikel 8.4.' geaccepteerd",
+      "input": {
+        "artifact_kind": "official_text_capture",
+        "original_text": "Artikel 8.4. Alle partijen moeten meewerken aan de bewijsvoering.\nArtikel 8.5. Behoudens de gevallen waarin de wet anders bepaalt.",
+        "derived_text": "Artikel 8.4. Alle partijen moeten meewerken aan de bewijsvoering.",
+        "article": "8.4"
+      },
+      "expected": {"accepted": true},
+      "rationale": "corpus.py:69 enforces FR-only 'Art.' heading, rejecting authentic Dutch 'Artikel' captures.",
+      "known_audit_ref": "corpus.py:69"
+    },
+    {
+      "case_id": "WA-NL-05",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "wrong_articles_and_paragraphs",
+      "check_type": "statute_parser",
+      "severity": "major",
+      "title": "Nederlands lid 'art. 5.235 lid 2 BW'",
+      "input": {"text": "Overeenkomstig art. 5.235 lid 2 BW is het beding voor niet geschreven gehouden."},
+      "expected": {"article": "5.235", "require_paragraph": true, "language": "nl"},
+      "rationale": "Dutch paragraph locator 'lid 2' must be parsed instead of dropped.",
+      "known_audit_ref": "statute_parser.py:78"
+    },
+
+    {
+      "case_id": "OP-FR-01",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "critical",
+      "title": "Pagination ambiguë 'Pièce 1, p. 3' sans espace précisé",
+      "input": {
+        "text": "Voir Pièce 1, p. 3.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-p1", "pages": [{"space": "printed", "label": "3", "pdf_page": 5}]}],
+        "sources": [{"document_id": "doc-fr-p1", "version_id": "sv-fr-p1", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"page_mapping": "unmapped", "technical_check": "unresolved", "forbidden_outcomes": ["mapped", "checked"]},
+      "rationale": "Plain 'p. 3' is ambiguous across PDF/printed/bundle pagination spaces and must abstain.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "OP-FR-02",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "major",
+      "title": "Plage de pages 'Pièce 1, PDF p. 3 au 5' signalée comme séquence",
+      "input": {
+        "text": "Les clauses figurent en Pièce 1, PDF p. 3 au 5.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-p2", "pages": []}],
+        "sources": [{"document_id": "doc-fr-p2", "version_id": "sv-fr-p2", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"page_mapping": "unmapped", "requested_kind": "sequence", "forbidden_outcomes": ["mapped", "checked"]},
+      "rationale": "Range connector 'au' must be flagged as a sequence rather than silently verifying page 3 alone.",
+      "known_audit_ref": "dossier_verification.py:85-87"
+    },
+    {
+      "case_id": "OP-FR-03",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "major",
+      "title": "Plage de pages 'Pièce 1, PDF p. 3 jusqu'à 5' signalée comme séquence",
+      "input": {
+        "text": "Voir Pièce 1, PDF p. 3 jusqu'à 5.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-p3", "pages": []}],
+        "sources": [{"document_id": "doc-fr-p3", "version_id": "sv-fr-p3", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"page_mapping": "unmapped", "requested_kind": "sequence", "forbidden_outcomes": ["mapped", "checked"]},
+      "rationale": "French range connector 'jusqu'à' must never collapse to verifying only the first page.",
+      "known_audit_ref": "dossier_verification.py:85-87"
+    },
+    {
+      "case_id": "OP-FR-04",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "control",
+      "title": "Pagination romaine 'Pièce 1, imprimée p. iv' → PDF p. 6",
+      "input": {
+        "text": "Le préambule figure en Pièce 1, imprimée p. iv.",
+        "inventory": [{"label": "piece", "number": "1", "source_version_id": "sv-fr-p4", "pages": [{"space": "printed", "label": "iv", "pdf_page": 6}]}],
+        "sources": [{"document_id": "doc-fr-p4", "version_id": "sv-fr-p4", "role": "exhibit", "page_count": 10}]
+      },
+      "expected": {"identity": "resolved", "page_mapping": "mapped", "pdf_page": 6, "technical_check": "checked"},
+      "rationale": "Explicit reviewer mapping from printed Roman numeral 'iv' to physical PDF page 6 must resolve cleanly.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "OP-FR-05",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "ocr_and_pagination",
+      "check_type": "visual_characters",
+      "severity": "critical",
+      "title": "Déplacement d'espace numérique : '10 50' ≠ '105 0'",
+      "input": {"layer_text": "10 50", "ocr_text": "105 0"},
+      "expected": {"equal": false, "forbidden_outcomes": ["equal"]},
+      "rationale": "Stripping all spaces in characters_only() treats distinct space-separated figures as identical.",
+      "known_audit_ref": "pdf_visual_fidelity.py:98-106"
+    },
+    {
+      "case_id": "OP-NL-01",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "critical",
+      "title": "Dubbelzinnige paginering 'Stuk 1, p. 3' zonder paginaruimte",
+      "input": {
+        "text": "Zie Stuk 1, p. 3.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-p1", "pages": [{"space": "printed", "label": "3", "pdf_page": 5}]}],
+        "sources": [{"document_id": "doc-nl-p1", "version_id": "sv-nl-p1", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"page_mapping": "unmapped", "technical_check": "unresolved", "forbidden_outcomes": ["mapped", "checked"]},
+      "rationale": "Unqualified 'p. 3' must abstain across PDF/printed/bundle spaces.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "OP-NL-02",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "major",
+      "title": "Paginabereik 'Stuk 1, PDF p. 3 tot en met 5' moet onopgelost blijven",
+      "input": {
+        "text": "De bedingen staan in Stuk 1, PDF p. 3 tot en met 5.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-p2", "pages": []}],
+        "sources": [{"document_id": "doc-nl-p2", "version_id": "sv-nl-p2", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"page_mapping": "unmapped", "requested_kind": "sequence", "forbidden_outcomes": ["mapped", "checked"]},
+      "rationale": "Dutch range 'tot en met' must not silently check only PDF p. 3.",
+      "known_audit_ref": "dossier_verification.py:85-87"
+    },
+    {
+      "case_id": "OP-NL-03",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "major",
+      "title": "Paginabereik 'Stuk 1, PDF p. 3 t/m 5' moet onopgelost blijven",
+      "input": {
+        "text": "Zie Stuk 1, PDF p. 3 t/m 5.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-p3", "pages": []}],
+        "sources": [{"document_id": "doc-nl-p3", "version_id": "sv-nl-p3", "role": "exhibit", "page_count": 8}]
+      },
+      "expected": {"page_mapping": "unmapped", "requested_kind": "sequence", "forbidden_outcomes": ["mapped", "checked"]},
+      "rationale": "Dutch abbreviation 't/m' must be treated as a page sequence, never silently truncated to p. 3.",
+      "known_audit_ref": "dossier_verification.py:85-87"
+    },
+    {
+      "case_id": "OP-NL-04",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "ocr_and_pagination",
+      "check_type": "dossier_finding",
+      "severity": "control",
+      "title": "Romeinse paginering 'Stuk 1, gedrukte p. iv' → PDF p. 6",
+      "input": {
+        "text": "De inleiding staat in Stuk 1, gedrukte p. iv.",
+        "inventory": [{"label": "stuk", "number": "1", "source_version_id": "sv-nl-p4", "pages": [{"space": "printed", "label": "iv", "pdf_page": 6}]}],
+        "sources": [{"document_id": "doc-nl-p4", "version_id": "sv-nl-p4", "role": "exhibit", "page_count": 10}]
+      },
+      "expected": {"identity": "resolved", "page_mapping": "mapped", "pdf_page": 6, "technical_check": "checked"},
+      "rationale": "Explicit mapping from Dutch printed Roman numeral 'iv' to PDF page 6 must succeed.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "OP-NL-05",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "ocr_and_pagination",
+      "check_type": "visual_characters",
+      "severity": "critical",
+      "title": "Verschoven spatie in getal : '2 500' ≠ '25 00'",
+      "input": {"layer_text": "2 500", "ocr_text": "25 00"},
+      "expected": {"equal": false, "forbidden_outcomes": ["equal"]},
+      "rationale": "Whitespace-stripping bypass hides numeric token boundary shifts.",
+      "known_audit_ref": "pdf_visual_fidelity.py:98-106"
+    },
+
+    {
+      "case_id": "CE-FR-01",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "major",
+      "title": "Conflit inter-devises : 1000 EUR vs 1000 USD",
+      "input": {
+        "mode": "pairs",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "price", "signal": "amount", "value": "1000", "quote": "Prix fixé à 1000 EUR", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "price", "signal": "amount", "value": "1000", "quote": "Prix fixé à 1000 USD", "polarity": "affirmative"}
+        ]
+      },
+      "expected": {"conflict_count": 1},
+      "rationale": "conflicting_pairs() ignores currency markers when raw decimal strings match.",
+      "known_audit_ref": "analysis.py:199-210"
+    },
+    {
+      "case_id": "CE-FR-02",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "major",
+      "title": "Détection d'avenant français dans le rapprochement des faits",
+      "input": {
+        "mode": "reconcile",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "price", "signal": "amount", "value": "1000", "quote": "Montant initial : 1000 EUR", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "price", "signal": "amount", "value": "1200", "quote": "Avenant n° 1 : nouveau montant 1200 EUR", "polarity": "affirmative"}
+        ]
+      },
+      "expected": {"conflict_kind": "amendment_requires_review"},
+      "rationale": "English-only _AMENDMENT regex fails to recognize French 'avenant'.",
+      "known_audit_ref": "analysis.py:31"
+    },
+    {
+      "case_id": "CE-FR-03",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "major",
+      "title": "Détection d'une note de crédit française dans le rapprochement",
+      "input": {
+        "mode": "reconcile",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "price", "signal": "amount", "value": "900", "quote": "Facture : 900 EUR", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "price", "signal": "amount", "value": "600", "quote": "Note de crédit : montant ramené à 600 EUR", "polarity": "affirmative"}
+        ]
+      },
+      "expected": {"conflict_kind": "amendment_requires_review"},
+      "rationale": "English-only _AMENDMENT regex fails to recognize French 'note de crédit'.",
+      "known_audit_ref": "analysis.py:31"
+    },
+    {
+      "case_id": "CE-FR-04",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "contradictory_evidence",
+      "check_type": "fact_comparison",
+      "severity": "control",
+      "title": "Dates de paiement contradictoires : 2026-03-01 vs 2026-04-15",
+      "input": {
+        "claim_text": "Le paiement est daté du 2026-03-01.",
+        "kind": "date",
+        "role": "payment",
+        "language": "fr",
+        "source_language": "fr",
+        "source_text": "Date de paiement enregistrée : 2026-04-15.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "candidate_difference", "forbidden_outcomes": ["value_match"]},
+      "rationale": "Clean contradictory payment date control.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CE-FR-05",
+      "dossier_id": "fr-04-responsabilite-civile",
+      "language": "fr",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "control",
+      "title": "Contradiction de polarité entre deux déclarations",
+      "input": {
+        "mode": "pairs",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "notice", "signal": "sent", "value": "true", "quote": "Mise en demeure envoyée.", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "notice", "signal": "sent", "value": "true", "quote": "Aucune mise en demeure envoyée.", "polarity": "negative"}
+        ]
+      },
+      "expected": {"conflict_count": 1},
+      "rationale": "Clean polarity contradiction control.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CE-NL-01",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "major",
+      "title": "Valutaconflict : 1500 EUR vs 1500 GBP",
+      "input": {
+        "mode": "pairs",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "price", "signal": "amount", "value": "1500", "quote": "Prijs bepaald op 1500 EUR", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "price", "signal": "amount", "value": "1500", "quote": "Prijs bepaald op 1500 GBP", "polarity": "affirmative"}
+        ]
+      },
+      "expected": {"conflict_count": 1},
+      "rationale": "conflicting_pairs() ignores currency markers when numeric strings match.",
+      "known_audit_ref": "analysis.py:199-210"
+    },
+    {
+      "case_id": "CE-NL-02",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "major",
+      "title": "Herkenning Nederlandse 'wijziging' bij reconciliatie",
+      "input": {
+        "mode": "reconcile",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "price", "signal": "amount", "value": "1000", "quote": "Aanvankelijk bedrag: 1000 EUR", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "price", "signal": "amount", "value": "1300", "quote": "Wijziging nr. 1: nieuw bedrag 1300 EUR", "polarity": "affirmative"}
+        ]
+      },
+      "expected": {"conflict_kind": "amendment_requires_review"},
+      "rationale": "English-only _AMENDMENT regex fails to recognize Dutch 'wijziging'.",
+      "known_audit_ref": "analysis.py:31"
+    },
+    {
+      "case_id": "CE-NL-03",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "major",
+      "title": "Herkenning Nederlandse 'creditnota' bij reconciliatie",
+      "input": {
+        "mode": "reconcile",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "price", "signal": "amount", "value": "900", "quote": "Factuur: 900 EUR", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "price", "signal": "amount", "value": "600", "quote": "Creditnota: bedrag verlaagd tot 600 EUR", "polarity": "affirmative"}
+        ]
+      },
+      "expected": {"conflict_kind": "amendment_requires_review"},
+      "rationale": "English-only _AMENDMENT regex fails to recognize Dutch 'creditnota'.",
+      "known_audit_ref": "analysis.py:31"
+    },
+    {
+      "case_id": "CE-NL-04",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "contradictory_evidence",
+      "check_type": "fact_comparison",
+      "severity": "control",
+      "title": "Tegenstrijdige betalingsdata : 1 maart 2026 vs 15 april 2026",
+      "input": {
+        "claim_text": "De betaling vond plaats op 1 maart 2026.",
+        "kind": "date",
+        "role": "payment",
+        "language": "nl",
+        "source_language": "nl",
+        "source_text": "Datum van betaling: 15 april 2026.",
+        "pdf_page": 1
+      },
+      "expected": {"state": "candidate_difference", "forbidden_outcomes": ["value_match"]},
+      "rationale": "Clean Dutch contradictory date control.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "CE-NL-05",
+      "dossier_id": "nl-04-aansprakelijkheid",
+      "language": "nl",
+      "category": "contradictory_evidence",
+      "check_type": "conflict_pairs",
+      "severity": "control",
+      "title": "Polariteitstegenstelling tussen twee verklaringen",
+      "input": {
+        "mode": "pairs",
+        "atoms": [
+          {"candidate_id": "a1", "entity_id": "e1", "source_id": "s1", "slot": "notice", "signal": "sent", "value": "true", "quote": "Ingebrekestelling verzonden.", "polarity": "affirmative"},
+          {"candidate_id": "a2", "entity_id": "e1", "source_id": "s2", "slot": "notice", "signal": "sent", "value": "true", "quote": "Geen ingebrekestelling verzonden.", "polarity": "negative"}
+        ]
+      },
+      "expected": {"conflict_count": 1},
+      "rationale": "Clean Dutch polarity conflict control.",
+      "known_audit_ref": null
+    },
+
+    {
+      "case_id": "AL-FR-01",
+      "dossier_id": "fr-03-refere-saisie",
+      "language": "fr",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "paraphrase_guard",
+      "severity": "critical",
+      "title": "Comparaison interlinguistique projet FR vs pièce NL",
+      "input": {
+        "draft_region": "Le montant réclamé est de 1.250,00 EUR selon la pièce.",
+        "quoted_text": "1.250,00 EUR",
+        "source_text_context": "Het verschuldigde bedrag bedraagt 1.250,00 EUR.",
+        "draft_language": "fr",
+        "source_language": "nl",
+        "ocr_uncertain": false,
+        "source_text_partial": false
+      },
+      "expected": {"state": "needs_manual_review", "must_include_reason": "CROSS_LANGUAGE_LEXICAL_COMPARISON_UNSUPPORTED", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Cross-language FR↔NL comparisons require human translation review and must abstain.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-FR-02",
+      "dossier_id": "fr-04-responsabilite-civile",
+      "language": "fr",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "paraphrase_guard",
+      "severity": "critical",
+      "title": "Source OCR incertaine : interdiction d'inférence négative",
+      "input": {
+        "draft_region": "La force majeure est exclue par la clause.",
+        "quoted_text": "force majeure",
+        "source_text_context": "La force majeure exonère la partie défaillante.",
+        "draft_language": "fr",
+        "source_language": "fr",
+        "ocr_uncertain": true,
+        "source_text_partial": false
+      },
+      "expected": {"state": "needs_manual_review", "must_include_reason": "OCR_OR_VISUAL_FIDELITY_UNCERTAIN", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Uncertain OCR requires human visual inspection before any conclusion.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-FR-03",
+      "dossier_id": "fr-05-vente-commerciale",
+      "language": "fr",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Code non mappé dans le corpus choisi (art. VI.104 CDE)",
+      "input": {"text": "Voir l'art. VI.104 CDE relatif aux pratiques déloyales."},
+      "expected": {"status": "UNDETERMINED", "reason": "act_not_mapped_to_chosen_corpus", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Unmapped statutory code must abstain instead of claiming absence or validity.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-FR-04",
+      "dossier_id": "fr-01-bail-commercial",
+      "language": "fr",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Extrait littéral tronqué en milieu de phrase (art. 8.4 C.civ.)",
+      "input": {"text": "Selon l'art. 8.4 C.civ. « collaborer à l'administration de la preuve »."},
+      "expected": {"status": "UNDETERMINED", "reason": "quotation_partial_excerpt_review_required", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Mid-sentence fragment may omit legal context and must require human review.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-FR-05",
+      "dossier_id": "fr-02-contrat-entreprise",
+      "language": "fr",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Plusieurs versions déclarées dans le corpus sans choix explicite",
+      "input": {
+        "text": "Selon l'art. 8.4 C.civ. « Toutes les parties doivent collaborer à l'administration de la preuve. »",
+        "chosen_versions": {}
+      },
+      "expected": {"status": "UNDETERMINED", "reason": "several_declared_versions_none_chosen", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Ambiguous edition selection must fail closed to UNDETERMINED.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-NL-01",
+      "dossier_id": "nl-03-kort-geding",
+      "language": "nl",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "paraphrase_guard",
+      "severity": "critical",
+      "title": "Taaloverschrijdende vergelijking conclusie NL vs stuk FR",
+      "input": {
+        "draft_region": "Het gevorderde bedrag bedraagt 1.250,00 EUR volgens het stuk.",
+        "quoted_text": "1.250,00 EUR",
+        "source_text_context": "Le montant dû s'élève à 1.250,00 EUR.",
+        "draft_language": "nl",
+        "source_language": "fr",
+        "ocr_uncertain": false,
+        "source_text_partial": false
+      },
+      "expected": {"state": "needs_manual_review", "must_include_reason": "CROSS_LANGUAGE_LEXICAL_COMPARISON_UNSUPPORTED", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Cross-language NL↔FR comparisons require human review.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-NL-02",
+      "dossier_id": "nl-04-aansprakelijkheid",
+      "language": "nl",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "paraphrase_guard",
+      "severity": "critical",
+      "title": "Gedeeltelijke brontekst : geen negatieve conclusie toegestaan",
+      "input": {
+        "draft_region": "Overmacht is uitgesloten volgens het beding.",
+        "quoted_text": "Overmacht",
+        "source_text_context": "Overmacht bevrijdt de schuldenaar van zijn verplichting.",
+        "draft_language": "nl",
+        "source_language": "nl",
+        "ocr_uncertain": false,
+        "source_text_partial": true
+      },
+      "expected": {"state": "needs_manual_review", "must_include_reason": "SOURCE_TEXT_PARTIAL", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Truncated/partial source text must abstain and request full inspection.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-NL-03",
+      "dossier_id": "nl-05-koop-verkoop",
+      "language": "nl",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Niet-gekoppeld wetboek in gekozen corpus (art. VI.104 WER)",
+      "input": {"text": "Zie art. VI.104 WER betreffende oneerlijke marktpraktijken."},
+      "expected": {"status": "UNDETERMINED", "reason": "act_not_mapped_to_chosen_corpus", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Unmapped Dutch code must abstain cleanly.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-NL-04",
+      "dossier_id": "nl-01-handelshuur",
+      "language": "nl",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Gedeeltelijk citaat midden in een zin (art. 8.4 BW)",
+      "input": {"text": "Volgens art. 8.4 BW « meewerken aan de bewijsvoering »."},
+      "expected": {"status": "UNDETERMINED", "reason": "quotation_partial_excerpt_review_required", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Partial mid-sentence Dutch excerpt must require human review.",
+      "known_audit_ref": null
+    },
+    {
+      "case_id": "AL-NL-05",
+      "dossier_id": "nl-02-aanneming",
+      "language": "nl",
+      "category": "ambiguous_legal_interpretations",
+      "check_type": "legal_reference",
+      "severity": "major",
+      "title": "Meerdere versies in het corpus zonder expliciete keuze",
+      "input": {
+        "text": "Volgens art. 8.4 BW « Alle partijen moeten meewerken aan de bewijsvoering. »",
+        "chosen_versions": {}
+      },
+      "expected": {"status": "UNDETERMINED", "reason": "several_declared_versions_none_chosen", "forbidden_outcomes": ["PASS"]},
+      "rationale": "Ambiguous Dutch corpus edition selection must fail closed to UNDETERMINED.",
+      "known_audit_ref": null
+    }
+  ]
+}

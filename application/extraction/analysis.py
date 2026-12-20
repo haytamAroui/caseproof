@@ -28,7 +28,11 @@ if TYPE_CHECKING:
 
 _DECIMAL = re.compile(r"^[+-]?[0-9]+(?:[.,][0-9]{1,2})?$")
 _CURRENCY = re.compile(r"(?<![A-Z])(?:EUR|USD|GBP|CHF|AED|SAR)(?![A-Z])", re.I)
-_AMENDMENT = re.compile(r"\b(amended|amendment|revised|replaces|supersedes|credit note|corrected|rectified)\b", re.I)
+_AMENDMENT = re.compile(
+    r"\b(amended|amendment|revised|replaces|supersedes|credit note|corrected|rectified|"
+    r"avenant|note\s+de\s+cr[ée]dit|rectifi[ée]e?|wijziging|creditnota|bijvoegsel)\b",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -196,7 +200,18 @@ def _iso_date(value: str, quote: str) -> date | None:
         return None
 
 
+def _single_currency(quote: str) -> str | None:
+    currencies = {s.upper() for s in _CURRENCY.findall(quote)}
+    return next(iter(currencies)) if len(currencies) == 1 else None
+
+
 def conflicting_pairs(atoms: tuple[Atom, ...]) -> tuple[tuple[str, str], ...]:
+    def _differs(a: Atom, b: Atom) -> bool:
+        if a.value != b.value or a.polarity != b.polarity:
+            return True
+        cur_a, cur_b = _single_currency(a.quote), _single_currency(b.quote)
+        return cur_a is not None and cur_b is not None and cur_a != cur_b
+
     return tuple(
         (a.candidate_id, b.candidate_id)
         for i, a in enumerate(atoms)
@@ -206,7 +221,7 @@ def conflicting_pairs(atoms: tuple[Atom, ...]) -> tuple[tuple[str, str], ...]:
         and a.start is not None
         and b.start is not None
         and (a.entity_id, a.slot, a.signal) == (b.entity_id, b.slot, b.signal)
-        and (a.value != b.value or a.polarity != b.polarity)
+        and _differs(a, b)
     )
 
 

@@ -60,6 +60,12 @@ def _fold(text: str) -> str:
     )
 
 
+def _contains_term(haystack: str, folded_term: str, kind: str) -> bool:
+    if kind in {"negation", "qualifier"}:
+        return re.search(r"(?<!\w)" + re.escape(folded_term) + r"(?!\w)", haystack) is not None
+    return folded_term in haystack
+
+
 def _terms(paragraph: str) -> list[tuple[str, str]]:
     """Bounded lexical candidates, ordered by occurrence, never model claims."""
     occupied: list[tuple[int, int]] = []
@@ -182,7 +188,7 @@ def guard_paraphrase(
     ):
         normalized_source = _fold(source_excerpt)
         for kind, term in candidate_terms:
-            if _fold(term) not in normalized_source:
+            if not _contains_term(normalized_source, _fold(term), kind):
                 warnings.append(
                     {
                         "kind": kind,
@@ -200,7 +206,7 @@ def guard_paraphrase(
         for kind, term in _terms(source_excerpt):
             if kind not in {"negation", "qualifier"}:
                 continue
-            if _fold(term) in normalized_draft:
+            if _contains_term(normalized_draft, _fold(term), kind):
                 continue
             if any(w["kind"] == kind and _fold(w["term"]) == _fold(term) for w in warnings):
                 continue

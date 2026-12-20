@@ -119,3 +119,21 @@ def test_advisory_rows_carry_exact_article_context_and_the_route_never_changes_s
     assert body["schema"] == "caseproof-reservation-cues-v1" and body["advisory"] is True and "status" not in body
     assert body["snapshot_hash"] == before["snapshot_hash"]
     assert c.get("/v2/matters/c/briefs/v/legal-references", headers=h).json()["references"] == before["references"]
+
+
+@pytest.mark.parametrize("cue", ["mits", "voor zover", "in zoverre"])
+def test_legacy_replay_preserves_original_cues_and_negation_matching(cue):
+    refs, records = _refs()
+    records[0].derived_text = f"Le paiement est dû. Une condition {cue} accord."
+    legacy = {"rules": "reservation-cue-v1", "quotations_checked": 1, "flagged": [
+        {"reference_id": "r1", "corpus_text_sha256": "a" * 64,
+         "cues": [{"kind": "negation_adjacent", "cue": "ne"}]},
+    ]}
+    validate_section(legacy, refs, records)
+    current = build_section(refs, records)
+    assert current["rules"] == "reservation-cue-v2"
+    assert current["flagged"][0]["cues"] == [{"kind": "reservation", "cue": cue}]
+    validate_section(current, refs, records)
+    for marker in ("reservation-cue-v2", "unknown"):
+        with pytest.raises(CorpusError):
+            validate_section({**legacy, "rules": marker}, refs, records)

@@ -49,8 +49,10 @@ _ROLE_TERMS: dict[FactRole, tuple[str, ...]] = {
 }
 _UNCERTAINTY = ("peut-être", "waarschijnlijk", "perhaps", "possibly",
                 "voorlopig", "estimated", "estimé", "ongeveer",
-                "approximately", "about", "environ", "circa", "niet ", "not ",
-                "non ", "sans ", "zonder ", "no ", "creditnota", "credit note",
+                "approximately", "about", "environ", "circa", "niet", "geen",
+                "nooit", "not", "non", "sans", "zonder", "no", "impayé",
+                "impayée", "impayés", "impayées", "onbetaald", "onbetaalde",
+                "ongeleverd", "ongeleverde", "creditnota", "credit note",
                 "avenant", "amendment", "wijziging")
 _BASIS_MARKERS = ("htva", "ttc", "tva", "btw", "vat", "excl.", "incl.",
                   "hors taxe", "inclusief", "exclusief", "gross", "net", "brut")
@@ -66,7 +68,7 @@ _SIGNED_MONEY = re.compile(
 _MONEY_AMOUNT = r"(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[,.]\d{2})?|\d+(?:[,.]\d{2})?)"
 _MONEY = re.compile(
     r"(?<![\w.,])(?:"
-    r"(?:€\s*|EUR\s*)" + _MONEY_AMOUNT + r"(?![\w,.])"
+    r"(?:€\s*|EUR\s*)" + _MONEY_AMOUNT + r"(?![\w]|,\d|\.\d)"
     r"|" + _MONEY_AMOUNT + r"\s*(?:€|EUR\b)(?![\w])"
     r")",
     re.IGNORECASE,
@@ -200,17 +202,29 @@ def _date_value(token: str) -> date | None:
         return None
 
 
+_UNCERTAINTY_PATTERN = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(m) for m in _UNCERTAINTY) + r")(?!\w)",
+    re.IGNORECASE,
+)
+_ROLE_PATTERNS: dict[FactRole, re.Pattern[str]] = {
+    role: re.compile(
+        r"(?<!\w)(?:" + "|".join(re.escape(t) for t in terms) + r")(?!\w)",
+        re.IGNORECASE,
+    )
+    for role, terms in _ROLE_TERMS.items()
+}
+
+
 def _safe_context(text: str, role: FactRole) -> bool:
-    low = text.casefold()
-    if (any(marker in low for marker in _UNCERTAINTY)
-            or _FRENCH_NEGATION.search(low) is not None
+    if (_UNCERTAINTY_PATTERN.search(text) is not None
+            or _FRENCH_NEGATION.search(text) is not None
             or _SIGNED_MONEY.search(text) is not None):
         return False
-    if not any(token in low for token in _ROLE_TERMS[role]):
+    if _ROLE_PATTERNS[role].search(text) is None:
         return False
     return not any(
-        other_role is not role and any(token in low for token in terms)
-        for other_role, terms in _ROLE_TERMS.items()
+        other_role is not role and pattern.search(text) is not None
+        for other_role, pattern in _ROLE_PATTERNS.items()
     )
 
 
