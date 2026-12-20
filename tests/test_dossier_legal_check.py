@@ -240,17 +240,21 @@ def test_explicit_dated_edition_prevents_wrong_pinned_substitution(tmp_path: Pat
         f"{fr_cite} : «{quote}» (en vigueur à la date des faits).",
         f"{nl_cite}, zoals van kracht op 1 januari 2021.",
         f"{nl_cite} ten tijde van de feiten.",
+        f"{fr_cite} : «{quote}» (version 2020).",
+        f"{fr_cite} : «{quote}» (version de 2020).",
+        f"{nl_cite} : «{quote}» (versie van 2020).",
+        f"{nl_cite} : «{quote}» (versie 2020).",
         f"{fr_cite}. Le contrat est en vigueur le 1er janvier 2021.",
         f"{nl_cite}. De overeenkomst was van kracht op 1 januari 2021.",
     ))
     result = build_dossier_legal_check({"word/document.xml": draft}, config)
-    waiting = result["rows"][:4]
-    assert len(waiting) == 4
+    waiting = result["rows"][:8]
+    assert len(waiting) == 8
     for row in waiting:
         assert row["status"] == "UNDETERMINED" and row["reason"] == "requested_version_absent_from_chosen_corpus"
         assert row["corpus_version"] is row["source_sha256"] is row["semantic_advisory"] is None
-    assert len(result["rows"]) == 6
-    for row in result["rows"][4:]:
+    assert len(result["rows"]) == 10
+    for row in result["rows"][8:]:
         assert row["reason"] == "article_exists_in_corpus_no_quotation_checked_claim_not_verified"
         assert row["corpus_version"] == fr.version and row["source_sha256"] == fr.derived_sha256
     assert result["claim_support"] == "not_assessed"
