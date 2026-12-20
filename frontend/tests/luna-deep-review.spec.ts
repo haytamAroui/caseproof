@@ -514,10 +514,14 @@ for (const lang of ['fr', 'nl'] as const) {
         name: lang === 'fr' ? 'Omissions passe 2' : 'Omissies ronde 2',
       })
       .click();
-    await expect(passagesRegion.getByRole('listitem')).toHaveCount(1);
-    await expect(passagesRegion.getByRole('listitem')).toContainText(
-      copy.omissionQuote,
-    );
+    const recovered = passagesRegion
+      .getByRole('listitem')
+      .filter({ hasText: copy.omissionQuote });
+    await expect(recovered).toHaveCount(1);
+    await expect(recovered).toBeVisible();
+    await expect(
+      passagesRegion.getByRole('listitem').filter({ hasText: copy.draft85 }),
+    ).toHaveCount(0);
     expect(received).toEqual([]);
     expect(grants).toEqual([]);
     await passagesRegion
