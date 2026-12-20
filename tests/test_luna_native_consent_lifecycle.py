@@ -297,3 +297,20 @@ def test_native_entry_requires_a_reviewer_at_issue_and_at_dispatch(native: Sessi
             and denied_dispatch.json()["unavailable_reason"] == "authorization_missing"
         )
         assert not native.fixture.calls
+
+
+def test_signed_host_shared_cap_stops_selected_advice_after_inventory(native: Session) -> None:
+    native.fixture.env["CASEPROOF_LUNA_SNAPSHOT_CALL_CAP"] = "1"
+    with native.client() as client:
+        _grant(client)
+        selected = next(row for row in _queue(client)["claims"] if row["exact_quote"] == SECOND)
+        qid = selected["queue_item_id"]
+        _grant(client, qid)
+        assert _get_capability(client)["budget"]["remaining"] == 0
+        response = client.post(_base() + f"/claims/{qid}/model-advisory", headers=_headers(), json={})
+        assert response.status_code == 429 or (
+            response.status_code == 200 and response.json()["advisory"]["state"] == "not_evaluated"
+        )
+        assert [url for url, _ in native.fixture.calls] == [CHAT_ENDPOINT]
+        _revoke(client)
+        assert _get_capability(client)["budget"]["used"] == 1

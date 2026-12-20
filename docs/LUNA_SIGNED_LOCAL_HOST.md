@@ -6,7 +6,7 @@ to make a smoke test pass. There are two mutually exclusive integrations:
 an approved embedding callback, or native Web consent on one synthetic test
 matter with a pinned imported draft version. Neither is production approval.
 
-A trusted **single-host** signed integration can compose
+A trusted signed integration can compose
 `signed_dev_app_ports(environ, content_release_lookup=read_active_release)`.
 The lookup must re-read a recorded, revocable grant for the authenticated caller,
 case, brief revision, snapshot, exact destination and selected reference (where
@@ -38,7 +38,7 @@ For either integration, in addition to signed-workbench configuration, use:
 - `CASEPROOF_LUNA_LEDGER_PATH`: absolute private SQLite path in an owned 0700
   directory on a **local** persistent volume, shared by every worker. On Windows,
   provision equivalent account-only ACLs before use. Do not use shared network
-  filesystems, per-container ephemeral copies or multiple independent hosts.
+  filesystems, per-container ephemeral copies or multiple independent hosts with SQLite.
 - `CASEPROOF_LUNA_LEDGER_FERNET_KEY`: separate managed Fernet key; all workers
   need the same one. Never commit either key. An unexpected key change fails closed.
 
@@ -118,3 +118,37 @@ infer entailment from literal fidelity. The separate legacy legal-model route
 is outside this queue policy. A signed-in synthetic FR/NL provider run on the
 same revision, independent labels for missed claims and actual provider costs
 are still needed to measure accuracy and the incremental value of pass two.
+
+## Shared-host journal and validation
+
+For a fresh synthetic environment, install the locked psycopg dependency and
+provide CASEPROOF_LUNA_POSTGRES_DSN instead of CASEPROOF_LUNA_LEDGER_PATH.
+Use a dedicated database role owning an empty caseproof_luna schema. Revoke
+schema access from PUBLIC and other roles. Remote connections require TLS
+with hostname verification. All hosts need the same encryption key, DSN and
+CASEPROOF_LUNA_SNAPSHOT_CALL_CAP (0–16). This cap covers Luna and selected
+advice per snapshot. It is not a monetary limit or a cross-dossier allowance.
+Each journal transaction takes the same database advisory lock. No provider
+call runs inside that lock. This favors consistency over write throughput.
+
+Never switch an active dossier to an empty ledger. No SQLite balances, grants
+or run history are transferred automatically. Retain the prior store until
+a separately verified cutover. CI uses only disposable PostgreSQL.
+
+### Independent accuracy measurement
+
+Prepare exhaustive annotations before seeing predictions. For each frozen
+revision use a JSON object with language (fr or nl), snapshot_hash, draft_sha256,
+complete set to true and a claims array. Each entry contains part,
+paragraph_ordinal (one-based), start and end (zero-based character offsets,
+end exclusive). Keep labels and queue responses private. Run
+`uv run python -m scripts.score_luna_queue queue.json labels.json`.
+This measures exact spans, including missed claims and duplicate predictions.
+It cannot verify that labels are complete or legally correct.
+
+The paired benchmark reports per-language results in each AI arm. Provider
+samples include attempt latency, total tokens and USD cost only when reported
+in matching units. Missing usage stays null. Synthetic results do not estimate
+real client accuracy. Independently selected exhibits with identical assertions
+and differing opinions appear together. This does not infer a contradiction
+between unrelated facts or send combined document contents to a provider.
