@@ -41,8 +41,18 @@ jobs:
         run: docker build -f docker/ocr-worker.Dockerfile -t caseproof-ocr-worker:ci .
       - name: Install OCR system dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra poppler-utils fonts-dejavu-core
+          # Exclude third-party Microsoft apt repo (transient 403 on ubuntu-latest); OCR/Poppler come from Ubuntu archives.
+          for f in /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources; do
+            [ -e "$f" ] && sudo rm -f "$f"
+          done
+          for attempt in 1 2 3; do
+            if sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-nld tesseract-ocr-fra poppler-utils fonts-dejavu-core; then
+              exit 0
+            fi
+            echo "apt-get attempt $attempt failed; retrying in 10s..." >&2
+            sleep 10
+          done
+          exit 1
       - name: Validate reusable fixture factory offline
         run: uv run --locked --with pytest --with python-docx --with reportlab --with pillow python -m pytest -q tests/test_fixture_factory.py tests/test_dossier_journey.py tests/test_luna_fixture_languages.py
       - name: Hostile DOCX injection and discovery egress regression
@@ -114,5 +124,5 @@ jobs:
           run_id="$(cat /tmp/caseproof-handoff/run-id)"
           uv run --locked python -m scripts.teardown_test_run --run-id "$run_id"
           uv run --locked python -c 'import os,sys; from scripts.m05_registry import call; assert call(os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"], "verify", sys.argv[1]) is True' "$run_id"
-          grep -E 'DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED|ZERO_RESIDUAL_VERIFIED|M05_EXPECTED_OR_UNEXPECTED_FAILURE' /tmp/caseproof-handoff/run.log | grep -Eo '[A-Z][A-Z_]{10,}'
+          grep -E 'DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED|DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED|ZERO_RESIDUAL_VERIFIED|M05_EXPECTED_OR_UNEXPECTED_FAILURE' /tmp/caseproof-handoff/run.log | grep -Eo '[A-Z][A-Z_]{10,}'
           test "$(cat /tmp/caseproof-handoff/exit-status)" = 0

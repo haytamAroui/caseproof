@@ -236,3 +236,30 @@ def test_recovers_from_transient_network_errors_and_handles_run_failure() -> Non
     )
     with pytest.raises(HandoffReceiverError, match="HANDOFF_RUN_COMPLETED_WITHOUT_ARTIFACT:failure"):
         receive_synthetic_handoff(failed, language="fr", expected_sha=_SHA, private_key=key)
+
+
+def test_survives_six_consecutive_transient_errors_and_caps_at_default_twelve() -> None:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    payload = _make_packet_payload("fr")
+    clock = FakeClock()
+    survives = FakeGitHubClient(
+        fail_polls=6,
+        run_sequence=[{"id": 9001, "head_sha": _SHA, "run_attempt": 1, "status": "in_progress"}],
+        artifacts_sequence=[[{"id": 11, "name": ARTIFACT_NAME, "expired": False}]],
+        zip_bytes=_zip_packet(seal(key.public_key(), payload)),
+    )
+    got = receive_synthetic_handoff(
+        survives, language="fr", expected_sha=_SHA, private_key=key,
+        poll_interval_seconds=5.0, queue_timeout_seconds=1800.0,
+        monotonic=clock.monotonic, sleep=clock.sleep,
+    )
+    assert got.language == "fr"
+    assert clock.now <= 180.0
+
+    exhausted = FakeGitHubClient(fail_polls=20)
+    with pytest.raises(HandoffReceiverError, match="HANDOFF_POLL_TRANSPORT_EXHAUSTED"):
+        receive_synthetic_handoff(
+            exhausted, language="fr", expected_sha=_SHA, private_key=key,
+            poll_interval_seconds=1.0, queue_timeout_seconds=1800.0,
+            monotonic=clock.monotonic, sleep=clock.sleep,
+        )

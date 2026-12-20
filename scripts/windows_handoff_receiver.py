@@ -43,7 +43,14 @@ DEFAULT_BRANCH = "feat/luna-multipass-review-queue"
 # without inflating the 300 s Fernet packet TTL once sealed on the runner.
 DEFAULT_QUEUE_TIMEOUT_SECONDS = 2400.0
 DEFAULT_POLL_INTERVAL_SECONDS = 5.0
-DEFAULT_MAX_CONSECUTIVE_ERRORS = 5
+DEFAULT_MAX_CONSECUTIVE_ERRORS = 12
+_MAX_RETRY_BACKOFF_SECONDS = 30.0
+
+
+def _retry_delay(poll_interval: float, consecutive_errors: int, remaining: float) -> float:
+    multiplier = float(min(2 ** max(0, consecutive_errors - 1), 6))
+    scaled = min(_MAX_RETRY_BACKOFF_SECONDS, poll_interval * multiplier)
+    return min(scaled, max(0.0, remaining))
 _ACTIVE_STATUSES = frozenset({"queued", "in_progress", "waiting", "pending", "requested"})
 _SHA40 = re.compile(r"[a-f0-9]{40}")
 
@@ -233,7 +240,7 @@ def receive_synthetic_handoff(
             consecutive_errors += 1
             if consecutive_errors >= max_consecutive_errors or monotonic() >= deadline:
                 raise HandoffReceiverError("HANDOFF_POLL_TRANSPORT_EXHAUSTED") from None
-            sleep(min(poll_interval_seconds * consecutive_errors, max(0.0, deadline - monotonic())))
+            sleep(_retry_delay(poll_interval_seconds, consecutive_errors, deadline - monotonic()))
             continue
 
         if run.get("id") != target_run_id:
@@ -257,7 +264,7 @@ def receive_synthetic_handoff(
             consecutive_errors += 1
             if consecutive_errors >= max_consecutive_errors or monotonic() >= deadline:
                 raise HandoffReceiverError("HANDOFF_ARTIFACT_POLL_EXHAUSTED") from None
-            sleep(min(poll_interval_seconds * consecutive_errors, max(0.0, deadline - monotonic())))
+            sleep(_retry_delay(poll_interval_seconds, consecutive_errors, deadline - monotonic()))
             continue
 
         matching = [a for a in artifacts if a.get("name") == ARTIFACT_NAME]
@@ -278,7 +285,7 @@ def receive_synthetic_handoff(
                 consecutive_errors += 1
                 if consecutive_errors >= max_consecutive_errors or monotonic() >= deadline:
                     raise HandoffReceiverError("HANDOFF_DOWNLOAD_EXHAUSTED") from None
-                sleep(min(poll_interval_seconds * consecutive_errors, max(0.0, deadline - monotonic())))
+                sleep(_retry_delay(poll_interval_seconds, consecutive_errors, deadline - monotonic()))
                 continue
             mark("downloaded")
             try:

@@ -65,9 +65,14 @@ def json_request(token, method, path, payload=None):
     return json.loads(raw)
 
 
-def verify_protected_signed_release(token, sessions, base, report) -> None:
+def verify_protected_signed_release(token, sessions, base, report, *, label: str | None = None) -> dict:
     """Release one explicitly partial synthetic report with the protected signer."""
+    from apps.api.dossier_journey import canonical as canonical_json
+
     snapshot = report['snapshot_hash']
+    decisions = report.get('human_decisions', [])
+    expected_req_ids = [d['request_id'] for d in decisions]
+    expected_review_sha = hashlib.sha256(canonical_json(decisions).encode()).hexdigest()
     release_id = str(uuid4())
     path = base + '/releases'
     command = {
@@ -80,7 +85,10 @@ def verify_protected_signed_release(token, sessions, base, report) -> None:
         raise RuntimeError('PROTECTED_RELEASE_NOT_PERSISTED')
     manifest = initial['manifest']
     if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
-            or manifest.get('review_count') != 1 or len(manifest.get('server_receipt', '')) != 64
+            or manifest.get('review_count') != len(decisions)
+            or manifest.get('review_request_ids') != expected_req_ids
+            or manifest.get('review_sha256') != expected_review_sha
+            or len(manifest.get('server_receipt', '')) != 64
             or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'
             or manifest.get('rights_attestation', {}).get('schema') != 'caseproof-export-rights-v1'):
         raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
@@ -102,7 +110,13 @@ def verify_protected_signed_release(token, sessions, base, report) -> None:
         status, _ = request(sessions[role].access_token, 'GET', artifact_path)
         if status not in (403, 404):
             raise RuntimeError('PROTECTED_RELEASE_PRIVATE_ACCESS_NOT_MASKED')
-    print('DOSSIER_PROTECTED_SIGNED_PARTIAL_DOCX_RELEASE_AND_HASH_VERIFIED', flush=True)
+    marker = (
+        'DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED'
+        if label == 'CORRECTED_FINAL'
+        else 'DOSSIER_PROTECTED_SIGNED_PARTIAL_DOCX_RELEASE_AND_HASH_VERIFIED'
+    )
+    print(marker, flush=True)
+    return {'release_id': release_id, 'artifact_sha256': expected['sha256'], 'snapshot_hash': snapshot}
 
 
 def validate_reopened_artifacts(page: bytes, crop: bytes, derivative: bytes) -> None:
@@ -244,8 +258,37 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             raise RuntimeError('CORRECTION_COLD_REOPEN_CHANGED_REPORT')
         if is_luna_fixture_dispatch(os.environ):
             from scripts.dossier_native_consent_smoke import verify_native_consent
+            from scripts.workspace_f6_live import fixture_export_grant
 
             verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
+            # Review the corrected final revision freshly (never inherit old decisions) and verify
+            # protected signing, download, OOXML reopen and manifest/receipt bindings on it.
+            if not reopened.get('findings'):
+                raise RuntimeError('CORRECTION_FINAL_FINDINGS_MISSING')
+            final_first = reopened['findings'][0]
+            json_request(fresh, 'POST', new_base + '/reviews', {
+                'snapshot_hash': reopened['snapshot_hash'],
+                'reference_id': final_first['reference_id'],
+                'request_id': str(uuid4()),
+                'decision': 'CONFIRMED_QUALIFIED',
+                'rationale': 'Synthetic reviewer verified corrected final revision prior to signed release',
+                'reviewed_region_ids': [r['region_id'] for r in final_first.get('visual_assessment', {}).get('regions', [])],
+            })
+            final_report = json_request(fresh, 'GET', new_base + '/export')
+            if (final_report.get('brief_id') != committed['version_id']
+                    or final_report.get('snapshot_hash') != reopened['snapshot_hash']
+                    or len(final_report.get('human_decisions', [])) != 1):
+                raise RuntimeError('CORRECTION_FINAL_REVIEW_NOT_BOUND')
+            admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']
+            run = os.environ['CASEPROOF_P3_RUN_ID']
+            owner_id = str(sessions['owner'].user_id)
+            fixture_export_grant(admin_key, run, owner_id, case, True)
+            try:
+                verify_protected_signed_release(
+                    fresh, sessions, new_base, final_report, label='CORRECTED_FINAL'
+                )
+            finally:
+                fixture_export_grant(admin_key, run, owner_id, case, False)
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):
