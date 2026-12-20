@@ -76,7 +76,8 @@ def test_decision_controls_have_a_real_scoring_denominator_and_skips_are_not_hit
         arm = report["subsets"]["regression"][name]
         d1 = arm["decision1"]
         assert d1["labelled_cases"] == d1["expected_outcomes_observed"] == 6
-        assert d1["extractor_port_calls"] == d1["decision_model_port_calls"] == 6
+        assert d1["extractor_port_calls"] == 0
+        assert d1["decision_model_port_calls"] == 6
         assert d1["advisories"] == 4 and d1["not_evaluated"] == 2
         held = report["subsets"]["held_out"][name]["decision1"]
         assert held["decision_model_port_calls"] == held["labelled_cases"] == 0

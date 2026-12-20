@@ -221,7 +221,7 @@ def test_provider_gets_only_selected_source_bound_assertion(tmp_path: Path) -> N
     )
 
     intro = "Une affirmation distincte et privée. "
-    selected = "Article 8.5 du Code civil."
+    selected = "Article 8.5 du Code civil : la preuve serait donc suffisante."
     text = intro + selected
     legal = build_dossier_legal_check({PART: text}, load_corpus_config(corpus(tmp_path)))
     report = {
@@ -251,8 +251,12 @@ def test_provider_gets_only_selected_source_bound_assertion(tmp_path: Path) -> N
     sent: list[str] = []
 
     def extract(data: dict[str, Any]) -> dict[str, Any]:
-        sent.append(data["draft_context"])
-        return {"claim_quote": data["draft_context"]}
+        raise AssertionError("an anchored selection must not be re-extracted")
+
+    def decide(data: dict[str, Any]) -> dict[str, Any]:
+        sent.append(data["draft_claim"])
+        assert intro.strip() not in str(data)
+        return {"disposition": "no_issue_suggested", "source_option": "p1"}
 
     def run() -> dict[str, Any]:
         return run_targeted_decision1(
@@ -261,7 +265,7 @@ def test_provider_gets_only_selected_source_bound_assertion(tmp_path: Path) -> N
             config=TargetedDecision1Config(enable_targeted_decision1=True),
             call_budget=AtomicCallBudget(2),
             extract=extract,
-            decide=lambda _: {"disposition": "no_issue_suggested", "source_option": "p1"},
+            decide=decide,
         )
 
     assert run()["evaluated_count"] == 1
