@@ -15,12 +15,17 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from scripts.dossier_live_scope import is_luna_fixture_dispatch
+from tests.fixtures.luna_languages import FixtureLanguage, fixture_language
 
 PACKET = Path("/tmp/caseproof-handoff/reviewer.enc")
 RUN = Path("/tmp/caseproof-handoff/run-id")
 TTL = 300
 LABEL = b"caseproof-dev-synthetic-browser-v1"
-TEXT = "Zie Stuk 1, PDF p. 1. De overeenkomst geeft een betalingstermijn van dertig dagen."
+TEXT = fixture_language("nl").paragraphs[0]  # Compatibility with existing Dutch-only receivers.
+
+
+def selected_fixture() -> FixtureLanguage:
+    return fixture_language(os.getenv("CASEPROOF_SYNTHETIC_HANDOFF_LANGUAGE", "nl"))
 
 
 def _padding() -> padding.OAEP:
@@ -33,6 +38,7 @@ def receiver() -> rsa.RSAPublicKey | None:
         return None
     if not is_luna_fixture_dispatch(os.environ) or os.getenv("GITHUB_RUN_ATTEMPT") != "1":
         raise RuntimeError("HANDOFF_DISPATCH_SCOPE")
+    selected_fixture()  # Reject bad input before provisioning a registered run.
     if len(raw) > 1024:
         raise RuntimeError("HANDOFF_PUBLIC_KEY_LENGTH")
     key = serialization.load_der_public_key(base64.b64decode(raw, validate=True))

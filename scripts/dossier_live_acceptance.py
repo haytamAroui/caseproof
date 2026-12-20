@@ -20,7 +20,7 @@ from scripts.m05_registry import record
 from scripts.phase3_live_acceptance import direct
 from scripts.rights_signed_live import approve_owned_bundle
 from scripts.rights_signed_live import request as rights_request
-from scripts.synthetic_reviewer_handoff import TEXT, hold_fixture, receiver
+from scripts.synthetic_reviewer_handoff import hold_fixture, receiver, selected_fixture
 from scripts.verify_dev_ephemeral_auth import PROJECT_REF
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.verify_dev_live_txt_journey import admin_rpc, success
@@ -147,7 +147,7 @@ def assert_fixture_correction_rights(case, reserved, parent_version, sessions, k
     print('DOSSIER_CORRECTED_WORD_INHERITED_RIGHTS_VERIFIED', flush=True)
 
 
-def fixture_correction_command(anchor, first, current, original):
+def fixture_correction_command(anchor, first, current, original, *, fixture=None):
     """Use the server's frozen locator rather than construct a partial reference."""
     before = anchor.get('before')
     if (
@@ -158,13 +158,13 @@ def fixture_correction_command(anchor, first, current, original):
         or type(anchor.get('paragraph_index')) is not int
         or not isinstance(before, str)
         or before != first.get('literal')
-        or before != 'Stuk 1'
+        or before != (fixture.reference if fixture else 'Stuk 1')
     ):
         raise RuntimeError('CORRECTION_FIXTURE_ANCHOR_MISMATCH')
     command = {
         'snapshot_hash': anchor['snapshot_hash'], 'original_sha256': anchor['original_sha256'],
         'reference_id': anchor['reference_id'], 'paragraph_index': anchor['paragraph_index'],
-        'before': before, 'after': 'Stuk 99',
+        'before': before, 'after': before.removesuffix('1') + '99',
         'request_id': str(uuid4()),
     }
     if anchor.get('locator_identity') is not None:
@@ -172,13 +172,13 @@ def fixture_correction_command(anchor, first, current, original):
     return command
 
 
-def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc):
+def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None):
     """Opt-in installed-schema acceptance; reserve cleanup ownership before upload."""
     first = current['findings'][0]
     anchor = json_request(
         token, 'GET', base + f"/snapshots/{current['snapshot_hash']}/references/{first['reference_id']}/correction-anchor",
     )
-    command = fixture_correction_command(anchor, first, current, bundle[0])
+    command = fixture_correction_command(anchor, first, current, bundle[0], fixture=fixture)
     json_request(token, 'POST', base + '/reviews', {
         'snapshot_hash': current['snapshot_hash'], 'reference_id': first['reference_id'],
         'request_id': str(uuid4()), 'decision': 'CONFIRMED_QUALIFIED',
@@ -276,7 +276,8 @@ def main():
                         'request_id': str(uuid4())})['case_id']
         record(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], os.environ['CASEPROOF_P3_RUN_ID'], 'matter', case, 'CREATED')
         handoff_key = receiver()
-        bundle = list(dossier_bundle(first_paragraph=TEXT) if handoff_key is not None else dossier_bundle())
+        fixture = selected_fixture() if handoff_key is not None else None
+        bundle = list(dossier_bundle(fixture=fixture))
         unreadable = os.getenv('CASEPROOF_DOSSIER_UNREADABLE') == 'YES'
         edge_cases = os.getenv('CASEPROOF_DOSSIER_EDGE_CASES') == 'YES'
         if edge_cases:
@@ -325,7 +326,7 @@ def main():
             print('DOSSIER_LIVE_UNREADABLE_DRAFT_NEVER_FULLY_CHECKED', flush=True)
             return
         success(token, 'POST', f'/dev/live/matters/{case}/sources/{scan["document_id"]}/{scan["version_id"]}/ingest?request_id={uuid4()}')
-        body = confirmation(before['bundle_signature'], str(uuid4()), text['version_id'], scan['version_id'])
+        body = confirmation(before['bundle_signature'], str(uuid4()), text['version_id'], scan['version_id'], fixture=fixture)
         if edge_cases:
             # No printed/bundle map may pre-populate the lookup. Only the
             # physical PDF reference should cause page-2 geometry retrieval.
@@ -368,7 +369,7 @@ def main():
             or paragraph.get('brief_id') != versions['draft']
             or paragraph.get('snapshot_hash') != report['snapshot_hash']
             or paragraph.get('original_sha256') != bundle[0].sha256
-            or paragraph.get('text') != (TEXT if handoff_key is not None else 'Zie Stuk 1, PDF p. 1.')
+            or paragraph.get('text') != (fixture.paragraphs[0] if fixture else 'Zie Stuk 1, PDF p. 1.')
             or paragraph.get('review_recorded') is not False
         ):
             raise RuntimeError('DOSSIER_PARAGRAPH_INSPECTION_SCOPE_MISMATCH')
@@ -514,7 +515,7 @@ def main():
             browser_acceptance.historical(versions['draft'], bundle[2].sha256)
             print('PR174_HISTORICAL_SOURCE_BYTES_ALL_REOPENED_STALE_WRITES_DENIED', flush=True)
         if os.getenv('CASEPROOF_DOSSIER_CORRECTION') == 'YES':
-            correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc)
+            correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, fixture=fixture)
             return
 
         for role in ('ungranted', 'foreign'):
