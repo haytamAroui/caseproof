@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import io
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from urllib.parse import quote
@@ -285,6 +286,96 @@ def release_manifest(
             "Unchecked, incomplete and OCR-unreliable regions remain explicitly unresolved.",
             "This release is a frozen historical artifact, not a statement of currentness.",
         ],
+    }
+
+
+def verify_signed_export_artifact(
+    manifest: dict[str, Any],
+    artifact_bytes: bytes,
+    *,
+    kind: str,
+    verify_receipt: Callable[[dict[str, Any], str], bool],
+    expected_case_id: str,
+    expected_brief_id: str,
+    expected_release_id: str,
+    expected_snapshot_hash: str,
+    expected_source_sha256: str | None = None,
+    expected_review_request_ids: list[str] | None = None,
+    expected_review_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Independently verify a downloaded signed export artifact against its manifest.
+
+    Checks schema, matter/draft/release/snapshot bindings, optional reviewed-source
+    and review-decision bindings, canonical manifest_sha256, HMAC server_receipt,
+    and artifact SHA-256 + byte_length. Never requires false byte equality between
+    an annotated DOCX derivative and the original reviewed DOCX source.
+    """
+    from apps.api.dossier_journey import canonical
+
+    if not isinstance(manifest, dict) or kind not in MEDIA:
+        raise ValueError("INVALID_MANIFEST_OR_ARTIFACT_KIND")
+    if "release_acknowledgement" in manifest:
+        checked_acknowledgement(
+            manifest["release_acknowledgement"],
+            release_id=expected_release_id,
+            snapshot_hash=manifest.get("snapshot_hash", ""),
+        )
+    if manifest.get("schema") != "caseproof-reviewed-release-v1":
+        raise ValueError("MANIFEST_SCHEMA_MISMATCH")
+    if manifest.get("case_id") != expected_case_id:
+        raise ValueError("CROSS_DOSSIER_CASE_MISMATCH")
+    if manifest.get("brief_id") != expected_brief_id:
+        raise ValueError("REVISION_BRIEF_ID_MISMATCH")
+    if manifest.get("release_id") != expected_release_id:
+        raise ValueError("RELEASE_ID_MISMATCH")
+    if manifest.get("snapshot_hash") != expected_snapshot_hash or len(expected_snapshot_hash) != 64:
+        raise ValueError("SNAPSHOT_HASH_MISMATCH")
+    if "rights_attestation" in manifest:
+        validate_export_rights(manifest["rights_attestation"], manifest.get("sources", []))
+    if expected_source_sha256 is not None:
+        draft_hashes = [
+            row.get("sha256")
+            for row in manifest.get("sources", [])
+            if isinstance(row, dict) and row.get("version_id") == expected_brief_id and row.get("role") == "draft"
+        ]
+        if draft_hashes != [expected_source_sha256]:
+            raise ValueError("REVIEWED_SOURCE_SHA256_MISMATCH")
+    if expected_review_request_ids is not None and manifest.get("review_request_ids") != expected_review_request_ids:
+        raise ValueError("STALE_REVIEW_DECISIONS_MISMATCH")
+    if expected_review_sha256 is not None and manifest.get("review_sha256") != expected_review_sha256:
+        raise ValueError("REVIEW_DIGEST_MISMATCH")
+
+    receipt = manifest.get("server_receipt")
+    unsigned = {key: value for key, value in manifest.items() if key != "server_receipt"}
+    claimed_hash = unsigned.get("manifest_sha256")
+    unsigned_without_hash = {key: value for key, value in unsigned.items() if key != "manifest_sha256"}
+    recomputed_hash = _hash(canonical(unsigned_without_hash).encode())
+    if (
+        not isinstance(claimed_hash, str)
+        or len(claimed_hash) != 64
+        or not hmac.compare_digest(claimed_hash, recomputed_hash)
+    ):
+        raise ValueError("MANIFEST_SUBSTITUTED_OR_TAMPERED")
+    if not isinstance(receipt, str) or len(receipt) != 64 or not verify_receipt(unsigned, receipt):
+        raise ValueError("INVALID_MANIFEST_SIGNATURE")
+
+    artifacts = manifest.get("artifacts")
+    meta = artifacts.get(kind) if isinstance(artifacts, dict) else None
+    if not isinstance(meta, dict):
+        raise ValueError("ARTIFACT_ENTRY_MISSING")
+    actual_sha = _hash(artifact_bytes)
+    if meta.get("sha256") != actual_sha or meta.get("byte_length") != len(artifact_bytes):
+        raise ValueError("ARTIFACT_BYTES_HASH_MISMATCH")
+    return {
+        "verified": True,
+        "artifact_kind": kind,
+        "artifact_sha256": actual_sha,
+        "byte_length": len(artifact_bytes),
+        "manifest_sha256": recomputed_hash,
+        "case_id": expected_case_id,
+        "brief_id": expected_brief_id,
+        "snapshot_hash": expected_snapshot_hash,
+        "release_id": expected_release_id,
     }
 
 

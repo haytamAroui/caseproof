@@ -1,0 +1,185 @@
+"""Signed export cryptographic binding & negative regression tests (Phase 8)."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import io
+import json
+import zipfile
+from collections.abc import Callable
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from apps.api.dossier_export_release import release_manifest, verify_signed_export_artifact
+from apps.api.dossier_journey import canonical
+from infrastructure.parsers.dossier_docx_export import annotated_docx
+
+
+def _minimal_docx(text: str) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            "</Types>",
+        )
+        zf.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            f"<w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p><w:sectPr/></w:body>"
+            "</w:document>",
+        )
+    return buf.getvalue()
+
+
+def _build_signed_fixture(secret: bytes = b"synthetic-signing-key-only") -> tuple[dict[str, Any], bytes, dict[str, Any]]:
+    case_id = str(uuid4())
+    brief_id = str(uuid4())
+    release_id = str(uuid4())
+    snapshot_hash = hashlib.sha256(b"frozen-snapshot-payload").hexdigest()
+    original_docx = _minimal_docx("Conclusions synthétiques — Pièce 1, PDF p. 1.")
+    original_sha = hashlib.sha256(original_docx).hexdigest()
+    req_id = str(uuid4())
+    decisions = [{
+        "request_id": req_id,
+        "reference_id": "ref-0001",
+        "decision": "CONFIRMED_QUALIFIED",
+        "reviewer_id": str(uuid4()),
+        "rationale": "Synthetic human confirmation",
+        "timestamp": "2026-12-20T20:00:00Z",
+    }]
+    report: dict[str, Any] = {
+        "schema": "caseproof-dossier-v1",
+        "case_id": case_id,
+        "brief_id": brief_id,
+        "snapshot_hash": snapshot_hash,
+        "bundle_signature": "b" * 64,
+        "confirmation_id": str(uuid4()),
+        "sources": [{"version_id": brief_id, "sha256": original_sha, "role": "draft"}],
+        "coverage": {"detected": 1, "checked": 1, "text_coverage_complete": True, "reference_recall_measured": False},
+        "findings": [{
+            "reference_id": "ref-0001", "literal": "Pièce 1",
+            "identity": "resolved", "page_mapping": "mapped", "pdf_page": 1,
+            "version_id": brief_id, "fidelity": "not_assessed", "support": "not_assessed",
+            "visual_assessment": {"regions": []},
+        }],
+        "human_decisions": decisions,
+        "abstentions": [],
+    }
+    derivative = annotated_docx(original_docx, report)
+    # An annotated derivative legitimately differs byte-for-byte from the original DOCX.
+    assert hashlib.sha256(derivative).hexdigest() != original_sha
+    unsigned = release_manifest(report, {"docx": derivative})
+    unsigned["release_id"] = release_id
+    manifest_sha = hashlib.sha256(canonical(unsigned).encode()).hexdigest()
+    unsigned["manifest_sha256"] = manifest_sha
+    sig = hmac.new(secret, canonical(unsigned).encode(), hashlib.sha256).hexdigest()
+    signed = {**unsigned, "server_receipt": sig}
+    meta = {
+        "case_id": case_id,
+        "brief_id": brief_id,
+        "release_id": release_id,
+        "snapshot_hash": snapshot_hash,
+        "original_sha256": original_sha,
+        "review_request_ids": [req_id],
+        "review_sha256": unsigned["review_sha256"],
+        "secret": secret,
+    }
+    return signed, derivative, meta
+
+
+def _verifier(secret: bytes) -> Callable[[dict[str, Any], str], bool]:
+    def verify(unsigned: dict[str, Any], receipt: str) -> bool:
+        expected = hmac.new(secret, canonical(unsigned).encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, receipt)
+    return verify
+
+
+def test_valid_signed_export_verifies_and_reopens_cleanly() -> None:
+    manifest, docx_bytes, meta = _build_signed_fixture()
+    res = verify_signed_export_artifact(
+        manifest,
+        docx_bytes,
+        kind="docx",
+        verify_receipt=_verifier(meta["secret"]),
+        expected_case_id=meta["case_id"],
+        expected_brief_id=meta["brief_id"],
+        expected_release_id=meta["release_id"],
+        expected_snapshot_hash=meta["snapshot_hash"],
+        expected_source_sha256=meta["original_sha256"],
+        expected_review_request_ids=meta["review_request_ids"],
+        expected_review_sha256=meta["review_sha256"],
+    )
+    assert res["verified"] is True
+    assert res["artifact_sha256"] == hashlib.sha256(docx_bytes).hexdigest()
+    assert res["artifact_sha256"] != meta["original_sha256"]
+    with zipfile.ZipFile(io.BytesIO(docx_bytes)) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    assert meta["snapshot_hash"] in xml
+    assert "scoped review annotations" in xml
+
+
+@pytest.mark.parametrize("tamper", [
+    "modified_bytes",
+    "wrong_revision",
+    "wrong_snapshot",
+    "substituted_manifest",
+    "invalid_signature",
+    "stale_review_decisions",
+    "cross_dossier_substitution",
+])
+def test_signed_export_rejects_all_seven_integrity_attacks(tamper: str) -> None:
+    manifest, docx_bytes, meta = _build_signed_fixture()
+    kw: dict[str, Any] = {
+        "kind": "docx",
+        "verify_receipt": _verifier(meta["secret"]),
+        "expected_case_id": meta["case_id"],
+        "expected_brief_id": meta["brief_id"],
+        "expected_release_id": meta["release_id"],
+        "expected_snapshot_hash": meta["snapshot_hash"],
+        "expected_source_sha256": meta["original_sha256"],
+        "expected_review_request_ids": meta["review_request_ids"],
+        "expected_review_sha256": meta["review_sha256"],
+    }
+    if tamper == "modified_bytes":
+        docx_bytes = docx_bytes + b" "
+        match = "ARTIFACT_BYTES_HASH_MISMATCH"
+    elif tamper == "wrong_revision":
+        kw["expected_brief_id"] = str(uuid4())
+        match = "REVISION_BRIEF_ID_MISMATCH"
+    elif tamper == "wrong_snapshot":
+        kw["expected_snapshot_hash"] = "0" * 64
+        match = "SNAPSHOT_HASH_MISMATCH"
+    elif tamper == "substituted_manifest":
+        manifest = json.loads(json.dumps(manifest))
+        manifest["finding_count"] = 99
+        match = "MANIFEST_SUBSTITUTED_OR_TAMPERED"
+    elif tamper == "invalid_signature":
+        kw["verify_receipt"] = _verifier(b"wrong-signing-key")
+        match = "INVALID_MANIFEST_SIGNATURE"
+    elif tamper == "stale_review_decisions":
+        kw["expected_review_request_ids"] = [str(uuid4())]
+        match = "STALE_REVIEW_DECISIONS_MISMATCH"
+    else:
+        kw["expected_case_id"] = str(uuid4())
+        match = "CROSS_DOSSIER_CASE_MISMATCH"
+    with pytest.raises(ValueError, match=match):
+        verify_signed_export_artifact(manifest, docx_bytes, **kw)
