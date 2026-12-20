@@ -99,6 +99,12 @@ function rightsView(
     version_id: versionId,
     recorded,
     effective,
+    recorded_by_user_id:
+      recorded.policy_status === 'present'
+        ? '55555555-5555-4555-8555-555555555555'
+        : null,
+    recorded_at:
+      recorded.policy_status === 'present' ? '2026-12-20T07:40:00+00:00' : null,
     effective_parent_policy_versions: effectiveParentPolicyVersions,
   };
 }
@@ -247,16 +253,14 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     .click();
   await expect(
     page.getByText(
-      'Enter a non-empty firm authorization reference before enabling processing.',
+      'Enter a non-empty firm mandate reference before enabling processing.',
     ),
   ).toBeVisible();
   expect(postLog).toHaveLength(0);
 
   const privateRefV1 = 'ENGAGEMENT-2026-PRIVATE-991';
   await page
-    .getByLabel(
-      'Firm authorization reference (engagement letter or mandate ID)',
-    )
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill(privateRefV1);
   await page.getByLabel('Export within this matter').check();
   await page
@@ -285,16 +289,12 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
   expect(postLog[0]?.ifMatch).toBeNull();
   await expect(page.locator('body')).not.toContainText(privateRefV1);
   await expect(
-    page.getByLabel(
-      'Firm authorization reference (engagement letter or mandate ID)',
-    ),
+    page.getByLabel('Firm mandate reference (engagement letter or mandate ID)'),
   ).toHaveValue('');
 
   const privateRefV2 = 'ENGAGEMENT-2026-PRIVATE-992';
   await page
-    .getByLabel(
-      'Firm authorization reference (engagement letter or mandate ID)',
-    )
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill(privateRefV2);
   await page.getByLabel('Index for matter search').check();
   const refresh = page.getByRole('button', { name: 'Refresh rights' });
@@ -453,9 +453,7 @@ test('separates recorded vs parent-restricted effective rights, preserves record
 
   // Changing only indexForSearch must preserve export=true in recorded decision!
   await page
-    .getByLabel(
-      'Firm authorization reference (engagement letter or mandate ID)',
-    )
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-DERIVED-V2');
   await page.getByLabel('Index for matter search').check();
   await page.getByRole('button', { name: 'Record update (v2)' }).click();
@@ -470,9 +468,7 @@ test('separates recorded vs parent-restricted effective rights, preserves record
 
   // Trigger stale 409 conflict and refresh.
   await page
-    .getByLabel(
-      'Firm authorization reference (engagement letter or mandate ID)',
-    )
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-CONFLICT');
   await page.getByRole('button', { name: 'Record update (v3)' }).click();
   await expect(
@@ -488,9 +484,7 @@ test('separates recorded vs parent-restricted effective rights, preserves record
 
   // Trigger 403 permission denial and confirm session stays connected.
   await page
-    .getByLabel(
-      'Firm authorization reference (engagement letter or mandate ID)',
-    )
+    .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-FORBIDDEN');
   await page.getByRole('button', { name: 'Record update (v4)' }).click();
   await expect(
@@ -546,20 +540,39 @@ test('renders FR and NL locales cleanly with plain legal wording, non-QES notice
     }),
   ).toBeVisible();
   await expect(
+    page.getByText('Enregistré par 55555555-5555-4555-8555-555555555555', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
     page.getByText(
-      'aucune autorisation n’est enregistrée sur une version antérieure',
+      'aucune décision n’est enregistrée sur une version antérieure',
       {
         exact: false,
       },
     ),
   ).toBeVisible();
   await expect(
-    page.getByText('ne constitue pas une signature électronique qualifiée', {
-      exact: false,
-    }),
+    page.getByText(
+      'Politique du cabinet pour les pièces téléversées par le client et marquées confidentielles.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Cet enregistrement consigne l'autorisation du cabinet ; il ne constitue pas une signature électronique qualifiée.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Référence du mandat du cabinet').first(),
   ).toBeVisible();
   const frText = await page.locator('.source-rights-panel').innerText();
-  for (const jargon of ['ADR 0036', 'CLIENT_UPLOAD', 'CLIENT_CONFIDENTIAL']) {
+  for (const jargon of [
+    'ADR 0036',
+    'CLIENT_UPLOAD',
+    'CLIENT_CONFIDENTIAL',
+    'd’autorisation du cabinet',
+    "d'autorisation du cabinet",
+  ]) {
     expect(frText).not.toContain(jargon);
   }
 
@@ -577,12 +590,30 @@ test('renders FR and NL locales cleanly with plain legal wording, non-QES notice
     }),
   ).toBeVisible();
   await expect(
+    page.getByText(
+      'Kantoorbeleid voor stukken die de cliënt heeft geüpload en als vertrouwelijk heeft aangeduid.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Mandaatreferentie van het kantoor').first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Geregistreerd door 55555555-5555-4555-8555-555555555555', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
     page.getByText('geen gekwalificeerde elektronische handtekening', {
       exact: false,
     }),
   ).toBeVisible();
   const nlText = await page.locator('.source-rights-panel').innerText();
-  for (const jargon of ['ADR 0036', 'CLIENT_UPLOAD', 'CLIENT_CONFIDENTIAL']) {
+  for (const jargon of [
+    'ADR 0036',
+    'CLIENT_UPLOAD',
+    'CLIENT_CONFIDENTIAL',
+    'Kantoorreferentie machtiging',
+  ]) {
     expect(nlText).not.toContain(jargon);
   }
 

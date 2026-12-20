@@ -84,6 +84,25 @@ export function parseSourceRights(
   }
   assertProjection(value.recorded);
   assertProjection(value.effective);
+  if (value.recorded.policy_status === 'missing') {
+    if (
+      (value.recorded_by_user_id !== undefined &&
+        value.recorded_by_user_id !== null) ||
+      (value.recorded_at !== undefined && value.recorded_at !== null)
+    ) {
+      throw new ContractError();
+    }
+  } else {
+    if (
+      typeof value.recorded_by_user_id !== 'string' ||
+      !uuid(value.recorded_by_user_id) ||
+      typeof value.recorded_at !== 'string' ||
+      !/(Z|[+-]\d{2}:\d{2})$/.test(value.recorded_at) ||
+      Number.isNaN(Date.parse(value.recorded_at))
+    ) {
+      throw new ContractError();
+    }
+  }
   if (
     value.effective_parent_policy_versions.some(
       (parent) => !uuid(parent.version_id) || parent.policy_version < 1,

@@ -15,6 +15,7 @@ import http.client
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
@@ -59,6 +60,8 @@ class SourceRightsView(_StrictContract):
     version_id: str = Field(pattern=UUID_PATTERN)
     recorded: SourceRightsProjection
     effective: SourceRightsProjection
+    recorded_by_user_id: str | None = Field(default=None, pattern=UUID_PATTERN)
+    recorded_at: str | None = Field(default=None, max_length=64)
     effective_parent_policy_versions: list[ParentPolicyVersionView] = Field(max_length=32)
 
 
@@ -146,7 +149,7 @@ def _extract_pg_code(raw: bytes) -> str:
 
 def _parse_projection_dict(
     data: Any, *, allow_parents: bool
-) -> tuple[SourceRightsProjection, list[ParentPolicyVersionView]]:
+) -> tuple[SourceRightsProjection, list[ParentPolicyVersionView], str | None, str | None]:
     if not isinstance(data, dict):
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
     status = data.get("policy_status")
@@ -164,6 +167,8 @@ def _parse_projection_dict(
                 export=False,
             ),
             [],
+            None,
+            None,
         )
     if status != "present":
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
@@ -182,6 +187,8 @@ def _parse_projection_dict(
     if any(type(flag) is not bool for flag in (auth_present, process, index_for_search, use_across, export)):
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
     parents: list[ParentPolicyVersionView] = []
+    recorded_by_user_id: str | None = None
+    recorded_at: str | None = None
     if allow_parents:
         raw_parents = data.get("effective_parent_policy_versions", [])
         if not isinstance(raw_parents, list) or len(raw_parents) > 32:
@@ -204,8 +211,22 @@ def _parse_projection_dict(
             if str(parsed_parent) != parent_vid or parsed_parent.int == 0:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
             parents.append(ParentPolicyVersionView(version_id=parent_vid, policy_version=parent_ver))
-    elif "effective_parent_policy_versions" in data:
-        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    else:
+        if "effective_parent_policy_versions" in data:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        raw_actor = data.get("recorded_by_user_id")
+        raw_time = data.get("recorded_at")
+        if not isinstance(raw_actor, str) or not isinstance(raw_time, str) or len(raw_time) > 64:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        try:
+            parsed_actor = UUID(raw_actor)
+            parsed_time = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
+        except ValueError:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+        if str(parsed_actor) != raw_actor or parsed_actor.int == 0 or parsed_time.tzinfo is None:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        recorded_by_user_id = raw_actor
+        recorded_at = raw_time
     return (
         SourceRightsProjection(
             policy_status="present",
@@ -219,6 +240,8 @@ def _parse_projection_dict(
             export=bool(export),
         ),
         parents,
+        recorded_by_user_id,
+        recorded_at,
     )
 
 
@@ -320,8 +343,10 @@ class SignedSourceRightsStore:
             document_id=document_id,
             version_id=version_id,
         )
-        effective, parents = _parse_projection_dict(effective_raw, allow_parents=True)
-        recorded, _ = _parse_projection_dict(recorded_raw, allow_parents=False)
+        effective, parents, _, _ = _parse_projection_dict(effective_raw, allow_parents=True)
+        recorded, _, recorded_by_user_id, recorded_at = _parse_projection_dict(
+            recorded_raw, allow_parents=False
+        )
         _assert_projection_consistency(recorded=recorded, effective=effective)
         return SourceRightsView(
             schema="caseproof-source-rights-v1",
@@ -330,6 +355,8 @@ class SignedSourceRightsStore:
             version_id=version_id,
             recorded=recorded,
             effective=effective,
+            recorded_by_user_id=recorded_by_user_id,
+            recorded_at=recorded_at,
             effective_parent_policy_versions=parents,
         )
 

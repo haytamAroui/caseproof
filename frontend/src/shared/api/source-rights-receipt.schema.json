@@ -123,6 +123,32 @@
         "recorded": {
           "$ref": "#/$defs/SourceRightsProjection"
         },
+        "recorded_at": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recorded At"
+        },
+        "recorded_by_user_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recorded By User Id"
+        },
         "schema": {
           "const": "caseproof-source-rights-v1",
           "title": "Schema",

@@ -17,6 +17,8 @@ export type VersionId = string;
  * @maxItems 32
  */
 export type EffectiveParentPolicyVersions = ParentPolicyVersionView[];
+export type RecordedAt = string | null;
+export type RecordedByUserId = string | null;
 export type Schema = "caseproof-source-rights-v1";
 export type VersionId1 = string;
 
@@ -26,6 +28,8 @@ export interface SourceRightsView {
   effective: SourceRightsProjection;
   effective_parent_policy_versions: EffectiveParentPolicyVersions;
   recorded: SourceRightsProjection;
+  recorded_at?: RecordedAt;
+  recorded_by_user_id?: RecordedByUserId;
   schema: Schema;
   version_id: VersionId1;
 }

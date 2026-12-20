@@ -40,12 +40,12 @@ class _InMemoryRightsRpc:
     override_response: tuple[int, bytes] | None = None
     override_by_endpoint: dict[str, tuple[int, bytes]] = field(default_factory=dict)
 
-    def _raw_projection(self, key: tuple[str, str, str]) -> dict[str, Any]:
+    def _raw_projection(self, key: tuple[str, str, str], *, include_audit: bool = False) -> dict[str, Any]:
         history = self.versions.get(key, [])
         if not history:
             return {"policy_status": "missing"}
         latest = history[-1]
-        return {
+        out: dict[str, Any] = {
             "policy_status": "present",
             "policy_version": latest["policy_version"],
             "origin": latest["origin"],
@@ -56,6 +56,10 @@ class _InMemoryRightsRpc:
             "useAcrossMatters": latest["useAcrossMatters"],
             "export": latest["export"],
         }
+        if include_audit:
+            out["recorded_by_user_id"] = latest["recorded_by_user_id"]
+            out["recorded_at"] = latest["recorded_at"]
+        return out
 
     def _effective_projection(self, key: tuple[str, str, str]) -> dict[str, Any]:
         policy = self._raw_projection(key)
@@ -110,7 +114,7 @@ class _InMemoryRightsRpc:
         if endpoint == "/rest/v1/rpc/caseproof_rights_recorded":
             if bearer == self.outsider_bearer or case_id != CASE_ID:
                 return 403, json.dumps({"code": "42501", "message": "rights unavailable"}).encode()
-            return 200, json.dumps(self._raw_projection(key)).encode()
+            return 200, json.dumps(self._raw_projection(key, include_audit=True)).encode()
 
         if endpoint == "/rest/v1/rpc/caseproof_rights_manage":
             if bearer != self.owner_bearer or case_id != CASE_ID:
@@ -136,7 +140,14 @@ class _InMemoryRightsRpc:
             if current_ver != expected:
                 return 409, json.dumps({"code": "23505", "message": "stale rights policy version"}).encode()
             next_ver = current_ver + 1
-            history.append({"policy_version": next_ver, **pol})
+            history.append(
+                {
+                    "policy_version": next_ver,
+                    "recorded_by_user_id": "55555555-5555-4555-8555-555555555555",
+                    "recorded_at": "2026-12-20T07:40:00+00:00",
+                    **pol,
+                }
+            )
             self.requests[(case_id, req_id)] = (doc_id, ver_id, digest, bearer, next_ver)
             return 200, json.dumps({"policy_version": next_ver, "replay": False}).encode()
 
@@ -174,6 +185,8 @@ def test_read_missing_record_v1_update_v2_and_never_echo_firm_reference() -> Non
         "version_id": VER_ID,
         "recorded": missing_proj,
         "effective": missing_proj,
+        "recorded_by_user_id": None,
+        "recorded_at": None,
         "effective_parent_policy_versions": [],
     }
 
@@ -198,6 +211,8 @@ def test_read_missing_record_v1_update_v2_and_never_echo_firm_reference() -> Non
     assert body["policy_version"] == 1
     assert body["replay"] is False
     assert body["request_id"] == req1
+    assert body["current"]["recorded_by_user_id"] == "55555555-5555-4555-8555-555555555555"
+    assert body["current"]["recorded_at"] == "2026-12-20T07:40:00+00:00"
     for side in ("recorded", "effective"):
         assert body["current"][side]["policy_status"] == "present"
         assert body["current"][side]["policy_version"] == 1
@@ -451,6 +466,44 @@ def test_inconsistent_effective_and_recorded_projections_fail_closed_503() -> No
                 "indexForSearch": False,
                 "useAcrossMatters": False,
                 "export": True,
+                "effective_parent_policy_versions": [],
+            }
+        ).encode(),
+    )
+    rpc.override_by_endpoint["/rest/v1/rpc/caseproof_rights_recorded"] = (
+        200,
+        json.dumps(
+            {
+                "policy_status": "present",
+                "policy_version": 1,
+                "origin": "CLIENT_UPLOAD",
+                "classification": "CLIENT_CONFIDENTIAL",
+                "authorization_reference_present": True,
+                "process": True,
+                "indexForSearch": False,
+                "useAcrossMatters": False,
+                "export": False,
+                "recorded_by_user_id": "55555555-5555-4555-8555-555555555555",
+                "recorded_at": "2026-12-20T07:40:00+00:00",
+            }
+        ).encode(),
+    )
+    assert api.get(_rights_url(), headers=headers).status_code == 503
+
+    # Missing who-and-when metadata on recorded present projection -> refused 503.
+    rpc.override_by_endpoint["/rest/v1/rpc/caseproof_rights_current"] = (
+        200,
+        json.dumps(
+            {
+                "policy_status": "present",
+                "policy_version": 1,
+                "origin": "CLIENT_UPLOAD",
+                "classification": "CLIENT_CONFIDENTIAL",
+                "authorization_reference_present": True,
+                "process": True,
+                "indexForSearch": False,
+                "useAcrossMatters": False,
+                "export": False,
                 "effective_parent_policy_versions": [],
             }
         ).encode(),

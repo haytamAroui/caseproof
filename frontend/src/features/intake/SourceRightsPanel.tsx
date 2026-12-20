@@ -57,6 +57,17 @@ function hasControlChars(value: string): boolean {
   return false;
 }
 
+function formatRecordedAt(iso: string, locale: 'fr' | 'nl' | 'en'): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  const tag = locale === 'fr' ? 'fr-BE' : locale === 'nl' ? 'nl-BE' : 'en-GB';
+  return new Intl.DateTimeFormat(tag, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Europe/Brussels',
+  }).format(parsed);
+}
+
 export function SourceRightsPanel({
   api,
   caseId,
@@ -64,7 +75,7 @@ export function SourceRightsPanel({
   versionId,
   filename,
 }: SourceRightsPanelProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<LastReceipt | null>(null);
@@ -197,6 +208,16 @@ export function SourceRightsPanel({
               >
                 <h4 id={recordedHeadingId}>{t('rightsRecordedHeading')}</h4>
                 <p className="source-rights-hint">{t('rightsRecordedNote')}</p>
+                {current.recorded.policy_status === 'present' &&
+                  current.recorded_by_user_id &&
+                  current.recorded_at && (
+                    <p className="source-rights-meta tabular-nums">
+                      {t('rightsRecordedByPrefix')}
+                      <code>{current.recorded_by_user_id}</code> ·{' '}
+                      {formatRecordedAt(current.recorded_at, locale)} (
+                      {t('rightsTimezoneBrussels')})
+                    </p>
+                  )}
                 <ProjectionGrid projection={current.recorded} />
               </section>
 

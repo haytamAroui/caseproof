@@ -490,13 +490,15 @@ insert into storage.objects values('caseproof-originals-dev','{org}/{case}/lefto
         r->>'policy_status', r->>'policy_version', r->>'export',
         (r ? 'authorization_reference')::text,
         r->>'authorization_reference_present',
+        (r->>'recorded_by_user_id' = '{owner}')::text,
+        (coalesce(r->>'recorded_at','') <> '')::text,
         e->>'policy_status', e->>'policy_version', e->>'export')
       from (
         select public.caseproof_rights_recorded('{other}','{other_doc}','{child}') r,
                public.caseproof_rights_current('{other}','{other_doc}','{child}') e
       ) q
     """), env)
-    if rec_check != 'present:2:true:false:true:present:2:false':
+    if rec_check != 'present:2:true:false:true:true:true:present:2:false':
         raise AssertionError(f'recorded vs effective mismatch: {rec_check}')
     _run(actor(guest, f"select public.caseproof_rights_recorded('{other}','{other_doc}','{child}')"),
          env, should_pass=False)

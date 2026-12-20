@@ -13,6 +13,8 @@ const scope = {
   versionId: '33333333-3333-4333-8333-333333333333',
 };
 const requestId = '44444444-4444-4444-8444-444444444444';
+const recordedBy = '55555555-5555-4555-8555-555555555555';
+const recordedAt = '2026-12-20T07:40:00+00:00';
 
 const missingProjection = {
   policy_status: 'missing' as const,
@@ -61,6 +63,8 @@ describe('source rights runtime contract boundary', () => {
         version_id: scope.versionId,
         recorded: missingProjection,
         effective: missingProjection,
+        recorded_by_user_id: null,
+        recorded_at: null,
         effective_parent_policy_versions: [],
       },
       scope,
@@ -76,6 +80,8 @@ describe('source rights runtime contract boundary', () => {
         version_id: scope.versionId,
         recorded: presentProjection({ policy_version: 2, export: true }),
         effective: presentProjection({ policy_version: 2, export: false }),
+        recorded_by_user_id: recordedBy,
+        recorded_at: recordedAt,
         effective_parent_policy_versions: [
           {
             version_id: '55555555-5555-4555-8555-555555555555',
@@ -87,6 +93,7 @@ describe('source rights runtime contract boundary', () => {
     );
     expect(restricted.recorded.export).toBe(true);
     expect(restricted.effective.export).toBe(false);
+    expect(restricted.recorded_by_user_id).toBe(recordedBy);
     expect(restricted.effective_parent_policy_versions).toHaveLength(1);
 
     // Child recorded while parent is missing: effective stays missing, recorded keeps v1.
@@ -98,6 +105,8 @@ describe('source rights runtime contract boundary', () => {
         version_id: scope.versionId,
         recorded: presentProjection({ policy_version: 1, export: true }),
         effective: missingProjection,
+        recorded_by_user_id: recordedBy,
+        recorded_at: recordedAt,
         effective_parent_policy_versions: [],
       },
       scope,
@@ -163,6 +172,44 @@ describe('source rights runtime contract boundary', () => {
           version_id: scope.versionId,
           recorded: presentProjection({ policy_version: 1 }),
           effective: presentProjection({ policy_version: 2 }),
+          recorded_by_user_id: recordedBy,
+          recorded_at: recordedAt,
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Present recorded projection without who-and-when is refused.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: presentProjection({ policy_version: 1 }),
+          effective: missingProjection,
+          recorded_by_user_id: null,
+          recorded_at: null,
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Missing recorded projection must not carry who-and-when metadata.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: missingProjection,
+          effective: missingProjection,
+          recorded_by_user_id: recordedBy,
+          recorded_at: recordedAt,
           effective_parent_policy_versions: [],
         },
         scope,
@@ -214,6 +261,8 @@ describe('source rights runtime contract boundary', () => {
           version_id: scope.versionId,
           recorded: presentProjection({ policy_version: 1 }),
           effective: missingProjection,
+          recorded_by_user_id: recordedBy,
+          recorded_at: recordedAt,
           effective_parent_policy_versions: [],
         },
       },
