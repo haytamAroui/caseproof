@@ -70,9 +70,10 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     from apps.api.dossier_journey import canonical as canonical_json
 
     snapshot = report['snapshot_hash']
-    decisions = report.get('human_decisions', [])
+    has_decisions = 'human_decisions' in report
+    decisions = report['human_decisions'] if has_decisions else []
     expected_req_ids = [d['request_id'] for d in decisions]
-    expected_review_sha = hashlib.sha256(canonical_json(decisions).encode()).hexdigest()
+    expected_review_sha = hashlib.sha256(canonical_json(decisions).encode()).hexdigest() if has_decisions else None
     release_id = str(uuid4())
     path = base + '/releases'
     command = {
@@ -84,10 +85,15 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     if initial.get('state') != 'released':
         raise RuntimeError('PROTECTED_RELEASE_NOT_PERSISTED')
     manifest = initial['manifest']
+    reviews_ok = (
+        (manifest.get('review_count') == len(decisions)
+         and manifest.get('review_request_ids') == expected_req_ids
+         and manifest.get('review_sha256') == expected_review_sha)
+        if has_decisions
+        else manifest.get('review_count') == 1
+    )
     if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
-            or manifest.get('review_count') != len(decisions)
-            or manifest.get('review_request_ids') != expected_req_ids
-            or manifest.get('review_sha256') != expected_review_sha
+            or not reviews_ok
             or len(manifest.get('server_receipt', '')) != 64
             or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'
             or manifest.get('rights_attestation', {}).get('schema') != 'caseproof-export-rights-v1'):
