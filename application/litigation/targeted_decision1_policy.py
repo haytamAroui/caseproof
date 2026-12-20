@@ -25,6 +25,7 @@ from application.litigation.luna_multipass_orchestrator import (
     IndexedParagraph,
     anchored_claim_id,
     combine_tier1_and_ai_advisory,
+    quote_omits_qualifier,
     resolve_claim_tier1_context,
 )
 
@@ -70,7 +71,9 @@ def classify_decision1_priority(claim: Mapping[str, Any]) -> tuple[PriorityLevel
     discovered_by = str(claim.get("discovered_by") or "")
     omits_qualifier = claim.get("quote_omits_paragraph_qualifier") is True
 
-    if kind in _HIGH_PRIORITY_KINDS or omits_qualifier or discovered_by == "pass2_omission_recovery":
+    if omits_qualifier:
+        return "skip", "incomplete_qualified_claim"
+    if kind in _HIGH_PRIORITY_KINDS or discovered_by == "pass2_omission_recovery":
         return "high", "priority_reasoning_or_omission"
     return "normal", "manual_selection_only"
 
@@ -158,6 +161,7 @@ def _source_bound_quote(
         or type(end) is not int
         or not 0 <= start < end <= len(text)
         or text[start:end] != quote
+        or quote_omits_qualifier(text, start, end)
         or text.find(quote) != start
         or text.find(quote, start + 1) != -1
         or type(ordinal) is not int
@@ -206,6 +210,9 @@ def run_targeted_decision1(
     When ``config.enable_targeted_decision1`` is False (default), makes zero calls
     and keeps every item at ``ui_status = "no_ai_advice"``.
     """
+    # Retain the public argument for existing benchmark callers. Extraction
+    # already happened in Luna; the verified span is the only permitted input.
+    del extract
     claims = queue.get("claims", [])
     if not isinstance(claims, list):
         raise ValueError("invalid Luna queue claims list")
@@ -332,6 +339,8 @@ def run_targeted_decision1(
         )
 
         def _before_stage(stage: CallStage, *, _ref: str = ref_id) -> None:
+            if stage == "extraction":
+                return
             if authorize_before_call is not None:
                 authorize_before_call(_ref, stage)
             stage_key = f"decision1_{stage}"
@@ -341,7 +350,7 @@ def run_targeted_decision1(
         try:
             decision_res: Payload = run_legal_review(
                 review_input,
-                extract=extract,
+                extract=lambda data: {"claim_quote": data["draft_context"].strip()},
                 decide=decide,
                 before_call=_before_stage,
             )

@@ -95,7 +95,7 @@ def test_two_articles_on_same_word_paragraph_bind_selected_occurrence_only(
     }
     correct = claims["Article 8.5"]
     assert correct["tier1_context"]["reference_id"] == by_article["8.5"]["reference_id"]
-    assert correct["decision1_eligibility"] == "eligible_on_selection"
+    assert correct["decision1_eligibility"] == "skipped_tier1_already_caught"
     assert correct["tier1_context"]["corpus_pack_sha256"] == legal["corpus_pack_sha256"]
     assert claims[None]["decision1_eligibility"] == "uncited_claim_human_review"
     wrong = next(
@@ -301,3 +301,11 @@ def test_invoked_exhibit_plus_declared_pdf_locator(
     )
     item = _run(IndexedParagraph(1, quote), report, [(quote, invoked)])["claims"][0]
     assert (item["decision1_eligibility"] == "eligible_on_selection") is eligible
+
+
+@pytest.mark.parametrize("label", ["Pièce 1", "Stuk 1"])
+def test_locator_alone_keeps_source_but_requires_no_opinion(label: str) -> None:
+    report = _exhibits(label, (label,))
+    item = _run(IndexedParagraph(1, label), report, [(label, label)])["claims"][0]
+    assert item["tier1_context"]["version_id"] == "version-" + label
+    assert item["decision1_eligibility"] == "skipped_tier1_already_caught"

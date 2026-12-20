@@ -8,7 +8,11 @@ from typing import Any
 
 from application.litigation.content_release import ContentRelease
 from application.litigation.legal_model_review import MAX_DRAFT_CONTEXT
-from application.litigation.luna_multipass_orchestrator import anchored_claim_id, resolve_claim_tier1_context
+from application.litigation.luna_multipass_orchestrator import (
+    anchored_claim_id,
+    quote_omits_qualifier,
+    resolve_claim_tier1_context,
+)
 from apps.api.luna_run_ledger import ReviewRunLedger
 from apps.api.requesty_multipass_adapter import extract_indexed_paragraphs
 
@@ -39,6 +43,7 @@ def rebound_quote(item: dict[str, Any], original: bytes, report: dict[str, Any],
         or type(start) is not int or type(end) is not int
         or not 0 <= start < end <= len(selected[0].text)
         or selected[0].text[start:end] != text
+        or quote_omits_qualifier(selected[0].text, start, end) != item.get("quote_omits_paragraph_qualifier")
         or selected[0].text.find(text) != start or selected[0].text.rfind(text) != start
     ):
         raise SelectionUnavailable

@@ -83,7 +83,7 @@ _DATE_CUE = re.compile(
 _RESERVATION_CUE = re.compile(
     r"\b(?:sauf|hormis|sous\s+r[ée]serve|sans\s+pr[ée]judice|n[ée]anmoins|toutefois|cependant"
     r"|à\s+condition|pour\s+autant|behoudens|tenzij|onverminderd|onder\s+voorbehoud|echter"
-    r"|niettemin|voor\s+zover)\b",
+    r"|niettemin|mits|in\s+zoverre|voor\s+zover|à\s+moins\s+que|excepté|à\s+l[’\x27]exception)\b",
     re.IGNORECASE,
 )
 _STATUS_SHIFT_CUE = re.compile(
@@ -318,7 +318,7 @@ def _chunk_paragraphs(
     return blocks
 
 
-def _quote_omits_qualifier(paragraph_text: str, start: int, end: int) -> bool:
+def quote_omits_qualifier(paragraph_text: str, start: int, end: int) -> bool:
     for match in _RESERVATION_CUE.finditer(paragraph_text):
         if match.end() <= start or match.start() >= end:
             return True
@@ -497,6 +497,17 @@ def resolve_claim_tier1_context(
             or status not in {"PASS", "FAIL", "UNDETERMINED"}
         ):
             return context, "blocked_no_verified_source"
+        # A locator or a literal reproduction contains no separate inference.
+        # Keep the original result visible; only a distinct assertion merits advice.
+        selected = paragraph.text[claim_start:claim_end]
+        citation = str(matched_legal["citation"])
+        remainder = selected.replace(citation, "", 1).strip(" .,:;–-\t\n")
+        literal_quote = matched_legal.get("quote")
+        if not remainder or (
+            status in {"PASS", "FAIL"} and isinstance(literal_quote, str) and literal_quote.strip()
+            and remainder.strip('«»“”" ').strip().rstrip(".") == literal_quote.strip().rstrip(".")
+        ):
+            return context, "skipped_tier1_already_caught"
         return context, "eligible_on_selection"
 
     finding = matched
@@ -558,6 +569,8 @@ def resolve_claim_tier1_context(
         and finding.get("fidelity") in {"exact_match", "not_assessed"}
     ):
         exhibit_ctx["source_text_sha256"] = _sha256_text(text)
+        if paragraph.text[claim_start:claim_end].strip(" .,:;") == invoked_reference_raw.strip(" .,:;"):
+            return exhibit_ctx, "skipped_tier1_already_caught"
         return exhibit_ctx, "eligible_on_selection"
     return exhibit_ctx, "blocked_no_verified_source"
 
@@ -608,7 +621,7 @@ def _anchor_candidate(
         key in snapshot.frozen_report for key in ("case_id", "brief_id", "snapshot_hash")
     ):
         eligibility = "blocked_no_verified_source"
-    omits_qualifier = _quote_omits_qualifier(para.text, first, end)
+    omits_qualifier = quote_omits_qualifier(para.text, first, end)
 
     claim: dict[str, Any] = {
         "snapshot_hash": snapshot.snapshot_hash,
@@ -709,7 +722,7 @@ def _select_pass2_targets(
         )
         row["uncovered_deterministic_cues"] = uncovered_cues
         if not existing:
-            if not _is_heading_only(para.text) and (len(para.text.strip()) >= 25 or bool(uncovered_cues)):
+            if uncovered_cues or (not _is_heading_only(para.text) and len(para.text.strip()) >= 25):
                 targets.append((para, uncovered_cues or ["uncovered_paragraph"]))
         elif uncovered_cues:
             targets.append((para, uncovered_cues))
@@ -802,7 +815,14 @@ def run_luna_multipass_review(
             "claims_pass2": 0,
             "uncovered_deterministic_cues": [],
         }
-        if not oversize:
+        # Exclude only unambiguous numbered structural labels. Uppercase
+        # statements and standalone numbers can themselves be material.
+        if not oversize and re.fullmatch(
+            r"(?:point|punt|section|chapitre|hoofdstuk|titre|titel|partie|deel)\s+\d+[.:]?",
+            para.text.strip(), re.IGNORECASE,
+        ):
+            para_state[para.ordinal]["pass1_status"] = "skipped_heading"
+        elif not oversize:
             eligible_paragraphs.append(para)
 
     accepted_by_ordinal: dict[int, list[dict[str, Any]]] = {}

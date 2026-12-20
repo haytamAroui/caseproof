@@ -97,3 +97,24 @@ uncertain. Reimport requires fresh authorization for the new revision.
 A complete release requires completed review. A separately acknowledged partial
 release remains partial. The four-compartment review summary is distinct from
 the canonical signed release. AI output cannot authorize either release scope.
+
+## Model routing audit (PR 267, base ee3b2eca)
+
+| Stage | Actual behavior and controls |
+| --- | --- |
+| Verify | InventoryScreen binds consent to the displayed Word version and digest after the deterministic check. A queue POST on opening the report is a request to the server. Missing authority stops provider dispatch. |
+| Luna inventory | Extract material assertions, including uncited claims. Exclude numbered structural headings from transmission but retain them as not examined. Keep substantive uppercase statements. |
+| Luna recovery | Request targeted recovery within the existing budget for overlooked cues or uncovered paragraphs. This is a heuristic and can miss uncued assertions. A second pass is not a completeness certificate. |
+| Queue | Recheck verbatim spans and unique reference coordinates against frozen sources. Keep bare locators and literal-only legal comparisons visible without a Decision-1 request. Missing or ambiguous bindings stay with the reviewer. |
+| Selected advice | Rebind the server queue item to the original Word bytes. Require current grant, selected source and budget. A separate inference may be examined beside a failed quotation. No opinion clears that failure. |
+| Optional batch evaluator | Disabled by default. Reuse the anchored claim for verification. A fragment missing a condition must be reviewed or recovered as a complete assertion. |
+| Correction and release | A new revision invalidates previous advice. Rights, snapshot identity and review scope govern signed release. Acknowledged partial review remains distinct from complete review. |
+
+### Boundaries
+
+The selected route examines one source per claim. It cannot establish that all
+exhibits jointly support a conclusion or that a historical law applies. Do not
+infer entailment from literal fidelity. The separate legacy legal-model route
+is outside this queue policy. A signed-in synthetic FR/NL provider run on the
+same revision, independent labels for missed claims and actual provider costs
+are still needed to measure accuracy and the incremental value of pass two.

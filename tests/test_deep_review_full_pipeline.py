@@ -258,16 +258,19 @@ def test_targeted_decision1_disabled_by_default_and_respects_priority_and_budget
     assert off["evaluated_count"] == 0
     assert all(item["ui_status"] == "no_ai_advice" for item in off["items"])
 
-    # Opt-in enabled -> runs ONLY on high-priority legal item, skips page mismatch.
+    # The single available call must be used for verification, never re-extraction.
     on = run_targeted_decision1(
         queue=queue,
         frozen_report=frozen_report,
         config=TargetedDecision1Config(enable_targeted_decision1=True),
-        call_budget=AtomicCallBudget(4),
+        call_budget=AtomicCallBudget(1),
         extract=extract,
         decide=decide,
     )
-    assert calls == 2
+    assert calls == 1
+    assert classify_decision1_priority(
+        {**claims_list[0], "quote_omits_paragraph_qualifier": True}
+    ) == ("skip", "incomplete_qualified_claim")
     assert on["evaluated_count"] == 1
     assert on["items"][0]["display"]["display_category"] == "partially_supported_lead"
     assert on["items"][0]["display"]["anchored_source_quote"] == article

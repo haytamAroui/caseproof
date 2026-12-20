@@ -439,7 +439,7 @@ class LunaMultipassAdvisor:
         if max_calls is not None and (type(max_calls) is not int or max_calls < 0):
             raise ValueError("max_calls must be a non-negative integer")
         capped_total = min(max_calls, self.max_calls_per_snapshot) if max_calls is not None else self.max_calls_per_snapshot
-        policy = digest_key(QUEUE_SCHEMA, self.destination, self.model, draft_sha256, enable_pass2, capped_total,
+        policy = digest_key(QUEUE_SCHEMA, "semantic-routing-v2", self.destination, self.model, draft_sha256, enable_pass2, capped_total,
                             self.max_pass1_calls, self.max_pass2_calls, self.max_block_chars, self.max_block_paragraphs)
         run_key = self._run_key(report)
         owner = initial_release.caller_digest

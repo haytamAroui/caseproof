@@ -61,7 +61,7 @@ const LOCALES = {
       'Analyse complémentaire non lancée : aucune autorisation enregistrée ne couvre cette révision.',
     articleCite: 'Article 8.5 du Code civil',
     draft85:
-      'Article 8.5 du Code civil : « La preuve n’est jamais nécessaire. »',
+      'Article 8.5 du Code civil : « La preuve n’est jamais nécessaire. » Donc la demande est fondée.',
     source85:
       'Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude.',
     omissionQuote:
@@ -91,7 +91,7 @@ const LOCALES = {
       'Aanvullende analyse niet gestart: geen vastgelegde toestemming voor deze revisie.',
     articleCite: 'Artikel 8.5 van het Burgerlijk Wetboek',
     draft85:
-      'Artikel 8.5 van het Burgerlijk Wetboek : « Bewijs is nooit nodig. »',
+      'Artikel 8.5 van het Burgerlijk Wetboek : « Bewijs is nooit nodig. » Daarom is de vordering gegrond.',
     source85:
       'Behalve in de gevallen waarin de wet anders bepaalt, moet het bewijs geleverd worden met een redelijke mate van zekerheid.',
     omissionQuote:
@@ -553,7 +553,7 @@ for (const lang of ['fr', 'nl'] as const) {
     expect(grants).toEqual([]);
     expect(received).toEqual([]);
 
-    // 3. Click "Examiner le lien avec la source" on fabricated Art. 8.5 -> Decision-1 returns no_issue_suggested,
+    // 3. Click "Examiner le lien avec la source" on the inference attached to a fabricated Art. 8.5 quote -> Decision-1 returns no_issue_suggested,
     //    yet engine FAIL remains visible and conflict banner fires!
     const buttons = passagesRegion.getByRole('button', {
       name: copy.examineBtn,

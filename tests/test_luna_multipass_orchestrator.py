@@ -291,6 +291,7 @@ def test_gate3_permanent_fr_article_8_5_fabricated_quote_rejection_survives_no_i
     assert claim["tier1_override_permitted"] is False
     assert claim["legal_support_verified"] is False
     assert claim["release_authorized"] is False
+    assert claim["decision1_eligibility"] == "skipped_tier1_already_caught"
     assert claim["tier1_context"]["tier1_status"] == "FAIL"
     assert claim["tier1_context"]["tier1_reason"] == "quotation_absent_from_corpus_article_text"
     assert claim["tier1_context"]["tier1_rejected_must_remain_visible"] is True
@@ -402,6 +403,7 @@ def test_gate4_pass2_targets_only_omissions_does_not_revote_and_reports_separate
 
     # Heading (1) and already-covered clean paragraph (2) were NOT sent to Pass 2.
     assert pass2_seen_ordinals == [3, 4]
+    assert two_pass["coverage"]["paragraphs"][0]["pass1_status"] == "skipped_heading"
     assert two_pass["coverage"]["paragraphs"][1]["pass2_status"] == "not_targeted"
     assert two_pass["coverage"]["paragraphs"][2]["pass2_status"] == "done"
     assert two_pass["coverage"]["paragraphs"][3]["pass2_status"] == "done"
@@ -546,3 +548,33 @@ def test_transmission_manifest_contains_zero_raw_client_text() -> None:
     assert sentinel not in manifest_json
     assert len(result["transmission_manifest"]) == 1
     assert result["transmission_manifest"][0]["outcome"] == "ok"
+
+
+def test_structural_labels_stay_visible_without_any_provider_call() -> None:
+    def unexpected(_: dict[str, Any]) -> dict[str, Any]:
+        raise AssertionError("structural label sent to provider")
+
+    result = run_luna_multipass_review(
+        _snapshot(["Point 1", "Punt 2.", "Chapitre 3", "Hoofdstuk 4"]),
+        budget=MultipassBudget(enable_pass2=True),
+        call_budget=AtomicCallBudget(4),
+        pass1_extract=unexpected,
+        pass2_omissions=unexpected,
+    )
+    assert result["metrics"]["total_calls_used"] == 0
+    assert result["coverage"]["not_examined_count"] == 4
+
+
+def test_dutch_conditions_are_not_silently_removed_from_claims() -> None:
+    for condition in ("mits", "in zoverre", "voor zover"):
+        prefix = "De betaling is verschuldigd"
+        text = f"{prefix} {condition} de levering is aanvaard."
+        result = run_luna_multipass_review(
+            _snapshot([text]),
+            budget=MultipassBudget(enable_pass2=False),
+            call_budget=AtomicCallBudget(1),
+            pass1_extract=lambda _: {"claims": [
+                {"paragraph_ordinal": 1, "exact_quote": "De betaling is verschuldigd", "claim_kind": "factual"}
+            ]},
+        )
+        assert result["claims"][0]["quote_omits_paragraph_qualifier"] is True
