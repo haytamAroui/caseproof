@@ -478,3 +478,89 @@ describe('native Word binary upload security and signed session boundary', () =>
     ).rejects.toThrow();
   });
 });
+
+describe('source rights boundary and idempotent mutation headers', () => {
+  const rightsPath =
+    '/v2/matters/11111111-1111-4111-8111-111111111111/sources/22222222-2222-4222-8222-222222222222/versions/33333333-3333-4333-8333-333333333333/rights';
+  const requestId = '44444444-4444-4444-8444-444444444444';
+
+  it.each([403, 404])(
+    'preserves an active session on %s for source rights GET and POST',
+    async (status) => {
+      const s = session();
+      const clear = vi.fn();
+      s.onClear(clear);
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      const api = new ApiClient(s, send);
+      await expect(api.get(rightsPath)).rejects.toThrow();
+      await expect(
+        api.postSourceRights(rightsPath, { expected_version: 0 }, requestId),
+      ).rejects.toThrow();
+      expect(clear).not.toHaveBeenCalled();
+      expect(s.getSnapshot().connected).toBe(true);
+    },
+  );
+
+  it('clears the session on 401 for source rights', async () => {
+    const s = session();
+    const clear = vi.fn();
+    s.onClear(clear);
+    const send = vi.fn<typeof fetch>(
+      async () => new Response(null, { status: 401 }),
+    );
+    await expect(new ApiClient(s, send).get(rightsPath)).rejects.toThrow();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(s.getSnapshot().connected).toBe(false);
+  });
+
+  it('sends Idempotency-Key without If-Match for postSourceRights and refuses other routes', async () => {
+    const key = '55555555-5555-4555-8555-555555555555';
+    const send = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    const api = new ApiClient(session(), send);
+    await api.postSourceRights(
+      rightsPath,
+      { request_id: key, expected_version: 0 },
+      key,
+    );
+    const headers = send.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(headers['Idempotency-Key']).toBe(key);
+    expect(headers['If-Match']).toBeUndefined();
+    expect(headers['Content-Type']).toBe('application/json');
+    expect(send.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error',
+    });
+
+    await expect(
+      api.postSourceRights('/v2/workspace/intake/matters', {}, key),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(`${rightsPath}\t`, { request_id: key }, key),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(`${rightsPath}?x=1`, { request_id: key }, key),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(
+        rightsPath,
+        { request_id: '66666666-6666-4666-8666-666666666666' },
+        key,
+      ),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.postSourceRights(
+        rightsPath,
+        { request_id: 'not-a-uuid4' },
+        'not-a-uuid4',
+      ),
+    ).rejects.toThrow('Invalid source rights mutation');
+    await expect(
+      api.post(rightsPath, {}, undefined, { snapshot: '' }),
+    ).rejects.toThrow('Invalid mutation correspondence');
+    expect(send).toHaveBeenCalledOnce();
+  });
+});

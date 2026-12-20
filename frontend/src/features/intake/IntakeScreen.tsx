@@ -12,6 +12,7 @@ import {
   prepareFiles,
   type IntakeFileIssue,
 } from './files';
+import { SourceRightsPanel } from './SourceRightsPanel';
 export function IntakeScreen({ api }: { api: ApiClient }) {
   const { caseId = '' } = useParams();
   if (
@@ -132,6 +133,13 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
                     SHA-256 <code>{s.sha256}</code>
                   </p>
                 </details>
+                <SourceRightsPanel
+                  api={api}
+                  caseId={caseId}
+                  documentId={s.document_id}
+                  versionId={s.version_id}
+                  filename={s.filename}
+                />
               </li>
             ))}
           </ul>

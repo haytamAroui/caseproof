@@ -30,6 +30,104 @@ def ack_fixture(actor: str, release_id: str, snapshot: str) -> dict[str, str]:
     }
 
 
+def _verify_rights_snapshot_concurrency(guest, owner, org, case, doc, version, restrictive_policy):
+    """Call the installed RPC using the signed role; no pause hooks in the RPC."""
+    snapshot = "select public.caseproof_rights_snapshot(%s::uuid,%s::uuid,%s::uuid)"
+    args = (case, doc, version)
+
+    def signed(connection, user):
+        connection.execute("set local role authenticated")
+        connection.execute("select set_config('request.jwt.claim.sub',%s,true)", (user,))
+        connection.execute("select set_config('request.jwt.claims',%s,true)",
+                           ('{"role":"authenticated"}',))
+
+    def race(writer_action):
+        with psycopg.connect() as reader, psycopg.connect() as writer:
+            # At READ COMMITTED, a new SQL statement gets a new snapshot. Hold
+            # this statement after its snapshot begins but before the RPC runs.
+            reader.execute("set transaction isolation level read committed")
+            reader.execute("set local statement_timeout='15s'")
+            signed(reader, guest)
+            key = uuid4().int & ((1 << 63) - 1)
+            writer.execute("select pg_advisory_xact_lock(%s::bigint)", (key,))
+            observed = []
+            errors = []
+
+            def read_pinned():
+                try:
+                    row = reader.execute(
+                        "with gate as materialized ("
+                        "select %s::uuid as version, pg_advisory_xact_lock(%s::bigint)) "
+                        "select public.caseproof_rights_snapshot(%s::uuid,%s::uuid,gate.version) "
+                        "from gate", (version, key, case, doc),
+                    ).fetchone()
+                    observed.append(row[0])
+                except Exception as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=read_pinned)
+            thread.start()
+            try:
+                deadline = time.monotonic() + 8
+                while time.monotonic() < deadline:
+                    blocked = writer.execute(
+                        "select pg_backend_pid()=any(pg_blocking_pids(%s))",
+                        (reader.info.backend_pid,),
+                    ).fetchone()[0]
+                    if blocked:
+                        break
+                    time.sleep(0.02)
+                else:
+                    raise AssertionError("snapshot reader did not reach deterministic barrier")
+                writer_action(writer)
+                writer.commit()  # commits change and releases barrier atomically
+            finally:
+                writer.rollback()  # also releases barrier if setup/writer failed
+                thread.join(timeout=17)
+            if thread.is_alive():
+                raise AssertionError("rights reader did not finish")
+            if errors:
+                raise errors[0]
+            return observed[0]
+
+    def inspect():
+        with psycopg.connect() as reader:
+            signed(reader, guest)
+            return reader.execute(snapshot, args).fetchone()[0]
+
+    def restrict_policy(writer):
+        signed(writer, owner)
+        writer.execute("select public.caseproof_rights_manage(%s,%s,%s,2,%s,%s::jsonb)",
+                       (*args, str(uuid4()), restrictive_policy))
+
+    before = inspect()
+    old = race(restrict_policy)
+    after = inspect()
+    if old != before or not before["recorded"]["export"] or after["recorded"]["export"]:
+        raise AssertionError("a policy change leaked into the in-flight snapshot")
+    if (after["recorded"]["policy_version"], after["effective"]["policy_version"]) != (3, 3):
+        raise AssertionError("next statement did not see the complete new policy")
+
+    def revoke_view(writer):
+        changed = writer.execute(
+            "update caseproof._m1_matter_grants set active=false "
+            "where org_id=%s and case_id=%s and user_id=%s and active",
+            (org, case, guest),
+        )
+        if changed.rowcount != 1:
+            raise AssertionError("test viewer grant was not active")
+
+    if race(revoke_view) != after:
+        raise AssertionError("revocation changed a statement already in flight")
+    try:
+        inspect()
+    except psycopg.errors.InsufficientPrivilege:
+        pass  # a new statement MUST see the committed grant revocation
+    else:
+        raise AssertionError("revoked viewer could still start a rights read")
+    print("RIGHTS_SNAPSHOT_CONCURRENT_POLICY_AND_GRANT_REVOCATION_PASSED", flush=True)
+
+
 def main():
     env = _env()
     _run(SCHEMA_BOOTSTRAP + """
@@ -74,6 +172,7 @@ grant select,insert on storage.objects to authenticated;
     rights_rpc = next(p for p in paths if 'caseproof_rights_legacy_rpc_fence' in p.name)
     rights_derivatives = next(p for p in paths if 'caseproof_rights_derivative_inheritance' in p.name)
     rights_projection = next(p for p in paths if 'caseproof_rights_effective_parent_projection' in p.name)
+    rights_recorded = next(p for p in paths if 'caseproof_rights_recorded_projection' in p.name)
     rights_fixture = next(p for p in paths if 'caseproof_rights_signed_fixture_grant' in p.name)
     rights_export_manifest = next(p for p in paths if 'caseproof_signed_export_rights_manifest_fence' in p.name)
     release_ack_fence = next(p for p in paths if 'caseproof_release_acknowledgement_fence' in p.name)
@@ -81,7 +180,7 @@ grant select,insert on storage.objects to authenticated;
     signed_conditions = next(p for p in paths if 'caseproof_signed_matter_conditions' in p.name)
     review_omission = next(p for p in paths if 'caseproof_signed_review_omission_disposition' in p.name)
     for path in paths:
-        if path in (delayed, retention, fence, dossier, attestation, revisions, revision_indexes, fixture_ownership, f6_release, f6_action_guard, rights, rights_fence, rights_enforce, rights_bundle, rights_worker, rights_docx, rights_rpc, rights_derivatives, rights_projection, rights_fixture, rights_export_manifest, release_ack_fence, platform_hardening, signed_conditions, review_omission):
+        if path in (delayed, retention, fence, dossier, attestation, revisions, revision_indexes, fixture_ownership, f6_release, f6_action_guard, rights, rights_fence, rights_enforce, rights_bundle, rights_worker, rights_docx, rights_rpc, rights_derivatives, rights_projection, rights_recorded, rights_fixture, rights_export_manifest, release_ack_fence, platform_hardening, signed_conditions, review_omission):
             continue
         _run(path.read_text(), env)
         _run(f"insert into supabase_migrations.schema_migrations values('{path.name.split('_')[0]}');", env)
@@ -106,6 +205,7 @@ grant select,insert on storage.objects to authenticated;
     _run(rights_rpc.read_text(), env)
     _run(rights_derivatives.read_text(), env)
     _run(rights_projection.read_text(), env)
+    _run(rights_recorded.read_text(), env)
     _run(rights_fixture.read_text(), env)
     _run(rights_export_manifest.read_text(), env)
     _run(release_ack_fence.read_text(), env)
@@ -468,6 +568,94 @@ insert into storage.objects values('caseproof-originals-dev','{org}/{case}/lefto
     """, env)
     _run("update caseproof._rights_enforcement_control set enabled=false", env)
     print('RIGHTS_RESTRICTED_PARENT_DERIVATIVE_EXPORT_DENIED_PASSED', flush=True)
+    # Valid version with NO rights policy returns missing + self_missing.
+    unrecorded_ver = str(uuid4())
+    _run(f"""
+        insert into caseproof.document_versions(
+          id,org_id,document_id,version_number,original_sha256_hex,byte_length,media_type
+        ) values('{unrecorded_ver}','{org}','{other_doc}',3,repeat('f',64),10,'application/pdf');
+    """, env)
+    snap_missing = _run(actor(owner, f"""
+      select concat_ws(':',
+        s->'recorded'->>'policy_status',
+        s->'effective'->>'policy_status',
+        s->>'effective_block_reason',
+        (s->'recorded_by_user_id' = 'null'::jsonb)::text,
+        (s->'recorded_at' = 'null'::jsonb)::text,
+        (s->'inherited_from_version_id' = 'null'::jsonb)::text)
+      from (select public.caseproof_rights_snapshot('{other}','{other_doc}','{unrecorded_ver}') s) q
+    """), env)
+    if snap_missing != 'missing:missing:self_missing:true:true:true':
+        raise AssertionError(f'missing snapshot mismatch: {snap_missing}')
+    # Inherited derivative row: snapshot must expose inherited_from_version_id
+    # before any manual override on the child version.
+    snap_inherited = _run(actor(owner, f"""
+      select concat_ws(':',
+        s->'recorded'->>'policy_status',
+        s->'recorded'->>'policy_version',
+        s->'recorded'->>'export',
+        s->>'inherited_from_version_id',
+        (s->'effective_block_reason' = 'null'::jsonb)::text,
+        ((s->'recorded') ? 'authorization_reference')::text)
+      from (select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}') s) q
+    """), env)
+    if snap_inherited != f'present:1:false:{other_version}:true:false':
+        raise AssertionError(f'inherited snapshot mismatch: {snap_inherited}')
+    # Recorded vs effective projection: updating the child's own policy to
+    # export=true must remain visible in snapshot.recorded while
+    # snapshot.effective keeps export=false due to parent, and clears
+    # inherited_from_version_id.
+    child_override = json.dumps({
+        "origin": "CLIENT_UPLOAD", "classification": "CLIENT_CONFIDENTIAL",
+        "authorization_reference": "synthetic-child-private-ref",
+        "process": False, "export": True,
+        "indexForSearch": False, "useAcrossMatters": False,
+    }, separators=(",", ":"))
+    _run(actor(owner, f"""
+      select public.caseproof_rights_manage(
+        '{other}','{other_doc}','{child}',1,'{uuid4()}',
+        '{child_override}'::jsonb
+      )
+    """), env)
+    rec_check = _run(actor(owner, f"""
+      select concat_ws(':',
+        s->'recorded'->>'policy_status', s->'recorded'->>'policy_version', s->'recorded'->>'export',
+        ((s->'recorded') ? 'authorization_reference')::text,
+        s->'recorded'->>'authorization_reference_present',
+        (s->>'recorded_by_user_id' = '{owner}')::text,
+        (coalesce(s->>'recorded_at','') <> '')::text,
+        (s->'inherited_from_version_id' = 'null'::jsonb)::text,
+        s->'effective'->>'policy_status', s->'effective'->>'policy_version', s->'effective'->>'export',
+        (s->'effective_block_reason' = 'null'::jsonb)::text,
+        jsonb_array_length(s->'effective_parent_policy_versions')::text)
+      from (select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}') s) q
+    """), env)
+    if rec_check != 'present:2:true:false:true:true:true:true:present:2:false:true:1':
+        raise AssertionError(f'recorded vs effective snapshot mismatch: {rec_check}')
+    # Guest without matter grant is denied 42501.
+    _run(actor(guest, f"select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')"),
+         env, should_pass=False)
+    # Viewer with case:read + evidence:read (NO rights:manage) CAN inspect snapshot.
+    _run(f"""
+      insert into caseproof._m1_matter_grants(org_id,case_id,user_id,role,permissions)
+      values('{org}','{other}','{guest}','viewer',array['case:read','evidence:read'])
+      on conflict (org_id,case_id,user_id) do update
+        set active=true, role='viewer', permissions=array['case:read','evidence:read'];
+    """, env)
+    reader_snap = _run(actor(guest, f"""
+      select (public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')->'recorded'->>'policy_version')
+    """), env)
+    if reader_snap != '2':
+        raise AssertionError(f'viewer snapshot failed: {reader_snap}')
+    _verify_rights_snapshot_concurrency(guest, owner, org, other, other_doc, child, restricted)
+    # Active purge hides snapshot (42501), matching caseproof_rights_manage.
+    _run(f"update caseproof.cases set purge_started_at=clock_timestamp() where id='{other}'", env)
+    _run(actor(owner, f"select public.caseproof_rights_snapshot('{other}','{other_doc}','{child}')"),
+         env, should_pass=False)
+    _run(f"update caseproof.cases set purge_started_at=null where id='{other}'", env)
+    # Clean up temporary viewer grant so downstream retention checks stay untouched.
+    _run(f"delete from caseproof._m1_matter_grants where org_id='{org}' and case_id='{other}' and user_id='{guest}'", env)
+    print('RIGHTS_ATOMIC_SNAPSHOT_RECORDED_VS_EFFECTIVE_PASSED', flush=True)
     # A prior queued page job may remain after permissions are revoked,
     # but it must not resume processing or emit new OCR artifacts.
     page_request = str(uuid4())

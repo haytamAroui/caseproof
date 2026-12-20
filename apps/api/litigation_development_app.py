@@ -39,6 +39,11 @@ from apps.api.signed_supabase_matter_catalog import SignedMatterCatalog
 from apps.api.signed_supabase_originals import MAX_BYTES, PrivateStorageDenied, PrivateStorageFailure
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.signed_workbench_routes import create_signed_workbench_router
+from apps.api.source_rights_api import (
+    SignedSourceRightsStore,
+    SourceRightsStore,
+    create_source_rights_router,
+)
 from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth_router
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
@@ -187,6 +192,7 @@ def create_litigation_development_app(
     headless: HeadlessMatterStore | None = None,
     page_worker_secret: str | None = None,
     rights_gate: SignedRightsGate | None = None,
+    source_rights: SourceRightsStore | None = None,
     workspace_directory: Path | None = None,
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     legal_model_advisor: DossierModelAdvisor | None = None,
@@ -244,6 +250,13 @@ def create_litigation_development_app(
         )
     )
     app.include_router(create_workspace_intake_router(workspace_intake))
+    app.include_router(
+        create_source_rights_router(
+            source_rights
+            if source_rights is not None
+            else (SignedSourceRightsStore(publishable_key) if publishable_key else None),
+        )
+    )
     app.include_router(create_dossier_viewer_router(dossier_store))
     if dossier_store is not None and page_worker_secret is not None:
         from apps.api.signed_page_jobs import SignedPageJobs, create_page_job_router
@@ -401,6 +414,19 @@ def create_litigation_development_app(
                 size += len(chunk)
                 if size > 17_000_000:
                     return JSONResponse({"error": "intake_body_too_large"}, status_code=413)
+                chunks.append(chunk)
+            request._body = b"".join(chunks)
+        if (
+            request.method == "POST"
+            and request.url.path.startswith("/v2/matters/")
+            and request.url.path.endswith("/rights")
+        ):
+            chunks = []
+            size = 0
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > 8192:
+                    return JSONResponse({"error": "rights_body_too_large"}, status_code=413)
                 chunks.append(chunk)
             request._body = b"".join(chunks)
         response = await call_next(request)

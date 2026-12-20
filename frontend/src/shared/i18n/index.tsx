@@ -597,6 +597,84 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Created (Brussels)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Detected exhibit tabs',
+    rightsToggleOpen: 'Processing rights',
+    rightsToggleClose: 'Hide processing rights',
+    rightsPanelHeading: 'Source processing rights',
+    rightsScopeNote:
+      'Firm policy for files uploaded by the client and marked confidential. Processing and export stay blocked until a mandate is recorded. The firm mandate reference is stored privately on the server and never displayed back. Recording permissions here logs the firm’s decision; it is not a qualified electronic signature.',
+    rightsLoading: 'Reading current processing rights…',
+    rightsRefreshBtn: 'Refresh rights',
+    rightsRefreshingBtn: 'Refreshing rights…',
+    rightsEffectiveHeading: 'In force now (effective permissions)',
+    rightsEffectiveNote:
+      'What CaseProof currently enforces for this version, including any restrictions on earlier versions.',
+    rightsRecordedHeading: 'Recorded on this version',
+    rightsRecordedNote:
+      'This version’s own latest saved decision. Changes below update only this version.',
+    rightsRecordedByPrefix: 'Recorded by ',
+    rightsInheritedRowNotice:
+      'Automatically copied from an earlier version when this revision was created. It is not a separate manual decision on this version.',
+    rightsTimezoneBrussels: 'Brussels',
+    rightsStatusLabel: 'Decision status',
+    rightsStatusMissing: 'Not recorded (blocked by default)',
+    rightsStatusPresentPrefix: 'Recorded · v',
+    rightsAuthRefStatusLabel: 'Firm mandate reference',
+    rightsAuthRefPresent: 'On file (never displayed)',
+    rightsAuthRefAbsent: 'Not recorded',
+    rightsPermProcess: 'Process (verify, extract text & OCR)',
+    rightsPermExport: 'Export within this matter',
+    rightsPermIndex: 'Index for matter search',
+    rightsPermCrossMatter: 'Use across matters',
+    rightsAllowed: 'Allowed',
+    rightsBlocked: 'Blocked',
+    rightsRestrictedByParent: 'Restricted by an earlier version',
+    rightsParentMissingNotice:
+      'Effective rights are currently blocked because an earlier version of this document has no recorded mandate yet. This version’s own saved decision is preserved below.',
+    rightsParentMismatchNotice:
+      'Effective rights are currently blocked because an earlier version of this document has a different origin or confidentiality classification. This version’s own saved decision is preserved below.',
+    rightsInheritedHeading: 'Earlier versions also restricting this file',
+    rightsInheritedNote:
+      'A restriction saved on an earlier version continues to apply until updated there:',
+    rightsFormLegend: 'Update this version’s recorded decision',
+    rightsDerivedFormNote:
+      'The boxes below start from this version’s own recorded decision, not the restricted effective view above. Restrictions on an earlier version still apply until updated there.',
+    rightsRefInputLabel:
+      'Firm mandate reference (engagement letter or mandate ID)',
+    rightsRefInputPlaceholder: 'e.g. ENGAGEMENT-2026-041',
+    rightsRefInputHint:
+      'Required when processing is enabled (max 256 characters, no control characters). Stored privately on the server and never displayed back.',
+    rightsRefReenterHint:
+      'A reference is already on file. Re-enter your firm mandate reference to save a new version with processing enabled.',
+    rightsPermissionsLegend: 'Permissions recorded for this version',
+    rightsSubmitCreateBtn: 'Record processing rights (v1)',
+    rightsSubmitUpdatePrefix: 'Record update (v',
+    rightsSubmittingBtn: 'Recording rights…',
+    rightsSavedNoticePrefix:
+      'Processing rights saved and confirmed as version v',
+    rightsSupersededNoticePrefix: 'Your update was saved as version v',
+    rightsSupersededNoticeMid: ', but a newer version is already active now: v',
+    rightsReplayedNoticePrefix: 'Duplicate submission ignored for version v',
+    rightsErrorRefRequired:
+      'Enter a non-empty firm mandate reference before enabling processing.',
+    rightsErrorRefInvalid:
+      'Firm mandate reference must be at most 256 characters and contain no control characters.',
+    rightsLoadDenied:
+      'Processing rights for this file are unavailable with your current permissions. Your workspace session remains active.',
+    rightsLoadFailed:
+      'Current processing rights could not be read. Refresh to inspect the latest saved state.',
+    rightsWriteForbidden:
+      'Your account does not have permission to change processing rights on this matter. Your workspace session remains active.',
+    rightsWriteUnavailable:
+      'This file version is no longer available for updating processing rights. Refresh to check the matter state.',
+    rightsWriteConflict:
+      'Another update was saved before yours. Refresh rights to review the latest version before saving again.',
+    rightsWriteValidation:
+      'These settings could not be saved. Check the firm mandate reference and selected permissions.',
+    rightsWriteUnknown:
+      'We could not confirm whether your update was saved. Retry unchanged to safely check without creating a duplicate, or refresh rights to check the latest saved state.',
+    rightsErrorInvalidCommand:
+      'This submission could not be validated locally. Check the firm mandate reference and try again.',
+    rightsRetryUnchangedBtn: 'Retry unchanged submission',
   },
   fr: {
     skip: 'Aller au contenu',
@@ -1190,6 +1268,85 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Créé le (Bruxelles)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Onglets des pièces détectées',
+    rightsToggleOpen: 'Droits de traitement',
+    rightsToggleClose: 'Masquer les droits de traitement',
+    rightsPanelHeading: 'Droits de traitement de la pièce',
+    rightsScopeNote:
+      'Politique du cabinet pour les pièces téléversées par le client et marquées confidentielles. Le traitement et l’export restent bloqués tant qu’aucune décision n’est enregistrée. La référence du mandat du cabinet est conservée de manière privée côté serveur et n’est jamais réaffichée. Cet enregistrement consigne le mandat du cabinet ; il ne constitue pas une signature électronique qualifiée.',
+    rightsLoading: 'Lecture des droits de traitement actuels…',
+    rightsRefreshBtn: 'Actualiser les droits',
+    rightsRefreshingBtn: 'Actualisation des droits…',
+    rightsEffectiveHeading: 'En vigueur actuellement (droits effectifs)',
+    rightsEffectiveNote:
+      'Ce que CaseProof applique actuellement à cette version, compte tenu des éventuelles restrictions sur les versions antérieures.',
+    rightsRecordedHeading: 'Décision enregistrée sur cette version',
+    rightsRecordedNote:
+      'Dernière décision propre à cette version. Les modifications ci-dessous ne mettent à jour que cette version.',
+    rightsRecordedByPrefix: 'Enregistré par ',
+    rightsInheritedRowNotice:
+      'Copié automatiquement depuis une version antérieure lors de la création de cette révision. Il ne s’agit pas d’une décision manuelle distincte sur cette version.',
+    rightsTimezoneBrussels: 'Bruxelles',
+    rightsStatusLabel: 'Statut de la décision',
+    rightsStatusMissing: 'Non enregistrée (bloqué par défaut)',
+    rightsStatusPresentPrefix: 'Enregistrée · v',
+    rightsAuthRefStatusLabel: 'Référence du mandat du cabinet',
+    rightsAuthRefPresent: 'Enregistrée (jamais réaffichée)',
+    rightsAuthRefAbsent: 'Non enregistrée',
+    rightsPermProcess: 'Traiter (vérifier, extraire le texte et OCR)',
+    rightsPermExport: 'Exporter dans ce dossier',
+    rightsPermIndex: 'Indexer pour la recherche du dossier',
+    rightsPermCrossMatter: 'Utiliser dans d’autres dossiers',
+    rightsAllowed: 'Autorisé',
+    rightsBlocked: 'Bloqué',
+    rightsRestrictedByParent: 'Restreint par une version antérieure',
+    rightsParentMissingNotice:
+      'Les droits effectifs sont actuellement bloqués car aucune décision n’est enregistrée sur une version antérieure de ce document. La décision propre à cette version est conservée ci-dessous.',
+    rightsParentMismatchNotice:
+      'Les droits effectifs sont actuellement bloqués car une version antérieure de ce document présente une origine ou une classification différente. La décision propre à cette version est conservée ci-dessous.',
+    rightsInheritedHeading: 'Versions antérieures appliquant une restriction',
+    rightsInheritedNote:
+      'Toute restriction enregistrée sur une version antérieure continue de s’appliquer tant qu’elle n’y est pas modifiée :',
+    rightsFormLegend: 'Mettre à jour la décision enregistrée sur cette version',
+    rightsDerivedFormNote:
+      'Les cases ci-dessous reprennent la décision enregistrée sur cette version, et non la vue effective restreinte ci-dessus. Les restrictions d’une version antérieure restent applicables tant qu’elles n’y sont pas modifiées.',
+    rightsRefInputLabel: 'Référence du mandat du cabinet',
+    rightsRefInputPlaceholder: 'ex. MANDAT-2026-041',
+    rightsRefInputHint:
+      'Obligatoire lorsque le traitement est activé (256 caractères max., sans caractère de contrôle). Conservée de manière privée côté serveur et jamais réaffichée.',
+    rightsRefReenterHint:
+      'Une référence est déjà enregistrée. Saisissez à nouveau la référence du mandat du cabinet pour enregistrer une nouvelle version avec traitement activé.',
+    rightsPermissionsLegend: 'Droits enregistrés pour cette version',
+    rightsSubmitCreateBtn: 'Enregistrer les droits de traitement (v1)',
+    rightsSubmitUpdatePrefix: 'Enregistrer la mise à jour (v',
+    rightsSubmittingBtn: 'Enregistrement des droits…',
+    rightsSavedNoticePrefix:
+      'Droits de traitement enregistrés et confirmés en version v',
+    rightsSupersededNoticePrefix:
+      'Votre mise à jour a été enregistrée en version v',
+    rightsSupersededNoticeMid:
+      ', mais une version plus récente est déjà active : v',
+    rightsReplayedNoticePrefix: 'Envoi en double ignoré pour la version v',
+    rightsErrorRefRequired:
+      'Saisissez une référence du mandat du cabinet non vide avant d’activer le traitement.',
+    rightsErrorRefInvalid:
+      'La référence du mandat du cabinet doit compter au maximum 256 caractères sans caractère de contrôle.',
+    rightsLoadDenied:
+      'Les droits de traitement de ce fichier ne sont pas disponibles avec vos droits actuels. Votre session reste active.',
+    rightsLoadFailed:
+      'Impossible de lire les droits de traitement actuels. Actualisez pour consulter le dernier état enregistré.',
+    rightsWriteForbidden:
+      'Votre compte ne dispose pas des droits nécessaires pour modifier les droits de traitement de ce dossier. Votre session reste active.',
+    rightsWriteUnavailable:
+      'Cette version du fichier n’est plus disponible pour modifier les droits de traitement. Actualisez pour vérifier l’état du dossier.',
+    rightsWriteConflict:
+      'Une autre mise à jour a été enregistrée avant la vôtre. Actualisez les droits pour consulter la dernière version avant de réessayer.',
+    rightsWriteValidation:
+      'Ces paramètres n’ont pas pu être enregistrés. Vérifiez la référence du mandat du cabinet et les droits choisis.',
+    rightsWriteUnknown:
+      'Impossible de confirmer si votre mise à jour a été enregistrée. Relancez sans modification pour vérifier sans créer de doublon, ou actualisez les droits pour vérifier le dernier état enregistré.',
+    rightsErrorInvalidCommand:
+      'Cette saisie n’a pas pu être validée localement. Vérifiez la référence du mandat du cabinet et réessayez.',
+    rightsRetryUnchangedBtn: 'Relancer la soumission inchangée',
   },
   nl: {
     skip: 'Naar inhoud',
@@ -1787,6 +1944,83 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Aangemaakt (Brussel)',
     reportsColActions: 'Acties',
     exhibitTabsLabel: 'Tabbladen van gedetecteerde stukken',
+    rightsToggleOpen: 'Verwerkingsrechten',
+    rightsToggleClose: 'Verwerkingsrechten verbergen',
+    rightsPanelHeading: 'Verwerkingsrechten van het bronstuk',
+    rightsScopeNote:
+      'Kantoorbeleid voor stukken die de cliënt heeft geüpload en als vertrouwelijk heeft aangeduid. Verwerking en export blijven geblokkeerd totdat een mandaat is geregistreerd. De mandaatreferentie van het kantoor wordt privé aan de serverzijde bewaard en nooit terug getoond. Deze registratie legt het mandaat van het kantoor vast; zij vormt geen gekwalificeerde elektronische handtekening.',
+    rightsLoading: 'Huidige verwerkingsrechten lezen…',
+    rightsRefreshBtn: 'Rechten vernieuwen',
+    rightsRefreshingBtn: 'Rechten vernieuwen…',
+    rightsEffectiveHeading: 'Momenteel van kracht (effectieve rechten)',
+    rightsEffectiveNote:
+      'Wat CaseProof momenteel op deze versie afdwingt, rekening houdend met eventuele beperkingen op eerdere versies.',
+    rightsRecordedHeading: 'Geregistreerde beslissing op deze versie',
+    rightsRecordedNote:
+      'De laatste eigen beslissing voor deze versie. Wijzigingen hieronder werken alleen deze versie bij.',
+    rightsRecordedByPrefix: 'Geregistreerd door ',
+    rightsInheritedRowNotice:
+      'Automatisch overgenomen van een eerdere versie bij het aanmaken van deze revisie. Dit is geen afzonderlijke handmatige beslissing op deze versie.',
+    rightsTimezoneBrussels: 'Brussel',
+    rightsStatusLabel: 'Status van de beslissing',
+    rightsStatusMissing: 'Niet geregistreerd (standaard geblokkeerd)',
+    rightsStatusPresentPrefix: 'Geregistreerd · v',
+    rightsAuthRefStatusLabel: 'Mandaatreferentie van het kantoor',
+    rightsAuthRefPresent: 'Geregistreerd (nooit getoond)',
+    rightsAuthRefAbsent: 'Niet geregistreerd',
+    rightsPermProcess: 'Verwerken (controleren, tekstextractie en OCR)',
+    rightsPermExport: 'Exporteren binnen dit dossier',
+    rightsPermIndex: 'Indexeren voor dossierzoekopdrachten',
+    rightsPermCrossMatter: 'Gebruiken over dossiers heen',
+    rightsAllowed: 'Toegestaan',
+    rightsBlocked: 'Geblokkeerd',
+    rightsRestrictedByParent: 'Beperkt door een eerdere versie',
+    rightsParentMissingNotice:
+      'De effectieve rechten zijn momenteel geblokkeerd omdat voor een eerdere versie van dit document nog geen mandaat is geregistreerd. De eigen beslissing van deze versie blijft hieronder bewaard.',
+    rightsParentMismatchNotice:
+      'De effectieve rechten zijn momenteel geblokkeerd omdat een eerdere versie van dit document een andere oorsprong of classificatie heeft. De eigen beslissing van deze versie blijft hieronder bewaard.',
+    rightsInheritedHeading: 'Eerdere versies met een beperking',
+    rightsInheritedNote:
+      'Een beperking op een eerdere versie blijft van toepassing totdat die daar wordt aangepast:',
+    rightsFormLegend: 'Geregistreerde beslissing voor deze versie bijwerken',
+    rightsDerivedFormNote:
+      'De vakjes hieronder starten vanuit de eigen geregistreerde beslissing van deze versie, niet vanuit het beperkte effectieve overzicht hierboven. Beperkingen op een eerdere versie blijven gelden totdat ze daar worden bijgewerkt.',
+    rightsRefInputLabel: 'Mandaatreferentie van het kantoor',
+    rightsRefInputPlaceholder: 'bv. MANDAAT-2026-041',
+    rightsRefInputHint:
+      'Verplicht wanneer verwerking is ingeschakeld (max. 256 tekens, geen besturingstekens). Privé aan de serverzijde bewaard en nooit terug getoond.',
+    rightsRefReenterHint:
+      'Er is al een referentie geregistreerd. Voer de mandaatreferentie van het kantoor opnieuw in om een nieuwe versie met verwerking op te slaan.',
+    rightsPermissionsLegend: 'Toestemmingen geregistreerd voor deze versie',
+    rightsSubmitCreateBtn: 'Verwerkingsrechten registreren (v1)',
+    rightsSubmitUpdatePrefix: 'Update registreren (v',
+    rightsSubmittingBtn: 'Rechten registreren…',
+    rightsSavedNoticePrefix:
+      'Verwerkingsrechten opgeslagen en bevestigd als versie v',
+    rightsSupersededNoticePrefix: 'Uw update is opgeslagen als versie v',
+    rightsSupersededNoticeMid: ', maar er is al een nieuwere versie actief: v',
+    rightsReplayedNoticePrefix: 'Dubbele inzending genegeerd voor versie v',
+    rightsErrorRefRequired:
+      'Voer een niet-lege mandaatreferentie van het kantoor in voordat u verwerking inschakelt.',
+    rightsErrorRefInvalid:
+      'De mandaatreferentie van het kantoor mag maximaal 256 tekens bevatten en geen besturingstekens.',
+    rightsLoadDenied:
+      'Verwerkingsrechten voor dit bestand zijn niet beschikbaar met uw huidige rechten. Uw sessie blijft actief.',
+    rightsLoadFailed:
+      'Huidige verwerkingsrechten konden niet worden gelezen. Vernieuw om de laatste opgeslagen status te bekijken.',
+    rightsWriteForbidden:
+      'Uw account heeft geen toestemming om verwerkingsrechten in dit dossier te wijzigen. Uw sessie blijft actief.',
+    rightsWriteUnavailable:
+      'Deze bestandsversie is niet langer beschikbaar om verwerkingsrechten te wijzigen. Vernieuw om de dossierstatus te controleren.',
+    rightsWriteConflict:
+      'Er is een andere update opgeslagen vóór de uwe. Vernieuw de rechten om de nieuwste versie te bekijken voordat u opnieuw opslaat.',
+    rightsWriteValidation:
+      'Deze instellingen konden niet worden opgeslagen. Controleer de mandaatreferentie van het kantoor en de gekozen toestemmingen.',
+    rightsWriteUnknown:
+      'We konden niet bevestigen of uw update is opgeslagen. Probeer ongewijzigd opnieuw om veilig te controleren zonder duplicaat, of vernieuw de rechten om de laatste opgeslagen status te bekijken.',
+    rightsErrorInvalidCommand:
+      'Deze invoer kon lokaal niet worden gevalideerd. Controleer de mandaatreferentie van het kantoor en probeer opnieuw.',
+    rightsRetryUnchangedBtn: 'Ongewijzigde inzending opnieuw proberen',
   },
 };
 

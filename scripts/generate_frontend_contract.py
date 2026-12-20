@@ -30,6 +30,11 @@ from apps.api.dossier_journey import (
     VisualDecisionBody,
 )
 from apps.api.litigation_review_app import ReviewBody
+from apps.api.source_rights_api import (
+    SourceRightsView,
+    SourceRightsWriteCommand,
+    SourceRightsWriteReceipt,
+)
 from apps.api.workspace_auth import SessionView
 from apps.api.workspace_intake import CreatedMatter, IntakeView, OrganizationView
 
@@ -73,6 +78,9 @@ def main() -> None:
         (DocxLocatorIdentity, TARGET.with_name("docx-locator-v1.schema.json")),
         (CorrectionPreviewBody, TARGET.with_name("correction-preview-v1.schema.json")),
         (CorrectionCommitBody, TARGET.with_name("correction-commit-v1.schema.json")),
+        (SourceRightsView, TARGET.with_name("source-rights.schema.json")),
+        (SourceRightsWriteCommand, TARGET.with_name("source-rights-command.schema.json")),
+        (SourceRightsWriteReceipt, TARGET.with_name("source-rights-receipt.schema.json")),
     ):
         schema = model.model_json_schema()
         schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
