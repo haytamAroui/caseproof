@@ -2,8 +2,10 @@
 
 import hashlib
 import os
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import psycopg
 from cryptography.fernet import Fernet
@@ -18,9 +20,36 @@ def main() -> None:
     if os.getenv("CASEPROOF_DISPOSABLE_DB") != "YES":
         raise RuntimeError("disposable PostgreSQL required")
     dsn = "host=127.0.0.1 hostaddr=127.0.0.1 port=5432 dbname=caseproof_s2_ci user=postgres"
-    with psycopg.connect(dsn) as conn:
-        conn.execute("CREATE SCHEMA caseproof_luna")
-        conn.execute("REVOKE ALL ON SCHEMA caseproof_luna FROM PUBLIC")
+    migration = Path("supabase/migrations/20261220161500_caseproof_luna_private_ledger.sql")
+    password = secrets.token_hex(24)
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        conn.execute(migration.read_text(encoding="utf-8"))
+        conn.execute(psycopg.sql.SQL("CREATE ROLE luna_ci LOGIN PASSWORD {}").format(psycopg.sql.Literal(password)))
+        conn.execute("GRANT caseproof_luna_runtime TO luna_ci")
+        assert conn.execute(
+            "SELECT count(*) FROM pg_roles WHERE rolname IN ('authenticated','anon','service_role') "
+            "AND has_schema_privilege(oid,'caseproof_luna','USAGE')"
+        ).fetchone() == (0,)
+    dsn = dsn.replace("user=postgres", "user=luna_ci") + " password=" + password
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        for statement in (
+            "CREATE TABLE caseproof_luna.forbidden(id int)",
+            "DELETE FROM caseproof_luna.spend",
+            "UPDATE caseproof_luna.ledger_identity SET key_id='replaced'",
+            "DELETE FROM caseproof_luna.review_run",
+        ):
+            try:
+                conn.execute(statement)
+            except psycopg.errors.InsufficientPrivilege:
+                continue
+            raise AssertionError("excessive runtime permissions")
+        conn.execute("INSERT INTO caseproof_luna.spend VALUES ('probe','attempt',1)")
+        try:
+            conn.execute("UPDATE caseproof_luna.spend SET n=1 WHERE k='probe'")
+        except psycopg.errors.CheckViolation:
+            pass
+        else:
+            raise AssertionError("counter reset allowed")
     key = Fernet.generate_key()
 
     def host() -> ReviewRunLedger:

@@ -12,7 +12,7 @@ from cryptography.fernet import Fernet
 
 from apps.api.luna_run_ledger import ReviewRunLedger
 from apps.api.requesty_multipass_adapter import extract_indexed_paragraphs
-from apps.api.signed_live_composition import signed_dev_app_ports
+from apps.api.signed_live_composition import capped_synthetic_transport, signed_dev_app_ports
 
 
 def test_private_journal_fences_workers_and_restart_and_hides_plaintext(tmp_path: Path) -> None:
@@ -123,3 +123,26 @@ def test_partial_word_coverage_never_returns_complete_run() -> None:
         "partial",
         None,
     )
+
+
+def test_shared_synthetic_cap_counts_failures_across_languages_and_restarts(tmp_path: Path) -> None:
+    key = Fernet.generate_key()
+    file = tmp_path / "synthetic.sqlite"
+    attempts: list[str] = []
+
+    def provider(secret: str, endpoint: str, payload: dict[str, object]) -> dict[str, object]:
+        attempts.append(endpoint)
+        raise TimeoutError
+
+    def request(index: int) -> None:
+        send = capped_synthetic_transport(ReviewRunLedger(file, key), provider)
+        with pytest.raises((TimeoutError, RuntimeError)):
+            send("fixture", ("luna", "decision")[index % 2], {"lang": ("fr", "nl")[index % 2]})
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(request, range(16)))
+    assert len(attempts) == 12
+    send = capped_synthetic_transport(ReviewRunLedger(file, key), provider)
+    with pytest.raises(RuntimeError, match="allowance exhausted"):
+        send("fixture", "decision", {})
+    assert len(attempts) == 12

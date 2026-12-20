@@ -123,8 +123,9 @@ are still needed to measure accuracy and the incremental value of pass two.
 
 For a fresh synthetic environment, install the locked psycopg dependency and
 provide CASEPROOF_LUNA_POSTGRES_DSN instead of CASEPROOF_LUNA_LEDGER_PATH.
-Use a dedicated database role owning an empty caseproof_luna schema. Revoke
-schema access from PUBLIC and other roles. Remote connections require TLS
+An operator applies migration 20261220161500 once to a fresh journal.
+Provision a dedicated unprivileged INHERIT login with only caseproof_luna_runtime
+membership. Keep ownership and DDL with the operator. Remote connections require TLS
 with hostname verification. All hosts need the same encryption key, DSN and
 CASEPROOF_LUNA_SNAPSHOT_CALL_CAP (0–16). This cap covers Luna and selected
 advice per snapshot. It is not a monetary limit or a cross-dossier allowance.
@@ -152,3 +153,20 @@ in matching units. Missing usage stays null. Synthetic results do not estimate
 real client accuracy. Independently selected exhibits with identical assertions
 and differing opinions appear together. This does not infer a contradiction
 between unrelated facts or send combined document contents to a provider.
+
+## PR 267 synthetic FR/NL validation
+
+Verify authorizes only the disclosed synthetic Word revision. Obtain separate
+approval for each Decision-1 selection. Use the same native consent journal
+and encryption key for both language runs and every worker. The signed native
+transport reserves one of 12 combined attempts before each provider dispatch,
+including failures. Snapshot limits still apply. Do not run standalone live
+benchmarks, rotate journals, or reset counters under this approval.
+
+The singleton ledger_identity pins the encryption key. Each content_grant
+links by run_key to a potential review_run and by k to its audit events.
+These logical links tolerate independent expiry. Scope and time indexes
+support revocation and cleanup. The spend primary key groups counters by
+budget and stage. PostgreSQL transactions serialize journal changes with an
+advisory lock and commit reservations before network I/O. After loss or
+restore, stop dispatch until counters and revocations are reconciled.

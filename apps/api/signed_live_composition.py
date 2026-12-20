@@ -213,6 +213,18 @@ def signed_dev_app_ports(
     }
 
 
+def capped_synthetic_transport(ledger: ReviewRunLedger, post: Post) -> Post:
+    """One durable allowance across both languages, revisions, models and workers."""
+    allowance = ledger.budget("synthetic-fr-nl-267-v1", 12, {})
+
+    def send(key: str, url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if not allowance.reserve("attempt"):
+            raise RuntimeError("combined synthetic call allowance exhausted")
+        return post(key, url, payload)
+
+    return send
+
+
 def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLookup | None, post: Post) -> dict[str, Any]:
     """Only enable behind a real host lookup for ACTIVE, signed, destination-scoped grants.
 
@@ -241,6 +253,8 @@ def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLooku
     if dsn is not None and env.get("CASEPROOF_LUNA_LEDGER_PATH"):
         raise ValueError("choose a single Luna ledger backend")
     ledger = ReviewRunLedger(None if dsn is not None else ledger_path, ledger_key, postgres_dsn=dsn)
+    if native:
+        post = capped_synthetic_transport(ledger, post)
     native_store = ReviewContentGrantStore(ledger, fixture_scope=fixture_scope) if native else None
     read_release = native_store.lookup if native_store is not None else lookup
     assert read_release is not None

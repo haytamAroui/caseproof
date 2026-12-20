@@ -13,8 +13,8 @@ def test_all_nineteen_unmatched_receipts_are_adjudicated() -> None:
     report = verify_lineage()
     assert report["status"] == "BLOCKED_MIGRATION_HISTORY_DRIFT"
     assert report["remote_only_versions"] == 19
-    # Includes 20261220032500_caseproof_rights_recorded_projection.sql (not yet applied on caseproof-dev).
-    assert report["local_only_versions"] == 18
+    # Compare against the pinned historical inventory, not live deployment state.
+    assert report["local_only_versions"] == 19
     assert report["exact_source_matches"] == 12
     assert report["divergent_sources"] == 2
     assert report["missing_sources"] == 5

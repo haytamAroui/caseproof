@@ -52,6 +52,8 @@ class ReviewContentGrantStore:
         return self.fixture_scope is None or self.fixture_scope == (case, brief)
 
     def __post_init__(self) -> None:
+        if self.ledger.managed_schema:
+            return
         with self.ledger._txn() as db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS content_grant(k TEXT PRIMARY KEY,scope TEXT NOT NULL,"
