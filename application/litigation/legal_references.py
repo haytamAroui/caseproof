@@ -235,6 +235,8 @@ def check_legal_references(
         # not a sub-article of the citation that follows it.
         _line_start = text.rfind("\n", max(0, cite.span.start - 40), cite.span.start)
         _prefix = text[(_line_start + 1) if _line_start != -1 else max(0, cite.span.start - 40):cite.span.start]
+        # Strip leading paragraph/section enumerators (e.g. "Point 03 : ", "Punt 03 - ") on the same line.
+        _prefix = re.sub(r"^\s*(?:Point|Punt|Section)\s+\d{1,3}\s*[:.)-]\s*", "", _prefix, flags=re.IGNORECASE)
         _suffix = text[cite.span.end:cite.span.end + 40].split("\n")[0]
         if strict and (_LOCATOR.search(c.raw_text) or _LOCATOR.search(_prefix + " | " + _suffix)):
             out.append(LegalReferenceObservation(

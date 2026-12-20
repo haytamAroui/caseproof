@@ -18,6 +18,7 @@ _RESERVATION = (
     "sauf", "hormis", "excepté", "excepte", "à l'exception", "a l'exception", "à moins que", "a moins que",
     "sous réserve", "sous reserve", "sans préjudice", "sans prejudice", "pour autant que", "dans la mesure où",
     "tenzij", "behoudens", "onverminderd", "met uitzondering", "behalve", "onder voorbehoud",
+    "mits", "voor zover", "in zoverre",
 )
 # Negation words count only in the sentence right before or right after the quotation.
 _NEGATION = ("ne ", "n'", " pas", "aucun", "nul ", "jamais", "niet", "geen", "nooit")
@@ -34,12 +35,13 @@ def _find(text: str, words: Sequence[str]) -> list[str]:
     low = text.casefold()
     out = []
     for w in words:
-        if w != w.strip() or w.endswith("'"):  # fragments such as "ne " or " pas": plain substring on the padded text
-            hit = w in low
+        token = w.strip()
+        if token.endswith("'"):
+            hit = re.search(r"(?<!\w)" + re.escape(token), low) is not None
         else:
-            hit = re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", low) is not None
+            hit = re.search(r"(?<!\w)" + re.escape(token) + r"(?!\w)", low) is not None
         if hit:
-            out.append(w.strip())
+            out.append(token)
     return out
 
 

@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 _REFERENCE = re.compile(
-    r"(?<![\w])(?P<label>stuk(?:ken)?|pi[eè]ce(?:s)?)"
+    r"(?<![\w])(?P<label>stuk(?:ken)?|pi[eè]ce(?:s)?|annexes?|bijlages?)"
     r"\s*(?:n(?:°|º|o\.?|r\.?|rs\.?)\s*)?"
     r"(?P<number>[0-9]{1,4}(?:\.[0-9]{1,3})?)"
     r"(?P<subhyphen>-[0-9]{1,3})?"
@@ -86,21 +86,40 @@ _GROUP_TAIL = re.compile(
     r"[ \t]*[0-9]{1,4}(?:[ \t]*(?:bis|ter)\b)?(?![\w]|[./][0-9])",
     re.IGNORECASE,
 )
+_SINGULAR_RANGE_TAIL = re.compile(
+    r"[ \t]*(?:[\u2013\u2014-]|\u00e0\b|au\b|tot(?:[ \t]+en[ \t]+met)?\b|t/m\b)"
+    r"[ \t]*[0-9]{1,4}(?:[ \t]*(?:bis|ter)\b)?(?![\w]|[./][0-9])",
+    re.IGNORECASE,
+)
 MAX_GROUP_PREVIEW_CHARS = 240
 
 
 def iter_grouped_exhibit_candidates(text: str) -> Iterator[tuple[int, int, bool]]:
     """Yield bounded, verbatim preview spans of possible grouped references."""
     for match in _REFERENCE.finditer(text):
-        if not match.group("label").lower().endswith(("s", "ken")):
-            continue
-        start, end = match.span()
+        label = match.group("label").lower()
+        is_plural = label.endswith(("s", "ken"))
+        start = match.start()
+        if match.group("subhyphen"):
+            left_part = match.group("number").split(".", 1)[0]
+            right_part = match.group("subhyphen")[1:]
+            if int(left_part) > int(right_part):
+                # Descending hyphenated sub-exhibit (e.g. "Stuk 4-2"), not a range.
+                end = match.end()
+            else:
+                end = match.end("number")
+        else:
+            end = match.end()
+        tail_pattern = _GROUP_TAIL if is_plural else _SINGULAR_RANGE_TAIL
+        first_end = end
         limit = start + MAX_GROUP_PREVIEW_CHARS
         clipped = False
-        while tail := _GROUP_TAIL.match(text, end):
+        while tail := tail_pattern.match(text, end):
             if tail.end() > limit:
                 clipped = True
                 break
             end = tail.end()
-        if end > match.end() or clipped:
+            # Subsequent segments after an explicit range can be ordinary list items.
+            tail_pattern = _GROUP_TAIL
+        if end > first_end or clipped:
             yield start, min(end, limit), clipped

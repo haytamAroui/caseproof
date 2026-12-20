@@ -20,9 +20,9 @@ _ARTICLE_PREVIEW = 1800
 # A version/date asserted in the draft is not equivalent to the corpus owner's
 # chosen edition. This bounded cue does not resolve temporal applicability.
 _VERSION = re.compile(
-    r"\b(?:version(?:\s+(?:en\s+vigueur|applicable|historique|au|du|de))?|"
+    r"\b(?:version\s+(?:en\s+vigueur|applicable|historique|ant[ée]rieure|modifi[ée]e|consolid[ée]e|au|du)|"
     r"r[ée]daction\s+(?:en\s+vigueur|applicable|au|du)|"
-    r"tekst\s+(?:zoals|op)|versie|geldend\s+op)\b",
+    r"tekst\s+(?:zoals|op)|versie\s+(?:van\s+kracht|geldend|op|vorige|geconsolideerde)|geldend\s+op)\b",
     re.IGNORECASE,
 )
 

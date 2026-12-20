@@ -44,7 +44,7 @@ def _ws(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\u00a0", " ")).strip()
 
 
-_HEADING = r"(?:Art\.|Section|Chapitre|Afdeling|Hoofdstuk|Boek|Livre|Titre|Titel)"
+_HEADING = r"(?:Art\.|Artikel|Section|Chapitre|Afdeling|Hoofdstuk|Boek|Livre|Titre|Titel)"
 
 
 def check_derived_binding(artifact_kind: str, original_bytes: bytes, derived_text: str, article: str = "", layer: bool = False) -> None:
@@ -66,9 +66,9 @@ def check_derived_binding(artifact_kind: str, original_bytes: bytes, derived_tex
     needle, hay = _ws(derived_text), _ws(strip_footers(original) if layer else original)
     if not needle:
         raise CorpusError("derived article text is empty")
-    if article and not re.match(rf"Art\.\s*{re.escape(article)}(?:\.|\s)", needle):
+    if article and not re.match(rf"(?:Art\.|Artikel)\s*{re.escape(article)}(?:\.|\s)", needle):
         raise CorpusError("derived text does not start with the declared article heading")
-    if re.search(r"\bArt\.\s*\d", needle[4:]):
+    if re.search(r"\b(?:Art\.|Artikel)\s*\d", needle[8:]):
         raise CorpusError("derived text contains another article heading")
     at = hay.find(needle)
     while at != -1:

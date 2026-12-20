@@ -67,6 +67,8 @@ def test_zero_critical_false_confirmations_regression_guard() -> None:
     cfc = report["deterministic_engine"]["acceptance_metrics"]["critical_false_confirmations"]
     assert cfc["critical_cases"] == 45
     assert cfc["observed"] == 0
+    assert report["deterministic_engine"]["passed"] == 100
+    assert report["deterministic_engine"]["by_language"]["parity_gap_pct"] == 0.0
 
 
 def test_controlled_recheck_and_export_layers_pass() -> None:
