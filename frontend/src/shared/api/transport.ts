@@ -51,9 +51,29 @@ export class ApiClient {
     path: string,
     body: unknown,
     signal?: AbortSignal,
-    mutation?: { snapshot?: string; idempotencyKey?: string },
+    mutation?: { snapshot: string; idempotencyKey?: string },
   ): Promise<unknown> {
     return this.read(path, signal, undefined, body, mutation);
+  }
+  async postSourceRights(
+    path: string,
+    body: unknown,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    if (
+      !path.startsWith('/v2/') ||
+      path.includes('://') ||
+      /[\\\r\n?#]/.test(path) ||
+      !/^\/v2\/matters\/[^/]+\/sources\/[^/]+\/versions\/[^/]+\/rights$/.test(
+        new URL(path, 'https://caseproof.invalid').pathname,
+      ) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+        idempotencyKey,
+      )
+    )
+      throw Error('Invalid source rights mutation');
+    return this.read(path, signal, undefined, body, undefined, idempotencyKey);
   }
   async pdf(
     path: string,
@@ -418,7 +438,8 @@ export class ApiClient {
     signal?: AbortSignal,
     binding?: BinaryBinding,
     body?: unknown,
-    mutation?: { snapshot?: string; idempotencyKey?: string },
+    mutation?: { snapshot: string; idempotencyKey?: string },
+    sourceRightsIdempotencyKey?: string,
   ): Promise<unknown> {
     if (
       !path.startsWith('/v2/') ||
@@ -429,12 +450,21 @@ export class ApiClient {
       throw Error('Only same-origin application API paths are allowed');
     if (
       mutation &&
-      ((mutation.snapshot !== undefined &&
-        !/^[0-9a-f]{64}$/.test(mutation.snapshot)) ||
+      (!/^[0-9a-f]{64}$/.test(mutation.snapshot) ||
         (mutation.idempotencyKey !== undefined &&
           !/^[0-9a-f-]{36}$/.test(mutation.idempotencyKey)))
     )
       throw Error('Invalid mutation correspondence');
+    if (
+      sourceRightsIdempotencyKey !== undefined &&
+      (!/^\/v2\/matters\/[^/]+\/sources\/[^/]+\/versions\/[^/]+\/rights$/.test(
+        new URL(path, 'https://caseproof.invalid').pathname,
+      ) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+          sourceRightsIdempotencyKey,
+        ))
+    )
+      throw Error('Invalid source rights mutation');
     const epoch = this.session.getSnapshot().epoch;
     const { controller, release } = this.session.requestController();
     const combined = AbortSignal.any([
@@ -465,7 +495,9 @@ export class ApiClient {
             : {}),
           ...(mutation?.idempotencyKey
             ? { 'Idempotency-Key': mutation.idempotencyKey }
-            : {}),
+            : sourceRightsIdempotencyKey
+              ? { 'Idempotency-Key': sourceRightsIdempotencyKey }
+              : {}),
         },
         signal: combined,
         credentials: 'omit',

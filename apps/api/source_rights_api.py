@@ -1,8 +1,10 @@
 """Signed source-version rights inspection and recording API (ADR 0036).
 
 Forwards the authenticated actor's own bearer JWT to the installed PostgreSQL
-RPCs (`caseproof_rights_current` and `caseproof_rights_manage`) using only the
-public development publishable key. Never uses service_role, never accepts
+RPCs (`caseproof_rights_current`, `caseproof_rights_recorded`, and
+`caseproof_rights_manage`) using only the public development publishable key.
+Separates each version's own `recorded` decision from its `effective`
+permissions (after parent restrictions). Never uses service_role, never accepts
 caller-supplied tenant headers, and never returns or logs firm authorization
 reference text or bearer credentials.
 """
@@ -38,11 +40,7 @@ class ParentPolicyVersionView(_StrictContract):
     policy_version: int = Field(ge=1)
 
 
-class SourceRightsView(_StrictContract):
-    schema_version: Literal["caseproof-source-rights-v1"] = Field(alias="schema")
-    case_id: str = Field(pattern=UUID_PATTERN)
-    document_id: str = Field(pattern=UUID_PATTERN)
-    version_id: str = Field(pattern=UUID_PATTERN)
+class SourceRightsProjection(_StrictContract):
     policy_status: Literal["missing", "present"]
     policy_version: int = Field(ge=0)
     origin: Literal["CLIENT_UPLOAD"] | None = None
@@ -52,6 +50,15 @@ class SourceRightsView(_StrictContract):
     indexForSearch: bool
     useAcrossMatters: bool
     export: bool
+
+
+class SourceRightsView(_StrictContract):
+    schema_version: Literal["caseproof-source-rights-v1"] = Field(alias="schema")
+    case_id: str = Field(pattern=UUID_PATTERN)
+    document_id: str = Field(pattern=UUID_PATTERN)
+    version_id: str = Field(pattern=UUID_PATTERN)
+    recorded: SourceRightsProjection
+    effective: SourceRightsProjection
     effective_parent_policy_versions: list[ParentPolicyVersionView] = Field(max_length=32)
 
 
@@ -137,28 +144,26 @@ def _extract_pg_code(raw: bytes) -> str:
     return ""
 
 
-def _parse_current_projection(
-    data: Any, *, case_id: str, document_id: str, version_id: str
-) -> SourceRightsView:
+def _parse_projection_dict(
+    data: Any, *, allow_parents: bool
+) -> tuple[SourceRightsProjection, list[ParentPolicyVersionView]]:
     if not isinstance(data, dict):
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
     status = data.get("policy_status")
     if status == "missing" and set(data) == {"policy_status"}:
-        return SourceRightsView(
-            schema="caseproof-source-rights-v1",
-            case_id=case_id,
-            document_id=document_id,
-            version_id=version_id,
-            policy_status="missing",
-            policy_version=0,
-            origin=None,
-            classification=None,
-            authorization_reference_present=False,
-            process=False,
-            indexForSearch=False,
-            useAcrossMatters=False,
-            export=False,
-            effective_parent_policy_versions=[],
+        return (
+            SourceRightsProjection(
+                policy_status="missing",
+                policy_version=0,
+                origin=None,
+                classification=None,
+                authorization_reference_present=False,
+                process=False,
+                indexForSearch=False,
+                useAcrossMatters=False,
+                export=False,
+            ),
+            [],
         )
     if status != "present":
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
@@ -176,44 +181,61 @@ def _parse_current_projection(
     export = data.get("export")
     if any(type(flag) is not bool for flag in (auth_present, process, index_for_search, use_across, export)):
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-    raw_parents = data.get("effective_parent_policy_versions", [])
-    if not isinstance(raw_parents, list) or len(raw_parents) > 32:
-        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
     parents: list[ParentPolicyVersionView] = []
-    for item in raw_parents:
-        if not isinstance(item, dict):
+    if allow_parents:
+        raw_parents = data.get("effective_parent_policy_versions", [])
+        if not isinstance(raw_parents, list) or len(raw_parents) > 32:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        parent_vid = item.get("version_id")
-        parent_ver = item.get("policy_version")
+        for item in raw_parents:
+            if not isinstance(item, dict):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            parent_vid = item.get("version_id")
+            parent_ver = item.get("policy_version")
+            if (
+                not isinstance(parent_vid, str)
+                or type(parent_ver) is not int
+                or parent_ver < 1
+            ):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            try:
+                parsed_parent = UUID(parent_vid)
+            except ValueError:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+            if str(parsed_parent) != parent_vid or parsed_parent.int == 0:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            parents.append(ParentPolicyVersionView(version_id=parent_vid, policy_version=parent_ver))
+    elif "effective_parent_policy_versions" in data:
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    return (
+        SourceRightsProjection(
+            policy_status="present",
+            policy_version=version,
+            origin="CLIENT_UPLOAD",
+            classification="CLIENT_CONFIDENTIAL",
+            authorization_reference_present=bool(auth_present),
+            process=bool(process),
+            indexForSearch=bool(index_for_search),
+            useAcrossMatters=bool(use_across),
+            export=bool(export),
+        ),
+        parents,
+    )
+
+
+def _assert_projection_consistency(
+    *, recorded: SourceRightsProjection, effective: SourceRightsProjection
+) -> None:
+    if effective.policy_status == "present":
+        if recorded.policy_status != "present" or effective.policy_version != recorded.policy_version:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         if (
-            not isinstance(parent_vid, str)
-            or type(parent_ver) is not int
-            or parent_ver < 1
+            (effective.process and not recorded.process)
+            or (effective.export and not recorded.export)
+            or (effective.indexForSearch and not recorded.indexForSearch)
+            or (effective.useAcrossMatters and not recorded.useAcrossMatters)
+            or (effective.authorization_reference_present and not recorded.authorization_reference_present)
         ):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        try:
-            parsed_parent = UUID(parent_vid)
-        except ValueError:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
-        if str(parsed_parent) != parent_vid or parsed_parent.int == 0:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        parents.append(ParentPolicyVersionView(version_id=parent_vid, policy_version=parent_ver))
-    return SourceRightsView(
-        schema="caseproof-source-rights-v1",
-        case_id=case_id,
-        document_id=document_id,
-        version_id=version_id,
-        policy_status="present",
-        policy_version=version,
-        origin="CLIENT_UPLOAD",
-        classification="CLIENT_CONFIDENTIAL",
-        authorization_reference_present=bool(auth_present),
-        process=bool(process),
-        indexForSearch=bool(index_for_search),
-        useAcrossMatters=bool(use_across),
-        export=bool(export),
-        effective_parent_policy_versions=parents,
-    )
 
 
 RpcTransport = Callable[[str, bytes, dict[str, str]], tuple[int, bytes]]
@@ -262,11 +284,11 @@ class SignedSourceRightsStore:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return status, raw
 
-    def read_current(
-        self, *, bearer: str, case_id: str, document_id: str, version_id: str
-    ) -> SourceRightsView:
+    def _read_rpc(
+        self, endpoint: str, *, bearer: str, case_id: str, document_id: str, version_id: str
+    ) -> Any:
         status, raw = self._post_rpc(
-            "/rest/v1/rpc/caseproof_rights_current",
+            endpoint,
             {"p_case": case_id, "p_document": document_id, "p_version": version_id},
             bearer=bearer,
         )
@@ -277,11 +299,38 @@ class SignedSourceRightsStore:
         if status != 200:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         try:
-            data = json.loads(raw)
+            return json.loads(raw)
         except (ValueError, UnicodeError):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
-        return _parse_current_projection(
-            data, case_id=case_id, document_id=document_id, version_id=version_id
+
+    def read_current(
+        self, *, bearer: str, case_id: str, document_id: str, version_id: str
+    ) -> SourceRightsView:
+        effective_raw = self._read_rpc(
+            "/rest/v1/rpc/caseproof_rights_current",
+            bearer=bearer,
+            case_id=case_id,
+            document_id=document_id,
+            version_id=version_id,
+        )
+        recorded_raw = self._read_rpc(
+            "/rest/v1/rpc/caseproof_rights_recorded",
+            bearer=bearer,
+            case_id=case_id,
+            document_id=document_id,
+            version_id=version_id,
+        )
+        effective, parents = _parse_projection_dict(effective_raw, allow_parents=True)
+        recorded, _ = _parse_projection_dict(recorded_raw, allow_parents=False)
+        _assert_projection_consistency(recorded=recorded, effective=effective)
+        return SourceRightsView(
+            schema="caseproof-source-rights-v1",
+            case_id=case_id,
+            document_id=document_id,
+            version_id=version_id,
+            recorded=recorded,
+            effective=effective,
+            effective_parent_policy_versions=parents,
         )
 
     def record_policy(
@@ -341,7 +390,7 @@ class SignedSourceRightsStore:
         current = self.read_current(
             bearer=bearer, case_id=case_id, document_id=document_id, version_id=version_id
         )
-        if current.policy_status == "present" and current.policy_version < policy_version:
+        if current.recorded.policy_status != "present" or current.recorded.policy_version < policy_version:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return SourceRightsWriteReceipt(
             schema="caseproof-source-rights-receipt-v1",

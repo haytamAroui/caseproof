@@ -2,11 +2,15 @@ import sourceRightsValidator from './source-rights-generated-validator';
 import sourceRightsCommandValidator from './source-rights-command-generated-validator';
 import sourceRightsReceiptValidator from './source-rights-receipt-generated-validator';
 import { ContractError } from './contracts';
-import type { SourceRightsView } from './source-rights-generated';
+import type {
+  SourceRightsProjection,
+  SourceRightsView,
+} from './source-rights-generated';
 import type { SourceRightsWriteCommand } from './source-rights-command-generated';
 import type { SourceRightsWriteReceipt } from './source-rights-receipt-generated';
 
 export type {
+  SourceRightsProjection,
   SourceRightsView,
   ParentPolicyVersionView,
 } from './source-rights-generated';
@@ -39,6 +43,29 @@ export function sourceRightsPath(scope: SourceRightsScope): string {
   return `/v2/matters/${scope.caseId}/sources/${scope.documentId}/versions/${scope.versionId}/rights`;
 }
 
+function assertProjection(projection: SourceRightsProjection): void {
+  if (projection.policy_status === 'missing') {
+    if (
+      projection.policy_version !== 0 ||
+      projection.process ||
+      projection.export ||
+      projection.indexForSearch ||
+      projection.useAcrossMatters ||
+      projection.authorization_reference_present
+    ) {
+      throw new ContractError();
+    }
+  } else {
+    if (
+      projection.policy_version < 1 ||
+      projection.origin !== 'CLIENT_UPLOAD' ||
+      projection.classification !== 'CLIENT_CONFIDENTIAL'
+    ) {
+      throw new ContractError();
+    }
+  }
+}
+
 export function parseSourceRights(
   value: unknown,
   scope: SourceRightsScope,
@@ -55,29 +82,30 @@ export function parseSourceRights(
   ) {
     throw new ContractError();
   }
-  if (value.policy_status === 'missing') {
+  assertProjection(value.recorded);
+  assertProjection(value.effective);
+  if (
+    value.effective_parent_policy_versions.some(
+      (parent) => !uuid(parent.version_id) || parent.policy_version < 1,
+    )
+  ) {
+    throw new ContractError();
+  }
+  if (value.effective.policy_status === 'present') {
     if (
-      value.policy_version !== 0 ||
-      value.process ||
-      value.export ||
-      value.indexForSearch ||
-      value.useAcrossMatters ||
-      value.authorization_reference_present ||
-      value.effective_parent_policy_versions.length !== 0
+      value.recorded.policy_status !== 'present' ||
+      value.effective.policy_version !== value.recorded.policy_version ||
+      (value.effective.process && !value.recorded.process) ||
+      (value.effective.export && !value.recorded.export) ||
+      (value.effective.indexForSearch && !value.recorded.indexForSearch) ||
+      (value.effective.useAcrossMatters && !value.recorded.useAcrossMatters) ||
+      (value.effective.authorization_reference_present &&
+        !value.recorded.authorization_reference_present)
     ) {
       throw new ContractError();
     }
-  } else {
-    if (
-      value.policy_version < 1 ||
-      value.origin !== 'CLIENT_UPLOAD' ||
-      value.classification !== 'CLIENT_CONFIDENTIAL' ||
-      value.effective_parent_policy_versions.some(
-        (parent) => !uuid(parent.version_id) || parent.policy_version < 1,
-      )
-    ) {
-      throw new ContractError();
-    }
+  } else if (value.effective_parent_policy_versions.length !== 0) {
+    throw new ContractError();
   }
   return value;
 }
@@ -122,8 +150,8 @@ export function parseSourceRightsReceipt(
   }
   parseSourceRights(value.current, scope);
   if (
-    value.current.policy_status === 'present' &&
-    value.current.policy_version < value.policy_version
+    value.current.recorded.policy_status !== 'present' ||
+    value.current.recorded.policy_version < value.policy_version
   ) {
     throw new ContractError();
   }

@@ -42,13 +42,9 @@ function intakePayload() {
   };
 }
 
-function missingRightsView(documentId: string, versionId: string) {
+function missingProjection() {
   return {
-    schema: 'caseproof-source-rights-v1',
-    case_id: caseId,
-    document_id: documentId,
-    version_id: versionId,
-    policy_status: 'missing',
+    policy_status: 'missing' as const,
     policy_version: 0,
     origin: null,
     classification: null,
@@ -57,13 +53,10 @@ function missingRightsView(documentId: string, versionId: string) {
     indexForSearch: false,
     useAcrossMatters: false,
     export: false,
-    effective_parent_policy_versions: [],
   };
 }
 
-function presentRightsView(
-  documentId: string,
-  versionId: string,
+function presentProjection(
   overrides: {
     policy_version?: number;
     authorization_reference_present?: boolean;
@@ -71,29 +64,42 @@ function presentRightsView(
     export?: boolean;
     indexForSearch?: boolean;
     useAcrossMatters?: boolean;
-    effective_parent_policy_versions?: {
-      version_id: string;
-      policy_version: number;
-    }[];
   } = {},
 ) {
   return {
-    schema: 'caseproof-source-rights-v1',
-    case_id: caseId,
-    document_id: documentId,
-    version_id: versionId,
-    policy_status: 'present',
+    policy_status: 'present' as const,
     policy_version: overrides.policy_version ?? 1,
-    origin: 'CLIENT_UPLOAD',
-    classification: 'CLIENT_CONFIDENTIAL',
+    origin: 'CLIENT_UPLOAD' as const,
+    classification: 'CLIENT_CONFIDENTIAL' as const,
     authorization_reference_present:
       overrides.authorization_reference_present ?? true,
     process: overrides.process ?? true,
     indexForSearch: overrides.indexForSearch ?? false,
     useAcrossMatters: overrides.useAcrossMatters ?? false,
     export: overrides.export ?? true,
-    effective_parent_policy_versions:
-      overrides.effective_parent_policy_versions ?? [],
+  };
+}
+
+function rightsView(
+  documentId: string,
+  versionId: string,
+  recorded:
+    ReturnType<typeof missingProjection> | ReturnType<typeof presentProjection>,
+  effective:
+    ReturnType<typeof missingProjection> | ReturnType<typeof presentProjection>,
+  effectiveParentPolicyVersions: {
+    version_id: string;
+    policy_version: number;
+  }[] = [],
+) {
+  return {
+    schema: 'caseproof-source-rights-v1',
+    case_id: caseId,
+    document_id: documentId,
+    version_id: versionId,
+    recorded,
+    effective,
+    effective_parent_policy_versions: effectiveParentPolicyVersions,
   };
 }
 
@@ -116,14 +122,17 @@ async function connect(page: import('@playwright/test').Page, path: string) {
   await page.getByRole('button', { name: 'Connect session' }).click();
 }
 
-test('records v1 rights without echoing firm reference, handles lost-ack idempotent retry to v2, and passes WCAG 2.2 AA', async ({
+test('records v1 rights without echoing firm reference, handles lost-ack retry to v2, omits internal jargon, and passes WCAG 2.2 AA', async ({
   page,
 }) => {
   const docId = docIds[0]!;
   const verId = versionIds[0]!;
-  let current:
-    | ReturnType<typeof missingRightsView>
-    | ReturnType<typeof presentRightsView> = missingRightsView(docId, verId);
+  let current = rightsView(
+    docId,
+    verId,
+    missingProjection(),
+    missingProjection(),
+  );
   let getCalls = 0;
   const postLog: {
     body: Record<string, unknown>;
@@ -148,7 +157,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
       });
 
       if (postLog.length === 1) {
-        current = presentRightsView(docId, verId, {
+        const proj = presentProjection({
           policy_version: 1,
           authorization_reference_present: Boolean(
             body.authorization_reference,
@@ -158,6 +167,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
           indexForSearch: Boolean(body.indexForSearch),
           useAcrossMatters: Boolean(body.useAcrossMatters),
         });
+        current = rightsView(docId, verId, proj, proj);
         await route.fulfill({
           json: {
             schema: 'caseproof-source-rights-receipt-v1',
@@ -178,7 +188,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
         return;
       }
 
-      current = presentRightsView(docId, verId, {
+      const proj = presentProjection({
         policy_version: 2,
         authorization_reference_present: Boolean(body.authorization_reference),
         process: Boolean(body.process),
@@ -186,6 +196,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
         indexForSearch: Boolean(body.indexForSearch),
         useAcrossMatters: Boolean(body.useAcrossMatters),
       });
+      current = rightsView(docId, verId, proj, proj);
       await route.fulfill({
         json: {
           schema: 'caseproof-source-rights-receipt-v1',
@@ -211,9 +222,19 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
     .getByRole('button', { name: 'Processing rights: draft.docx' })
     .click();
   await expect(
-    page.getByText('Not recorded (blocked by default)'),
+    page.getByText('Not recorded (blocked by default)').first(),
   ).toBeVisible();
   expect(getCalls).toBe(1);
+
+  const panelText = await page.locator('.source-rights-panel').innerText();
+  for (const jargon of [
+    'ADR 0036',
+    'CLIENT_UPLOAD',
+    'CLIENT_CONFIDENTIAL',
+    'rights:manage',
+  ]) {
+    expect(panelText).not.toContain(jargon);
+  }
 
   await page.getByLabel('Process (verify, extract text & OCR)').check();
   await page
@@ -238,13 +259,11 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
     .click();
 
   await expect(
-    page.getByText(
-      'Processing rights saved and freshly read back as version v1.',
-    ),
+    page.getByText('Processing rights saved and confirmed as version v1.'),
   ).toBeVisible();
-  await expect(page.getByText('Recorded · v1')).toBeVisible();
+  await expect(page.getByText('Recorded · v1').first()).toBeVisible();
   await expect(
-    page.getByText('Recorded server-side (never displayed)'),
+    page.getByText('On file (never displayed)').first(),
   ).toBeVisible();
   expect(postLog).toHaveLength(1);
   expect(postLog[0]?.body).toMatchObject({
@@ -273,10 +292,12 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
     )
     .fill(privateRefV2);
   await page.getByLabel('Index for matter search').check();
-  await page.getByRole('button', { name: 'Record policy update (v2)' }).click();
+  await page.getByRole('button', { name: 'Record update (v2)' }).click();
 
   await expect(
-    page.getByText('The server outcome is unknown.', { exact: false }),
+    page.getByText('We could not confirm whether your update was saved.', {
+      exact: false,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Retry unchanged submission' }),
@@ -287,9 +308,9 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
     .getByRole('button', { name: 'Retry unchanged submission' })
     .click();
   await expect(
-    page.getByText('Idempotent submission confirmed for version v2.'),
+    page.getByText('Duplicate submission ignored for version v2.'),
   ).toBeVisible();
-  await expect(page.getByText('Recorded · v2')).toBeVisible();
+  await expect(page.getByText('Recorded · v2').first()).toBeVisible();
   expect(postLog).toHaveLength(3);
   expect(postLog[2]?.body.request_id).toBe(postLog[1]?.body.request_id);
   expect(postLog[2]?.idempotencyKey).toBe(postLog[1]?.idempotencyKey);
@@ -305,12 +326,13 @@ test('records v1 rights without echoing firm reference, handles lost-ack idempot
   ).toBe(true);
 });
 
-test('shows inherited parent policy versions, handles 409 conflict refresh, and keeps session active on 403', async ({
+test('separates recorded vs parent-restricted effective rights, preserves recorded export=true on save, handles 409 and 403 without signing out', async ({
   page,
 }) => {
   const docId = docIds[0]!;
   const verId = versionIds[0]!;
   let version = 1;
+  const savedPayloads: Record<string, unknown>[] = [];
   let postAttempt = 0;
 
   await page.route(
@@ -318,18 +340,63 @@ test('shows inherited parent policy versions, handles 409 conflict refresh, and 
     async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
-          json: presentRightsView(docId, verId, {
-            policy_version: version,
-            effective_parent_policy_versions: [
-              { version_id: parentVersionId, policy_version: 1 },
-            ],
-          }),
+          json: rightsView(
+            docId,
+            verId,
+            presentProjection({
+              policy_version: version,
+              process: true,
+              export: true,
+              indexForSearch: false,
+            }),
+            presentProjection({
+              policy_version: version,
+              process: true,
+              export: false,
+              indexForSearch: false,
+            }),
+            [{ version_id: parentVersionId, policy_version: 1 }],
+          ),
         });
         return;
       }
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      savedPayloads.push(body);
       postAttempt++;
       if (postAttempt === 1) {
         version = 2;
+        const nextRecorded = presentProjection({
+          policy_version: 2,
+          process: Boolean(body.process),
+          export: Boolean(body.export),
+          indexForSearch: Boolean(body.indexForSearch),
+          useAcrossMatters: Boolean(body.useAcrossMatters),
+        });
+        const nextEffective = presentProjection({
+          policy_version: 2,
+          process: Boolean(body.process),
+          export: false,
+          indexForSearch: Boolean(body.indexForSearch),
+          useAcrossMatters: Boolean(body.useAcrossMatters),
+        });
+        await route.fulfill({
+          json: {
+            schema: 'caseproof-source-rights-receipt-v1',
+            case_id: caseId,
+            document_id: docId,
+            version_id: verId,
+            request_id: body.request_id,
+            policy_version: 2,
+            replay: false,
+            current: rightsView(docId, verId, nextRecorded, nextEffective, [
+              { version_id: parentVersionId, policy_version: 1 },
+            ]),
+          },
+        });
+        return;
+      }
+      if (postAttempt === 2) {
+        version = 3;
         await route.fulfill({
           status: 409,
           json: { detail: 'stale_policy_version' },
@@ -349,39 +416,70 @@ test('shows inherited parent policy versions, handles 409 conflict refresh, and 
     .click();
 
   await expect(
-    page.getByText('Inherited parent policy versions'),
+    page.getByText('In force now (effective permissions)'),
+  ).toBeVisible();
+  await expect(page.getByText('Recorded on this version')).toBeVisible();
+  await expect(
+    page.getByText('Restricted by an earlier version'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Earlier versions also restricting this file'),
   ).toBeVisible();
   await expect(page.getByText(parentVersionId)).toBeVisible();
 
+  // Form starts from recorded (export=true), NOT effective (export=false).
+  await expect(page.getByLabel('Export within this matter')).toBeChecked();
+
+  // Changing only indexForSearch must preserve export=true in recorded decision!
+  await page
+    .getByLabel(
+      'Firm authorization reference (engagement letter or mandate ID)',
+    )
+    .fill('ENGAGEMENT-DERIVED-V2');
+  await page.getByLabel('Index for matter search').check();
+  await page.getByRole('button', { name: 'Record update (v2)' }).click();
+  await expect(
+    page.getByText('Processing rights saved and confirmed as version v2.'),
+  ).toBeVisible();
+  expect(savedPayloads[0]).toMatchObject({
+    expected_version: 1,
+    export: true,
+    indexForSearch: true,
+  });
+
+  // Trigger stale 409 conflict and refresh.
   await page
     .getByLabel(
       'Firm authorization reference (engagement letter or mandate ID)',
     )
     .fill('ENGAGEMENT-CONFLICT');
-  await page.getByRole('button', { name: 'Record policy update (v2)' }).click();
+  await page.getByRole('button', { name: 'Record update (v3)' }).click();
   await expect(
-    page.getByText('Policy version changed on the server (conflict 409).', {
-      exact: false,
-    }),
+    page.getByText('Another update was saved before yours.', { exact: false }),
   ).toBeVisible();
+  await expect(page.locator('.source-rights-panel')).not.toContainText('409');
 
   await page.getByRole('button', { name: 'Refresh rights' }).click();
-  await expect(page.getByText('Recorded · v2')).toBeVisible();
+  await expect(page.getByText('Recorded · v3').first()).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Record policy update (v3)' }),
+    page.getByRole('button', { name: 'Record update (v4)' }),
   ).toBeVisible();
 
+  // Trigger 403 permission denial and confirm session stays connected.
   await page
     .getByLabel(
       'Firm authorization reference (engagement letter or mandate ID)',
     )
     .fill('ENGAGEMENT-FORBIDDEN');
-  await page.getByRole('button', { name: 'Record policy update (v3)' }).click();
+  await page.getByRole('button', { name: 'Record update (v4)' }).click();
   await expect(
     page.getByText(
-      'Recording processing rights requires the reviewer rights:manage grant on this matter. Your workspace session remains active.',
+      'Your account does not have permission to change processing rights on this matter. Your workspace session remains active.',
     ),
   ).toBeVisible();
+  await expect(page.locator('.source-rights-panel')).not.toContainText(
+    'rights:manage',
+  );
   await expect(
     page.getByRole('button', { name: 'End session', exact: true }),
   ).toBeVisible();
@@ -390,7 +488,7 @@ test('shows inherited parent policy versions, handles 409 conflict refresh, and 
   ).toHaveCount(0);
 });
 
-test('renders FR and NL locales cleanly with non-QES honesty notice and WCAG 2.2 AA compliance', async ({
+test('renders FR and NL locales cleanly with plain legal wording, non-QES notice, and WCAG 2.2 AA compliance', async ({
   page,
 }) => {
   const docId = docIds[0]!;
@@ -399,7 +497,14 @@ test('renders FR and NL locales cleanly with non-QES honesty notice and WCAG 2.2
   await page.route(
     `**/v2/matters/${caseId}/sources/${docId}/versions/${verId}/rights`,
     async (route) => {
-      await route.fulfill({ json: missingRightsView(docId, verId) });
+      await route.fulfill({
+        json: rightsView(
+          docId,
+          verId,
+          presentProjection({ policy_version: 1, export: true }),
+          missingProjection(),
+        ),
+      });
     },
   );
 
@@ -408,39 +513,57 @@ test('renders FR and NL locales cleanly with non-QES honesty notice and WCAG 2.2
     .getByRole('button', { name: 'Droits de traitement: draft.docx' })
     .click();
   await expect(
-    page.getByText('Droits de traitement de la pièce (ADR 0036)', {
-      exact: false,
+    page.getByText('Droits de traitement de la pièce', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('En vigueur actuellement (droits effectifs)'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Décision enregistrée sur cette version',
+      exact: true,
     }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'aucune autorisation n’est enregistrée sur une version antérieure',
+      {
+        exact: false,
+      },
+    ),
   ).toBeVisible();
   await expect(
     page.getByText('ne constitue pas une signature électronique qualifiée', {
       exact: false,
     }),
   ).toBeVisible();
-  await page.getByLabel('Traiter (vérifier, extraire le texte et OCR)').check();
-  await page
-    .getByRole('button', { name: 'Enregistrer les droits de traitement (v1)' })
-    .click();
-  await expect(
-    page.getByText(
-      'Saisissez une référence d’autorisation du cabinet non vide avant d’activer le traitement.',
-    ),
-  ).toBeVisible();
+  const frText = await page.locator('.source-rights-panel').innerText();
+  for (const jargon of ['ADR 0036', 'CLIENT_UPLOAD', 'CLIENT_CONFIDENTIAL']) {
+    expect(frText).not.toContain(jargon);
+  }
 
   await page.getByRole('button', { name: 'NL', exact: true }).click();
   await expect(
-    page.getByText('Verwerkingsrechten van het bronstuk (ADR 0036)', {
-      exact: false,
-    }),
+    page.getByText('Verwerkingsrechten van het bronstuk', { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByText('Niet geregistreerd (standaard geblokkeerd)'),
+    page.getByText('Momenteel van kracht (effectieve rechten)'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Geregistreerde beslissing op deze versie',
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByText('geen gekwalificeerde elektronische handtekening', {
       exact: false,
     }),
   ).toBeVisible();
+  const nlText = await page.locator('.source-rights-panel').innerText();
+  for (const jargon of ['ADR 0036', 'CLIENT_UPLOAD', 'CLIENT_CONFIDENTIAL']) {
+    expect(nlText).not.toContain(jargon);
+  }
 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

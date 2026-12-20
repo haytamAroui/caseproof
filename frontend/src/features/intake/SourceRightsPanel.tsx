@@ -9,6 +9,7 @@ import {
   sourceRightsPath,
 } from '../../shared/api';
 import type {
+  SourceRightsProjection,
   SourceRightsView,
   SourceRightsWriteReceipt,
 } from '../../shared/api';
@@ -68,6 +69,8 @@ export function SourceRightsPanel({
   const [resetKey, setResetKey] = useState(0);
   const panelId = useId();
   const headingId = useId();
+  const effectiveHeadingId = useId();
+  const recordedHeadingId = useId();
   const scope = { caseId, documentId, versionId };
   const queryKey = ['source-rights', caseId, documentId, versionId] as const;
 
@@ -101,6 +104,15 @@ export function SourceRightsPanel({
     query.isError &&
     query.error instanceof ApiError &&
     (query.error.status === 403 || query.error.status === 404);
+
+  const parentMissingBlock =
+    current !== undefined &&
+    current.recorded.policy_status === 'present' &&
+    current.effective.policy_status === 'missing';
+
+  const hasParentContext =
+    current !== undefined &&
+    (current.effective_parent_policy_versions.length > 0 || parentMissingBlock);
 
   return (
     <div className="source-rights-container">
@@ -157,93 +169,30 @@ export function SourceRightsPanel({
 
           {current && (
             <>
-              <dl className="source-rights-grid">
-                <div
-                  className="source-rights-cell"
-                  data-tone={
-                    current.policy_status === 'present'
-                      ? 'success'
-                      : 'impossible'
-                  }
-                >
-                  <dt>{t('rightsStatusLabel')}</dt>
-                  <dd className="tabular-nums">
-                    <span className="source-rights-icon" aria-hidden="true">
-                      <IconTone
-                        tone={
-                          current.policy_status === 'present'
-                            ? 'success'
-                            : 'impossible'
-                        }
-                        size={13}
-                      />
-                    </span>{' '}
-                    {current.policy_status === 'present'
-                      ? `${t('rightsStatusPresentPrefix')}${current.policy_version}`
-                      : t('rightsStatusMissing')}
-                  </dd>
-                </div>
+              {parentMissingBlock && (
+                <Notice error>{t('rightsParentMissingNotice')}</Notice>
+              )}
 
-                <div className="source-rights-cell" data-tone="neutral">
-                  <dt>{t('rightsClassificationLabel')}</dt>
-                  <dd>
-                    {current.origin && current.classification
-                      ? `${current.origin} · ${current.classification}`
-                      : t('rightsClassificationNone')}
-                  </dd>
-                </div>
+              <section
+                className="source-rights-section"
+                aria-labelledby={effectiveHeadingId}
+              >
+                <h4 id={effectiveHeadingId}>{t('rightsEffectiveHeading')}</h4>
+                <p className="source-rights-hint">{t('rightsEffectiveNote')}</p>
+                <ProjectionGrid
+                  projection={current.effective}
+                  compareWith={current.recorded}
+                />
+              </section>
 
-                <div
-                  className="source-rights-cell"
-                  data-tone={
-                    current.authorization_reference_present
-                      ? 'success'
-                      : 'impossible'
-                  }
-                >
-                  <dt>{t('rightsAuthRefStatusLabel')}</dt>
-                  <dd>
-                    <span className="source-rights-icon" aria-hidden="true">
-                      <IconTone
-                        tone={
-                          current.authorization_reference_present
-                            ? 'success'
-                            : 'impossible'
-                        }
-                        size={13}
-                      />
-                    </span>{' '}
-                    {current.authorization_reference_present
-                      ? t('rightsAuthRefPresent')
-                      : t('rightsAuthRefAbsent')}
-                  </dd>
-                </div>
-
-                <PermissionCell
-                  label={t('rightsPermProcess')}
-                  allowed={current.process}
-                  allowedText={t('rightsAllowed')}
-                  blockedText={t('rightsBlocked')}
-                />
-                <PermissionCell
-                  label={t('rightsPermExport')}
-                  allowed={current.export}
-                  allowedText={t('rightsAllowed')}
-                  blockedText={t('rightsBlocked')}
-                />
-                <PermissionCell
-                  label={t('rightsPermIndex')}
-                  allowed={current.indexForSearch}
-                  allowedText={t('rightsAllowed')}
-                  blockedText={t('rightsBlocked')}
-                />
-                <PermissionCell
-                  label={t('rightsPermCrossMatter')}
-                  allowed={current.useAcrossMatters}
-                  allowedText={t('rightsAllowed')}
-                  blockedText={t('rightsBlocked')}
-                />
-              </dl>
+              <section
+                className="source-rights-section"
+                aria-labelledby={recordedHeadingId}
+              >
+                <h4 id={recordedHeadingId}>{t('rightsRecordedHeading')}</h4>
+                <p className="source-rights-hint">{t('rightsRecordedNote')}</p>
+                <ProjectionGrid projection={current.recorded} />
+              </section>
 
               {current.effective_parent_policy_versions.length > 0 && (
                 <div className="source-rights-inherited">
@@ -261,12 +210,13 @@ export function SourceRightsPanel({
               )}
 
               <SourceRightsEditor
-                key={`${versionId}:${current.policy_version}:${resetKey}`}
+                key={`${versionId}:${current.recorded.policy_version}:${resetKey}`}
                 api={api}
                 caseId={caseId}
                 documentId={documentId}
                 versionId={versionId}
-                current={current}
+                recorded={current.recorded}
+                hasParentContext={hasParentContext}
                 refreshing={query.isFetching}
                 onDraftEdit={() => setLastReceipt(null)}
                 onSaved={handleSaved}
@@ -279,18 +229,134 @@ export function SourceRightsPanel({
   );
 }
 
+function ProjectionGrid({
+  projection,
+  compareWith,
+}: {
+  projection: SourceRightsProjection;
+  compareWith?: SourceRightsProjection;
+}) {
+  const { t } = useLocale();
+  const restrictedNote = t('rightsRestrictedByParent');
+  const isRestricted = (
+    flag:
+      | 'process'
+      | 'export'
+      | 'indexForSearch'
+      | 'useAcrossMatters'
+      | 'authorization_reference_present',
+  ) =>
+    compareWith !== undefined &&
+    compareWith.policy_status === 'present' &&
+    projection.policy_status === 'present' &&
+    compareWith[flag] &&
+    !projection[flag];
+
+  return (
+    <dl className="source-rights-grid">
+      <div
+        className="source-rights-cell"
+        data-tone={
+          projection.policy_status === 'present' ? 'success' : 'impossible'
+        }
+      >
+        <dt>{t('rightsStatusLabel')}</dt>
+        <dd className="tabular-nums">
+          <span className="source-rights-icon" aria-hidden="true">
+            <IconTone
+              tone={
+                projection.policy_status === 'present'
+                  ? 'success'
+                  : 'impossible'
+              }
+              size={13}
+            />
+          </span>{' '}
+          {projection.policy_status === 'present'
+            ? `${t('rightsStatusPresentPrefix')}${projection.policy_version}`
+            : t('rightsStatusMissing')}
+        </dd>
+      </div>
+
+      <div
+        className="source-rights-cell"
+        data-tone={
+          projection.authorization_reference_present ? 'success' : 'impossible'
+        }
+      >
+        <dt>{t('rightsAuthRefStatusLabel')}</dt>
+        <dd>
+          <span className="source-rights-icon" aria-hidden="true">
+            <IconTone
+              tone={
+                projection.authorization_reference_present
+                  ? 'success'
+                  : 'impossible'
+              }
+              size={13}
+            />
+          </span>{' '}
+          {projection.authorization_reference_present
+            ? t('rightsAuthRefPresent')
+            : t('rightsAuthRefAbsent')}
+          {isRestricted('authorization_reference_present') && (
+            <span className="source-rights-restriction-note">
+              {restrictedNote}
+            </span>
+          )}
+        </dd>
+      </div>
+
+      <PermissionCell
+        label={t('rightsPermProcess')}
+        allowed={projection.process}
+        allowedText={t('rightsAllowed')}
+        blockedText={t('rightsBlocked')}
+        restrictedNote={isRestricted('process') ? restrictedNote : undefined}
+      />
+      <PermissionCell
+        label={t('rightsPermExport')}
+        allowed={projection.export}
+        allowedText={t('rightsAllowed')}
+        blockedText={t('rightsBlocked')}
+        restrictedNote={isRestricted('export') ? restrictedNote : undefined}
+      />
+      <PermissionCell
+        label={t('rightsPermIndex')}
+        allowed={projection.indexForSearch}
+        allowedText={t('rightsAllowed')}
+        blockedText={t('rightsBlocked')}
+        restrictedNote={
+          isRestricted('indexForSearch') ? restrictedNote : undefined
+        }
+      />
+      <PermissionCell
+        label={t('rightsPermCrossMatter')}
+        allowed={projection.useAcrossMatters}
+        allowedText={t('rightsAllowed')}
+        blockedText={t('rightsBlocked')}
+        restrictedNote={
+          isRestricted('useAcrossMatters') ? restrictedNote : undefined
+        }
+      />
+    </dl>
+  );
+}
+
 function PermissionCell({
   label,
   allowed,
   allowedText,
   blockedText,
+  restrictedNote,
 }: {
   label: string;
   allowed: boolean;
   allowedText: string;
   blockedText: string;
+  restrictedNote?: string | undefined;
 }) {
-  const tone = allowed ? 'success' : 'impossible';
+  const tone = restrictedNote ? 'warning' : allowed ? 'success' : 'impossible';
   return (
     <div className="source-rights-cell" data-tone={tone}>
       <dt>{label}</dt>
@@ -299,6 +365,11 @@ function PermissionCell({
           <IconTone tone={tone} size={13} />
         </span>{' '}
         {allowed ? allowedText : blockedText}
+        {restrictedNote && (
+          <span className="source-rights-restriction-note">
+            {restrictedNote}
+          </span>
+        )}
       </dd>
     </div>
   );
@@ -309,7 +380,8 @@ function SourceRightsEditor({
   caseId,
   documentId,
   versionId,
-  current,
+  recorded,
+  hasParentContext,
   refreshing,
   onDraftEdit,
   onSaved,
@@ -318,7 +390,8 @@ function SourceRightsEditor({
   caseId: string;
   documentId: string;
   versionId: string;
-  current: SourceRightsView;
+  recorded: SourceRightsProjection;
+  hasParentContext: boolean;
   refreshing: boolean;
   onDraftEdit: () => void;
   onSaved: (receipt: SourceRightsWriteReceipt) => void;
@@ -331,11 +404,11 @@ function SourceRightsEditor({
   const refInput = useRef<HTMLInputElement | null>(null);
 
   const [authorizationReference, setAuthorizationReference] = useState('');
-  const [allowProcess, setAllowProcess] = useState(current.process);
-  const [allowExport, setAllowExport] = useState(current.export);
-  const [allowIndex, setAllowIndex] = useState(current.indexForSearch);
+  const [allowProcess, setAllowProcess] = useState(recorded.process);
+  const [allowExport, setAllowExport] = useState(recorded.export);
+  const [allowIndex, setAllowIndex] = useState(recorded.indexForSearch);
   const [allowCrossMatter, setAllowCrossMatter] = useState(
-    current.useAcrossMatters,
+    recorded.useAcrossMatters,
   );
   const [busy, setBusy] = useState(false);
   const [refError, setRefError] = useState('');
@@ -379,7 +452,7 @@ function SourceRightsEditor({
 
     const normalizedRef = trimmedRef.length > 0 ? trimmedRef : null;
     const fingerprint = commandFingerprint({
-      expectedVersion: current.policy_version,
+      expectedVersion: recorded.policy_version,
       authorizationReference: normalizedRef,
       process: allowProcess,
       allowExport,
@@ -401,7 +474,7 @@ function SourceRightsEditor({
     const scope = { caseId, documentId, versionId };
     const command = assertSourceRightsCommand({
       request_id: requestId,
-      expected_version: current.policy_version,
+      expected_version: recorded.policy_version,
       origin: 'CLIENT_UPLOAD',
       classification: 'CLIENT_CONFIDENTIAL',
       authorization_reference: normalizedRef,
@@ -421,11 +494,11 @@ function SourceRightsEditor({
     const epoch = session.getSnapshot().epoch;
 
     try {
-      const raw = await api.post(
+      const raw = await api.postSourceRights(
         sourceRightsPath(scope),
         command,
+        requestId,
         control.signal,
-        { idempotencyKey: requestId },
       );
       session.assert(epoch);
       const receipt = parseSourceRightsReceipt(raw, scope, requestId);
@@ -462,9 +535,9 @@ function SourceRightsEditor({
 
   const submitLabel = busy
     ? t('rightsSubmittingBtn')
-    : current.policy_version === 0
+    : recorded.policy_version === 0
       ? t('rightsSubmitCreateBtn')
-      : `${t('rightsSubmitUpdatePrefix')}${current.policy_version + 1})`;
+      : `${t('rightsSubmitUpdatePrefix')}${recorded.policy_version + 1})`;
 
   return (
     <form
@@ -476,6 +549,11 @@ function SourceRightsEditor({
       }}
     >
       <h4>{t('rightsFormLegend')}</h4>
+      {hasParentContext && (
+        <p className="source-rights-hint source-rights-derived-note">
+          {t('rightsDerivedFormNote')}
+        </p>
+      )}
 
       <div className="source-rights-field">
         <label htmlFor={refInputId}>{t('rightsRefInputLabel')}</label>
@@ -498,7 +576,7 @@ function SourceRightsEditor({
           }}
         />
         <p id={refHintId} className="source-rights-hint">
-          {current.authorization_reference_present
+          {recorded.authorization_reference_present
             ? t('rightsRefReenterHint')
             : t('rightsRefInputHint')}
         </p>

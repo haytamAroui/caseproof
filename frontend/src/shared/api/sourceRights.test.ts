@@ -14,8 +14,42 @@ const scope = {
 };
 const requestId = '44444444-4444-4444-8444-444444444444';
 
+const missingProjection = {
+  policy_status: 'missing' as const,
+  policy_version: 0,
+  origin: null,
+  classification: null,
+  authorization_reference_present: false,
+  process: false,
+  indexForSearch: false,
+  useAcrossMatters: false,
+  export: false,
+};
+
+const presentProjection = (
+  overrides: Partial<{
+    policy_version: number;
+    authorization_reference_present: boolean;
+    process: boolean;
+    export: boolean;
+    indexForSearch: boolean;
+    useAcrossMatters: boolean;
+  }> = {},
+) => ({
+  policy_status: 'present' as const,
+  policy_version: overrides.policy_version ?? 1,
+  origin: 'CLIENT_UPLOAD' as const,
+  classification: 'CLIENT_CONFIDENTIAL' as const,
+  authorization_reference_present:
+    overrides.authorization_reference_present ?? true,
+  process: overrides.process ?? true,
+  indexForSearch: overrides.indexForSearch ?? false,
+  useAcrossMatters: overrides.useAcrossMatters ?? false,
+  export: overrides.export ?? true,
+});
+
 describe('source rights runtime contract boundary', () => {
-  it('builds canonical paths and parses valid missing and present projections', () => {
+  it('builds canonical paths and parses valid missing, present, and parent-restricted views', () => {
     expect(sourceRightsPath(scope)).toBe(
       `/v2/matters/${scope.caseId}/sources/${scope.documentId}/versions/${scope.versionId}/rights`,
     );
@@ -25,36 +59,23 @@ describe('source rights runtime contract boundary', () => {
         case_id: scope.caseId,
         document_id: scope.documentId,
         version_id: scope.versionId,
-        policy_status: 'missing',
-        policy_version: 0,
-        origin: null,
-        classification: null,
-        authorization_reference_present: false,
-        process: false,
-        indexForSearch: false,
-        useAcrossMatters: false,
-        export: false,
+        recorded: missingProjection,
+        effective: missingProjection,
         effective_parent_policy_versions: [],
       },
       scope,
     );
-    expect(missing.policy_status).toBe('missing');
+    expect(missing.recorded.policy_status).toBe('missing');
+    expect(missing.effective.policy_status).toBe('missing');
 
-    const present = parseSourceRights(
+    const restricted = parseSourceRights(
       {
         schema: 'caseproof-source-rights-v1',
         case_id: scope.caseId,
         document_id: scope.documentId,
         version_id: scope.versionId,
-        policy_status: 'present',
-        policy_version: 2,
-        origin: 'CLIENT_UPLOAD',
-        classification: 'CLIENT_CONFIDENTIAL',
-        authorization_reference_present: true,
-        process: true,
-        indexForSearch: false,
-        useAcrossMatters: false,
-        export: true,
+        recorded: presentProjection({ policy_version: 2, export: true }),
+        effective: presentProjection({ policy_version: 2, export: false }),
         effective_parent_policy_versions: [
           {
             version_id: '55555555-5555-4555-8555-555555555555',
@@ -64,11 +85,28 @@ describe('source rights runtime contract boundary', () => {
       },
       scope,
     );
-    expect(present.policy_version).toBe(2);
-    expect(present.effective_parent_policy_versions).toHaveLength(1);
+    expect(restricted.recorded.export).toBe(true);
+    expect(restricted.effective.export).toBe(false);
+    expect(restricted.effective_parent_policy_versions).toHaveLength(1);
+
+    // Child recorded while parent is missing: effective stays missing, recorded keeps v1.
+    const parentMissing = parseSourceRights(
+      {
+        schema: 'caseproof-source-rights-v1',
+        case_id: scope.caseId,
+        document_id: scope.documentId,
+        version_id: scope.versionId,
+        recorded: presentProjection({ policy_version: 1, export: true }),
+        effective: missingProjection,
+        effective_parent_policy_versions: [],
+      },
+      scope,
+    );
+    expect(parentMissing.recorded.policy_version).toBe(1);
+    expect(parentMissing.effective.policy_status).toBe('missing');
   });
 
-  it('rejects scope mismatch, missing policy with allow flags, and unknown fields', () => {
+  it('rejects scope mismatch, missing allow flags, effective widening, and torn versions', () => {
     expect(() =>
       parseSourceRights(
         {
@@ -76,15 +114,8 @@ describe('source rights runtime contract boundary', () => {
           case_id: scope.caseId,
           document_id: scope.documentId,
           version_id: scope.versionId,
-          policy_status: 'missing',
-          policy_version: 0,
-          origin: null,
-          classification: null,
-          authorization_reference_present: false,
-          process: true,
-          indexForSearch: false,
-          useAcrossMatters: false,
-          export: false,
+          recorded: { ...missingProjection, process: true },
+          effective: missingProjection,
           effective_parent_policy_versions: [],
         },
         scope,
@@ -98,15 +129,40 @@ describe('source rights runtime contract boundary', () => {
           case_id: '99999999-9999-4999-8999-999999999999',
           document_id: scope.documentId,
           version_id: scope.versionId,
-          policy_status: 'missing',
-          policy_version: 0,
-          origin: null,
-          classification: null,
-          authorization_reference_present: false,
-          process: false,
-          indexForSearch: false,
-          useAcrossMatters: false,
-          export: false,
+          recorded: missingProjection,
+          effective: missingProjection,
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Effective cannot widen export above recorded.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: presentProjection({ export: false }),
+          effective: presentProjection({ export: true }),
+          effective_parent_policy_versions: [],
+        },
+        scope,
+      ),
+    ).toThrow(ContractError);
+
+    // Torn policy_version between recorded and effective is refused.
+    expect(() =>
+      parseSourceRights(
+        {
+          schema: 'caseproof-source-rights-v1',
+          case_id: scope.caseId,
+          document_id: scope.documentId,
+          version_id: scope.versionId,
+          recorded: presentProjection({ policy_version: 1 }),
+          effective: presentProjection({ policy_version: 2 }),
           effective_parent_policy_versions: [],
         },
         scope,
@@ -114,7 +170,7 @@ describe('source rights runtime contract boundary', () => {
     ).toThrow(ContractError);
   });
 
-  it('enforces authorization_reference when process=true and verifies receipts', () => {
+  it('enforces authorization_reference when process=true and verifies receipts against recorded version', () => {
     expect(() =>
       assertSourceRightsCommand({
         request_id: requestId,
@@ -156,15 +212,8 @@ describe('source rights runtime contract boundary', () => {
           case_id: scope.caseId,
           document_id: scope.documentId,
           version_id: scope.versionId,
-          policy_status: 'present',
-          policy_version: 1,
-          origin: 'CLIENT_UPLOAD',
-          classification: 'CLIENT_CONFIDENTIAL',
-          authorization_reference_present: true,
-          process: true,
-          indexForSearch: false,
-          useAcrossMatters: false,
-          export: true,
+          recorded: presentProjection({ policy_version: 1 }),
+          effective: missingProjection,
           effective_parent_policy_versions: [],
         },
       },
@@ -173,5 +222,6 @@ describe('source rights runtime contract boundary', () => {
     );
     expect(receipt.policy_version).toBe(1);
     expect(receipt.replay).toBe(false);
+    expect(receipt.current.effective.policy_status).toBe('missing');
   });
 });

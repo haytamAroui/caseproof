@@ -21,17 +21,12 @@
       "title": "ParentPolicyVersionView",
       "type": "object"
     },
-    "SourceRightsView": {
+    "SourceRightsProjection": {
       "additionalProperties": false,
       "properties": {
         "authorization_reference_present": {
           "title": "Authorization Reference Present",
           "type": "boolean"
-        },
-        "case_id": {
-          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-          "title": "Case Id",
-          "type": "string"
         },
         "classification": {
           "anyOf": [
@@ -45,19 +40,6 @@
           ],
           "default": null,
           "title": "Classification"
-        },
-        "document_id": {
-          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-          "title": "Document Id",
-          "type": "string"
-        },
-        "effective_parent_policy_versions": {
-          "items": {
-            "$ref": "#/$defs/ParentPolicyVersionView"
-          },
-          "maxItems": 32,
-          "title": "Effective Parent Policy Versions",
-          "type": "array"
         },
         "export": {
           "title": "Export",
@@ -97,14 +79,54 @@
           "title": "Process",
           "type": "boolean"
         },
+        "useAcrossMatters": {
+          "title": "Useacrossmatters",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "policy_status",
+        "policy_version",
+        "authorization_reference_present",
+        "process",
+        "indexForSearch",
+        "useAcrossMatters",
+        "export"
+      ],
+      "title": "SourceRightsProjection",
+      "type": "object"
+    },
+    "SourceRightsView": {
+      "additionalProperties": false,
+      "properties": {
+        "case_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "document_id": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "effective": {
+          "$ref": "#/$defs/SourceRightsProjection"
+        },
+        "effective_parent_policy_versions": {
+          "items": {
+            "$ref": "#/$defs/ParentPolicyVersionView"
+          },
+          "maxItems": 32,
+          "title": "Effective Parent Policy Versions",
+          "type": "array"
+        },
+        "recorded": {
+          "$ref": "#/$defs/SourceRightsProjection"
+        },
         "schema": {
           "const": "caseproof-source-rights-v1",
           "title": "Schema",
           "type": "string"
-        },
-        "useAcrossMatters": {
-          "title": "Useacrossmatters",
-          "type": "boolean"
         },
         "version_id": {
           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -117,13 +139,8 @@
         "case_id",
         "document_id",
         "version_id",
-        "policy_status",
-        "policy_version",
-        "authorization_reference_present",
-        "process",
-        "indexForSearch",
-        "useAcrossMatters",
-        "export",
+        "recorded",
+        "effective",
         "effective_parent_policy_versions"
       ],
       "title": "SourceRightsView",

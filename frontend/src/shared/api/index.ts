@@ -26,6 +26,7 @@ export {
 } from './sourceRights';
 export type {
   SourceRightsScope,
+  SourceRightsProjection,
   SourceRightsView,
   ParentPolicyVersionView,
   SourceRightsWriteCommand,

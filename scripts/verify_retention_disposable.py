@@ -74,6 +74,7 @@ grant select,insert on storage.objects to authenticated;
     rights_rpc = next(p for p in paths if 'caseproof_rights_legacy_rpc_fence' in p.name)
     rights_derivatives = next(p for p in paths if 'caseproof_rights_derivative_inheritance' in p.name)
     rights_projection = next(p for p in paths if 'caseproof_rights_effective_parent_projection' in p.name)
+    rights_recorded = next(p for p in paths if 'caseproof_rights_recorded_projection' in p.name)
     rights_fixture = next(p for p in paths if 'caseproof_rights_signed_fixture_grant' in p.name)
     rights_export_manifest = next(p for p in paths if 'caseproof_signed_export_rights_manifest_fence' in p.name)
     release_ack_fence = next(p for p in paths if 'caseproof_release_acknowledgement_fence' in p.name)
@@ -81,7 +82,7 @@ grant select,insert on storage.objects to authenticated;
     signed_conditions = next(p for p in paths if 'caseproof_signed_matter_conditions' in p.name)
     review_omission = next(p for p in paths if 'caseproof_signed_review_omission_disposition' in p.name)
     for path in paths:
-        if path in (delayed, retention, fence, dossier, attestation, revisions, revision_indexes, fixture_ownership, f6_release, f6_action_guard, rights, rights_fence, rights_enforce, rights_bundle, rights_worker, rights_docx, rights_rpc, rights_derivatives, rights_projection, rights_fixture, rights_export_manifest, release_ack_fence, platform_hardening, signed_conditions, review_omission):
+        if path in (delayed, retention, fence, dossier, attestation, revisions, revision_indexes, fixture_ownership, f6_release, f6_action_guard, rights, rights_fence, rights_enforce, rights_bundle, rights_worker, rights_docx, rights_rpc, rights_derivatives, rights_projection, rights_recorded, rights_fixture, rights_export_manifest, release_ack_fence, platform_hardening, signed_conditions, review_omission):
             continue
         _run(path.read_text(), env)
         _run(f"insert into supabase_migrations.schema_migrations values('{path.name.split('_')[0]}');", env)
@@ -106,6 +107,7 @@ grant select,insert on storage.objects to authenticated;
     _run(rights_rpc.read_text(), env)
     _run(rights_derivatives.read_text(), env)
     _run(rights_projection.read_text(), env)
+    _run(rights_recorded.read_text(), env)
     _run(rights_fixture.read_text(), env)
     _run(rights_export_manifest.read_text(), env)
     _run(release_ack_fence.read_text(), env)
@@ -468,6 +470,37 @@ insert into storage.objects values('caseproof-originals-dev','{org}/{case}/lefto
     """, env)
     _run("update caseproof._rights_enforcement_control set enabled=false", env)
     print('RIGHTS_RESTRICTED_PARENT_DERIVATIVE_EXPORT_DENIED_PASSED', flush=True)
+    # Recorded vs effective projection: updating the child's own policy to
+    # export=true must remain visible in caseproof_rights_recorded while
+    # caseproof_rights_current keeps effective export=false due to parent.
+    child_override = json.dumps({
+        "origin": "CLIENT_UPLOAD", "classification": "CLIENT_CONFIDENTIAL",
+        "authorization_reference": "synthetic-child-private-ref",
+        "process": False, "export": True,
+        "indexForSearch": False, "useAcrossMatters": False,
+    }, separators=(",", ":"))
+    _run(actor(owner, f"""
+      select public.caseproof_rights_manage(
+        '{other}','{other_doc}','{child}',1,'{uuid4()}',
+        '{child_override}'::jsonb
+      )
+    """), env)
+    rec_check = _run(actor(owner, f"""
+      select concat_ws(':',
+        r->>'policy_status', r->>'policy_version', r->>'export',
+        (r ? 'authorization_reference')::text,
+        r->>'authorization_reference_present',
+        e->>'policy_status', e->>'policy_version', e->>'export')
+      from (
+        select public.caseproof_rights_recorded('{other}','{other_doc}','{child}') r,
+               public.caseproof_rights_current('{other}','{other_doc}','{child}') e
+      ) q
+    """), env)
+    if rec_check != 'present:2:true:false:true:present:2:false':
+        raise AssertionError(f'recorded vs effective mismatch: {rec_check}')
+    _run(actor(guest, f"select public.caseproof_rights_recorded('{other}','{other_doc}','{child}')"),
+         env, should_pass=False)
+    print('RIGHTS_RECORDED_VS_EFFECTIVE_PROJECTION_PASSED', flush=True)
     # A prior queued page job may remain after permissions are revoked,
     # but it must not resume processing or emit new OCR artifacts.
     page_request = str(uuid4())

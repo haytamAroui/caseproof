@@ -4411,6 +4411,11 @@ dialog {
   background: var(--impossible-bg);
 }
 
+.source-rights-cell[data-tone='warning'] {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+}
+
 .source-rights-cell dt {
   font-size: 11px;
   font-weight: 600;
@@ -4432,6 +4437,37 @@ dialog {
 
 .source-rights-cell[data-tone='impossible'] dd {
   color: var(--impossible);
+}
+
+.source-rights-cell[data-tone='warning'] dd {
+  color: var(--warning);
+}
+
+.source-rights-section {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.source-rights-section h4 {
+  margin: 0;
+  font-family:
+    'CaseProof Space Grotesk', 'CaseProof Inter', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.source-rights-restriction-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--warning);
+}
+
+.source-rights-derived-note {
+  margin: 0 0 12px;
 }
 
 .source-rights-icon {
