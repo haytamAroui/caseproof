@@ -1272,7 +1272,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsToggleClose: 'Masquer les droits de traitement',
     rightsPanelHeading: 'Droits de traitement de la pièce',
     rightsScopeNote:
-      "Politique du cabinet pour les pièces téléversées par le client et marquées confidentielles. Le traitement et l’export restent bloqués tant qu’aucune décision n’est enregistrée. La référence du mandat du cabinet est conservée de manière privée côté serveur et n’est jamais réaffichée. Cet enregistrement consigne l'autorisation du cabinet ; il ne constitue pas une signature électronique qualifiée.",
+      'Politique du cabinet pour les pièces téléversées par le client et marquées confidentielles. Le traitement et l’export restent bloqués tant qu’aucune décision n’est enregistrée. La référence du mandat du cabinet est conservée de manière privée côté serveur et n’est jamais réaffichée. Cet enregistrement consigne le mandat du cabinet ; il ne constitue pas une signature électronique qualifiée.',
     rightsLoading: 'Lecture des droits de traitement actuels…',
     rightsRefreshBtn: 'Actualiser les droits',
     rightsRefreshingBtn: 'Actualisation des droits…',
@@ -1948,7 +1948,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsToggleClose: 'Verwerkingsrechten verbergen',
     rightsPanelHeading: 'Verwerkingsrechten van het bronstuk',
     rightsScopeNote:
-      'Kantoorbeleid voor stukken die de cliënt heeft geüpload en als vertrouwelijk heeft aangeduid. Verwerking en export blijven geblokkeerd totdat een mandaat is geregistreerd. De mandaatreferentie van het kantoor wordt privé aan de serverzijde bewaard en nooit terug getoond. Deze registratie is een kantoormachtiging en geen gekwalificeerde elektronische handtekening.',
+      'Kantoorbeleid voor stukken die de cliënt heeft geüpload en als vertrouwelijk heeft aangeduid. Verwerking en export blijven geblokkeerd totdat een mandaat is geregistreerd. De mandaatreferentie van het kantoor wordt privé aan de serverzijde bewaard en nooit terug getoond. Deze registratie legt het mandaat van het kantoor vast; zij vormt geen gekwalificeerde elektronische handtekening.',
     rightsLoading: 'Huidige verwerkingsrechten lezen…',
     rightsRefreshBtn: 'Rechten vernieuwen',
     rightsRefreshingBtn: 'Rechten vernieuwen…',

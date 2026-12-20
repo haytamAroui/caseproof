@@ -594,7 +594,7 @@ test('renders FR and NL locales cleanly with plain legal wording, non-QES notice
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Cet enregistrement consigne l'autorisation du cabinet ; il ne constitue pas une signature électronique qualifiée.",
+      'Cet enregistrement consigne le mandat du cabinet ; il ne constitue pas une signature électronique qualifiée.',
     ),
   ).toBeVisible();
   await expect(
