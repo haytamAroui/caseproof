@@ -9,8 +9,12 @@ import tempfile
 from pathlib import Path
 
 from scripts.fresh_supabase_cli_profile import (
-    APPLY, CLI_VERSION, copy_exact_sources, isolate_local_service_ports,
-    temporary_aliases, validate_environment,
+    APPLY,
+    CLI_VERSION,
+    copy_exact_sources,
+    isolate_local_service_ports,
+    temporary_aliases,
+    validate_environment,
 )
 from scripts.local_signed_original_acceptance import BUCKET, LocalStackEndpoint
 from scripts.packaged_dossier_probe import exercise

@@ -266,7 +266,7 @@ def line_groups(words: list[RasterWord]) -> list[list[RasterWord]]:
 
 def reread_line(binaries: dict[str, str | None], source: Path, root: Path, page_number: int,
                 line_box: tuple[int, int, int, int], width: int, height: int,
-                scale: float) -> dict[str, Any] | None:
+                scale: float, *, run_binary: Callable[..., None] | None = None) -> dict[str, Any] | None:
     """One blind second reading of the line that holds an uncertain token.
 
     Rendered from the original PDF at 400 dpi, never an upscaled capture, so a page that
@@ -283,7 +283,7 @@ def reread_line(binaries: dict[str, str | None], source: Path, root: Path, page_
         return None
     prefix = root / f'reread-{page_number}-{left}-{top}'
     try:
-        _run([str(binaries['pdftoppm']), '-f', str(page_number), '-l', str(page_number),
+        (run_binary or _run)([str(binaries['pdftoppm']), '-f', str(page_number), '-l', str(page_number),
               '-singlefile', '-cropbox', '-r', str(REREAD_DPI), '-x', str(left), '-y', str(top),
               '-W', str(right - left), '-H', str(bottom - top), '-png', str(source), str(prefix)],
              timeout=12)
@@ -291,7 +291,7 @@ def reread_line(binaries: dict[str, str | None], source: Path, root: Path, page_
         if not image_path.exists():
             return None
         base = Path(str(prefix) + '-line')
-        _run([str(binaries['tesseract']), str(image_path), str(base), '-l', REREAD_LANGUAGE,
+        (run_binary or _run)([str(binaries['tesseract']), str(image_path), str(base), '-l', REREAD_LANGUAGE,
               '--psm', REREAD_PSM, 'tsv'], timeout=20)
         table = base.with_suffix('.tsv')
         if not table.exists():
@@ -384,6 +384,9 @@ def apply_reread(regions: list[dict[str, Any]], lines: list[dict[str, Any] | Non
 class PDFVisualFidelity:
     """No network or models; independent text and image paths for every PDF type."""
 
+    def __init__(self, *, run_binary: Callable[..., None] | None = None):
+        self._run_binary = run_binary
+
     def inspect(self, raw: bytes, *, original_sha256: str, page_number: int) -> dict[str, Any]:
         if digest(raw) != original_sha256:
             raise ValueError('visual_original_hash_mismatch')
@@ -416,7 +419,7 @@ class PDFVisualFidelity:
             root = Path(directory)
             source, prefix = root/'source.pdf', root/'page'
             source.write_bytes(raw)
-            _run([str(binaries['pdftoppm']), '-f', str(page_number), '-l', str(page_number),
+            (self._run_binary or _run)([str(binaries['pdftoppm']), '-f', str(page_number), '-l', str(page_number),
                   '-singlefile', '-cropbox', '-r', str(RASTER_DPI), '-png', str(source), str(prefix)], timeout=12)
             png = prefix.with_suffix('.png').read_bytes()
             if len(png) > 12*1024*1024:
@@ -425,14 +428,14 @@ class PDFVisualFidelity:
                 if not 0 < opened.width <= 5000 or not 0 < opened.height <= 6500 or opened.width*opened.height > 16_000_000:
                     raise OCRUnavailable('visual_raster_dimensions')
                 image = opened.convert('RGB')
-            _run([str(binaries['pdftotext']), '-f', str(page_number), '-l', str(page_number),
+            (self._run_binary or _run)([str(binaries['pdftotext']), '-f', str(page_number), '-l', str(page_number),
                   '-bbox', str(source), str(root/'layer.xml')], timeout=12)
             # Poppler emits a fixed XHTML doctype. Strip this known declaration;
             # all remaining DTD/entities are rejected by defusedxml.
             xml = (root/'layer.xml').read_bytes()
             xml = xml.replace(b'<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">', b'')
             layer = _layer_words(xml, image.width, image.height)
-            _run([str(binaries['tesseract']), str(prefix.with_suffix('.png')), str(prefix),
+            (self._run_binary or _run)([str(binaries['tesseract']), str(prefix.with_suffix('.png')), str(prefix),
                   '-l', 'nld+fra+eng', 'tsv'], timeout=20)
             ocr = [RasterWord(w.text, (w.left, w.top, w.left+w.width, w.top+w.height), w.confidence)
                    for w in parse_tsv(prefix.with_suffix('.tsv').read_bytes(), width=image.width, height=image.height)]
@@ -444,7 +447,7 @@ class PDFVisualFidelity:
 
             def reread(box: tuple[int, int, int, int]) -> dict[str, Any] | None:
                 return reread_line(binaries, source, root, page_number, box,
-                                   image.width, image.height, scale)
+                                   image.width, image.height, scale, run_binary=self._run_binary)
 
             # The re-read renders from the same source file, so it runs while the
             # temporary copy still exists.

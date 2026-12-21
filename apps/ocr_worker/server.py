@@ -352,7 +352,16 @@ def create_ocr_worker_app(
             )
             from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
 
-            page = PDFVisualFidelity().inspect(
+            def isolated_binary(command: list[str], *, timeout: int) -> None:
+                if Path(command[0]).name not in {"pdftoppm", "pdftotext", "tesseract"}:
+                    raise OCRUnavailable("ocr_binary_denied")
+                try:
+                    egress_check()
+                except RuntimeError:
+                    raise OCRUnavailable("ocr_worker_unready") from None
+                _run_worker_binary(command, timeout=timeout)
+
+            page = PDFVisualFidelity(run_binary=isolated_binary).inspect(
                 raw, original_sha256=payload.original_sha256, page_number=payload.page_number
             )
             response = JSONResponse(page)

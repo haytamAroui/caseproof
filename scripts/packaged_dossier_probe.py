@@ -50,11 +50,12 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
     owner = _user(endpoint, email, password)
     token = _session(endpoint, email, password, owner)
 
-    def unexpected_lookup(*args: Any, **kwargs: Any) -> Any:
-        raise AssertionError("Unexpected lookup for local issuer")
+    class NoLookup:
+        def get_verified_user(self, jwt: str) -> dict[str, object]:
+            raise AssertionError("Unexpected lookup for local issuer")
 
     try:
-        SupabaseAuthUserVerifier(ref, unexpected_lookup).verify_bearer(token)  # type: ignore[arg-type]
+        SupabaseAuthUserVerifier(ref, NoLookup()).verify_bearer(token)
     except InvalidBearer as exc:
         assert "issuer" in str(exc)
     else:
@@ -110,8 +111,7 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
         intake += "/" + case
         record("matter", case)
         admin("rights_fixture_grant", p_case=case, p_owner=owner)
-        for grant in ("docx_fixture_editor_grant", "f6_fixture_export_grant"):
-            admin(grant, p_owner=owner, p_case=case, p_enable=True)
+        admin("f6_fixture_export_grant", p_owner=owner, p_case=case, p_enable=True)
         cmd = bundle()
         reserved = api(intake + "/reservations", cmd)
         for row in reserved["sources"]:
@@ -137,6 +137,7 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
             report = api(base)
             snapshot = report["snapshot_hash"]
             assert report["findings"]
+            assert report["coverage"]["visual_pages_completed"] > 0
             for finding in report["findings"]:
                 rid = finding["reference_id"]
                 regions = finding.get("visual_assessment", {}).get("regions", [])
@@ -173,7 +174,9 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
         assert api(path)["manifest"] == receipt["manifest"]
         artifact = api(path + "/artifacts/docx", binary=True)
         Document(io.BytesIO(artifact))
-        assert api(base + "/history/" + snapshot)["snapshot_hash"] == snapshot
+        historical = api(base + "/history/" + snapshot)
+        assert historical["mode"] == "historical_read_only"
+        assert historical["report"]["snapshot_hash"] == snapshot
         assert api(path + "/artifacts/docx", binary=True) == artifact
         print("Rechecked and reopened", "partial" if partial else "complete", "release", flush=True)
         browser.close()
