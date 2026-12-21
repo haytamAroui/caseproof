@@ -15,12 +15,12 @@ from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_page_jobs import SignedPageJobs
 from infrastructure.parsers.limited import LimitedDocumentParser
 from infrastructure.parsers.ocr_geometry_sidecar import encode_page_geometry
-from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable
+from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable, PDFOCRAdapter
 from packages.evidence_kernel.domain.source_versions import SourceVersion
 
 
 class SignedPageWorker:
-    def __init__(self, jobs: SignedPageJobs, ocr: LocalPDFOCR | None = None):
+    def __init__(self, jobs: SignedPageJobs, ocr: PDFOCRAdapter | None = None):
         self.jobs = jobs
         self.ocr = ocr or LocalPDFOCR()
         self.engine = LimitedDocumentParser().identity + ';ocr=poppler+tesseract-tsv-v1;image=' + os.getenv('CASEPROOF_OCR_IMAGE', 'local-unapproved')
@@ -155,7 +155,15 @@ def main() -> None:
     args = parser.parse_args()
     jobs = SignedPageJobs(DossierStore(os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY']),
                           os.environ['CASEPROOF_PAGE_WORKER_SECRET'])
-    result = SignedPageWorker(jobs).run(os.environ['CASEPROOF_WORKER_BEARER'], args.case, args.job, max_pages=args.max_pages)
+    ocr_url = os.environ.get('CASEPROOF_OCR_WORKER_URL', '').strip()
+    ocr_token = os.environ.get('CASEPROOF_OCR_WORKER_TOKEN', '').strip()
+    ocr_adapter: PDFOCRAdapter | None = None
+    if ocr_url or ocr_token:
+        from infrastructure.parsers.remote_ocr_client import RemotePDFOCR
+        if not (ocr_url and ocr_token):
+            raise RuntimeError('Both CASEPROOF_OCR_WORKER_URL and CASEPROOF_OCR_WORKER_TOKEN are required')
+        ocr_adapter = RemotePDFOCR(ocr_url, ocr_token)
+    result = SignedPageWorker(jobs, ocr=ocr_adapter).run(os.environ['CASEPROOF_WORKER_BEARER'], args.case, args.job, max_pages=args.max_pages)
     # No actor, matter identifier, token, text, source hash or crop in console output.
     print(json.dumps({'schema': 'page-worker-receipt-v1', 'state': result['state'],
                       'pages_checkpointed': len(result['results']), 'semantic_support': 'not_assessed'}))

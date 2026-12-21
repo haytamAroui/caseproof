@@ -18,6 +18,7 @@ import tempfile
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Protocol
 from uuid import uuid4
 
 try:
@@ -67,6 +68,14 @@ class OCRPage:
     status: str = "draft_requires_human_review"
     engine: str = "poppler+tesseract-tsv-v1"
     coordinate_basis: str = "raster_pixels_top_left_150dpi"
+
+
+class PDFOCRAdapter(Protocol):
+    """Structural contract satisfied by local sandboxed and remote isolated OCR adapters."""
+
+    def recognize(
+        self, source: SourceVersion, *, page_number: int, languages: tuple[str, ...],
+    ) -> OCRPage: ...
 
 
 def parse_tsv(raw: bytes, *, width: int, height: int) -> tuple[OCRWord, ...]:

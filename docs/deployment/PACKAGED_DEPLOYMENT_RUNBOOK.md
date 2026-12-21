@@ -1,0 +1,50 @@
+# Packaged Deployment Runbook (Step 7)
+
+> **Status:** Engineering packaging verified in isolated Docker Compose CI only.
+> **NOT approved for confidential client documents:** `SEC-01..16` remain open (`0/16` approved), and Step 4 (`M5-01` practitioner interviews) remains authoritative for choosing the final hosting topology (`hosted`, `hybrid`, `firm_controlled`, or `offline`).
+
+## Architecture
+
+Three hardened containers connected by isolated Docker bridge networks:
+
+1. **`proxy`** (`docker/proxy.Dockerfile`, `nginxinc/nginx-unprivileged:1.27-alpine`)
+   - Terminates **TLS 1.2 / TLS 1.3** on `:8443` with HSTS (`max-age=63072000; includeSubDomains`), `nosniff`, and `no-referrer`.
+   - Rejects plaintext HTTP calls to `/v2/*` and `/healthz` with `403 {"error":"https_required"}`; redirects other HTTP paths `301` to HTTPS.
+   - Injects `X-Forwarded-Proto: https` and `X-CaseProof-Proxy-Secret`, strips `X-Forwarded-For`, and emits redacted access logs omitting query strings, `Authorization`, `Cookie`, bodies, and client IP addresses.
+   - Networks: `edge`, `app-internal` (`internal: true`, `172.29.10.0/24`).
+2. **`api`** (`docker/api.Dockerfile`, multi-stage Node 24 → Python 3.11 non-root UID `10001`)
+   - Serves the built React `frontend/dist` cockpit at `/workspace` and the signed API via `uvicorn --factory apps.api.packaged_entry:create_app --no-access-log --no-server-header`.
+   - Contains **zero** `tesseract-ocr`, **zero** `poppler-utils`, **zero** Docker CLI/socket, and **zero** legacy dev routes (`/dev/clearbrief`, `/caseproof-public-config.json`, Word dev sideload).
+   - Fails closed if `CASEPROOF_SUPABASE_PROFILE=development`, any dev-only key/flag is set, `ENFORCE_DOCUMENT_RIGHTS != "true"`, `CASEPROOF_LUNA_DEEP_REVIEW` is enabled, or a request arrives outside `CASEPROOF_TRUSTED_PROXY_CIDRS`, without `X-CaseProof-Proxy-Secret`, or without `X-Forwarded-Proto: https`.
+   - Runs `install_log_redaction()` to scrub JWTs, `sb_*` keys, passwords, query strings, proxy/OCR tokens, and emails.
+   - Networks: `app-internal`, `ocr-internal`, `supabase-egress`.
+3. **`ocr-worker`** (`docker/ocr-worker-service.Dockerfile`, Python 3.11 non-root UID `10002`)
+   - Houses `poppler-utils` and `tesseract-ocr` (`nld`, `fra`, `eng`) only.
+   - Connected **exclusively** to `ocr-internal` (`internal: true`, `172.29.20.0/24`) — zero default route, kernel-enforced outbound denial.
+   - Fails closed at startup, `/healthz`, and before every OCR/rasterize job via `assert_no_default_route()` parsing `/proc/net/route` and `/proc/net/ipv6_route`.
+   - Authenticates requests with `X-CaseProof-OCR-Token`, verifies exact SHA-256 of decoded PDFs, caps payloads at `8.5 MB`, and runs binaries under Linux `RLIMIT_AS` (`768 MiB`), `RLIMIT_CPU` (`30s`), and `RLIMIT_FSIZE` (`16 MiB`).
+
+## Required Environment
+
+Copy [docker/.env.prod.example](../../docker/.env.prod.example) outside version control and populate from a secret manager:
+
+- `CASEPROOF_SUPABASE_PROFILE` (`pilot` or `disposable-test`)
+- `CASEPROOF_SUPABASE_PROJECT_REF` (20 lowercase alphanumerics; dev ref forbidden)
+- `CASEPROOF_ORIGINALS_BUCKET` (private bucket name; dev bucket forbidden)
+- `CASEPROOF_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_*`)
+- `CASEPROOF_RECEIPT_HMAC_SECRET`, `CASEPROOF_PAGE_WORKER_SECRET`, `CASEPROOF_PROXY_SHARED_SECRET`, `CASEPROOF_OCR_WORKER_TOKEN` (distinct random secrets, >= 32 chars each)
+- `CASEPROOF_TLS_CERT_PATH`, `CASEPROOF_TLS_KEY_PATH` (mounted read-only)
+
+## Launch & Automated Verification
+
+```bash
+# Manual start (outside CI, requires valid TLS cert/key and secret-managed env)
+docker compose -f docker/docker-compose.prod.yml --env-file /path/to/caseproof.env up --build -d --wait
+
+# Automated synthetic verification (self-signed cert, disposable-test config)
+uv run --locked python -m scripts.verify_packaged_stack --output /tmp/caseproof-packaged-stack.json
+```
+
+## Rollback
+
+Stop the packaged stack (`docker compose -f docker/docker-compose.prod.yml down`) and revert to the previous pinned image tag. No database schema or historical migration is mutated by starting or stopping these containers. Local loopback development (`apps/api/dev_live_entry.py`) remains unchanged as the local default.

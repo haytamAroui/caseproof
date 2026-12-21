@@ -9,6 +9,7 @@ import io
 import shutil
 import struct
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -86,9 +87,26 @@ def _decode(png: bytes, width: int, height: int) -> tuple[Image.Image, int, int]
         raise OCRUnavailable("crop_decode_failed") from exc
 
 
-def crop_scanned_pdf(original: bytes, *, page_number: int, box: CropBox) -> bytes:
+def crop_scanned_pdf(
+    original: bytes,
+    *,
+    page_number: int,
+    box: CropBox,
+    rasterizer: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
+) -> bytes:
     """Return bounded PNG crop; no network, shell, OCR inference or guessed page mapping."""
-    png, width, height = _rasterize_page(original, page_number=page_number)
+    if rasterizer is None:
+        png, width, height = _rasterize_page(original, page_number=page_number)
+    else:
+        png, width, height = rasterizer(original, page_number)
+        if (
+            not 24 <= len(png) <= 12 * 1024 * 1024
+            or png[:8] != bytes((137, 80, 78, 71, 13, 10, 26, 10))
+            or png[12:16] != b"IHDR"
+            or struct.unpack(">II", png[16:24]) != (width, height)
+            or not (0 < width <= 5000 and 0 < height <= 6500)
+        ):
+            raise OCRUnavailable("crop_invalid_raster")
     box.validate(width, height)
     image, _, _ = _decode(png, width, height)
     with image:
@@ -105,13 +123,29 @@ def crop_scanned_pdf(original: bytes, *, page_number: int, box: CropBox) -> byte
     return result
 
 
-def render_pdf_page(original: bytes, *, page_number: int) -> bytes:
+def render_pdf_page(
+    original: bytes,
+    *,
+    page_number: int,
+    rasterizer: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
+) -> bytes:
     """Bounded full-page PNG rendering of a verified original.
 
     A display rendering only: it is never a visual-verification verdict and
     carries no page mapping beyond the caller's verified physical page.
     """
-    png, width, height = _rasterize_page(original, page_number=page_number)
+    if rasterizer is None:
+        png, width, height = _rasterize_page(original, page_number=page_number)
+    else:
+        png, width, height = rasterizer(original, page_number)
+        if (
+            not 24 <= len(png) <= 12 * 1024 * 1024
+            or png[:8] != bytes((137, 80, 78, 71, 13, 10, 26, 10))
+            or png[12:16] != b"IHDR"
+            or struct.unpack(">II", png[16:24]) != (width, height)
+            or not (0 < width <= 5000 and 0 < height <= 6500)
+        ):
+            raise OCRUnavailable("crop_invalid_raster")
     if width * height > MAX_CROP_PIXELS:
         raise OCRUnavailable("crop_pixel_budget")
     image, _, _ = _decode(png, width, height)
