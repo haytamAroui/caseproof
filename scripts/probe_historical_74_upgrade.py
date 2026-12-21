@@ -22,9 +22,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from scripts.audit_migration_inventory import ROOT, SNAPSHOT
 from scripts.fresh_supabase_cli_profile import validate_environment
-from scripts.probe_supabase_cli_local import CLI_VERSION, error_category, execute, output_tail
-from scripts.verify_migration_lineage import LINEAGE, ROOT, SNAPSHOT, verify_lineage
+from scripts.probe_supabase_cli_local import (
+    CLI_VERSION,
+    error_category,
+    execute,
+    isolate_local_service_ports,
+    output_tail,
+)
+from scripts.verify_migration_lineage import LINEAGE, verify_lineage
 
 PR204 = ROOT / "supabase/migrations/20261106210000_caseproof_release_acknowledgement_fence.sql"
 HARDENING = ROOT / "supabase/migrations/20261113000000_caseproof_platform_hardening.sql"
@@ -127,6 +134,7 @@ def probe_historical_upgrade() -> dict[str, object]:
                 "error_category": error_category(init.stdout + init.stderr),
             }
         try:
+            isolate_local_service_ports(root / "supabase" / "config.toml")
             started = execute(["supabase", "start"], root, env, 720)
             if started.returncode:
                 return result | {

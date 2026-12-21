@@ -1,7 +1,7 @@
-"""Test exact source SQL in reviewed dependency order on official local Supabase.
+"""Test exact canonical source SQL on official local Supabase CLI.
 
-This is a TEMPORARY unlinked fresh-install profile, not a released baseline.
-No original migration is renamed; no linked database is contacted or repaired.
+Isolated unlinked fresh-install proof in unmodified filename order (zero
+temporary timestamp aliases). No linked database is contacted or repaired.
 """
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scripts.disposable_replay_candidate import PLAN, replay_plan
@@ -27,12 +26,12 @@ from scripts.probe_supabase_cli_local import (
     assert_offline_cli_environment,
     error_category,
     execute,
+    isolate_local_service_ports,
     output_tail,
 )
 from scripts.verify_migration_lineage import verify_lineage
 
 SOURCE_DIR = Path(__file__).resolve().parents[1] / "supabase/migrations"
-BASE_TIME = datetime(2026, 11, 12, tzinfo=UTC)
 APPLY = re.compile(r"Applying migration ([0-9]{14}_[A-Za-z0-9_-]+\.sql)")
 NO_REMOTE = (
     "SUPABASE_PROJECT_ID", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY",
@@ -48,32 +47,25 @@ def validate_environment(env: dict[str, str]) -> None:
 
 
 def temporary_aliases() -> list[tuple[Path, str]]:
+    """Return canonical (source, filename) pairs with zero ephemeral renumbering."""
     sources = replay_plan()
     manifest = json.loads(PLAN.read_text(encoding="utf-8"))
     moved = set(manifest["deferred_suffix"])
-    if len(moved) != 27:
-        raise ValueError("Expected 27 reviewed dependency deferrals")
+    if moved:
+        raise ValueError(
+            "Canonical fresh profile must have zero deferred migrations"
+        )
     result: list[tuple[Path, str]] = []
-    moved_index = 0
     for source in sources:
         if source.resolve().parent != SOURCE_DIR.resolve():
             raise ValueError("Profile source escaped tracked migration directory")
-        if source.name in moved:
-            stamp = (BASE_TIME + timedelta(minutes=moved_index)).strftime("%Y%m%d%H%M%S")
-            original_label = source.name.split("_", 1)[1]
-            alias = f"{stamp}_{original_label}"
-            moved_index += 1
-        else:
-            # SQL inside the early M1 source checks the actual historical
-            # 20261027160745 version in schema_migrations. Keep that version.
-            alias = source.name
-        result.append((source, alias))
-    if moved_index != 27:
-        raise ValueError("Not all reviewed dependency deferrals were processed")
+        # All migrations now replay in literal filename order, preserving every
+        # original version check (including 20261027160745 in schema_migrations).
+        result.append((source, source.name))
     if len(result) != 78 or len({alias for _, alias in result}) != len(result):
         raise ValueError("Candidate file set changed; fresh profile needs review")
     if [name for _, name in result] != sorted(name for _, name in result):
-        raise ValueError("Ephemeral alias order is nonmonotonic")
+        raise ValueError("Canonical migration order is nonmonotonic")
     return result
 
 
@@ -127,7 +119,8 @@ def run_fresh_profile(*, signed_storage: bool = False) -> dict[str, object]:
                 "error_category": error_category(init.stdout + init.stderr),
             }
         try:
-            # Start the official stack with no application SQL.
+            # Start the official stack with no application SQL on isolated host ports.
+            isolate_local_service_ports(workdir / "supabase" / "config.toml")
             stack = execute(["supabase", "start"], workdir, env, 720)
             if stack.returncode:
                 return report | {

@@ -112,25 +112,45 @@ def matches_expected_blocker(report: dict[str, object], expected: str) -> bool:
     )
 
 
+def matches_natural_order_pass(report: dict[str, object]) -> bool:
+    """Return True only when every tracked migration applied in filename order."""
+    total = report.get("total_local_migrations")
+    applied = report.get("applied_count")
+    return (
+        report.get("status") == "NATURAL_ORDER_PG_PROBE_PASSED_NOT_CLI"
+        and isinstance(total, int)
+        and total > 0
+        and applied == total
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--expected-first-failure",
-        help="Pin the known diagnostic blocker (only valid with --diagnostic)",
+        help="Pin a known diagnostic blocker (only valid with --diagnostic)",
     )
     parser.add_argument(
         "--diagnostic", action="store_true",
         help="Document blocker without approving release; default is a failing release gate",
     )
+    parser.add_argument(
+        "--expect-pass", action="store_true",
+        help="Require every tracked SQL file to apply in unmodified filename order (PG17 stub check; not Supabase CLI)",
+    )
     args = parser.parse_args()
     if args.expected_first_failure and not args.diagnostic:
         parser.error("--expected-first-failure requires --diagnostic")
+    if args.expect_pass and args.diagnostic:
+        parser.error("--expect-pass and --diagnostic are mutually exclusive")
     # _env runs before opening output, so invalid connection settings fail closed.
     report = probe_in_filename_order()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
+    if args.expect_pass:
+        return 0 if matches_natural_order_pass(report) else 2
     if args.diagnostic:
         # An unrecognized earlier failure must never look like the known blocker.
         if args.expected_first_failure:

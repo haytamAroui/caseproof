@@ -181,3 +181,48 @@ historical version `20261027160745` from the CLI history ledger. The
 revised candidate preserves the 51 sorted-prefix original timestamp labels
 and gives ephemeral aliases **only** to the 22 deferred migrations.
 This is an isolated test-profile correction, not a remote migration repair.
+
+## 21 December 2026 — Step 5 canonical natural-order fresh-install fix (PR pending review)
+
+A full static and receipt-lineage audit of all **78** files in
+`supabase/migrations/` established:
+
+1. **73 tracked files** are SHA-256-locked by
+   `docs/security/caseproof_dev_migration_lineage_20261124.json` (matching the
+   78 applied receipts on `caseproof-dev` together with the 8 archived receipts
+   in `db/historical_applied/`). None of those 73 files or 8 archived receipts
+   are altered or renamed.
+2. **`20261030114000_m05_ocr_sidecar_cleanup_fk.sql`** was a **never-applied,
+   repo-only file** (absent from both
+   `caseproof_dev_applied_migrations_20261124.json` and
+   `caseproof_dev_migration_lineage_20261124.json`; on `caseproof-dev`, its FK
+   alteration was historically executed inside the archived combined migration
+   `20261030111946_m05_test_run_registry_and_ocr_cleanup.sql` after
+   `ocr_geometry_sidecars` was created at `20261030093045`). It was the **only**
+   natural-order dependency blocker across all 78 migrations.
+3. Moving that single never-applied file verbatim (0 SQL bytes changed) to
+   `supabase/migrations/20261030140500_m05_ocr_sidecar_cleanup_fk.sql` places
+   it monotonically after
+   `20261030140000_caseproof_phase3_private_ocr_geometry.sql` without colliding
+   with any local or historical applied version.
+4. All hand-reordered deferrals (`deferred_suffix: []`, 0 ephemeral aliases)
+   are removed from `scripts/verify_retention_disposable.py`,
+   `docs/security/disposable_replay_candidate_v1.json`, and
+   `scripts/fresh_supabase_cli_profile.py`. Both the PG17 natural-order replay
+   (`scripts/probe_migration_natural_order.py --expect-pass`) and official
+   unlinked Supabase CLI v3.1.0 fresh install
+   (`scripts/probe_supabase_cli_local.py`, `supabase db reset --local --no-seed`)
+   now assert clean unmodified filename-order execution of all 78 SQL files.
+
+### Scope boundaries preserved
+
+- **Live `caseproof-dev` untouched:** zero live SQL executed, zero linked CLI
+  commands, zero `supabase migration repair`, and zero modification of the
+  78 applied historical receipts verified by `scripts/verify_migration_lineage.py`
+  and `scripts/probe_historical_74_upgrade.py`.
+- **Historical drift honesty retained:** `scripts/audit_migration_inventory.py`
+  and `scripts/verify_migration_lineage.py` continue to report the existing
+  historical timestamp divergence between `caseproof-dev` and
+  `supabase/migrations/` without rewriting history.
+- **Independent gates unchanged:** clean fresh-install replay does not close
+  `SEC-01..16`, production packaging (Step 7), or independent security review.

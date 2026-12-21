@@ -130,7 +130,11 @@ def test_profile_uses_its_own_status_only_after_success_and_always_stops(monkeyp
     def execute(args, workdir, env, timeout):
         commands.append(args)
         stdout = ""
-        if args[:3] == ["supabase", "db", "reset"]:
+        if args[:2] == ["supabase", "init"]:
+            cfg = workdir / "supabase" / "config.toml"
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_text("[api]\nport = 54321\n[db]\nport = 54322\n", encoding="utf-8")
+        elif args[:3] == ["supabase", "db", "reset"]:
             stdout = "Applying migration 20261206000000_synthetic.sql"
         elif args[:2] == ["supabase", "status"]:
             stdout = json.dumps(config)
