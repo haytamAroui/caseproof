@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { expect, test } from '@playwright/test';
 
 test('live dossier API freezes FR/NL warnings for the browser', async ({
-  page,
+  context,
   request,
 }) => {
   const python =
@@ -22,7 +22,7 @@ test('live dossier API freezes FR/NL warnings for the browser', async ({
     const brief = '22222222-2222-4222-8222-222222222222';
     const path = `/v2/matters/${matter}/briefs/${brief}/dossier`;
     const origin = `http://127.0.0.1:${Number(port)}`;
-    await page.addInitScript(() => {
+    await context.addInitScript(() => {
       window.caseproofSession = { getBearer: async () => 'signed' };
     });
     const cases = [
@@ -40,15 +40,16 @@ test('live dossier API freezes FR/NL warnings for the browser', async ({
       const report = await response.json();
       const finding = report.findings[0];
       expect(finding.evidence_status.resolution).toBe(resolution);
-      await page.route('**/v2/**', async (route) => {
-        const target = new URL(route.request().url());
-        if (target.pathname !== path) {
-          await route.fulfill({ status: 404, json: {} });
-          return;
-        }
-        const frozen = await route.fetch({ url: url + target.search });
-        await route.fulfill({ response: frozen });
+      const frozen = await request.get(url, {
+        headers: { Authorization: 'Bearer signed' },
+        params: { snapshot_hash: report.snapshot_hash },
       });
+      expect(frozen.ok(), id).toBeTruthy();
+      expect(await frozen.json()).toEqual(report);
+      const page = await context.newPage();
+      await page.route('**/v2/**', (route) =>
+        route.fulfill({ response: frozen }),
+      );
       await page.goto(
         `/workspace/matters/${matter}/briefs/${brief}?snapshot=${report.snapshot_hash}&finding=${finding.reference_id}`,
       );
@@ -56,11 +57,11 @@ test('live dossier API freezes FR/NL warnings for the browser', async ({
       const panel = page.getByRole('region', {
         name: 'Quotation and derived source text',
       });
-      await expect(panel).toBeVisible();
+      await expect(panel, id).toBeVisible();
       const banner = panel.locator('.report-failure-banner');
       if (title) await expect(banner).toContainText(title);
       else await expect(banner).toHaveCount(0);
-      await page.unrouteAll({ behavior: 'wait' });
+      await page.close();
     }
   } finally {
     lines.close();
