@@ -25,7 +25,7 @@ def credentials(run_id: str) -> dict[str, tuple[str, str]]:
     return {
         role: (
             f"caseproof-ci-{role}-{run_id}@example.com",
-            secrets.token_urlsafe(36),
+            "Aa7!" + secrets.token_urlsafe(36),  # Guaranteed DEV Auth password classes.
         )
         for role in ROLES
     }

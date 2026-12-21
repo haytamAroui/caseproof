@@ -38,6 +38,10 @@ class EphemeralAuthFailure(RuntimeError):
     """Generic failure, safe to display without provider response content."""
 
 
+class DevAuthPasswordRejected(EphemeralAuthFailure):
+    """GoTrue rejected the creation before an account could be created."""
+
+
 class UserAdmin(Protocol):
     def create_confirmed(self, *, email: str, password: str) -> str: ...
     def delete(self, user_id: str) -> None: ...
@@ -87,6 +91,13 @@ class GoTrueDevAdmin:
             raise EphemeralAuthFailure("dev_auth_admin_unreachable") from None
         finally:
             conn.close()
+        if method == "POST" and status == 422 and len(body) <= MAX_ADMIN_RESPONSE:
+            try:
+                error = json.loads(body)
+            except (ValueError, UnicodeError):
+                error = None
+            if isinstance(error, dict) and error.get("error_code") == "weak_password":
+                raise DevAuthPasswordRejected("dev_auth_password_policy_rejected")
         if status not in (200, 201, 204) or len(body) > MAX_ADMIN_RESPONSE:
             # Provider response can include sensitive material. Do not expose it.
             raise EphemeralAuthFailure("dev_auth_admin_request_failed")

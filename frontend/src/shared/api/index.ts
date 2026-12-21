@@ -32,3 +32,10 @@ export type {
   SourceRightsWriteCommand,
   SourceRightsWriteReceipt,
 } from './sourceRights';
+
+export {
+  checkedDraftMatches,
+  changeDeepReviewConsent,
+  readDeepReviewConsentPolicy,
+  type DeepReviewConsentPolicy,
+} from './deepReviewConsent';

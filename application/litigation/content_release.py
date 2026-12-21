@@ -21,6 +21,7 @@ class ContentRelease:
     caller_digest: str
     expires_at: datetime
     reference_id: str | None = None
+    grant_id: str | None = None  # optional stable native grant generation, not a credential
 
     def permits(self, *, bearer: str, case_id: str, brief_id: str, snapshot_hash: str,
                 destination: str | None, now: datetime, reference_id: str | None = None) -> bool:

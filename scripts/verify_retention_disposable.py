@@ -172,6 +172,7 @@ grant select,insert on storage.objects to authenticated;
     rights_rpc = next(p for p in paths if 'caseproof_rights_legacy_rpc_fence' in p.name)
     rights_derivatives = next(p for p in paths if 'caseproof_rights_derivative_inheritance' in p.name)
     rights_projection = next(p for p in paths if 'caseproof_rights_effective_parent_projection' in p.name)
+    luna = next(p for p in paths if 'caseproof_luna_private_ledger' in p.name)
     rights_recorded = next(p for p in paths if 'caseproof_rights_recorded_projection' in p.name)
     rights_fixture = next(p for p in paths if 'caseproof_rights_signed_fixture_grant' in p.name)
     rights_export_manifest = next(p for p in paths if 'caseproof_signed_export_rights_manifest_fence' in p.name)
@@ -180,7 +181,7 @@ grant select,insert on storage.objects to authenticated;
     signed_conditions = next(p for p in paths if 'caseproof_signed_matter_conditions' in p.name)
     review_omission = next(p for p in paths if 'caseproof_signed_review_omission_disposition' in p.name)
     for path in paths:
-        if path in (delayed, retention, fence, dossier, attestation, revisions, revision_indexes, fixture_ownership, f6_release, f6_action_guard, rights, rights_fence, rights_enforce, rights_bundle, rights_worker, rights_docx, rights_rpc, rights_derivatives, rights_projection, rights_recorded, rights_fixture, rights_export_manifest, release_ack_fence, platform_hardening, signed_conditions, review_omission):
+        if path in (delayed, retention, fence, dossier, attestation, revisions, revision_indexes, fixture_ownership, f6_release, f6_action_guard, rights, rights_fence, rights_enforce, rights_bundle, rights_worker, rights_docx, rights_rpc, rights_derivatives, rights_projection, rights_recorded, luna, rights_fixture, rights_export_manifest, release_ack_fence, platform_hardening, signed_conditions, review_omission):
             continue
         _run(path.read_text(), env)
         _run(f"insert into supabase_migrations.schema_migrations values('{path.name.split('_')[0]}');", env)
@@ -206,6 +207,7 @@ grant select,insert on storage.objects to authenticated;
     _run(rights_derivatives.read_text(), env)
     _run(rights_projection.read_text(), env)
     _run(rights_recorded.read_text(), env)
+    _run(luna.read_text(), env)
     _run(rights_fixture.read_text(), env)
     _run(rights_export_manifest.read_text(), env)
     _run(release_ack_fence.read_text(), env)

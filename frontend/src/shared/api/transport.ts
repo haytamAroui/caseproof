@@ -78,6 +78,29 @@ export class ApiClient {
       throw Error('Invalid source rights mutation');
     return this.read(path, signal, undefined, body, undefined, idempotencyKey);
   }
+  async delete(
+    path: string,
+    body: unknown,
+    signal: AbortSignal,
+    mutation: { snapshot: string },
+  ): Promise<unknown> {
+    if (
+      !/^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/deep-review\/consent$/.test(
+        path,
+      )
+    ) {
+      throw Error('Unsupported deletion scope');
+    }
+    return this.read(
+      path,
+      signal,
+      undefined,
+      body,
+      mutation,
+      undefined,
+      'DELETE',
+    );
+  }
   async pdf(
     path: string,
     binding: { sha256: string; snapshot: string; length: number },
@@ -443,6 +466,7 @@ export class ApiClient {
     body?: unknown,
     mutation?: { snapshot: string; idempotencyKey?: string },
     sourceRightsIdempotencyKey?: string,
+    method = body === undefined ? 'GET' : 'POST',
   ): Promise<unknown> {
     if (
       !path.startsWith('/v2/') ||
@@ -472,6 +496,7 @@ export class ApiClient {
         path.startsWith('/v2/workspace/intake/') ||
           path.includes('/dossier/releases') ||
           path.includes('/dossier/editor/') ||
+          path.includes('/deep-review/') ||
           /\/dossier\/(confirmation|checks|recheck|corrections\/(preview|commit))$/.test(
             path,
           )
@@ -484,7 +509,7 @@ export class ApiClient {
       const token = await this.session.bearer(epoch);
       if (combined.aborted) throw new SessionEnded();
       const response = await this.send(path, {
-        method: body === undefined ? 'GET' : 'POST',
+        method,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         headers: {
           Authorization: `Bearer ${token}`,
@@ -534,6 +559,12 @@ export class ApiClient {
         // Lacking the separate rights:manage grant or masked source rights
         // must not sign out an otherwise valid matter session.
         const sourceRightsBoundary = SOURCE_RIGHTS_PATH_RE.test(path);
+        // Optional deep-review endpoints may be disabled server-side (404) or
+        // ungranted (403) without revoking an otherwise valid dossier session.
+        const optionalDeepReviewBoundary =
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/(?:deep-review\/consent-policy|snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|consent|claims\/lclaim-[0-9a-f]{32}\/model-advisory))$/.test(
+            new URL(path, 'https://caseproof.invalid').pathname,
+          );
         if (
           response.status === 401 ||
           ((response.status === 403 || response.status === 404) &&
@@ -541,7 +572,8 @@ export class ApiClient {
             !exportGrantBoundary &&
             !editorBoundary &&
             !optionalModelRead &&
-            !sourceRightsBoundary)
+            !sourceRightsBoundary &&
+            !optionalDeepReviewBoundary)
         )
           this.session.clear();
         if (

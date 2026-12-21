@@ -79,7 +79,8 @@
     "20261113000000_caseproof_platform_hardening.sql",
     "20261124030604_caseproof_signed_matter_conditions.sql",
     "20261124030659_caseproof_signed_review_omission_disposition.sql",
-    "20261220032500_caseproof_rights_recorded_projection.sql"
+    "20261220032500_caseproof_rights_recorded_projection.sql",
+    "20261220161500_caseproof_luna_private_ledger.sql"
   ],
   "deferred_suffix": [
     "20261030114000_m05_ocr_sidecar_cleanup_fk.sql",
@@ -107,6 +108,7 @@
     "20261113000000_caseproof_platform_hardening.sql",
     "20261124030604_caseproof_signed_matter_conditions.sql",
     "20261124030659_caseproof_signed_review_omission_disposition.sql",
-    "20261220032500_caseproof_rights_recorded_projection.sql"
+    "20261220032500_caseproof_rights_recorded_projection.sql",
+    "20261220161500_caseproof_luna_private_ledger.sql"
   ]
 }

@@ -11,8 +11,9 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -23,12 +24,16 @@ from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
 from application.litigation.argument_review import build_argument_pairs
 from application.litigation.claim_exhibit_candidates import InvalidClaimPhrase
+from application.litigation.content_release import ContentRelease
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.exhibit_claim_review import run_exhibit_claim_decision1
 from application.litigation.exhibit_milestone_gap import compare_exhibit_milestone
 from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
+from application.litigation.legal_model_pipeline import EVIDENCE_POLICY_VERSION, run_legal_review
+from application.litigation.legal_model_review import prepare_legal_review_input
 from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.paragraph_drift import compare_paragraphs
 from application.litigation.paraphrase_guard import guard_paraphrase
@@ -39,6 +44,7 @@ from application.litigation.review_source_binding import project_review_source_b
 from application.litigation.workspace_contract import DraftExcerptView, ReviewLedgerView
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.data_rights_enforcement import SignedRightsGate
+from apps.api.dossier_ai_consent import mount_native_consent
 from apps.api.dossier_claim_exhibits import (
     ClaimExhibitPreviewBody,
     preview_verified_exhibit_selection,
@@ -46,9 +52,18 @@ from apps.api.dossier_claim_exhibits import (
 )
 from apps.api.dossier_draft_revisions import DraftRevisionClient, stale_snapshot_conflict
 from apps.api.dossier_model_advisor import DossierModelAdvisor
+from apps.api.dossier_selected_claim import (
+    SelectionUnavailable,
+    frozen_source,
+    once_per_selection,
+    rebound_quote,
+)
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
 from apps.api.litigation_live_journey import HOST, JourneyClient
+from apps.api.luna_run_ledger import digest_key
+from apps.api.requesty_legal_review import DECISION_MODEL
+from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
 from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_supabase_originals import (
     PrivateStorageExists,
@@ -172,6 +187,25 @@ class CorrectionPreviewBody(BaseModel):
 class SelectedClaimBody(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     selection_id: str = Field(pattern=r"^law-[a-f0-9]{64}$")
+
+
+class LunaMultipassBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enable_pass2: bool = True
+    max_calls: int | None = Field(default=None, ge=0, le=40)
+
+
+class QueueSelectionBody(BaseModel):
+    """All selection coordinates are resolved on the server."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class ExhibitAdvisoryBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    queue_item_id: str = Field(pattern=r"^lclaim-[a-f0-9]{32}$")
+    exhibit_reference_id: str = Field(pattern=r"^ref-[0-9]{4,5}$")
+    paragraph_ordinal: int = Field(ge=1, le=256)
 
 
 class StaleDossierConflict(HTTPException):
@@ -616,6 +650,29 @@ class DossierStore:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return drafts[0]
 
+    def require_deep_review_issuer(
+        self, bearer: str, case_id: str, *, verify_identity: bool = True,
+    ) -> datetime | None:
+        """Prove current reviewer authority using the deployed read-only status action."""
+        expires_at = None
+        if verify_identity:
+            try:
+                expires_at = self.revisions.verifier.verify_bearer(bearer).expires_at
+            except InvalidBearer:
+                raise AccessRejected(AccessFailure.AUTHENTICATION_REQUIRED) from None
+            except IdentityServiceUnavailable:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+        # The installed signed status RPC checks current active org permissions
+        # and a matter reviewer grant. A fresh request id cannot select or mutate
+        # a real reservation; status on an absent id writes no row.
+        status = self.revisions.reserve(
+            bearer, case_id, str(uuid4()), "status",
+            {"command_sha256": hashlib.sha256(b"caseproof-native-reviewer-status-v1").hexdigest()},
+        )
+        if status != {"state": "absent"}:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        return expires_at
+
     def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
         self.require_current_processing_scope(bearer, report)
 
@@ -1044,7 +1101,10 @@ def read_dossier_report(
 
 
 def create_dossier_router(
-    store: DossierStore | None, *, model_advisor: DossierModelAdvisor | None = None,
+    store: DossierStore | None,
+    *,
+    model_advisor: DossierModelAdvisor | None = None,
+    luna_multipass_advisor: LunaMultipassAdvisor | None = None,
 ) -> APIRouter:
     router = APIRouter()
     base = "/v2/matters/{case_id}/briefs/{brief_id}/dossier"
@@ -1227,6 +1287,257 @@ def create_dossier_router(
                 "reference_id": candidate.selection_id,
                 **result,
             })
+
+    if luna_multipass_advisor is not None:
+        multipass = luna_multipass_advisor
+        deep_base = base + "/snapshots/{snapshot_hash}/deep-review"
+
+        def current_deep_review_scope(
+            s: DossierStore,
+            bearer: str,
+            case_id: str,
+            brief_id: str,
+            snapshot_hash: str,
+        ) -> tuple[dict[str, Any], bytes]:
+            if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
+                raise HTTPException(422, "invalid snapshot")
+            report, original = reopen_for_mutation(s, bearer, case_id, brief_id, snapshot_hash)
+            if (
+                report.get("snapshot_hash") != snapshot_hash
+                or s.current_draft_version(bearer, case_id) != brief_id
+            ):
+                raise HTTPException(412, "draft superseded")
+            digest = hashlib.sha256(original).hexdigest()
+            drafts = [r for r in report.get("sources", []) if r.get("role") == "draft"]
+            if (
+                report.get("case_id") != case_id
+                or report.get("brief_id") != brief_id
+                or len(drafts) != 1
+                or drafts[0].get("version_id") != brief_id
+                or drafts[0].get("sha256") != digest
+            ):
+                raise HTTPException(412, "draft binding changed")
+            return report, original
+
+        def deep_review_response(data: dict[str, Any]) -> Response:
+            return Response(
+                canonical(data),
+                media_type="application/json",
+                headers={
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        mount_native_consent(
+            router=router, dossier_base=base, active=active, current_scope=current_deep_review_scope,
+            respond=deep_review_response, multipass=multipass,
+            decision_destination=model_advisor.destination if model_advisor is not None else None,
+        )
+
+        @router.get(deep_base + "/capability")
+        def luna_multipass_capability(
+            case_id: str,
+            brief_id: str,
+            snapshot_hash: str,
+            authorization: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            report, original = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+            return deep_review_response({
+                "schema": "caseproof-luna-multipass-capability-v1",
+                "snapshot_hash": snapshot_hash,
+                "brief_id": brief_id,
+                **multipass.capability(report=report, original=original, bearer=bearer),
+            })
+
+        @router.post(deep_base + "/luna-queue")
+        def luna_multipass_queue(
+            case_id: str,
+            brief_id: str,
+            snapshot_hash: str,
+            body: LunaMultipassBody,
+            authorization: str | None = Header(default=None),
+            if_match: str | None = Header(default=None),
+        ) -> Response:
+            s, bearer = active(authorization)
+            if if_match != "snapshot_id:" + snapshot_hash:
+                raise HTTPException(412, "snapshot precondition required")
+            report, original = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+            def require_current() -> None:
+                s.require_current_model_scope(bearer, report)
+                if multipass.native_consent is not None:
+                    s.require_deep_review_issuer(bearer, case_id, verify_identity=False)
+
+            result = multipass.run_queue(
+                report=report,
+                original=original,
+                bearer=bearer,
+                enable_pass2=body.enable_pass2,
+                max_calls=body.max_calls,
+                require_current_scope=require_current,
+            )
+            # Re-verify draft currency before returning so a Word revision never receives stale leads.
+            current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+            return deep_review_response(result)
+
+        if model_advisor is not None:
+            decision_advisor = model_advisor
+
+            def selected_advice(
+                s: DossierStore, bearer: str, case_id: str, brief_id: str, snapshot_hash: str,
+                queue_item_id: str, if_match: str | None, legacy: ExhibitAdvisoryBody | None = None,
+            ) -> dict[str, Any]:
+                if if_match != "snapshot_id:" + snapshot_hash:
+                    raise HTTPException(412, "snapshot precondition required")
+                if not re.fullmatch(r"lclaim-[a-f0-9]{32}", queue_item_id):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                report, original = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+                current = multipass.resolve_queue_item(report, bearer, queue_item_id)
+                if not isinstance(current, dict):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                try:
+                    quote = rebound_quote(current, original, report, queue_item_id)
+                except SelectionUnavailable:
+                    raise HTTPException(412, "claim anchor changed") from None
+                context = current.get("tier1_context")
+                if not isinstance(context, dict) or context.get("finding_kind") not in {"legal", "exhibit"}:
+                    raise HTTPException(409, "no unique pinned reference")
+                reference = context.get("reference_id")
+                if not isinstance(reference, str) or not reference:
+                    raise HTTPException(409, "no unique pinned reference")
+                kind = "law" if context["finding_kind"] == "legal" else "exhibit"
+                if legacy is not None and (
+                    kind != "exhibit" or legacy.paragraph_ordinal != current.get("paragraph_ordinal")
+                    or legacy.exhibit_reference_id != reference
+                ):
+                    raise HTTPException(412, "selection does not match the queue")
+                envelope = {
+                    "schema": "caseproof-selected-claim-advisory-v1",
+                    "case_id": case_id, "brief_id": brief_id, "snapshot_hash": snapshot_hash,
+                    "queue_item_id": queue_item_id, "reference_id": reference, "source_kind": kind,
+                    "tier1_override_permitted": False,
+                }
+                common = {
+                    "schema": ("caseproof-dossier-model-advisory-response-v1" if kind == "law"
+                               else "caseproof-exhibit-decision1-advisory-v1"),
+                    "queue_item_id": queue_item_id, "reference_id": queue_item_id, "brief_id": brief_id,
+                    "snapshot_hash": snapshot_hash, "tier1_override_permitted": False,
+                    "legal_support_verified": False, "release_authorized": False,
+                }
+                if kind == "exhibit":
+                    common.update(source_kind="verified_exhibit_page", exhibit_reference_id=reference)
+                # Hash before the call; a store returning a shared mutable object cannot
+                # invalidate this baseline by mutating both sides of the comparison.
+                initial_binding = hashlib.sha256(canonical([current, report]).encode()).digest()
+
+                def authorized() -> tuple[ContentRelease, ContentRelease]:
+                    s.require_current_model_scope(bearer, report)
+                    if multipass.native_consent is not None:
+                        s.require_deep_review_issuer(bearer, case_id, verify_identity=False)
+                    # Consent for one endpoint never authorizes egress to another.
+                    base_release = multipass.authorize_destination(report, bearer, decision_advisor.destination)
+                    if multipass.destination != decision_advisor.destination or base_release is None:
+                        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                    return base_release, decision_advisor._authorize(report, bearer, queue_item_id)
+
+                initial_base_release, release = authorized()
+
+                def confirm_current() -> ContentRelease:
+                    fresh, _ = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+                    row = multipass.resolve_queue_item(fresh, bearer, queue_item_id)
+                    if row is None:
+                        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                    if hashlib.sha256(canonical([row, fresh]).encode()).digest() != initial_binding:
+                        raise HTTPException(412, "claim or evidence changed")
+                    fresh_base_release, fresh_release = authorized()
+                    if (fresh_base_release.grant_id != initial_base_release.grant_id
+                            or fresh_release.grant_id != release.grant_id):
+                        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                    return fresh_release
+
+                def abstain(reason: str) -> dict[str, Any]:
+                    confirm_current()
+                    return {**envelope, "advisory": {**common, "state": "not_evaluated",
+                            "reason": reason, "ui_status": "insufficient_source"}}
+
+                if current.get("decision1_eligibility") != "eligible_on_selection":
+                    return abstain("not_eligible_for_advisory")
+                if current.get("quote_omits_paragraph_qualifier") is not False:
+                    return abstain("incomplete_qualified_claim")
+                try:
+                    source = frozen_source(current, report, kind, reference)
+                except SelectionUnavailable:
+                    return abstain("unavailable_pinned_source")
+
+                def before_dispatch(stage: Literal["extraction", "verification"]) -> None:
+                    # Luna already selected a unique, server-anchored span. No second
+                    # extraction call, charge or disclosure for this same selection.
+                    if stage == "extraction":
+                        return
+                    active_release = confirm_current()
+                    if not multipass.reserve_selected_decision(report, stage, decision_advisor.reserve_call, active_release):
+                        raise HTTPException(429, "selected advisory reservation unavailable")
+                    confirm_current()
+
+                def exact_quote(_: dict[str, Any]) -> dict[str, str]:
+                    return {"claim_quote": quote.strip()}
+
+                def compute() -> dict[str, Any]:
+                    if kind == "law":
+                        # Preserve the frozen source, pack and its deterministic verdict.
+                        # Only the advisory projection is bound to the exact selected span.
+                        selected_law = {**source, "reference_id": queue_item_id, "draft_context": quote}
+                        scoped = {**report, "legal_check": {**report["legal_check"], "rows": [selected_law]}}
+                        try:
+                            law_input = prepare_legal_review_input(
+                                report=scoped, reference_id=queue_item_id, bearer=bearer, release=release,
+                                destination=decision_advisor.destination, now=datetime.now(UTC),
+                            )
+                        except ValueError:
+                            return {"state": "not_evaluated", "reason": "unavailable_pinned_source"}
+                        return run_legal_review(
+                            law_input, extract=exact_quote, decide=decision_advisor.decide, before_call=before_dispatch,
+                        )
+                    else:
+                        return run_exhibit_claim_decision1(
+                            report=report, queue_item_id=queue_item_id, exhibit_reference_id=reference,
+                            draft_context=quote, exhibit_page_text=source["source_text_context"],
+                            expected_page_text_sha256=context["source_text_sha256"],
+                            bearer=bearer, release=release, destination=decision_advisor.destination,
+                            now=datetime.now(UTC), extract=exact_quote, decide=decision_advisor.decide,
+                            before_call=before_dispatch,
+                        )
+
+                key = digest_key("selected-decision-v1", case_id, brief_id, snapshot_hash, queue_item_id)
+                policy = digest_key(decision_advisor.destination, DECISION_MODEL,
+                                    EVIDENCE_POLICY_VERSION, initial_binding.hex())
+                result = once_per_selection(
+                    ledger=multipass.run_ledger, key=key, policy=policy, confirm=confirm_current, compute=compute,
+                )
+                # Revalidate both issuers and immutable inputs after the last provider call.
+                confirm_current()
+                return {**envelope, "advisory": {**common, **result}}
+
+            @router.post(deep_base + "/claims/{queue_item_id}/model-advisory")
+            def luna_selected_claim_advisory(
+                case_id: str, brief_id: str, snapshot_hash: str, queue_item_id: str, body: QueueSelectionBody,
+                authorization: str | None = Header(default=None), if_match: str | None = Header(default=None),
+            ) -> Response:
+                s, bearer = active(authorization)
+                return deep_review_response(
+                    selected_advice(s, bearer, case_id, brief_id, snapshot_hash, queue_item_id, if_match)
+                )
+
+            @router.post(deep_base + "/exhibit-advisory")
+            def luna_exhibit_decision1_advisory(
+                case_id: str, brief_id: str, snapshot_hash: str, body: ExhibitAdvisoryBody,
+                authorization: str | None = Header(default=None), if_match: str | None = Header(default=None),
+            ) -> Response:
+                # Legacy coordinates are assertions, never selectors. Keep the old response shape.
+                s, bearer = active(authorization)
+                data = selected_advice(s, bearer, case_id, brief_id, snapshot_hash, body.queue_item_id, if_match, body)
+                return deep_review_response(data["advisory"])
 
     @router.get(base + "/claim-candidates")
     def claim_candidates(

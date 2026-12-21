@@ -477,6 +477,45 @@ describe('native Word binary upload security and signed session boundary', () =>
       ),
     ).rejects.toThrow();
   });
+
+  it('does not clear session on 404/403 from optional deep-review endpoints, but still clears on 401', async () => {
+    const deepPath = `/v2/matters/case/briefs/brief/dossier/snapshots/${snapshot}/deep-review/luna-queue`;
+    for (const status of [404, 403]) {
+      const s = session();
+      const clear = vi.fn();
+      s.onClear(clear);
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      await expect(
+        new ApiClient(s, send).post(
+          deepPath,
+          { enable_pass2: true },
+          undefined,
+          { snapshot },
+        ),
+      ).rejects.toThrow();
+      expect(clear).not.toHaveBeenCalled();
+      expect(s.getSnapshot().connected).toBe(true);
+    }
+
+    const s401 = session();
+    const clear401 = vi.fn();
+    s401.onClear(clear401);
+    const send401 = vi.fn<typeof fetch>(
+      async () => new Response(null, { status: 401 }),
+    );
+    await expect(
+      new ApiClient(s401, send401).post(
+        deepPath,
+        { enable_pass2: true },
+        undefined,
+        { snapshot },
+      ),
+    ).rejects.toThrow();
+    expect(clear401).toHaveBeenCalledOnce();
+    expect(s401.getSnapshot().connected).toBe(false);
+  });
 });
 
 describe('source rights boundary and idempotent mutation headers', () => {
@@ -513,6 +552,26 @@ describe('source rights boundary and idempotent mutation headers', () => {
     await expect(new ApiClient(s, send).get(rightsPath)).rejects.toThrow();
     expect(clear).toHaveBeenCalledOnce();
     expect(s.getSnapshot().connected).toBe(false);
+  });
+
+  it('isolates rights recording from snapshot-bound AI revocation', async () => {
+    const key = '55555555-5555-4555-8555-555555555555';
+    const send = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    const api = new ApiClient(session(), send);
+    const snapshot = 'a'.repeat(64);
+    const path = `/v2/matters/m/briefs/b/dossier/snapshots/${snapshot}/deep-review/consent`;
+    const signal = new AbortController().signal;
+    await api.postSourceRights(rightsPath, { request_id: key }, key);
+    await api.delete(path, {}, signal, { snapshot });
+    const revoke = send.mock.calls[1]?.[1];
+    expect(revoke?.method).toBe('DELETE');
+    const headers = new Headers(revoke?.headers);
+    expect(headers.get('If-Match')).toBe(`snapshot_id:${snapshot}`);
+    expect(headers.has('Idempotency-Key')).toBe(false);
+    await expect(
+      api.delete(rightsPath, {}, signal, { snapshot }),
+    ).rejects.toThrow('Unsupported deletion scope');
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('sends Idempotency-Key without If-Match for postSourceRights and refuses other routes', async () => {
