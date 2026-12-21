@@ -27,7 +27,7 @@ def bundle() -> dict[str, Any]:
                           content_base64=base64.b64encode(data).decode()))
 
     doc = Document()
-    doc.add_paragraph("Voir Pièce 1 p. 1.")
+    doc.add_paragraph("Voir Pièce 1, PDF p. 1.")
     out = io.BytesIO()
     doc.save(out)
     add("draft", "draft.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -137,7 +137,10 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
             report = api(base)
             snapshot = report["snapshot_hash"]
             assert report["findings"]
-            assert report["coverage"]["visual_pages_completed"] > 0
+            assert report["findings"][0]["pdf_page"] == 1
+            assert report["coverage"]["visual_pages_attempted"] == 1
+            assert report["coverage"]["visual_pages_completed"] == 1
+            print("Verified physical page and remote visual inspection", flush=True)
             for finding in report["findings"]:
                 rid = finding["reference_id"]
                 regions = finding.get("visual_assessment", {}).get("regions", [])
@@ -152,7 +155,8 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
                 anchor.pop("brief_version_id")
                 anchor["after"] = anchor["before"].replace("1", "2", 1)
                 assert anchor["after"] != anchor["before"]
-                api(base + "/corrections/preview", anchor, snapshot=snapshot)
+                preview_change = api(base + "/corrections/preview", anchor, snapshot=snapshot)
+                assert preview_change["committed"] is False
                 change = api(base + "/corrections/commit", {**anchor, "request_id": str(uuid4())},
                              snapshot=snapshot)
                 state = api(intake)
