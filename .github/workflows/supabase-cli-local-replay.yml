@@ -1,4 +1,4 @@
-name: Isolated Supabase CLI clean replay (release BLOCKED)
+name: Isolated Supabase CLI natural-order fresh install
 on:
   pull_request:
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
           supabase --version
           supabase start --help
           supabase db reset --help
-      - name: Attempt real local reset with unchanged migration SQL
+      - name: Verify real local reset in unmodified filename order
         run: uv run --locked python -m scripts.probe_supabase_cli_local --output /tmp/caseproof-cli-replay.json
       - uses: actions/upload-artifact@v7.0.2
         if: always()

@@ -14,21 +14,21 @@ from scripts.disposable_replay_candidate import (
 )
 
 
-def test_candidate_is_complete_and_exactly_pinned() -> None:
+def test_candidate_is_complete_and_exactly_pinned_in_natural_order() -> None:
     ordered = replay_plan()
     source = sorted(MIGRATIONS.glob("*.sql"))
     assert len(ordered) == len(source) == 78
-    assert set(ordered) == set(source)
+    assert ordered == source
     assert len(ordered) == len(set(ordered))
     manifest = json.loads(PLAN.read_text())
     assert manifest["expected_sorted_files"] == [p.name for p in source]
-    assert len(manifest["deferred_suffix"]) == 27
+    assert manifest["deferred_suffix"] == []
 
 
 def test_known_ocr_table_dependency_is_ordered_correctly() -> None:
     names = [p.name for p in replay_plan()]
     assert names.index("20261030140000_caseproof_phase3_private_ocr_geometry.sql") < names.index(
-        "20261030114000_m05_ocr_sidecar_cleanup_fk.sql"
+        "20261030140500_m05_ocr_sidecar_cleanup_fk.sql"
     )
 
 
@@ -43,7 +43,8 @@ def test_candidate_does_not_silently_admit_new_migration(tmp_path: Path) -> None
 
 def test_candidate_rejects_duplicate_deferred_item(tmp_path: Path) -> None:
     document = json.loads(PLAN.read_text())
-    document["deferred_suffix"].append(document["deferred_suffix"][0])
+    first = document["expected_sorted_files"][0]
+    document["deferred_suffix"] = [first, first]
     edited = tmp_path / "candidate.json"
     edited.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="Migration files"):

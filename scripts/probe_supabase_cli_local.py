@@ -1,7 +1,8 @@
 """Run real Supabase CLI migrations in a disposable, unlinked local project.
 
-This is a negative acceptance checkpoint for the historical filename-order
-failure, NOT a clean-install approval. Never target a hosted Supabase project.
+Verifies unmodified filename-order fresh installation against an isolated local
+Supabase stack (`supabase db reset --local --no-seed`). Never targets a hosted
+Supabase project or modifies live migration history.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from pathlib import Path
 from scripts.audit_migration_inventory import MIGRATIONS, local_inventory
 
 CLI_VERSION = "3.1.0"
-EXPECTED_FIRST_FAILURE = "20261030114000_m05_ocr_sidecar_cleanup_fk.sql"
+PASS_STATUS = "CLI_NATURAL_ORDER_FRESH_INSTALL_PASSED"
 APPLY_PATTERN = re.compile(r"Applying migration ([0-9]{14}_[A-Za-z0-9_-]+\.sql)")
 FILE_PATTERN = re.compile(r"([0-9]{14}_[A-Za-z0-9_-]+\.sql)")
 UNSAFE_ENV = (
@@ -178,21 +179,26 @@ def run_probe() -> dict[str, object]:
                 workdir, environ, 720,
             )
             output = reset.stdout + "\n" + reset.stderr
+            observed = [match.group(1) for match in APPLY_PATTERN.finditer(output)]
             if reset.returncode == 0:
+                if len(observed) != len(names) or observed != names:
+                    return base | {
+                        "status": "CLI_NATURAL_ORDER_APPLY_MISMATCH",
+                        "observed_apply_count": len(observed),
+                        "cli_output_tail": output_tail(output),
+                    }
                 return base | {
-                    "status": "CLI_NATURAL_ORDER_UNEXPECTED_SUCCESS",
+                    "status": PASS_STATUS,
+                    "applied_count": len(observed),
                     "fresh_install_verified": True,
                 }
             failed = first_failing_file(output)
             return base | {
-                "status": (
-                    "BLOCKED_CLI_NATURAL_ORDER_KNOWN_FAILURE"
-                    if failed == EXPECTED_FIRST_FAILURE
-                    else "BLOCKED_CLI_NATURAL_ORDER_NEW_FAILURE"
-                ),
+                "status": "BLOCKED_CLI_NATURAL_ORDER_FAILURE",
+                "observed_apply_count": len(observed),
                 "first_failed_migration": failed,
-                "expected_first_failure": EXPECTED_FIRST_FAILURE,
                 "error_category": error_category(output),
+                "cli_output_tail": output_tail(output),
             }
         finally:
             # No link operation is ever issued in this temporary workspace.
@@ -207,8 +213,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
-    # Known failure is a successful diagnostic, NOT a passing release gate.
-    return 0 if result["status"] == "BLOCKED_CLI_NATURAL_ORDER_KNOWN_FAILURE" else 2
+    return 0 if result["status"] == PASS_STATUS else 2
 
 
 if __name__ == "__main__":

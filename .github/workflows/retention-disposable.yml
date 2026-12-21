@@ -39,7 +39,7 @@ jobs:
         run: uv run --locked python -m scripts.verify_retention_disposable
 
   natural-order-diagnostic:
-    name: Disposable natural-order migration diagnostic (release BLOCKED)
+    name: Disposable natural-order migration replay (PG17)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
@@ -68,8 +68,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
-      - name: Probe SQL in literal filename order (diagnostic, NOT release approval)
-        run: uv run --locked python -m scripts.probe_migration_natural_order --diagnostic --expected-first-failure 20261030114000_m05_ocr_sidecar_cleanup_fk.sql --output /tmp/caseproof-natural-order.json
+      - name: Replay all tracked SQL files in unmodified filename order (PG17 stub check)
+        run: uv run --locked python -m scripts.probe_migration_natural_order --expect-pass --output /tmp/caseproof-natural-order.json
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -107,7 +107,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
-      - name: Replay all 76 tracked SQL files in explicit dependency order
+      - name: Replay all 78 tracked SQL files in canonical filename order
         run: uv run --locked python -m scripts.disposable_replay_candidate --output /tmp/caseproof-replay-candidate.json
       - uses: actions/upload-artifact@v7.0.2
         if: always()

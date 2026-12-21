@@ -1,36 +1,42 @@
 # Canonical fresh-install candidate — Supabase CLI
 
-**Status:** proposed, 12 November 2026. This is an isolated proof, not a
-production baseline or approval to modify the shared dev migration history.
+**Status:** canonical fresh-install order verified in isolated CI (21 December
+2026, Step 5). This proves isolated fresh installation only; it does not modify
+the shared `caseproof-dev` migration history or approve a pilot deployment.
 
 ## Context
 
-GitHub tracks 74 SQL migrations, and the `caseproof-dev` ledger records 76
-applied migration versions. There are 19 remote-only and 18 repository-only
-versions. The original repository filename order fails on the OCR sidecar
-cleanup dependency in the genuine Supabase CLI. A pinned candidate dependency
-order (from PR #220) applied all 74 SQL files against disposable PostgreSQL
-with synthetic auth/storage, but that is not equivalent to official CLI reset.
+GitHub tracks **78** SQL migrations in `supabase/migrations/`, and the pinned
+`caseproof-dev` historical snapshot records **78** applied migration versions
+with 19 remote-only and 19 local-only timestamps. Previously, the single
+never-applied repo-only file `20261030114000_m05_ocr_sidecar_cleanup_fk.sql`
+sorted before `20261030140000_caseproof_phase3_private_ocr_geometry.sql`,
+blocking unmodified filename-order `supabase db reset --local --no-seed` and
+requiring 27 deferred entries and ephemeral aliases.
 
-## Candidate profile and guarantees
+In Step 5 (21 December 2026), that single never-applied file was moved verbatim
+(zero SQL byte edits) to
+`supabase/migrations/20261030140500_m05_ocr_sidecar_cleanup_fk.sql`, leaving all
+73 SHA-256-locked applied sources and all 8 `db/historical_applied/` receipts
+untouched.
 
-`scripts.fresh_supabase_cli_profile` uses the existing version-pinned
-`docs/security/disposable_replay_candidate_v1.json`. It asserts historical
-SQL receipt integrity, creates a brand-new temporary **unlinked** Supabase
-project, and starts the official local stack without application migrations.
+## Canonical fresh profile and guarantees
 
-It then copies the exact bytes of all 74 source migrations into a temporary migration directory: **51 files retain their original
-historical timestamps**, and only **23 dependency-deferred files** receive
-ascending, uniquely generated test-only timestamps after the 51-file prefix. It runs
+`scripts.fresh_supabase_cli_profile` and `scripts.probe_supabase_cli_local`
+validate historical SQL receipt integrity (`verify_migration_lineage`), create
+a brand-new temporary **unlinked** Supabase project on isolated host ports,
+start the official local stack without application migrations, copy the exact
+bytes and **exact canonical filenames** of all **78** source migrations (0
+deferred files, 0 ephemeral timestamp aliases), and execute
 `supabase db reset --local --no-seed` under Supabase CLI **3.1.0**.
-The job must observe an application entry for each expected alias and return a
-successful real CLI reset, otherwise it fails and uploads a bounded JSON
-diagnostic. It records a SHA-256 receipt for the complete original-to-temporary-name mapping and SQL bytes.
+Both workflows must observe all 78 migrations applied in exact canonical
+filename order and return a successful CLI reset, otherwise they fail closed and
+upload a bounded, redacted JSON diagnostic.
 
-**Nothing is renamed or overwritten in `supabase/migrations`.** The aliases
-never leave the temporary project. The test receives no remote credentials,
-does not invoke a history repair and does not mutate `caseproof-dev`.
-It uploads no original SQL, passwords or raw CLI logs.
+**No applied historical migration is rewritten or renumbered.** The tests
+receive no remote credentials, never invoke `migration repair`, and never
+contact or mutate `caseproof-dev`. No original SQL, passwords, or raw CLI logs
+are uploaded.
 
 ## Non-goals and follow-up gates
 
@@ -49,11 +55,10 @@ release-acknowledgement fence remains a separate coordinated deployment gate.
 References: PRs #218, #220, #221; Supabase documentation:
 https://supabase.com/docs/reference/cli/supabase-db-reset
 
-### Version-gate discovery
+### Historical version-gate note (12 November 2026)
 
-The first real CLI run proved that renaming **all** 74 sources is incorrect:
-`20261027202734_caseproof_m1_private_originals_storage.sql` validates the
-presence of original migration version `20261027160745` in
-`supabase_migrations.schema_migrations`. The corrected test profile keeps
-all 51 prefix-version labels; only 23 deferred sources need new temporary
-names to make the dependency sequence valid. No SQL body is altered.
+An earlier candidate attempt proved that renaming early migrations breaks
+`20261027202734_caseproof_m1_private_originals_storage.sql`, which checks for
+version `20261027160745` in `supabase_migrations.schema_migrations`. Because all
+78 tracked migrations now execute in canonical unmodified filename order, every
+historical version check in the fresh-install chain is preserved natively.

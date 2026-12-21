@@ -13,18 +13,18 @@ from scripts.fresh_supabase_cli_profile import (
 )
 
 
-def test_all_sources_have_deterministic_ordered_temp_aliases() -> None:
+def test_all_sources_preserve_canonical_filenames_without_aliases() -> None:
     pairs = temporary_aliases()
     assert len(pairs) == 78
     assert len(set(alias for _, alias in pairs)) == 78
     assert [name for _, name in pairs] == sorted(name for _, name in pairs)
     originals = [original.name for original, _ in pairs]
     assert originals.index("20261030140000_caseproof_phase3_private_ocr_geometry.sql") < (
-        originals.index("20261030114000_m05_ocr_sidecar_cleanup_fk.sql")
+        originals.index("20261030140500_m05_ocr_sidecar_cleanup_fk.sql")
     )
     assert originals[-1] == "20261220161500_caseproof_luna_private_ledger.sql"
-    assert sum(old.name == new for old, new in pairs) == 51
-    assert sum(old.name != new for old, new in pairs) == 27
+    assert sum(old.name == new for old, new in pairs) == 78
+    assert sum(old.name != new for old, new in pairs) == 0
     assert pairs[1][0].name == pairs[1][1]  # preserve the M1 version gate
 
 
@@ -70,3 +70,7 @@ def test_cli_profile_never_claims_live_upgrade_or_pilot_approval() -> None:
     assert '"upgrade_path_verified": False' in source
     assert '"live_database_modified": False' in source
     assert '"independent_security_approval": False' in source
+    assert "isolate_local_service_ports(" in source
+    historical = (Path(__file__).resolve().parents[1] /
+                  "scripts/probe_historical_74_upgrade.py").read_text()
+    assert "isolate_local_service_ports(" in historical
