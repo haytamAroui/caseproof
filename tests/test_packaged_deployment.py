@@ -113,6 +113,12 @@ def test_packaged_app_enforces_proxy_secret_https_hsts_and_hides_dev_surfaces(
     monkeypatch.setenv("CASEPROOF_ORIGINALS_BUCKET", PILOT_BUCKET)
     app = create_packaged_app(env)
 
+    paths = app.openapi()["paths"]
+    assert not any(path == "/dev" or path.startswith("/dev/") for path in paths)
+    assert "/v2/workspace/session" in paths
+    assert "/v2/matters/{case_id}/briefs/{brief_version_id}/legal-references" in paths
+    assert "/v2/matters/{case_id}/briefs/{brief_id}/dossier/export" in paths
+
     untrusted = TestClient(app, client=("203.0.113.5", 50000))
     assert untrusted.get("/workspace").status_code == 403
     assert untrusted.get("/workspace").json() == {"error": "proxy_required"}
@@ -147,6 +153,10 @@ def test_packaged_app_enforces_proxy_secret_https_hsts_and_hides_dev_surfaces(
     assert proxy.get("/dev/clearbrief", headers=https_headers).status_code == 404
     assert proxy.get("/caseproof-public-config.json", headers=https_headers).status_code == 404
     assert proxy.get("/index.html", headers=https_headers).status_code == 404
+    for path in ("/dev/live/matters", "/dev/signed/matters/sample/documents",
+                 "/dev/signed/matters/sample/facts"):
+        for method in ("GET", "POST"):
+            assert proxy.request(method, path, headers=https_headers).status_code == 404
 
     # Cross-origin browser writes are rejected; matching https origin passes origin_guard.
     cross = proxy.post(
@@ -160,6 +170,10 @@ def test_packaged_app_enforces_proxy_secret_https_hsts_and_hides_dev_surfaces(
 def test_default_dev_app_remains_loopback_only() -> None:
     app = create_litigation_development_app()
     assert TestClient(app, client=("127.0.0.1", 50000)).get("/healthz").status_code == 200
+    paths = app.openapi()["paths"]
+    assert "/dev/live/matters" in paths
+    assert "/dev/signed/matters/{case_id}/documents" in paths
+    assert "/dev/signed/matters/{case_id}/facts" in paths
     denied = TestClient(app, client=("203.0.113.10", 50000)).get("/healthz")
     assert denied.status_code == 403
     assert denied.json() == {"error": "loopback_only"}

@@ -48,3 +48,9 @@ uv run --locked python -m scripts.verify_packaged_stack --output /tmp/caseproof-
 ## Rollback
 
 Stop the packaged stack (`docker compose -f docker/docker-compose.prod.yml down`) and revert to the previous pinned image tag. No database schema or historical migration is mutated by starting or stopping these containers. Local loopback development (`apps/api/dev_live_entry.py`) remains unchanged as the local default.
+
+## Public origin and acceptance scope
+
+Set CASEPROOF_HTTPS_ORIGIN to the browser-facing HTTPS origin including any nonstandard port, without a trailing slash. The default is https://127.0.0.1:8443. Change it alongside the bind address or external port mapping. The HTTP redirect preserves the path and query and ignores the request Host.
+
+Packaged mode omits the legacy live and signed development routers. The product uses the /v2 workspace and dossier APIs. The disposable Compose receipt covers transport, selected legacy route denials, OCR and log checks. Its synthetic Supabase key cannot establish an authenticated dossier session. Require separate disposable authenticated evidence before pilot authorization.

@@ -278,6 +278,7 @@ def create_litigation_development_app(
             signed_workbench_factory,
             workspace_intake.context if workspace_intake is not None else None,
             _conditions_store(publishable_key, signed_workbench_factory),
+            expose_dev_surfaces=expose_dev_surfaces,
         )
     )
     app.include_router(create_workspace_intake_router(workspace_intake))
@@ -294,19 +295,20 @@ def create_litigation_development_app(
 
         app.include_router(create_page_job_router(SignedPageJobs(dossier_store, page_worker_secret)))
     app.include_router(create_headless_review_router(headless))
-    # The direct legacy RPCs are now wrapped with transactional rights checks
-    # by the PR2 signed-legacy-RPC migration; preserve their genuine signed
-    # review/correction flow. This remains a no-op when no publishable key is
-    # configured, and never expands the underlying actor's matter grants.
-    app.include_router(create_live_review_router(publishable_key))
-    app.include_router(
-        create_live_journey_router(
-            publishable_key,
-            trusted_ingest_key,
-            ocr=ocr,
-            **({"rights_gate": rights_gate} if rights_gate is not None else {}),
+    if expose_dev_surfaces:
+        # The direct legacy RPCs are now wrapped with transactional rights checks
+        # by the PR2 signed-legacy-RPC migration; preserve their genuine signed
+        # review/correction flow. This remains a no-op when no publishable key is
+        # configured, and never expands the underlying actor's matter grants.
+        app.include_router(create_live_review_router(publishable_key))
+        app.include_router(
+            create_live_journey_router(
+                publishable_key,
+                trusted_ingest_key,
+                ocr=ocr,
+                **({"rights_gate": rights_gate} if rights_gate is not None else {}),
+            )
         )
-    )
 
     if expose_dev_surfaces:
         @app.get("/dev/clearbrief/config", include_in_schema=False)
@@ -618,6 +620,10 @@ def create_litigation_development_app(
                 "X-CaseProof-Physical-Page": str(pdf_page),
             },
         )
+
+    # The remaining handlers serve only the legacy development client.
+    if not expose_dev_surfaces:
+        return app
 
     @app.get("/dev/signed/matters/{case_id}/documents/{document_id}/versions/{version_id}/original")
     def signed_original(

@@ -72,6 +72,7 @@ services:
       api:
         condition: service_healthy
     environment:
+      CASEPROOF_HTTPS_ORIGIN: ${CASEPROOF_HTTPS_ORIGIN:-https://127.0.0.1:8443}
       CASEPROOF_PROXY_SHARED_SECRET: ${CASEPROOF_PROXY_SHARED_SECRET:?set CASEPROOF_PROXY_SHARED_SECRET}
     ports:
       - "${CASEPROOF_HTTPS_BIND:-127.0.0.1:8443}:8443"

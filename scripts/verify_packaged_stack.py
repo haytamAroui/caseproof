@@ -91,6 +91,27 @@ def _http_no_redirect(port: int, path: str) -> tuple[int, dict[str, str], bytes]
         return err.code, {k.lower(): v for k, v in err.headers.items()}, err.read()
 
 
+def verify_browser(origin: str) -> None:
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch()
+        try:
+            # TLS trust is checked separately using the ephemeral certificate.
+            page = browser.new_page(ignore_https_errors=True, locale="en-US")
+            page.goto(origin + "/workspace/")
+            page.get_by_label("Email address").wait_for(timeout=15000)
+            page.get_by_role("button", name="Sign in", exact=True).wait_for()
+            # Deliberately malformed input exercises the real origin guard and
+            # session validation without contacting any hosted Auth endpoint.
+            status = page.evaluate("""async () => (await fetch('/v2/workspace/session', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+            })).status""")
+            assert status == 422, f"Unexpected session validation status {status}"
+        finally:
+            browser.close()
+
+
 def verify_stack() -> dict[str, object]:
     if not shutil.which("docker") or not shutil.which("openssl"):
         raise RuntimeError("docker and openssl are required")
@@ -121,6 +142,7 @@ def verify_stack() -> dict[str, object]:
             "CASEPROOF_OCR_WORKER_TOKEN": ocr_token,
             "CASEPROOF_TLS_CERT_PATH": str(cert_path),
             "CASEPROOF_TLS_KEY_PATH": str(key_path),
+            "CASEPROOF_HTTPS_ORIGIN": f"https://127.0.0.1:{https_port}",
             "CASEPROOF_HTTPS_BIND": f"127.0.0.1:{https_port}",
             "CASEPROOF_HTTP_BIND": f"127.0.0.1:{http_port}",
         }
@@ -160,13 +182,23 @@ def verify_stack() -> dict[str, object]:
             # 2. HTTP downgrade denial
             http_api_status, _, http_api_body = _http_no_redirect(http_port, "/v2/workspace/session")
             assert http_api_status == 403 and json.loads(http_api_body) == {"error": "https_required"}
-            http_ws_status, http_ws_headers, _ = _http_no_redirect(http_port, "/workspace")
-            assert http_ws_status == 301 and http_ws_headers.get("location", "").startswith("https://")
+            destination = "/workspace/?language=nl&mode=review"
+            http_ws_status, http_ws_headers, _ = _http_no_redirect(http_port, destination)
+            assert http_ws_status == 301
+            assert http_ws_headers.get("location") == env["CASEPROOF_HTTPS_ORIGIN"] + destination
+            assert _https_request(https_port, destination, ca_path=cert_path)[0] == 200
+
+            verify_browser(env["CASEPROOF_HTTPS_ORIGIN"])
 
             # 3. Legacy dev routes hidden
             for hidden in ("/dev/clearbrief", "/caseproof-public-config.json", "/index.html"):
                 st, _, _ = _https_request(https_port, hidden, ca_path=cert_path)
                 assert st == 404, f"{hidden} returned {st} instead of 404"
+
+            for path in ("/dev/live/matters", "/dev/signed/matters/sample/documents",
+                         "/dev/signed/matters/sample/facts"):
+                for verb in ("GET", "POST"):
+                    assert _https_request(https_port, path, method=verb, ca_path=cert_path)[0] == 404
 
             # 4. API container has zero OCR binaries and no docker socket
             api_check = _run(
@@ -289,7 +321,10 @@ def verify_stack() -> dict[str, object]:
                 "status": "PACKAGED_STACK_ACCEPTANCE_PASSED",
                 "tls_https_verified": True,
                 "http_downgrade_denied": True,
-                "dev_surfaces_hidden": True,
+                "canonical_redirect_verified": True,
+                "browser_login_screen_and_validation": True,
+                "legacy_route_probes_denied": True,
+                "authenticated_dossier_verified": False,
                 "api_zero_ocr_binaries": True,
                 "ocr_worker_egress_denied": True,
                 "live_remote_ocr_roundtrip": True,

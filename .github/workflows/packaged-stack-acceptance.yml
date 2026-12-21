@@ -15,6 +15,8 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.2
         with:
           python-version: "3.11"
+      - name: Install locked Playwright Chromium
+        run: uv run --locked python -m playwright install --with-deps chromium
       - name: Verify packaged Docker Compose stack end-to-end
         run: uv run --locked python -m scripts.verify_packaged_stack --output /tmp/caseproof-packaged-stack.json
       - uses: actions/upload-artifact@v7.0.2
