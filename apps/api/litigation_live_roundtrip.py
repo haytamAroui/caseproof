@@ -16,8 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_evidence_app import _token
+from apps.api.supabase_config import supabase_host
 
-HOST = "ldwmocpxwskvhoojndrd.supabase.co"
+HOST = supabase_host()
 RPC = "/rest/v1/rpc/caseproof_dev_live_review"
 CORRECTION_RPC = "/rest/v1/rpc/caseproof_dev_correct_brief"
 
@@ -44,10 +45,11 @@ class LiveCorrectionRequest(BaseModel):
 
 
 class SignedLiveReview:
-    def __init__(self, publishable_key: str):
+    def __init__(self, publishable_key: str, *, project_ref: str | None = None):
         if not publishable_key.startswith("sb_publishable_"):
             raise ValueError("public development publishable key required")
         self._key = publishable_key
+        self._project_ref = project_ref
 
     def call(
         self, bearer: str, *, case_id: str, brief_version_id: str,
@@ -69,7 +71,7 @@ class SignedLiveReview:
             "p_action": action.removesuffix("_correction") if is_correction else action,
             **values,
         }
-        con = http.client.HTTPSConnection(HOST, timeout=12)
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=12)
         try:
             con.request(
                 "POST", rpc,

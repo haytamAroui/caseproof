@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from application.litigation.workspace_contract import ReportCatalogView
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_evidence_app import _token
-from apps.api.workspace_auth import PROJECT
+from apps.api.supabase_config import supabase_host
 
 
 class WorkspaceReports:
@@ -24,7 +24,7 @@ class WorkspaceReports:
                 raise ValueError()
         except ValueError:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-        con = http.client.HTTPSConnection(PROJECT + '.supabase.co', timeout=15)
+        con = http.client.HTTPSConnection(supabase_host(), timeout=15)
         try:
             con.request('POST', '/rest/v1/rpc/caseproof_workspace_reports',
                         json.dumps({'p_case': case, 'p_after': after}).encode(),

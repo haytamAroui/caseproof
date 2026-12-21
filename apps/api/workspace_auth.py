@@ -15,9 +15,10 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from apps.api.access_control import AccessFailure, AccessRejected, IdentityServiceUnavailable, InvalidBearer
 from apps.api.litigation_evidence_app import _token
 from apps.api.supabase_auth_verifier import HttpsSupabaseUserLookup, SupabaseAuthUserVerifier
+from apps.api.supabase_config import supabase_host, supabase_project_ref
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
 
-PROJECT = 'ldwmocpxwskvhoojndrd'
+PROJECT = supabase_project_ref()
 
 
 class LoginBody(BaseModel):
@@ -38,10 +39,13 @@ class WorkspaceAuth(Protocol):
 
 
 class SupabaseWorkspaceAuth:
-    def __init__(self, key: str):
+    def __init__(self, key: str, *, project_ref: str | None = None):
         self.key = key
-        self.signin = SupabasePasswordSignin(PROJECT, key)
-        self.verifier = SupabaseAuthUserVerifier(PROJECT, HttpsSupabaseUserLookup(PROJECT, key))
+        self.project_ref = project_ref if project_ref is not None else supabase_project_ref()
+        self.signin = SupabasePasswordSignin(self.project_ref, key)
+        self.verifier = SupabaseAuthUserVerifier(
+            self.project_ref, HttpsSupabaseUserLookup(self.project_ref, key)
+        )
 
     def login(self, body: LoginBody) -> SessionView:
         try:
@@ -54,7 +58,7 @@ class SupabaseWorkspaceAuth:
         return SessionView(access_token=session.access_token, expires_at=int(verified.expires_at.timestamp()))
 
     def logout(self, bearer: str) -> None:
-        con = http.client.HTTPSConnection(PROJECT + '.supabase.co', timeout=10)
+        con = http.client.HTTPSConnection(supabase_host(self.project_ref), timeout=10)
         try:
             con.request('POST', '/auth/v1/logout?scope=local', headers={
                 'apikey': self.key, 'Authorization': 'Bearer ' + bearer,

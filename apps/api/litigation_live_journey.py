@@ -37,6 +37,7 @@ from apps.api.signed_supabase_originals import (
 )
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_auth_verifier import HttpsSupabaseUserLookup, SupabaseAuthUserVerifier
+from apps.api.supabase_config import supabase_host, supabase_project_ref
 from infrastructure.parsers.ocr_geometry_sidecar import (
     GeometryReference,
     GeometryRejected,
@@ -45,7 +46,7 @@ from infrastructure.parsers.ocr_geometry_sidecar import (
 from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable
 from infrastructure.parsers.pdf_source_crop import CropBox, crop_scanned_pdf
 
-HOST = "ldwmocpxwskvhoojndrd.supabase.co"
+HOST = supabase_host()
 MAX_TXT = 1024 * 1024
 MAX_ORIGINAL = MAX_BINARY_BYTES
 MAX_RPC_RESPONSE = 2 * 1024 * 1024
@@ -127,7 +128,8 @@ class AuthoredBrief(BaseModel):
 class JourneyClient:
     def __init__(self, publishable_key: str, trusted_ingest_key: str | None = None,
                  *, ocr: LocalPDFOCR | None = None,
-                  rights_gate: SignedRightsGate | None = None):
+                  rights_gate: SignedRightsGate | None = None,
+                  project_ref: str | None = None):
         if not publishable_key.startswith("sb_publishable_"):
             raise ValueError("development publishable key required")
         self._key = publishable_key
@@ -138,13 +140,16 @@ class JourneyClient:
         self._trusted_ingest_key = trusted_ingest_key
         self._ocr = ocr
         self.rights_gate = rights_gate
+        self._project_ref = project_ref if project_ref is not None else supabase_project_ref()
         self._verifier = (
             SupabaseAuthUserVerifier(
-                "ldwmocpxwskvhoojndrd",
-                HttpsSupabaseUserLookup("ldwmocpxwskvhoojndrd", publishable_key),
+                self._project_ref,
+                HttpsSupabaseUserLookup(self._project_ref, publishable_key),
             ) if trusted_ingest_key is not None else None
         )
-        self.library = SignedSourceLibrary(SignedOriginalsStorage(publishable_key))
+        self.library = SignedSourceLibrary(
+            SignedOriginalsStorage(publishable_key, project_ref=self._project_ref)
+        )
 
     def call(
         self, bearer: str, action: str, *,
@@ -159,7 +164,7 @@ class JourneyClient:
             body["p_case"] = _uuid(case_id)
         if request_id is not None:
             body["p_request"] = _uuid(request_id)
-        con = http.client.HTTPSConnection(HOST, timeout=20)
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=20)
         try:
             con.request(
                 "POST", "/rest/v1/rpc/caseproof_dev_journey",
@@ -190,7 +195,7 @@ class JourneyClient:
         return result
 
     def call_create_organizations(self, bearer: str) -> dict[str, Any]:
-        con = http.client.HTTPSConnection(HOST, timeout=12)
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=12)
         try:
             con.request(
                 "POST", "/rest/v1/rpc/caseproof_dev_journey_organizations",
@@ -218,7 +223,7 @@ class JourneyClient:
         return result
 
     def bundle_manifest(self, bearer: str, case_id: str) -> dict[str, Any]:
-        con = http.client.HTTPSConnection(HOST, timeout=15)
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=15)
         try:
             con.request("POST", "/rest/v1/rpc/caseproof_dev_bundle_manifest",
                         json.dumps({"p_case": _uuid(case_id)}).encode(), headers={
@@ -246,7 +251,7 @@ class JourneyClient:
     def read_geometry(self, bearer: str, version_id: str, page_number: int) -> tuple[GeometryReference, dict[str, object]]:
         # The browser calls only CaseProof's signed crop API. This server invokes
         # a narrow SECURITY INVOKER RPC under the caller's JWT; RLS applies.
-        con = http.client.HTTPSConnection(HOST, timeout=15)
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=15)
         try:
             con.request(
                 "POST", "/rest/v1/rpc/caseproof_signed_ocr_geometry",
@@ -405,7 +410,7 @@ class JourneyClient:
         }
         if admin.startswith("eyJ"):
             headers["Authorization"] = "Bearer " + admin
-        con = http.client.HTTPSConnection(HOST, timeout=20)
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=20)
         try:
             con.request(
                 "POST", rpc,
@@ -437,10 +442,13 @@ def create_live_journey_router(
     rights_gate: SignedRightsGate | None = None,
 ) -> APIRouter:
     router = APIRouter()
-    client = (JourneyClient(
-        publishable_key, trusted_ingest_key, ocr=ocr,
-        **({"rights_gate": rights_gate} if rights_gate is not None else {}),
-    ) if publishable_key else None)
+    client = (
+        JourneyClient(
+            publishable_key, trusted_ingest_key, ocr=ocr, rights_gate=rights_gate,
+        )
+        if publishable_key
+        else None
+    )
 
     def active(authorization: str | None) -> tuple[JourneyClient, str]:
         if client is None:

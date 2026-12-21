@@ -12,8 +12,9 @@ from apps.api.supabase_auth_verifier import (
     HttpsSupabaseUserLookup,
     SupabaseAuthUserVerifier,
 )
+from apps.api.supabase_config import supabase_host, supabase_project_ref
 
-HOST = 'ldwmocpxwskvhoojndrd.supabase.co'
+HOST = supabase_host()
 
 
 def stale_snapshot_conflict(raw: bytes) -> bool:
@@ -29,17 +30,20 @@ def stale_snapshot_conflict(raw: bytes) -> bool:
 
 
 class DraftRevisionClient:
-    def __init__(self, key: str, trusted_key: str | None):
+    def __init__(self, key: str, trusted_key: str | None, *, project_ref: str | None = None):
         self.key = key
         self.trusted_key = trusted_key
-        self.verifier = SupabaseAuthUserVerifier('ldwmocpxwskvhoojndrd',
-                                                HttpsSupabaseUserLookup('ldwmocpxwskvhoojndrd', key))
+        self.project_ref = project_ref if project_ref is not None else supabase_project_ref()
+        self.verifier = SupabaseAuthUserVerifier(
+            self.project_ref,
+            HttpsSupabaseUserLookup(self.project_ref, key),
+        )
 
     def _rpc(self, name: str, payload: dict[str, Any], *, key: str, bearer: str | None) -> dict[str, Any]:
         headers = {'apikey': key, 'Content-Type': 'application/json', 'Cache-Control': 'no-store'}
         if bearer:
             headers['Authorization'] = 'Bearer ' + bearer
-        connection = http.client.HTTPSConnection(HOST, timeout=20)
+        connection = http.client.HTTPSConnection(supabase_host(self.project_ref), timeout=20)
         try:
             connection.request('POST', '/rest/v1/rpc/' + name, json.dumps(payload).encode(), headers)
             response = connection.getresponse()

@@ -22,8 +22,9 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageOutcomeUnknown,
     SignedOriginalsStorage,
 )
+from apps.api.supabase_config import supabase_host
 
-PROJECT_HOST = "ldwmocpxwskvhoojndrd.supabase.co"
+PROJECT_HOST = supabase_host()
 MAX_METADATA_BYTES = 8192
 
 
@@ -67,7 +68,9 @@ class SignedSourceLibrary:
             f"&case_id=eq.{case_id}&document_id=eq.{document_id}"
             f"&version_id=eq.{version_id}&limit=2"
         )
-        conn = http.client.HTTPSConnection(PROJECT_HOST, timeout=self.timeout_seconds)
+        conn = http.client.HTTPSConnection(
+            supabase_host(self.storage.project_ref), timeout=self.timeout_seconds
+        )
         try:
             conn.request(
                 "GET", path,

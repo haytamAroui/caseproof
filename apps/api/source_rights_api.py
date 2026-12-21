@@ -25,9 +25,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_evidence_app import _token
-from apps.api.signed_supabase_originals import PROJECT_REF
+from apps.api.supabase_config import supabase_host
 
-PROJECT_HOST = PROJECT_REF + ".supabase.co"
+PROJECT_HOST = supabase_host()
 MAX_RESPONSE_BYTES = 8192
 MAX_SAFE_EXPECTED_VERSION = 9_007_199_254_740_991  # exact in int64 and IEEE-754 double
 UUID_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -354,7 +354,7 @@ class SignedSourceRightsStore:
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
             return status, raw
-        conn = http.client.HTTPSConnection(PROJECT_HOST, timeout=self.timeout_seconds)
+        conn = http.client.HTTPSConnection(supabase_host(), timeout=self.timeout_seconds)
         try:
             conn.request("POST", endpoint, body=encoded, headers=headers)
             response = conn.getresponse()

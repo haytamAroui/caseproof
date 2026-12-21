@@ -21,8 +21,9 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
 )
+from apps.api.supabase_config import supabase_host, supabase_project_ref
 
-PROJECT_REF = "ldwmocpxwskvhoojndrd"  # CaseProof dev. Never another project.
+PROJECT_REF = supabase_project_ref()
 API_KEY = re.compile(r"^sb_publishable_[A-Za-z0-9_-]+$")
 RPC_NAME = re.compile(r"^caseproof_[a-z0-9_]+$")
 MAX_ARGS_BYTES = 16_384
@@ -38,6 +39,7 @@ def call_rpc(
     name: str,
     args: dict[str, Any],
     timeout_seconds: float = 12.0,
+    project_ref: str | None = None,
     _conn_factory: object = None,
 ) -> Any:
     """Call one caseproof RPC and return its parsed JSON result.
@@ -64,9 +66,10 @@ def call_rpc(
     if len(payload) > MAX_ARGS_BYTES:
         raise ValueError("RPC arguments outside allowed bounds")
 
+    host = supabase_host(project_ref)
     factory = _conn_factory or (
         lambda: http.client.HTTPSConnection(
-            PROJECT_REF + ".supabase.co", timeout=timeout_seconds,
+            host, timeout=timeout_seconds,
         )
     )
     conn = factory()  # type: ignore[operator]

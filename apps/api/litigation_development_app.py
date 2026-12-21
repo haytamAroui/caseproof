@@ -45,6 +45,7 @@ from apps.api.source_rights_api import (
     SourceRightsStore,
     create_source_rights_router,
 )
+from apps.api.supabase_config import supabase_url
 from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth_router
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
@@ -359,7 +360,7 @@ def create_litigation_development_app(
     def word_public_config() -> dict[str, str]:
         if publishable_key is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        return {"projectUrl": "https://ldwmocpxwskvhoojndrd.supabase.co", "publishableKey": publishable_key}
+        return {"projectUrl": supabase_url(), "publishableKey": publishable_key}
 
     @app.get("/index.html", include_in_schema=False)
     def signed_word_entry(request: Request) -> FileResponse:
@@ -455,7 +456,7 @@ def create_litigation_development_app(
         } or request.url.path.startswith("/word-assets/"):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self' https://appsforoffice.microsoft.com; "
-                "style-src 'self'; connect-src 'self' https://ldwmocpxwskvhoojndrd.supabase.co; "
+                f"style-src 'self'; connect-src 'self' {supabase_url()}; "
                 "img-src 'self' data:; base-uri 'none'; form-action 'none'; "
                 "frame-ancestors 'self' https://*.office.com https://*.officeapps.live.com"
             )
@@ -468,7 +469,7 @@ def create_litigation_development_app(
         elif request.url.path.startswith("/dev/clearbrief"):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "connect-src 'self' https://ldwmocpxwskvhoojndrd.supabase.co; "
+                f"connect-src 'self' {supabase_url()}; "
                 "img-src 'self' blob:; base-uri 'none'; form-action 'self'; "
                 "frame-ancestors 'none'"
             )
