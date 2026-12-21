@@ -360,6 +360,8 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                                 {k: v for k, v in region.items() if k != "crop_base64"},
                             )
                     details(key.replace("_", " ").capitalize(), value)
+            if "evidence_status" in finding:
+                details("Evidence status (advisory only)", finding["evidence_status"])
             if finding.get("legal_semantic_advisory"):
                 details("Bounded legal advisory (human review required)", finding["legal_semantic_advisory"])
             line("Automated legal support", "not_assessed", indent=1)

@@ -277,3 +277,55 @@ test('CPR: ReportScreen suppresses confirmed multi-passage payment and flags con
     .analyze();
   expect(axe.violations).toEqual([]);
 });
+
+test('server reconciliation governs FR and NL evidence warnings', async ({
+  page,
+}) => {
+  const cases = [
+    {
+      ...report.findings[0],
+      reference_id: 'fr-payment',
+      literal: 'Le client a payé la facture.',
+      quoted_text: 'Le client a payé la facture.',
+      source_text_context: 'Facture émise le 12 avril 2025.',
+      evidence_status: {
+        rules: 'evidence-status-guard-v4',
+        resolution: 'no_guard',
+        kind: null,
+      },
+    },
+    {
+      ...report.findings[0],
+      reference_id: 'nl-expert',
+      literal: 'Stuk 2, PDF p. 1.',
+      quoted_text: null,
+      source_text_context: 'Voorlopig deskundigenverslag.',
+      evidence_status: {
+        rules: 'evidence-status-guard-v4',
+        resolution: 'warning',
+        kind: 'preliminary_expert_not_definitive',
+        claim_cue: 'vastgestelde fout',
+        passage_cue: 'Voorlopig deskundigenverslag',
+      },
+    },
+  ];
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-server' };
+  });
+  await page.route('**/v2/**', (route) =>
+    route.fulfill({ json: { ...report, findings: cases } }),
+  );
+  for (const row of cases) {
+    await page.goto(
+      `/workspace/matters/${matter}/briefs/${brief}?snapshot=${snapshot}&finding=${row.reference_id}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await expect(page.getByText(row.source_text_context).first()).toBeVisible();
+    await expect(
+      page.getByText('Invoice issued vs payment claimed · Appraisal required'),
+    ).toHaveCount(0);
+    if (row.reference_id === 'nl-expert') {
+      await expect(page.getByText('vastgestelde fout')).toBeVisible();
+    }
+  }
+});
