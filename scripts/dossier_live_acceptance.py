@@ -270,11 +270,22 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             # verify_native_consent(), because verify_native_consent() spins up an isolated
             # TestClient with its own ephemeral receipt_hmac_secret that writes a separate
             # snapshot to the matter.
-            if not reopened.get('findings'):
-                raise RuntimeError('CORRECTION_FINAL_FINDINGS_MISSING')
-            final_first = reopened['findings'][0]
+            # Explicit fresh inventory confirmation is required after a draft correction:
+            # caseproof_dossier_export_release refuses to sign an unconfirmed bundle (409).
+            text, scan = registered[2], registered[3]
+            reconfirm_body = confirmation(
+                reopened['bundle_signature'], str(uuid4()), text['version_id'], scan['version_id'], fixture=fixture,
+            )
+            json_request(fresh, 'POST', new_base + '/confirmation', reconfirm_body)
+            confirmed_final = json_request(fresh, 'GET', new_base)
+            if (confirmed_final.get('brief_id') != committed['version_id']
+                    or not confirmed_final.get('confirmation_id')
+                    or confirmed_final.get('snapshot_hash') == reopened['snapshot_hash']
+                    or not confirmed_final.get('findings')):
+                raise RuntimeError('CORRECTION_FINAL_CONFIRMATION_NOT_BOUND')
+            final_first = confirmed_final['findings'][0]
             json_request(fresh, 'POST', new_base + '/reviews', {
-                'snapshot_hash': reopened['snapshot_hash'],
+                'snapshot_hash': confirmed_final['snapshot_hash'],
                 'reference_id': final_first['reference_id'],
                 'request_id': str(uuid4()),
                 'decision': 'CONFIRMED_QUALIFIED',
@@ -283,7 +294,8 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             })
             final_report = json_request(fresh, 'GET', new_base + '/export')
             if (final_report.get('brief_id') != committed['version_id']
-                    or final_report.get('snapshot_hash') != reopened['snapshot_hash']
+                    or final_report.get('snapshot_hash') != confirmed_final['snapshot_hash']
+                    or final_report.get('confirmation_id') != confirmed_final['confirmation_id']
                     or len(final_report.get('human_decisions', [])) != 1):
                 raise RuntimeError('CORRECTION_FINAL_REVIEW_NOT_BOUND')
             admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']

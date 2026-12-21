@@ -193,3 +193,15 @@ def test_protected_signed_release_verifies_rights_attestation_and_docx_bytes(
     with raises(RuntimeError, match="PROTECTED_RELEASE_ATTESTATION_MISMATCH"):
         run_with_manifest({})
     run_with_manifest({"rights_attestation": {"schema": "caseproof-export-rights-v1"}})
+
+
+def test_corrected_final_release_reconfirms_before_review_and_release() -> None:
+    """Corrected draft changes bundle_signature; live release must reconfirm first."""
+    source = (
+        Path(__file__).resolve().parents[1] / "scripts/dossier_live_acceptance.py"
+    ).read_text(encoding="utf-8")
+    reconfirm_pos = source.index("json_request(fresh, 'POST', new_base + '/confirmation', reconfirm_body)")
+    review_pos = source.index("json_request(fresh, 'POST', new_base + '/reviews', {")
+    release_pos = source.index("verify_protected_signed_release(\n                    fresh, sessions, new_base, final_report, label='CORRECTED_FINAL'")
+    consent_pos = source.index("verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)")
+    assert reconfirm_pos < review_pos < release_pos < consent_pos
