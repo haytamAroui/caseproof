@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-RUBRIC_VERSION = "legal-finding-v4"
+RUBRIC_VERSION = "legal-finding-v5"
 _FINDING_OPTIONS = {
     "possible_overstatement": (
         "Use only for an identifiable normative rule in the source (a duty, permission, condition, exception, "
@@ -16,7 +16,9 @@ _FINDING_OPTIONS = {
         "Use when the supplied record does not establish the asserted fact. This includes broader claims "
         "from evidence about only a subset, treating an allegation as proved, or treating a different act "
         "as the claimed one. Explicitly limited evidence is enough to flag the inference; it is not proof "
-        "that the asserted event never happened."
+        "that the asserted event never happened. Distinguish an explicit denial from a missing inference. "
+        "Both can justify this flag. A request or obligation does not establish completion, and an "
+        "open inquiry does not establish a final conclusion. No express denial is required."
     ),
     "insufficient_context": (
         "Use when no supplied paragraph provides a decisive basis for assessing the assertion. Do not use "
@@ -41,7 +43,10 @@ def legal_decision_questions(options: dict[str, str]) -> dict[str, Any]:
                 "or excludes. Factual: what happened or what this record proves. Omitting an exception from a rule "
                 "is a rule overstatement; extending evidence about one instance to all instances is an unsupported "
                 "factual inference. If the wording is faithful, including any disputed or conditional status, "
-                "select no_issue_suggested. Never decide legal applicability."
+                "select no_issue_suggested only with affirmative support for every material element. "
+                "A retained right or reservation is material if dropping it expands the claim. Check the effect "
+                "in the passage rather than treating every qualifier as a precondition. Distinguish an accurate "
+                "report of an intermediate stage from an assertion that the final outcome occurred. Never decide legal applicability."
             ),
             "criteria": deepcopy(_FINDING_OPTIONS),
         },
@@ -52,7 +57,8 @@ def legal_decision_questions(options: dict[str, str]) -> dict[str, Any]:
                 "the wording that contains the missing exception or condition, not the general rule that the "
                 "draft partly repeats. For an unsupported fact, choose the paragraph specifying the limits "
                 "of the evidence on that same assertion. A passage expressly distinguishing the claimed act "
-                "from an act that did occur can qualify. For a faithful claim, choose the paragraph that "
+                "from an act that did occur can qualify. So can an earlier stage of the same event "
+                "when the claim infers completion. For a faithful claim, choose the paragraph that "
                 "preserves its important qualification. A different matter or transaction is not evidence. "
                 "Choose none if no paragraph stands on its own."
             ),
@@ -68,7 +74,8 @@ def legal_decision_questions(options: dict[str, str]) -> dict[str, Any]:
                 "match the actor, event and document or transaction. A line merely saying another exhibit "
                 "concerns a different transaction does not establish anything about the claimed act. Prefer "
                 "the paragraph that describes the same transaction and distinguishes what was done from "
-                "what was merely planned, requested, or alleged. For a rule mismatch, select the paragraph "
+                "what was merely planned, requested, or alleged. An earlier step alone can expose a "
+                "leap to a later outcome even without an explicit negative. For a rule mismatch, select the paragraph "
                 "with the decisive exception or condition. Choose none if no paragraph is sufficient on its "
                 "own or two or more paragraphs are equally decisive."
             ),
