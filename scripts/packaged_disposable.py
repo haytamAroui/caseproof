@@ -119,6 +119,7 @@ def run() -> None:
 events {{}}
 http {{
  access_log off;
+ map_hash_bucket_size 256;
  map "$request_method:$uri:$http_apikey" $fixture_key {{
   default $http_apikey;
   "POST:/rest/v1/rpc/caseproof_dossier_draft_activate:$CASEPROOF_WRITE_CAPABILITY" "$LOCAL_ADMIN";
@@ -154,6 +155,13 @@ http {{
             call("docker", "network", "connect", "--alias", HOST, project + "_supabase-egress", proxy)
             call(*compose, "up", "-d", "--wait", "--wait-timeout", "100")
             assert _https_request(port, "/healthz", ca_path=cert)[0] == 200
+            running = call("docker", "inspect", "-f", "{{.State.Running}}", proxy).strip()
+            if running != "true":
+                raise RuntimeError("The disposable TLS relay failed to start")
+            call(*compose, "exec", "-T", "api", "python", "-c",
+                 "import urllib.request; "
+                 f"assert urllib.request.urlopen('https://{HOST}/auth/v1/health', timeout=8).status == 200")
+            print("Local TLS and Auth readiness verified", flush=True)
             exercise(endpoint, origin, REF)
         finally:
             errors = []
