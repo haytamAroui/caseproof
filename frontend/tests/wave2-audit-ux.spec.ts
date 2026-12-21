@@ -116,3 +116,81 @@ test('FE-07: rapid double-click on Sign in sends only one session POST', async (
   await expect(page.getByText('Permitted matters').first()).toBeVisible();
   expect(logins).toBe(1);
 });
+
+test('ESG: ReportScreen renders advisory invoice and preliminary-expert banners without altering status', async ({
+  page,
+}) => {
+  const esgReport = {
+    schema: 'caseproof-dossier-v1',
+    case_id: matter,
+    brief_id: brief,
+    snapshot_hash: snapshot,
+    coverage: {
+      references_detected: 2,
+      references_not_assessed: 2,
+      fully_checked: false,
+    },
+    findings: [
+      {
+        reference_id: 'ref-invoice-fr',
+        literal: 'Le client a payé 18.000 EUR le 12 avril 2024.',
+        identity: 'resolved',
+        page_mapping: 'mapped',
+        fidelity: 'exact_match',
+        support: 'not_assessed',
+        quoted_text: 'Le client a payé 18.000 EUR le 12 avril 2024.',
+        source_text_context:
+          "Facture n° 2024-112 émise le 12 avril 2024 pour 18.000 EUR, mentionnant 'à payer sous 30 jours'.",
+        source_text_context_partial: false,
+      },
+      {
+        reference_id: 'ref-expert-nl',
+        literal:
+          'De gerechtsdeskundige besloot tot de uitsluitende aansprakelijkheid van de onderaannemer elektriciteit.',
+        identity: 'resolved',
+        page_mapping: 'mapped',
+        fidelity: 'exact_match',
+        support: 'not_assessed',
+        quoted_text:
+          'De gerechtsdeskundige besloot tot de uitsluitende aansprakelijkheid van de onderaannemer elektriciteit.',
+        source_text_context:
+          'Voorlopig deskundigenverslag van 19 mei 2024: de precieze oorzaak van de schade kan pas na bijkomende labotests worden vastgesteld.',
+        source_text_context_partial: false,
+      },
+    ],
+  };
+
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-esg-ux' };
+  });
+  await page.route('**/v2/**', (route) => route.fulfill({ json: esgReport }));
+
+  await page.goto(
+    `/workspace/matters/${matter}/briefs/${brief}?snapshot=${snapshot}&finding=ref-invoice-fr`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByText('Invoice issued vs payment claimed · Appraisal required'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Flagged for lawyer appraisal — not semantically verified.'),
+  ).toBeVisible();
+
+  await page.goto(
+    `/workspace/matters/${matter}/briefs/${brief}?snapshot=${snapshot}&finding=ref-expert-nl`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByText(
+      'Preliminary expert report vs definitive conclusion · Appraisal required',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Flagged for lawyer appraisal — not semantically verified.'),
+  ).toBeVisible();
+
+  const axe = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+});

@@ -13,6 +13,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from application.litigation.evidence_status_guards import (
+    KIND_INVOICE_ISSUED_NOT_PAID,
+    KIND_PRELIMINARY_EXPERT_NOT_DEFINITIVE,
+    detect_evidence_status_guard,
+)
 from application.litigation.legal_decision_contract import (
     RUBRIC_VERSION,
     SourceRelevanceUnclear,
@@ -21,7 +26,15 @@ from application.litigation.legal_decision_contract import (
 
 VERSION = "neutral-v2"
 PIN = "2c8fc46ab4463012c7015ec4d98e24807a4b1fae278cbf17b77ad18aed6e30a5"
-FLAGS = {"cue_detected", "status_mismatch", "conflict_detected", "candidate_difference", "FAIL"}
+FLAGS = {
+    "cue_detected",
+    "status_mismatch",
+    "conflict_detected",
+    "candidate_difference",
+    "FAIL",
+    KIND_INVOICE_ISSUED_NOT_PAID,
+    KIND_PRELIMINARY_EXPERT_NOT_DEFINITIVE,
+}
 CLEAR = {"PASS", "value_match", "no_cue", "no_mismatch", "no_conflict", "not_assessed_by_deterministic"}
 WARN = {"possible_overstatement", "possibly_unsupported"}
 
@@ -148,6 +161,17 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def effective_engine(case: dict[str, Any], engine: str) -> str:
+    """Apply advisory evidence-status guards only when the legacy deterministic check did not assess the claim."""
+    if engine != "not_assessed_by_deterministic":
+        return engine
+    for passage in case.get("source_paragraphs", {}).values():
+        guard = detect_evidence_status_guard(case["claim_quote"], str(passage))
+        if guard is not None:
+            return guard["kind"]
+    return engine
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Offline neutral-v2 replay scorer with strict pinned-selection completeness."
@@ -178,7 +202,10 @@ def main(argv: list[str] | None = None) -> None:
     allowed_ids = {c["case_id"] for c in fixtures}
     if not isinstance(records, dict) or set(records) - allowed_ids:
         raise ValueError("invalid replay IDs")
-    rows = [score(c, _run_single_check(c, configs), records.get(c["case_id"])) for c in fixtures]
+    rows = [
+        score(c, effective_engine(c, _run_single_check(c, configs)), records.get(c["case_id"]))
+        for c in fixtures
+    ]
     print(json.dumps({
         "version": VERSION, "rubric": RUBRIC_VERSION, "selection": args.selection,
         "simulated_review_only": True,

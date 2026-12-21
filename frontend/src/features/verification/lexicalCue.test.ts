@@ -68,4 +68,94 @@ describe('detectLexicalCue (FE-01)', () => {
       ),
     ).toBeNull();
   });
+
+  it('flags FR/NL invoice issuance vs claimed payment and abstains on counterexamples', () => {
+    expect(
+      detectLexicalCue(
+        'Le client a payé 18.000 EUR le 12 avril 2024.',
+        "Facture n° 2024-112 émise le 12 avril 2024 pour 18.000 EUR, mentionnant 'à payer sous 30 jours'.",
+      )?.kind,
+    ).toBe('invoice_issued_not_paid');
+
+    expect(
+      detectLexicalCue(
+        'De klant betaalde 18.000 EUR op 12 april 2024.',
+        "Factuur nr. 2024-112 uitgereikt op 12 april 2024 voor 18.000 EUR, met vermelding 'betaalbaar binnen 30 dagen'.",
+      )?.kind,
+    ).toBe('invoice_issued_not_paid');
+
+    // Counterexamples: negation, partial payment, subsequent payment confirmation, unrelated invoice ID/amount, conditional
+    expect(
+      detectLexicalCue(
+        "Le client n'a pas payé la facture de 18.000 EUR.",
+        'Facture n° 2024-112 émise le 12 avril 2024 pour 18.000 EUR, à payer sous 30 jours.',
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        'De klant betaalde een voorschot van 5.000 EUR.',
+        'Factuur nr. 2024-112 uitgereikt op 12 april 2024 voor 5.000 EUR, betaalbaar binnen 30 dagen.',
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        'Le client a payé 18.000 EUR.',
+        'Facture émise le 12 avril 2024 pour 18.000 EUR, payée le 15 avril 2024.',
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        'Le client a payé la facture n° 2024-999 de 18.000 EUR.',
+        'Facture n° 2024-112 émise le 12 avril 2024 pour 18.000 EUR, à payer sous 30 jours.',
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        'Indien de klant 18.000 EUR heeft betaald, vervalt de boete.',
+        'Factuur nr. 2024-112 uitgereikt op 12 april 2024 voor 18.000 EUR, betaalbaar binnen 30 dagen.',
+      ),
+    ).toBeNull();
+  });
+
+  it('flags FR/NL preliminary expert report vs definitive conclusion and abstains on counterexamples', () => {
+    expect(
+      detectLexicalCue(
+        "L'expert judiciaire a conclu à la responsabilité exclusive du sous-traitant électrique.",
+        "Rapport préliminaire de l'expert du 19 mai 2024 : l'origine exacte du sinistre demeure à déterminer après essais complémentaires en laboratoire.",
+      )?.kind,
+    ).toBe('preliminary_expert_not_definitive');
+
+    expect(
+      detectLexicalCue(
+        'De gerechtsdeskundige besloot tot de uitsluitende aansprakelijkheid van de onderaannemer elektriciteit.',
+        'Voorlopig deskundigenverslag van 19 mei 2024: de precieze oorzaak van de schade kan pas na bijkomende labotests worden vastgesteld.',
+      )?.kind,
+    ).toBe('preliminary_expert_not_definitive');
+
+    // Counterexamples: negation, claim already preliminary, final report present, conditional
+    expect(
+      detectLexicalCue(
+        "L'expert n'a pas conclu à la responsabilité exclusive.",
+        "Rapport préliminaire de l'expert : origine à déterminer.",
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        'Het voorlopig deskundigenverslag besloot tot een eerste vaststelling.',
+        'Voorlopig deskundigenverslag van 19 mei 2024.',
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        "L'expert a conclu à la responsabilité exclusive du sous-traitant.",
+        "Suite au rapport préliminaire, le rapport définitif de l'expert conclut définitivement à la responsabilité exclusive.",
+      ),
+    ).toBeNull();
+    expect(
+      detectLexicalCue(
+        'Si l’expert a conclu à une faute établie, l’indemnité est due.',
+        "Rapport préliminaire de l'expert : examens complémentaires requis.",
+      ),
+    ).toBeNull();
+  });
 });

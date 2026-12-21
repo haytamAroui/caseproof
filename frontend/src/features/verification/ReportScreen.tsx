@@ -855,6 +855,14 @@ function QuoteContext({ finding }: { finding: FindingView }) {
     validSource ? source : null,
     finding.literal,
   );
+  const lexicalCueTitle =
+    lexicalCue?.kind === 'status_mismatch'
+      ? t('statusCueFlagTitle')
+      : lexicalCue?.kind === 'invoice_issued_not_paid'
+        ? t('lexicalCueInvoiceTitle')
+        : lexicalCue?.kind === 'preliminary_expert_not_definitive'
+          ? t('lexicalCueExpertTitle')
+          : t('lexicalCueReservationTitle');
   return (
     <section className="draft-context" aria-label={t('ariaQuotationDerived')}>
       <h3>{t('quoteCardTitle')}</h3>
@@ -864,18 +872,11 @@ function QuoteContext({ finding }: { finding: FindingView }) {
           className="report-failure-banner"
           data-tone="warning"
           role="note"
-          aria-label={
-            lexicalCue.kind === 'status_mismatch'
-              ? t('statusCueFlagTitle')
-              : t('lexicalCueReservationTitle')
-          }
+          aria-label={lexicalCueTitle}
         >
           <div>
             <strong>
-              <span aria-hidden="true">!</span>{' '}
-              {lexicalCue.kind === 'status_mismatch'
-                ? t('statusCueFlagTitle')
-                : t('lexicalCueReservationTitle')}
+              <span aria-hidden="true">!</span> {lexicalCueTitle}
             </strong>
             <p className="small">
               {t('statusCueFlagClaimVsSource')}{' '}
