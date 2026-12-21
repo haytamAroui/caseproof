@@ -1,3 +1,7 @@
+> [!WARNING]
+> **SUPERSEDED — HISTORICAL ARCHIVE ONLY (3 November 2026).**
+> Do **not** use this file to select or order work. The single active execution checklist is root [AGENT_MASTER_TODO.md](../AGENT_MASTER_TODO.md) (reconciled against `main` @ `7e091844`, 21 December 2026).
+
 # CaseProof — Agent Master Implementation TODO v1.1
 
 **Date:** 3 November 2026, Europe/Brussels.  

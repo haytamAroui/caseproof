@@ -35,10 +35,9 @@ For either integration, in addition to signed-workbench configuration, use:
 
 - `CASEPROOF_LUNA_DEEP_REVIEW=signed-local-v1`
 - `CASEPROOF_REQUESTY_EU_KEY`: secret for the existing Requesty EU transport.
-- `CASEPROOF_LUNA_LEDGER_PATH`: absolute private SQLite path in an owned 0700
-  directory on a **local** persistent volume, shared by every worker. On Windows,
-  provision equivalent account-only ACLs before use. Do not use shared network
-  filesystems, per-container ephemeral copies or multiple independent hosts with SQLite.
+- Choose **exactly one** ledger backend (setting both fails closed with `choose a single Luna ledger backend` in `apps/api/signed_live_composition.py`):
+  - **PostgreSQL (recommended for multi-worker / restart durability):** `CASEPROOF_LUNA_POSTGRES_DSN` targeting the least-privilege `caseproof_luna` schema installed by `supabase/migrations/20261220161500_caseproof_luna_private_ledger.sql`.
+  - **Local SQLite (single-host development only):** `CASEPROOF_LUNA_LEDGER_PATH` — absolute private SQLite path in an owned `0700` directory on a **local** persistent volume, shared by every worker on that host. On Windows, provision equivalent account-only ACLs before use. Do not use shared network filesystems, per-container ephemeral copies, or multiple independent hosts with SQLite.
 - `CASEPROOF_LUNA_LEDGER_FERNET_KEY`: separate managed Fernet key; all workers
   need the same one. Never commit either key. An unexpected key change fails closed.
 
