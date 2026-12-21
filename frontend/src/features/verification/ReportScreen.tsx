@@ -862,7 +862,9 @@ function QuoteContext({ finding }: { finding: FindingView }) {
         ? t('lexicalCueInvoiceTitle')
         : lexicalCue?.kind === 'preliminary_expert_not_definitive'
           ? t('lexicalCueExpertTitle')
-          : t('lexicalCueReservationTitle');
+          : lexicalCue?.kind === 'contradictory_evidence'
+            ? t('lexicalCueContradictoryTitle')
+            : t('lexicalCueReservationTitle');
   return (
     <section className="draft-context" aria-label={t('ariaQuotationDerived')}>
       <h3>{t('quoteCardTitle')}</h3>

@@ -18,7 +18,32 @@ export type LexicalCueFlag =
       kind: 'preliminary_expert_not_definitive';
       draftCue: string;
       sourceCue: string;
+    }
+  | {
+      kind: 'contradictory_evidence';
+      draftCue: string;
+      sourceCue: string;
     };
+
+export type ReconciliationResolution =
+  | 'no_guard'
+  | 'warning'
+  | 'confirmed_across_passages'
+  | 'contradictory_evidence';
+
+export interface EvidenceStatusReconciliation {
+  kind:
+    | 'invoice_issued_not_paid'
+    | 'preliminary_expert_not_definitive'
+    | 'contradictory_evidence'
+    | null;
+  resolution: ReconciliationResolution;
+  claim_cue: string | null;
+  passage_cue: string | null;
+  warning_passage_index: number | null;
+  confirming_passage_index: number | null;
+  contradicting_passage_index: number | null;
+}
 
 const ASSERTED_SIGNED =
   /(?<![\p{L}])(sign[ée]e?s?|conclu(?:e|s)?|ondertekend(?:e)?|signed|executed)(?![\p{L}])/iu;
@@ -46,24 +71,77 @@ const UNPAID_PHRASE_SCRUB =
   /(?<![\p{L}])(non\s+(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|sold[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|pas\s+(?:encore\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|impay[ée]e?s?|reste\s+[àa]\s+payer|[àa]\s+payer|payable|nog\s+niet\s+(?:betaald|voldaan|vereffend|ontvangen)|niet\s+(?:betaald|voldaan|vereffend|ontvangen)|onbetaald(?:e)?|nog\s+te\s+betalen|te\s+betalen|betaalbaar|unpaid|not\s+(?:yet\s+)?paid)(?![\p{L}])/giu;
 const PAYMENT_CONFIRMED =
   /(?<![\p{L}])(pay[ée]e?s?|r[ée]gl[ée]e?s?|acquitt[ée]e?s?|sold[ée]e?s?|encaiss[ée]e?s?|virement\s+re[çc]u|paiement\s+re[çc]u|paiement\s+confirm[ée]|attestation\s+de\s+paiement|preuve\s+de\s+paiement|re[çc]ue?\s+(?:le|en\s+date)|betaald(?:e)?|voldaan|vereffend|betaling\s+ontvangen|overschrijving\s+ontvangen|betaling\s+bevestigd|betalingsbewijs|reeds\s+betaald|ontvangen\s+op|paid|settled|payment\s+received|confirmed\s+paid)(?![\p{L}])/iu;
+const PAYMENT_REVERSED =
+  /(?<![\p{L}])(virement\s+rejet[ée]|rejet\s+de\s+pr[ée]l[èe]vement|rejet[ée]e?s?|paiement\s+annul[ée]|annul[ée]e?s?|rembours[ée]e?s?|contrepass[ée]e?s?|sans\s+provision|provision\s+insuffisante|contest[ée]e?s?|impay[ée]\s+constat[ée]|demeure\s+impay[ée]e?|reste\s+impay[ée]e?|teruggeboekt|stornering|geweigerd(?:e)?|geannuleerd(?:e)?|terugbetaald(?:e)?|onvoldoende\s+dekking|betwist(?:e)?|blijft\s+onbetaald|onbetaald\s+gebleven)(?![\p{L}])/iu;
 
 const EXPERT_CONTEXT =
   /(?<![\p{L}])(experts?|expertises?|deskundigen?(?:verslag|onderzoek)?|gerechtsdeskundigen?|rapport\s+(?:d['’]expertise|pr[ée]liminaire|d[ée]finitif)|expert\s+report)(?![\p{L}])/iu;
 const EXPERT_DEFINITIVE =
-  /(?<![\p{L}])(a\s+conclu|conclu\s+[àa]|conclut\s+[àa]|[ée]tabli\s+d[ée]finitivement|d[ée]finitivement\s+[ée]tabli|responsabilit[ée]\s+exclusive|faute\s+exclusive|faute\s+[ée]tablie|cause\s+[ée]tablie|rapport\s+d[ée]finitif|conclusions\s+d[ée]finitives|besloot\s+tot|besluit\s+tot|heeft\s+besloten|definitief\s+vastgesteld|uitsluitende\s+aansprakelijkheid|exclusieve\s+aansprakelijkheid|aansprakelijkheid\s+vastgesteld|fout\s+vastgesteld|oorzaak\s+vastgesteld|definitief\s+verslag|eindverslag|definitieve\s+conclusie|concluded|definitively\s+established|sole\s+liability)(?![\p{L}])/iu;
+  /(?<![\p{L}])(a\s+conclu|conclu\s+[àa]|conclut\s+[àa]|[ée]tabli\s+d[ée]finitivement|d[ée]finitivement\s+[ée]tabli|responsabilit[ée]\s+exclusive|faute\s+exclusive|faute\s+[ée]tablie|cause\s+[ée]tablie|rapport\s+d[ée]finitif|conclusions\s+d[ée]finitives|besloot\s+(?:de\s+(?:gerechts)?deskundige\s+)?tot|besluit\s+(?:de\s+(?:gerechts)?deskundige\s+)?tot|heeft\s+besloten|definitief\s+vastgesteld|uitsluitende\s+aansprakelijkheid|exclusieve\s+aansprakelijkheid|aansprakelijkheid\s+vastgesteld|fout\s+vastgesteld|vastgestelde\s+fout|oorzaak\s+vastgesteld|vastgestelde\s+oorzaak|definitief\s+verslag|eindverslag|definitieve\s+conclusie|concluded|definitively\s+established|sole\s+liability)(?![\p{L}])/iu;
 const EXPERT_PRELIMINARY =
   /(?<![\p{L}])(pr[ée]liminaire|provisoire|demeure\s+[àa]\s+d[ée]terminer|reste\s+[àa]\s+d[ée]terminer|essais\s+compl[ée]mentaires|examens\s+compl[ée]mentaires|investigations\s+compl[ée]mentaires|analyses\s+compl[ée]mentaires|non\s+d[ée]finitif(?:ve)?|en\s+attente\s+des\s+r[ée]sultats|sous\s+r[ée]serve\s+d['’]essais|voorlopige?|kan\s+pas|nog\s+te\s+bepalen|blijft\s+te\s+bepalen|bijkomende\s+labotests|bijkomende\s+testen|bijkomend\s+onderzoek|aanvullend\s+onderzoek|niet\s+definitief(?:ve)?|in\s+afwachting\s+van|verdere\s+analyse|preliminary|provisional|remains\s+to\s+be\s+determined)(?![\p{L}])/iu;
 const NON_FINAL_SCRUB =
   /(?<![\p{L}])(non\s+d[ée]finitif(?:ve)?|pas\s+(?:encore\s+)?d[ée]finitif(?:ve)?|avant\s+(?:d[ée]p[ôo]t\s+du\s+)?rapport\s+d[ée]finitif|niet\s+definitief(?:ve)?|nog\s+niet\s+definitief(?:ve)?|voor(?:afgaand\s+aan)?\s+het\s+eindverslag|not\s+(?:yet\s+)?final)(?![\p{L}])/giu;
 const EXPERT_FINAL_REPORT =
   /(?<![\p{L}])(rapport\s+d[ée]finitif|conclusions\s+d[ée]finitives|conclu\s+d[ée]finitivement|d[ée]finitivement\s+[ée]tabli|eindverslag|definitief\s+verslag|definitieve\s+conclusie|definitief\s+vastgesteld|final\s+report)(?![\p{L}])/iu;
+const EXPERT_CONTRADICTED =
+  /(?<![\p{L}])(contredit(?:e)?|r[ée]voqu[ée]e?s?|contest[ée]e?s?|annul[ée]e?s?|[ée]cart[ée]e?s?|responsabilit[ée]\s+partag[ée]e|nouvelle\s+expertise|contre[- ]expertise|tegenspreekt|weerlegd(?:e)?|betwist(?:e)?|vernietigd(?:e)?|terzijde\s+geschoven|gedeelde\s+aansprakelijkheid|tegenexpertise|nieuwe\s+deskundige)(?![\p{L}])/iu;
+
+const NEGATED_REVERSAL_SCRUB =
+  /(?<![\p{L}])(sans\s+contestation|non\s+(?:contest[ée]e?s?|rejet[ée]e?s?|annul[ée]e?s?|r[ée]voqu[ée]e?s?|contredit(?:e)?s?)|pas\s+(?:contest[ée]e?s?|rejet[ée]e?s?|annul[ée]e?s?)|zonder\s+betwisting|niet\s+(?:betwist(?:e)?|geweigerd(?:e)?|geannuleerd(?:e)?|weerlegd(?:e)?|vernietigd(?:e)?)|nooit\s+betwist|geen\s+betwisting)(?![\p{L}])/giu;
 
 const REF_ID_RE =
-  /(?<![\p{L}])(?:facture|factuur|rapport|dossier|pi[èe]ce|stuk|lot|verslag|invoice|report)\s+(?:n[°o]\.?|nr\.?|num[ée]ro|#)?\s*([A-Z]{0,4}\d{1,6}(?:[-/]\d{1,6})?)(?![\p{L}\d])/giu;
+  /(?<![\p{L}])(?:facture|factuur|rapport|dossier|expertise|pi[èe]ce|stuk|lot|verslag|invoice|report)\s+(?:n[°o]\.?|nr\.?|num[ée]ro|#)?\s*([A-Z]{0,4}\d{1,6}(?:[-/]\d{1,6})?)(?![\p{L}\d])/giu;
 const BARE_NO_RE =
   /(?<![\p{L}])(?:n[°o]\.?|nr\.?|no\.?)\s*([A-Z]{0,4}\d{2,6}[-/]\d{1,6})(?![\p{L}\d])/giu;
 const EUR_AMOUNT_RE =
   /(?:EUR|€)\s*(\d{1,3}(?:[.\s\u00a0]\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:[.\s\u00a0]\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:EUR|€|euros?)/giu;
+
+const MONTHS: Record<string, number> = {
+  janvier: 1,
+  januari: 1,
+  jan: 1,
+  january: 1,
+  février: 2,
+  fevrier: 2,
+  februari: 2,
+  feb: 2,
+  february: 2,
+  mars: 3,
+  maart: 3,
+  march: 3,
+  avril: 4,
+  april: 4,
+  mai: 5,
+  mei: 5,
+  may: 5,
+  juin: 6,
+  juni: 6,
+  june: 6,
+  juillet: 7,
+  juli: 7,
+  july: 7,
+  août: 8,
+  aout: 8,
+  augustus: 8,
+  august: 8,
+  septembre: 9,
+  september: 9,
+  octobre: 10,
+  oktober: 10,
+  october: 10,
+  novembre: 11,
+  november: 11,
+  décembre: 12,
+  decembre: 12,
+  december: 12,
+};
+const DATE_ISO_RE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
+const DATE_DMY_NUM_RE = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g;
+const DATE_DMY_WORD_RE = new RegExp(
+  `(?<!\\d)(\\d{1,2})\\s+(${Object.keys(MONTHS).join('|')})\\.?\\s+(\\d{4})(?!\\d)`,
+  'giu',
+);
 
 function extractRefs(text: string): Set<string> {
   const out = new Set<string>();
@@ -99,6 +177,44 @@ function extractAmounts(text: string): Set<string> {
   return out;
 }
 
+function toIsoDate(year: number, month: number, day: number): string | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function latestDate(text: string): string | null {
+  const dates: string[] = [];
+  DATE_ISO_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = DATE_ISO_RE.exec(text)) !== null) {
+    const iso = toIsoDate(Number(m[1]), Number(m[2]), Number(m[3]));
+    if (iso) dates.push(iso);
+  }
+  DATE_DMY_NUM_RE.lastIndex = 0;
+  while ((m = DATE_DMY_NUM_RE.exec(text)) !== null) {
+    const iso = toIsoDate(Number(m[3]), Number(m[2]), Number(m[1]));
+    if (iso) dates.push(iso);
+  }
+  DATE_DMY_WORD_RE.lastIndex = 0;
+  while ((m = DATE_DMY_WORD_RE.exec(text)) !== null) {
+    const monthName = m[2]?.toLocaleLowerCase();
+    const month = monthName ? MONTHS[monthName] : undefined;
+    if (!month) continue;
+    const iso = toIsoDate(Number(m[3]), month, Number(m[1]));
+    if (iso) dates.push(iso);
+  }
+  if (dates.length === 0) return null;
+  return dates.sort()[dates.length - 1] ?? null;
+}
+
 function setsDisjoint(a: Set<string>, b: Set<string>): boolean {
   if (a.size === 0 || b.size === 0) return false;
   for (const v of a) {
@@ -107,11 +223,329 @@ function setsDisjoint(a: Set<string>, b: Set<string>): boolean {
   return true;
 }
 
+function hasIntersection(a: Set<string>, b: Set<string>): boolean {
+  for (const v of a) {
+    if (b.has(v)) return true;
+  }
+  return false;
+}
+
 function hasConflictingIdentifiers(draft: string, source: string): boolean {
   return (
     setsDisjoint(extractRefs(draft), extractRefs(source)) ||
     setsDisjoint(extractAmounts(draft), extractAmounts(source))
   );
+}
+
+function passageIdentityRelation(
+  claimText: string,
+  anchorText: string,
+  candidateText: string,
+): 'disjoint' | 'amount_conflict' | 'unmatched' | 'match' {
+  const claimRefs = extractRefs(claimText);
+  const anchorRefs = extractRefs(anchorText);
+  const candRefs = extractRefs(candidateText);
+  const claimAmounts = extractAmounts(claimText);
+  const anchorAmounts = extractAmounts(anchorText);
+  const candAmounts = extractAmounts(candidateText);
+
+  if (setsDisjoint(anchorRefs, candRefs) || setsDisjoint(claimRefs, candRefs)) {
+    return 'disjoint';
+  }
+  const combinedRefs = new Set([...anchorRefs, ...claimRefs]);
+  if (hasIntersection(combinedRefs, candRefs)) {
+    const refAmounts = anchorAmounts.size > 0 ? anchorAmounts : claimAmounts;
+    if (setsDisjoint(refAmounts, candAmounts)) {
+      return 'amount_conflict';
+    }
+    return 'match';
+  }
+  if (
+    setsDisjoint(anchorAmounts, candAmounts) ||
+    setsDisjoint(claimAmounts, candAmounts)
+  ) {
+    return 'disjoint';
+  }
+  const combinedAmounts = new Set([...anchorAmounts, ...claimAmounts]);
+  if (hasIntersection(combinedAmounts, candAmounts)) {
+    return 'match';
+  }
+  if (
+    anchorRefs.size > 0 ||
+    claimRefs.size > 0 ||
+    anchorAmounts.size > 0 ||
+    claimAmounts.size > 0
+  ) {
+    return 'unmatched';
+  }
+  return 'match';
+}
+
+function singleInvoiceMismatch(
+  claimText: string,
+  source: string,
+): { draftCue: string; sourceCue: string } | null {
+  const draftPaid = PAYMENT_CLAIM.exec(claimText);
+  const sourceIssued = INVOICE_ISSUED.exec(source);
+  if (
+    draftPaid &&
+    INVOICE_ANCHOR.test(source) &&
+    sourceIssued &&
+    !INVOICE_ISSUED.test(claimText) &&
+    !GUARD_NEGATION.test(claimText) &&
+    !GUARD_CONDITIONAL.test(claimText) &&
+    !PARTIAL_PAYMENT.test(claimText) &&
+    !PARTIAL_PAYMENT.test(source) &&
+    !PAYMENT_CONFIRMED.test(source.replace(UNPAID_PHRASE_SCRUB, ' ')) &&
+    !hasConflictingIdentifiers(claimText, source)
+  ) {
+    return { draftCue: draftPaid[0], sourceCue: sourceIssued[0] };
+  }
+  return null;
+}
+
+function singleExpertMismatch(
+  claimText: string,
+  source: string,
+): { draftCue: string; sourceCue: string } | null {
+  const draftDefinitive = EXPERT_DEFINITIVE.exec(claimText);
+  const sourcePreliminary = EXPERT_PRELIMINARY.exec(source);
+  if (
+    draftDefinitive &&
+    sourcePreliminary &&
+    (EXPERT_CONTEXT.test(claimText) || EXPERT_CONTEXT.test(source)) &&
+    !EXPERT_PRELIMINARY.test(claimText) &&
+    !GUARD_NEGATION.test(claimText) &&
+    !GUARD_CONDITIONAL.test(claimText) &&
+    !EXPERT_FINAL_REPORT.test(source.replace(NON_FINAL_SCRUB, ' ')) &&
+    !hasConflictingIdentifiers(claimText, source)
+  ) {
+    return { draftCue: draftDefinitive[0], sourceCue: sourcePreliminary[0] };
+  }
+  return null;
+}
+
+function isInvoiceConfirmedPassage(text: string): boolean {
+  if (PARTIAL_PAYMENT.test(text)) return false;
+  return PAYMENT_CONFIRMED.test(text.replace(UNPAID_PHRASE_SCRUB, ' '));
+}
+
+function isExpertConfirmedPassage(text: string): boolean {
+  return EXPERT_FINAL_REPORT.test(text.replace(NON_FINAL_SCRUB, ' '));
+}
+
+function findReversal(text: string, re: RegExp): string | null {
+  const scrubbed = text.replace(NEGATED_REVERSAL_SCRUB, ' ');
+  return re.exec(scrubbed)?.[0] ?? null;
+}
+
+function emptyReconciliation(): EvidenceStatusReconciliation {
+  return {
+    kind: null,
+    resolution: 'no_guard',
+    claim_cue: null,
+    passage_cue: null,
+    warning_passage_index: null,
+    confirming_passage_index: null,
+    contradicting_passage_index: null,
+  };
+}
+
+function reconcileFamily(
+  family: 'invoice' | 'expert',
+  claimText: string,
+  passages: string[],
+): EvidenceStatusReconciliation {
+  const claimCue =
+    family === 'invoice'
+      ? (PAYMENT_CLAIM.exec(claimText)?.[0] ?? null)
+      : (EXPERT_DEFINITIVE.exec(claimText)?.[0] ?? null);
+  if (
+    !claimCue ||
+    GUARD_NEGATION.test(claimText) ||
+    GUARD_CONDITIONAL.test(claimText) ||
+    (family === 'invoice'
+      ? INVOICE_ISSUED.test(claimText) || PARTIAL_PAYMENT.test(claimText)
+      : EXPERT_PRELIMINARY.test(claimText))
+  ) {
+    return emptyReconciliation();
+  }
+
+  const singleFn =
+    family === 'invoice' ? singleInvoiceMismatch : singleExpertMismatch;
+  const isConfirm =
+    family === 'invoice' ? isInvoiceConfirmedPassage : isExpertConfirmedPassage;
+  const reversalRe =
+    family === 'invoice' ? PAYMENT_REVERSED : EXPERT_CONTRADICTED;
+  const warningKind =
+    family === 'invoice'
+      ? ('invoice_issued_not_paid' as const)
+      : ('preliminary_expert_not_definitive' as const);
+
+  let warningIdx: number | null = null;
+  let warningCue: { draftCue: string; sourceCue: string } | null = null;
+  for (let i = 0; i < passages.length; i += 1) {
+    const p = passages[i] ?? '';
+    const hit = singleFn(claimText, p);
+    if (hit) {
+      warningIdx = i;
+      warningCue = hit;
+      break;
+    }
+  }
+
+  const confirmIndices: number[] = [];
+  for (let i = 0; i < passages.length; i += 1) {
+    const p = passages[i] ?? '';
+    if (
+      isConfirm(p) &&
+      (family === 'invoice' ||
+        EXPERT_CONTEXT.test(claimText) ||
+        EXPERT_CONTEXT.test(p))
+    ) {
+      confirmIndices.push(i);
+    }
+  }
+
+  if (warningIdx === null || warningCue === null) {
+    for (const cIdx of confirmIndices) {
+      const confirmText = passages[cIdx] ?? '';
+      if (hasConflictingIdentifiers(claimText, confirmText)) continue;
+      for (let rIdx = 0; rIdx < passages.length; rIdx += 1) {
+        const revText = passages[rIdx] ?? '';
+        const revCue = findReversal(revText, reversalRe);
+        if (!revCue) continue;
+        if (rIdx !== cIdx) {
+          const rel = passageIdentityRelation(claimText, confirmText, revText);
+          if (rel !== 'match' && rel !== 'amount_conflict') continue;
+        }
+        return {
+          kind: 'contradictory_evidence',
+          resolution: 'contradictory_evidence',
+          claim_cue: claimCue,
+          passage_cue: revCue,
+          warning_passage_index: null,
+          confirming_passage_index: cIdx,
+          contradicting_passage_index: rIdx,
+        };
+      }
+    }
+    return emptyReconciliation();
+  }
+
+  const anchorText = passages[warningIdx] ?? '';
+  let matchedConfirmIdx: number | null = null;
+  for (let i = 0; i < passages.length; i += 1) {
+    if (i === warningIdx) continue;
+    const p = passages[i] ?? '';
+    if (!isConfirm(p)) continue;
+    const rel = passageIdentityRelation(claimText, anchorText, p);
+    if (rel === 'amount_conflict') {
+      return {
+        kind: 'contradictory_evidence',
+        resolution: 'contradictory_evidence',
+        claim_cue: warningCue.draftCue,
+        passage_cue: warningCue.sourceCue,
+        warning_passage_index: warningIdx,
+        confirming_passage_index: i,
+        contradicting_passage_index: i,
+      };
+    }
+    if (rel === 'match') {
+      const dWarn = latestDate(anchorText);
+      const dConf = latestDate(p);
+      if (dWarn && dConf && dWarn > dConf) {
+        return {
+          kind: 'contradictory_evidence',
+          resolution: 'contradictory_evidence',
+          claim_cue: warningCue.draftCue,
+          passage_cue: warningCue.sourceCue,
+          warning_passage_index: warningIdx,
+          confirming_passage_index: i,
+          contradicting_passage_index: warningIdx,
+        };
+      }
+      matchedConfirmIdx = i;
+      break;
+    }
+  }
+
+  if (matchedConfirmIdx !== null) {
+    const confirmText = passages[matchedConfirmIdx] ?? '';
+    for (let rIdx = 0; rIdx < passages.length; rIdx += 1) {
+      const revText = passages[rIdx] ?? '';
+      const revCue = findReversal(revText, reversalRe);
+      if (!revCue) continue;
+      if (rIdx !== matchedConfirmIdx) {
+        const rel = passageIdentityRelation(claimText, confirmText, revText);
+        if (rel !== 'match' && rel !== 'amount_conflict') continue;
+      }
+      return {
+        kind: 'contradictory_evidence',
+        resolution: 'contradictory_evidence',
+        claim_cue: warningCue.draftCue,
+        passage_cue: revCue,
+        warning_passage_index: warningIdx,
+        confirming_passage_index: matchedConfirmIdx,
+        contradicting_passage_index: rIdx,
+      };
+    }
+    return {
+      kind: null,
+      resolution: 'confirmed_across_passages',
+      claim_cue: warningCue.draftCue,
+      passage_cue: warningCue.sourceCue,
+      warning_passage_index: warningIdx,
+      confirming_passage_index: matchedConfirmIdx,
+      contradicting_passage_index: null,
+    };
+  }
+
+  return {
+    kind: warningKind,
+    resolution: 'warning',
+    claim_cue: warningCue.draftCue,
+    passage_cue: warningCue.sourceCue,
+    warning_passage_index: warningIdx,
+    confirming_passage_index: null,
+    contradicting_passage_index: null,
+  };
+}
+
+/**
+ * Reconcile evidence-status guards across multiple source passages for one claim.
+ * Mirrors application/litigation/evidence_status_guards.py:
+ * contradictory_evidence > warning > confirmed_across_passages > no_guard.
+ */
+export function reconcileEvidenceStatusPassages(
+  draftQuote: string | null | undefined,
+  passages: ReadonlyArray<string | null | undefined>,
+  draftContext?: string | null | undefined,
+): EvidenceStatusReconciliation {
+  const claim =
+    typeof draftContext === 'string' && draftContext.trim()
+      ? draftContext.trim()
+      : typeof draftQuote === 'string'
+        ? draftQuote.trim()
+        : '';
+  const cleaned = passages
+    .map((p) => (typeof p === 'string' ? p.trim() : ''))
+    .filter((p) => p.length > 0);
+  if (!claim || cleaned.length === 0) return emptyReconciliation();
+
+  const results = [
+    reconcileFamily('invoice', claim, cleaned),
+    reconcileFamily('expert', claim, cleaned),
+  ];
+  for (const priority of [
+    'contradictory_evidence',
+    'warning',
+    'confirmed_across_passages',
+  ] as const) {
+    const match = results.find((r) => r.resolution === priority);
+    if (match) return match;
+  }
+  return emptyReconciliation();
 }
 
 /**
@@ -146,44 +580,20 @@ export function detectLexicalCue(
     };
   }
 
-  const claimToCheck = fullDraft || draft;
-  const draftPaid = PAYMENT_CLAIM.exec(claimToCheck);
-  const sourceIssued = INVOICE_ISSUED.exec(source);
-  if (
-    draftPaid &&
-    INVOICE_ANCHOR.test(source) &&
-    sourceIssued &&
-    !INVOICE_ISSUED.test(claimToCheck) &&
-    !GUARD_NEGATION.test(claimToCheck) &&
-    !GUARD_CONDITIONAL.test(claimToCheck) &&
-    !PARTIAL_PAYMENT.test(claimToCheck) &&
-    !PARTIAL_PAYMENT.test(source) &&
-    !PAYMENT_CONFIRMED.test(source.replace(UNPAID_PHRASE_SCRUB, ' ')) &&
-    !hasConflictingIdentifiers(claimToCheck, source)
-  ) {
+  const passages = source
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+  const reconciled = reconcileEvidenceStatusPassages(
+    draft,
+    passages.length > 0 ? passages : [source],
+    fullDraft || undefined,
+  );
+  if (reconciled.kind && reconciled.claim_cue && reconciled.passage_cue) {
     return {
-      kind: 'invoice_issued_not_paid',
-      draftCue: draftPaid[0],
-      sourceCue: sourceIssued[0],
-    };
-  }
-
-  const draftDefinitive = EXPERT_DEFINITIVE.exec(claimToCheck);
-  const sourcePreliminary = EXPERT_PRELIMINARY.exec(source);
-  if (
-    draftDefinitive &&
-    sourcePreliminary &&
-    (EXPERT_CONTEXT.test(claimToCheck) || EXPERT_CONTEXT.test(source)) &&
-    !EXPERT_PRELIMINARY.test(claimToCheck) &&
-    !GUARD_NEGATION.test(claimToCheck) &&
-    !GUARD_CONDITIONAL.test(claimToCheck) &&
-    !EXPERT_FINAL_REPORT.test(source.replace(NON_FINAL_SCRUB, ' ')) &&
-    !hasConflictingIdentifiers(claimToCheck, source)
-  ) {
-    return {
-      kind: 'preliminary_expert_not_definitive',
-      draftCue: draftDefinitive[0],
-      sourceCue: sourcePreliminary[0],
+      kind: reconciled.kind,
+      draftCue: reconciled.claim_cue,
+      sourceCue: reconciled.passage_cue,
     };
   }
 

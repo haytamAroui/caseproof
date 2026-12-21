@@ -14,9 +14,10 @@ from pathlib import Path
 from typing import Any
 
 from application.litigation.evidence_status_guards import (
+    KIND_CONTRADICTORY_EVIDENCE,
     KIND_INVOICE_ISSUED_NOT_PAID,
     KIND_PRELIMINARY_EXPERT_NOT_DEFINITIVE,
-    detect_evidence_status_guard,
+    reconcile_evidence_status_passages,
 )
 from application.litigation.legal_decision_contract import (
     RUBRIC_VERSION,
@@ -34,6 +35,7 @@ FLAGS = {
     "FAIL",
     KIND_INVOICE_ISSUED_NOT_PAID,
     KIND_PRELIMINARY_EXPERT_NOT_DEFINITIVE,
+    KIND_CONTRADICTORY_EVIDENCE,
 }
 CLEAR = {"PASS", "value_match", "no_cue", "no_mismatch", "no_conflict", "not_assessed_by_deterministic"}
 WARN = {"possible_overstatement", "possibly_unsupported"}
@@ -162,14 +164,13 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def effective_engine(case: dict[str, Any], engine: str) -> str:
-    """Apply advisory evidence-status guards only when the legacy deterministic check did not assess the claim."""
+    """Apply cross-passage evidence-status reconciliation only when legacy deterministic did not assess."""
     if engine != "not_assessed_by_deterministic":
         return engine
-    for passage in case.get("source_paragraphs", {}).values():
-        guard = detect_evidence_status_guard(case["claim_quote"], str(passage))
-        if guard is not None:
-            return guard["kind"]
-    return engine
+    passages = [str(p) for p in case.get("source_paragraphs", {}).values()]
+    reconciled = reconcile_evidence_status_passages(case["claim_quote"], passages)
+    kind = reconciled.get("kind")
+    return str(kind) if kind else engine
 
 
 def main(argv: list[str] | None = None) -> None:

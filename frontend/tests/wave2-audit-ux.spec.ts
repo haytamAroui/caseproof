@@ -194,3 +194,86 @@ test('ESG: ReportScreen renders advisory invoice and preliminary-expert banners 
     .analyze();
   expect(axe.violations).toEqual([]);
 });
+
+test('CPR: ReportScreen suppresses confirmed multi-passage payment and flags contradictory evidence', async ({
+  page,
+}) => {
+  const cprReport = {
+    schema: 'caseproof-dossier-v1',
+    case_id: matter,
+    brief_id: brief,
+    snapshot_hash: snapshot,
+    coverage: {
+      references_detected: 2,
+      references_not_assessed: 2,
+      fully_checked: false,
+    },
+    findings: [
+      {
+        reference_id: 'ref-confirmed-fr',
+        literal: 'La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.',
+        identity: 'resolved',
+        page_mapping: 'mapped',
+        fidelity: 'exact_match',
+        support: 'not_assessed',
+        quoted_text:
+          'La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.',
+        source_text_context: [
+          'Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.',
+          'Extrait bancaire : virement reçu le 21 février 2025 en règlement de la facture n° 2025-441 pour 24.000 EUR.',
+        ].join('\n'),
+        source_text_context_partial: false,
+      },
+      {
+        reference_id: 'ref-contradictory-nl',
+        literal:
+          'BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.',
+        identity: 'resolved',
+        page_mapping: 'mapped',
+        fidelity: 'exact_match',
+        support: 'not_assessed',
+        quoted_text:
+          'BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.',
+        source_text_context: [
+          'Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.',
+          'Overschrijving ontvangen op 21 februari 2025: factuur nr. 2025-441 van 24.000 EUR betaald.',
+          'Bankbericht van 26 februari 2025: overschrijving teruggeboekt voor factuur nr. 2025-441 wegens onvoldoende dekking.',
+        ].join('\n'),
+        source_text_context_partial: false,
+      },
+    ],
+  };
+
+  await page.addInitScript(() => {
+    window.caseproofSession = { getBearer: async () => 'synthetic-cpr-ux' };
+  });
+  await page.route('**/v2/**', (route) => route.fulfill({ json: cprReport }));
+
+  await page.goto(
+    `/workspace/matters/${matter}/briefs/${brief}?snapshot=${snapshot}&finding=ref-confirmed-fr`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByText('Invoice issued vs payment claimed · Appraisal required'),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(
+      'Contradictory evidence across passages · Human review required',
+    ),
+  ).toHaveCount(0);
+
+  await page.goto(
+    `/workspace/matters/${matter}/briefs/${brief}?snapshot=${snapshot}&finding=ref-contradictory-nl`,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByText(
+      'Contradictory evidence across passages · Human review required',
+    ),
+  ).toBeVisible();
+
+  const axe = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+});
