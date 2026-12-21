@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { detectLexicalCue } from './lexicalCue';
+import {
+  detectLexicalCue,
+  reconcileEvidenceStatusPassages,
+} from './lexicalCue';
 
 describe('detectLexicalCue (FE-01)', () => {
   it('flags FR signé vs envoyé pour signature', () => {
@@ -148,7 +153,7 @@ describe('detectLexicalCue (FE-01)', () => {
     expect(
       detectLexicalCue(
         "L'expert a conclu à la responsabilité exclusive du sous-traitant.",
-        "Suite au rapport préliminaire, le rapport définitif de l'expert conclut définitivement à la responsabilité exclusive.",
+        "Suite au rapport préliminaire, le rapport définitif de l'expert conclut définitivement à la responsabilité exclusive du sous-traitant.",
       ),
     ).toBeNull();
     expect(
@@ -157,5 +162,33 @@ describe('detectLexicalCue (FE-01)', () => {
         "Rapport préliminaire de l'expert : examens complémentaires requis.",
       ),
     ).toBeNull();
+  });
+
+  it('matches backend cross-passage reconciliation on all 56 shared FR/NL parity cases', () => {
+    const fixturePath = resolve(
+      __dirname,
+      '../../../../tests/fixtures/evidence_status_reconciliation_parity.json',
+    );
+    const fixture = JSON.parse(readFileSync(fixturePath, 'utf-8')) as {
+      cases: Array<{
+        case_id: string;
+        language: string;
+        claim: string;
+        passages: string[];
+        expected_resolution: string;
+        expected_kind: string | null;
+      }>;
+    };
+    expect(fixture.cases).toHaveLength(56);
+    for (const c of fixture.cases) {
+      const res = reconcileEvidenceStatusPassages(c.claim, c.passages);
+      expect(res.resolution, c.case_id).toBe(c.expected_resolution);
+      expect(res.kind, c.case_id).toBe(c.expected_kind);
+
+      const multiLineFlag = detectLexicalCue(c.claim, c.passages.join('\n'));
+      expect(multiLineFlag?.kind ?? null, `${c.case_id} multiline`).toBe(
+        c.expected_kind,
+      );
+    }
   });
 });

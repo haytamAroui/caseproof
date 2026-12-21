@@ -1,16 +1,22 @@
 """Balanced 40-case FR/NL regression suite for deterministic evidence-status guards."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from application.litigation import exhibit_passages
 from application.litigation.evidence_status_guards import (
+    KIND_CONTRADICTORY_EVIDENCE,
     KIND_INVOICE_ISSUED_NOT_PAID,
     KIND_PRELIMINARY_EXPERT_NOT_DEFINITIVE,
+    RESOLUTION_CONFIRMED_ACROSS_PASSAGES,
     RULES,
     detect_evidence_status_guard,
     expert_conclusion_mismatch,
     invoice_payment_mismatch,
+    reconcile_evidence_status_passages,
 )
 from scripts.neutral_decision_benchmark import effective_engine
 
@@ -224,7 +230,7 @@ CASES: list[tuple[str, str, str, str, str, str | None]] = [
         "fr",
         "expert_final_report",
         "L'expert a conclu à la responsabilité exclusive du sous-traitant.",
-        "Après le rapport préliminaire, le rapport définitif de l'expert a conclu définitivement à la responsabilité exclusive.",
+        "Après le rapport préliminaire, le rapport définitif de l'expert a conclu définitivement à la responsabilité exclusive du sous-traitant.",
         None,
     ),
     (
@@ -304,8 +310,8 @@ CASES: list[tuple[str, str, str, str, str, str | None]] = [
         "ESG-EXP-NL-06",
         "nl",
         "expert_final_report",
-        "De gerechtsdeskundige besloot tot uitsluitende aansprakelijkheid.",
-        "Na het voorlopig verslag heeft het definitief verslag de uitsluitende aansprakelijkheid definitief vastgesteld.",
+        "De gerechtsdeskundige besloot tot uitsluitende aansprakelijkheid van de dakwerker.",
+        "Na het voorlopig verslag heeft het definitief verslag de uitsluitende aansprakelijkheid van de dakwerker definitief vastgesteld.",
         None,
     ),
     (
@@ -348,7 +354,7 @@ def test_case_set_is_balanced_40_fr_nl() -> None:
     assert sum(1 for _, lang, *_ in CASES if lang == "fr") == 20
     assert sum(1 for _, lang, *_ in CASES if lang == "nl") == 20
     assert len({cid for cid, *_ in CASES}) == 40
-    assert RULES == "evidence-status-guard-v1"
+    assert RULES == "evidence-status-guard-v4"
 
 
 @pytest.mark.parametrize(
@@ -397,3 +403,61 @@ def test_effective_engine_never_overrides_existing_deterministic_verdict() -> No
 def test_direct_guard_functions_match_expected_shapes() -> None:
     assert invoice_payment_mismatch("", "facture émise") is None
     assert expert_conclusion_mismatch("L'expert a conclu", "") is None
+
+
+_PARITY_FIXTURE = json.loads(
+    (Path(__file__).resolve().parent / "fixtures" / "evidence_status_reconciliation_parity.json").read_text(
+        encoding="utf-8"
+    )
+)
+_PARITY_CASES = _PARITY_FIXTURE["cases"]
+
+
+def test_cross_passage_parity_fixture_is_balanced_56_fr_nl() -> None:
+    assert len(_PARITY_CASES) == 56
+    assert sum(1 for c in _PARITY_CASES if c["language"] == "fr") == 28
+    assert sum(1 for c in _PARITY_CASES if c["language"] == "nl") == 28
+    assert len({c["case_id"] for c in _PARITY_CASES}) == 56
+
+
+@pytest.mark.parametrize("case", _PARITY_CASES, ids=[c["case_id"] for c in _PARITY_CASES])
+def test_cross_passage_reconciliation_parity(case: dict[str, object]) -> None:
+    claim = str(case["claim"])
+    passages = [str(p) for p in case["passages"]]  # type: ignore[attr-defined]
+    res = reconcile_evidence_status_passages(claim, passages)
+    assert res["resolution"] == case["expected_resolution"]
+    assert res["kind"] == case["expected_kind"]
+
+    # Also verify benchmark effective_engine matches reconciliation when legacy deterministic did not assess.
+    bench_case = {
+        "claim_quote": claim,
+        "source_paragraphs": {f"p{i + 1}": p for i, p in enumerate(passages)},
+    }
+    expected_engine = case["expected_kind"] or "not_assessed_by_deterministic"
+    assert effective_engine(bench_case, "not_assessed_by_deterministic") == expected_engine
+    # Never overrides existing deterministic verdict.
+    assert effective_engine(bench_case, "FAIL") == "FAIL"
+
+
+def test_cross_passage_reconciliation_handles_subsequent_confirmation_and_contradiction() -> None:
+    confirmed = reconcile_evidence_status_passages(
+        "Le client a payé la facture n° 2025-700 de 9.500 EUR.",
+        [
+            "Facture n° 2025-700 émise le 3 mars 2025 pour 9.500 EUR, à payer sous 30 jours.",
+            "Virement bancaire reçu le 10 mars 2025 : facture n° 2025-700 de 9.500 EUR payée.",
+        ],
+    )
+    assert confirmed["resolution"] == RESOLUTION_CONFIRMED_ACROSS_PASSAGES
+    assert confirmed["kind"] is None
+    assert confirmed["warning_passage_index"] == 0
+    assert confirmed["confirming_passage_index"] == 1
+
+    contradicted = reconcile_evidence_status_passages(
+        "Le client a payé la facture n° 2025-700 de 9.500 EUR.",
+        [
+            "Facture n° 2025-700 payée le 10 mars 2025 pour 9.500 EUR.",
+            "Virement rejeté le 14 mars 2025 pour la facture n° 2025-700, sans provision.",
+        ],
+    )
+    assert contradicted["kind"] == KIND_CONTRADICTORY_EVIDENCE
+    assert contradicted["contradicting_passage_index"] == 1

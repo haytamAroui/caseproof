@@ -513,6 +513,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Invoice issued vs payment claimed · Appraisal required',
     lexicalCueExpertTitle:
       'Preliminary expert report vs definitive conclusion · Appraisal required',
+    lexicalCueContradictoryTitle:
+      'Contradictory evidence across passages · Human review required',
     lexicalCueStatusDisclaimer:
       'Flagged for lawyer appraisal — not semantically verified.',
     ariaReferencesQueue: 'References',
@@ -1266,6 +1268,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Facture émise contre paiement affirmé · Appréciation requise',
     lexicalCueExpertTitle:
       'Rapport préliminaire contre conclusion définitive · Appréciation requise',
+    lexicalCueContradictoryTitle:
+      'Preuves contradictoires entre passages · Revue humaine requise',
     lexicalCueStatusDisclaimer:
       'Signalé à l’appréciation de l’avocat — non vérifié sémantiquement.',
     ariaReferencesQueue: 'Références détectées',
@@ -2030,6 +2034,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Uitgereikte factuur tegenover beweerde betaling · Beoordeling vereist',
     lexicalCueExpertTitle:
       'Voorlopig deskundigenverslag tegenover definitief besluit · Beoordeling vereist',
+    lexicalCueContradictoryTitle:
+      'Tegenstrijdig bewijs tussen passages · Menselijke beoordeling vereist',
     lexicalCueStatusDisclaimer:
       'Gemarkeerd voor beoordeling door de advocaat — niet semantisch geverifieerd.',
     ariaReferencesQueue: 'Gedetecteerde verwijzingen',

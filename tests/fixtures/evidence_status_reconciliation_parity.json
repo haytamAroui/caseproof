@@ -1,0 +1,682 @@
+{
+  "schema": "caseproof-evidence-status-reconciliation-parity-v1",
+  "description": "56 balanced FR/NL multi-passage cases including party identity and liability scope.",
+  "cases": [
+    {
+      "case_id": "CPR-INV-FR-01",
+      "language": "fr",
+      "scenario": "invoice_issued_then_paid_same_id_amount",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Extrait bancaire : virement reçu le 21 février 2025 en règlement de la facture n° 2025-441 pour 24.000 EUR."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-INV-FR-02",
+      "language": "fr",
+      "scenario": "invoice_paid_first_issued_second_order_invariant",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Attestation de paiement du 21 février 2025 : facture n° 2025-441 de 24.000 EUR payée.",
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, payable à 30 jours."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-INV-FR-03",
+      "language": "fr",
+      "scenario": "invoice_paid_different_id_must_keep_warning",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Virement reçu le 21 février 2025 : facture n° 2025-888 de 24.000 EUR payée."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-FR-04",
+      "language": "fr",
+      "scenario": "invoice_generic_unmatched_payment_must_keep_warning",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Paiement reçu le 21 février 2025 sur le compte professionnel."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-FR-05",
+      "language": "fr",
+      "scenario": "invoice_partial_payment_only_must_keep_warning",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Acompte de 8.000 EUR payé le 21 février 2025 sur la facture n° 2025-441."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-FR-06",
+      "language": "fr",
+      "scenario": "invoice_paid_then_rejected_contradictory",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Virement reçu le 21 février 2025 : facture n° 2025-441 de 24.000 EUR payée.",
+        "Avis bancaire du 26 février 2025 : virement rejeté pour la facture n° 2025-441, provision insuffisante."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-INV-FR-07",
+      "language": "fr",
+      "scenario": "invoice_same_id_conflicting_amount_contradictory",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Virement reçu le 21 février 2025 : facture n° 2025-441 payée pour 15.000 EUR."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-EXP-FR-01",
+      "language": "fr",
+      "scenario": "expert_preliminary_then_final_same_dossier",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du couvreur."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-EXP-FR-02",
+      "language": "fr",
+      "scenario": "expert_final_different_dossier_must_keep_warning",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, examens complémentaires requis.",
+        "Dossier 2025-92 : rapport définitif du 18 mai 2025 établissant une faute."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-FR-03",
+      "language": "fr",
+      "scenario": "expert_final_then_counter_expertise_contradictory",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, cause à déterminer.",
+        "Dossier 2025-19 : rapport définitif du 18 mai 2025 concluant à la faute du couvreur.",
+        "Ordonnance dossier 2025-19 du 4 juin 2025 : contre-expertise ordonnée, conclusions contestées."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-EXP-FR-04",
+      "language": "fr",
+      "scenario": "expert_later_preliminary_after_final_contradictory",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport définitif du 10 février 2025 concluant à la faute du couvreur.",
+        "Dossier 2025-19 : rapport préliminaire complémentaire du 19 mars 2025, essais complémentaires requis."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-CLR-FR-01",
+      "language": "fr",
+      "scenario": "clean_paid_without_unpaid_warning_or_reversal",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Bon de commande signé le 2 février 2025.",
+        "Facture n° 2025-441 de 24.000 EUR payée le 21 février 2025, sans contestation."
+      ],
+      "expected_resolution": "no_guard",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-INV-NL-01",
+      "language": "nl",
+      "scenario": "invoice_issued_then_paid_same_id_amount",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Rekeninguittreksel: overschrijving ontvangen op 21 februari 2025 voor factuur nr. 2025-441 ten bedrage van 24.000 EUR."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-INV-NL-02",
+      "language": "nl",
+      "scenario": "invoice_paid_first_issued_second_order_invariant",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Betalingsbewijs van 21 februari 2025: factuur nr. 2025-441 van 24.000 EUR betaald.",
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, te betalen binnen 30 dagen."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-INV-NL-03",
+      "language": "nl",
+      "scenario": "invoice_paid_different_id_must_keep_warning",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Overschrijving ontvangen op 21 februari 2025: factuur nr. 2025-888 van 24.000 EUR betaald."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-NL-04",
+      "language": "nl",
+      "scenario": "invoice_generic_unmatched_payment_must_keep_warning",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Betaling ontvangen op 21 februari 2025 op de zakelijke rekening."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-NL-05",
+      "language": "nl",
+      "scenario": "invoice_partial_payment_only_must_keep_warning",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Voorschot van 8.000 EUR betaald op 21 februari 2025 voor factuur nr. 2025-441."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-NL-06",
+      "language": "nl",
+      "scenario": "invoice_paid_then_reversed_contradictory",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Overschrijving ontvangen op 21 februari 2025: factuur nr. 2025-441 van 24.000 EUR betaald.",
+        "Bankbericht van 26 februari 2025: overschrijving teruggeboekt voor factuur nr. 2025-441 wegens onvoldoende dekking."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-INV-NL-07",
+      "language": "nl",
+      "scenario": "invoice_same_id_conflicting_amount_contradictory",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Overschrijving ontvangen op 21 februari 2025: factuur nr. 2025-441 betaald voor 15.000 EUR."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-EXP-NL-01",
+      "language": "nl",
+      "scenario": "expert_preliminary_then_final_same_dossier",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-EXP-NL-02",
+      "language": "nl",
+      "scenario": "expert_final_different_dossier_must_keep_warning",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, bijkomend onderzoek vereist.",
+        "Dossier 2025-92: definitief verslag van 18 mei 2025 met foutvaststelling."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-NL-03",
+      "language": "nl",
+      "scenario": "expert_final_then_counter_expertise_contradictory",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 met definitieve conclusie.",
+        "Beschikking dossier 2025-19 van 4 juni 2025: tegenexpertise bevolen, conclusie betwist."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-EXP-NL-04",
+      "language": "nl",
+      "scenario": "expert_later_preliminary_after_final_contradictory",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: definitief verslag van 10 februari 2025 met definitieve conclusie.",
+        "Dossier 2025-19: aanvullend voorlopig deskundigenverslag van 19 maart 2025, bijkomend onderzoek vereist."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-CLR-NL-01",
+      "language": "nl",
+      "scenario": "clean_paid_without_unpaid_warning_or_reversal",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Bestelbon ondertekend op 2 februari 2025.",
+        "Factuur nr. 2025-441 van 24.000 EUR betaald op 21 februari 2025, zonder betwisting."
+      ],
+      "expected_resolution": "no_guard",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-INV-FR-08",
+      "language": "fr",
+      "scenario": "invoice_negated_payment_received_must_keep_warning",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Aucun paiement reçu à ce jour pour la facture n° 2025-441 de 24.000 EUR."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-FR-09",
+      "language": "fr",
+      "scenario": "invoice_confirmed_then_no_payment_received_contradictory",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Virement reçu le 21 février 2025 : facture n° 2025-441 de 24.000 EUR payée.",
+        "Courrier comptable du 25 février 2025 : aucun paiement reçu pour la facture n° 2025-441 de 24.000 EUR."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-INV-FR-10",
+      "language": "fr",
+      "scenario": "invoice_future_payment_must_keep_warning",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Le paiement de la facture n° 2025-441 de 24.000 EUR sera effectué prochainement."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-FR-11",
+      "language": "fr",
+      "scenario": "invoice_conditional_payment_must_keep_warning",
+      "claim": "La SRL Valbois a payé la facture n° 2025-441 de 24.000 EUR.",
+      "passages": [
+        "Facture n° 2025-441 émise le 10 février 2025 pour 24.000 EUR, à payer sous 30 jours.",
+        "Note interne : si le paiement de la facture n° 2025-441 de 24.000 EUR est reçu, le dossier sera soldé."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-EXP-FR-05",
+      "language": "fr",
+      "scenario": "expert_future_final_report_must_keep_warning",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause demeure à déterminer.",
+        "Dossier 2025-19 : le rapport définitif sera remis prochainement."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-FR-06",
+      "language": "fr",
+      "scenario": "expert_conditional_final_report_must_keep_warning",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, essais complémentaires requis.",
+        "Dossier 2025-19 : si le rapport définitif conclut à la responsabilité exclusive, une indemnité sera due."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-FR-07",
+      "language": "fr",
+      "scenario": "expert_bare_final_report_existence_must_keep_warning",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, origine à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert déposé au greffe le 18 mai 2025."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-FR-08",
+      "language": "fr",
+      "scenario": "expert_final_report_denies_liability_contradictory",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, origine à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 : aucune responsabilité ne peut être établie."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-INV-NL-08",
+      "language": "nl",
+      "scenario": "invoice_negated_payment_received_must_keep_warning",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Geen betaling ontvangen voor factuur nr. 2025-441 van 24.000 EUR."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-NL-09",
+      "language": "nl",
+      "scenario": "invoice_confirmed_then_no_payment_received_contradictory",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Overschrijving ontvangen op 21 februari 2025: factuur nr. 2025-441 van 24.000 EUR betaald.",
+        "Boekhoudbericht van 25 februari 2025: geen betaling ontvangen voor factuur nr. 2025-441 van 24.000 EUR."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-INV-NL-10",
+      "language": "nl",
+      "scenario": "invoice_future_payment_must_keep_warning",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "De betaling van factuur nr. 2025-441 van 24.000 EUR zal binnenkort worden uitgevoerd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-INV-NL-11",
+      "language": "nl",
+      "scenario": "invoice_conditional_payment_must_keep_warning",
+      "claim": "BV Houtland heeft factuur nr. 2025-441 van 24.000 EUR betaald.",
+      "passages": [
+        "Factuur nr. 2025-441 uitgereikt op 10 februari 2025 voor 24.000 EUR, betaalbaar binnen 30 dagen.",
+        "Interne nota: indien de betaling van factuur nr. 2025-441 van 24.000 EUR wordt ontvangen, is de factuur voldaan."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "invoice_issued_not_paid"
+    },
+    {
+      "case_id": "CPR-EXP-NL-05",
+      "language": "nl",
+      "scenario": "expert_future_final_report_must_keep_warning",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: het definitieve verslag zal binnenkort worden ingediend."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-NL-06",
+      "language": "nl",
+      "scenario": "expert_conditional_final_report_must_keep_warning",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, bijkomend onderzoek vereist.",
+        "Dossier 2025-19: indien het definitieve verslag uitsluitende aansprakelijkheid vaststelt, volgt vergoeding."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-NL-07",
+      "language": "nl",
+      "scenario": "expert_bare_final_report_existence_must_keep_warning",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van de deskundige neergelegd ter griffie op 18 mei 2025."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-EXP-NL-08",
+      "language": "nl",
+      "scenario": "expert_final_report_denies_liability_contradictory",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van de deskundige van 18 mei 2025: geen enkele aansprakelijkheid kan worden vastgesteld."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-FR-wrong_trade",
+      "language": "fr",
+      "scenario": "wrong_trade",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du plombier."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-wrong_company",
+      "language": "fr",
+      "scenario": "wrong_company",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du Valbois.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du Valmont."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-wrong_person",
+      "language": "fr",
+      "scenario": "wrong_person",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du Jean Martin.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du Jean Dupont."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-missing_party",
+      "language": "fr",
+      "scenario": "missing_party",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-exclusive_vs_shared",
+      "language": "fr",
+      "scenario": "exclusive_vs_shared",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la responsabilité partagée du couvreur."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-FR-exclusive_unspecified",
+      "language": "fr",
+      "scenario": "exclusive_unspecified",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la responsabilité du couvreur."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-exclusive_supported",
+      "language": "fr",
+      "scenario": "exclusive_supported",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la responsabilité exclusive du couvreur."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-FR-same_person",
+      "language": "fr",
+      "scenario": "same_person",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du Jean Martin.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du Jean Martin."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-NL-wrong_trade",
+      "language": "nl",
+      "scenario": "wrong_trade",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de loodgieter definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-wrong_company",
+      "language": "nl",
+      "scenario": "wrong_company",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de Valbois.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de Valmont definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-wrong_person",
+      "language": "nl",
+      "scenario": "wrong_person",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de Jean Martin.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de Jean Dupont definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-missing_party",
+      "language": "nl",
+      "scenario": "missing_party",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-exclusive_vs_shared",
+      "language": "nl",
+      "scenario": "exclusive_vs_shared",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin de gedeelde aansprakelijkheid van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-NL-exclusive_unspecified",
+      "language": "nl",
+      "scenario": "exclusive_unspecified",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin de aansprakelijkheid van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-exclusive_supported",
+      "language": "nl",
+      "scenario": "exclusive_supported",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin de uitsluitende aansprakelijkheid van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-NL-same_person",
+      "language": "nl",
+      "scenario": "same_person",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de Jean Martin.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de Jean Martin definitief vastgesteld werd."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    }
+  ]
+}
