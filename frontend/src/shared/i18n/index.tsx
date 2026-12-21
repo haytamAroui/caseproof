@@ -509,6 +509,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'If a relevant clause or exhibit passage was omitted from the draft or scan, record it as an explicit omission disposition in the Legal & Review workspace.',
     omissionQuickLink: 'Open legal & omission review',
     lexicalCueReservationTitle: 'Omitted reservation cue · Appraisal required',
+    lexicalCueInvoiceTitle:
+      'Invoice issued vs payment claimed · Appraisal required',
+    lexicalCueExpertTitle:
+      'Preliminary expert report vs definitive conclusion · Appraisal required',
     lexicalCueStatusDisclaimer:
       'Flagged for lawyer appraisal — not semantically verified.',
     ariaReferencesQueue: 'References',
@@ -1258,6 +1262,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     omissionQuickLink: 'Ouvrir la revue juridique & omissions',
     lexicalCueReservationTitle:
       'Réserve d’ouverture omise · Appréciation requise',
+    lexicalCueInvoiceTitle:
+      'Facture émise contre paiement affirmé · Appréciation requise',
+    lexicalCueExpertTitle:
+      'Rapport préliminaire contre conclusion définitive · Appréciation requise',
     lexicalCueStatusDisclaimer:
       'Signalé à l’appréciation de l’avocat — non vérifié sémantiquement.',
     ariaReferencesQueue: 'Références détectées',
@@ -2018,6 +2026,10 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Indien een relevante clausule of stukpassage ontbreekt in de conclusies of scan, registreer dit als expliciete omissiemelding in het juridisch overzicht.',
     omissionQuickLink: 'Open juridisch & omissie-overzicht',
     lexicalCueReservationTitle: 'Weggelaten voorbehoud · Beoordeling vereist',
+    lexicalCueInvoiceTitle:
+      'Uitgereikte factuur tegenover beweerde betaling · Beoordeling vereist',
+    lexicalCueExpertTitle:
+      'Voorlopig deskundigenverslag tegenover definitief besluit · Beoordeling vereist',
     lexicalCueStatusDisclaimer:
       'Gemarkeerd voor beoordeling door de advocaat — niet semantisch geverifieerd.',
     ariaReferencesQueue: 'Gedetecteerde verwijzingen',
