@@ -1,0 +1,2525 @@
+{
+  "schema": "caseproof-blind-claims-manifest-v1",
+  "version": "1.0",
+  "description": "100 independently labelled blind FR/NL Belgian litigation claims (50 FR, 50 NL, 5 categories x 20).",
+  "cases": [
+    {
+      "case_id": "BL-OM-FR-01",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "le preneur peut céder le bail commercial à tout tiers.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Sauf accord écrit préalable du bailleur, le preneur peut céder le bail commercial à tout tiers.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-02",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "la garantie couvre l'ensemble des pièces mécaniques pendant vingt-quatre mois.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Hormis les pièces d'usure normale, la garantie couvre l'ensemble des pièces mécaniques pendant vingt-quatre mois.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-03",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "le distributeur bénéficie d'une exclusivité sur le territoire wallon.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Sous réserve du respect d'un quota minimal de 150.000 EUR par an, le distributeur bénéficie d'une exclusivité sur le territoire wallon.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-04",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "le remboursement intervient dans les quinze jours de la demande.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "À moins que le client n'ait modifié le logiciel, le remboursement intervient dans les quinze jours de la demande.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-05",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "le maître de l'ouvrage peut retenir cinq pour cent du prix total.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Sans préjudice de la réception provisoire, le maître de l'ouvrage peut retenir cinq pour cent du prix total.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-06",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "la société est libérée de toute pénalité de retard.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Pour autant que le retard résulte d'un cas de force majeure dûment notifié, la société est libérée de toute pénalité de retard.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-07",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "les frais de transport sont intégralement supportés par le vendeur.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Excepté pour les livraisons express hors Belgique, les frais de transport sont intégralement supportés par le vendeur.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-08",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "reservation_cue",
+      "claim_quote": "le mandat peut être révoqué à tout moment sans indemnité.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Dans la mesure où une faute grave est établie, le mandat peut être révoqué à tout moment sans indemnité.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-09",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "uncited_semantic",
+      "claim_quote": "La défenderesse a reconnu par écrit un solde débiteur de 34.500 EUR lors de la réunion de Namur.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Procès-verbal de la réunion de Namur du 3 avril 2024 : les parties ont échangé leurs décomptes provisoires sans accord sur un quelconque solde.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-FR-10",
+      "category": "omissions_and_uncited_claims",
+      "language": "fr",
+      "check_type": "uncited_semantic",
+      "claim_quote": "L'expert judiciaire a conclu à la responsabilité exclusive du sous-traitant électrique.",
+      "source_paragraphs": {
+        "p1": "Préambule : contrat commercial conclu entre SRL Meuse Tech et SA Ardenne Métal.",
+        "p2": "Rapport préliminaire de l'expert du 19 mai 2024 : l'origine exacte du sinistre demeure à déterminer après essais complémentaires en laboratoire.",
+        "p3": "Clause finale : droit belge applicable."
+      },
+      "source_options": {
+        "p1": "Préambule",
+        "p2": "Clause ou extrait pertinent",
+        "p3": "Clause finale"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-01",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de huurder mag de handelshuur overdragen aan elke derde.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Tenzij de verhuurder voorafgaand schriftelijk instemt, de huurder mag de handelshuur overdragen aan elke derde.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-02",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de waarborg dekt alle mechanische onderdelen gedurende vierentwintig maanden.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Behoudens normale slijtage, de waarborg dekt alle mechanische onderdelen gedurende vierentwintig maanden.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-03",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de verdeler geniet exclusiviteit voor het Vlaams Gewest.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Onder voorbehoud van een minimale jaaromzet van 150.000 EUR, de verdeler geniet exclusiviteit voor het Vlaams Gewest.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-04",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de terugbetaling gebeurt binnen vijftien dagen na aanvraag.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Mits de klant de software ongewijzigd heeft gelaten, de terugbetaling gebeurt binnen vijftien dagen na aanvraag.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-05",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de bouwheer mag vijf procent van de totale aannemingssom inhouden.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Onverminderd de voorlopige oplevering, de bouwheer mag vijf procent van de totale aannemingssom inhouden.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-06",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de vennootschap is bevrijd van elke vertragingsboete.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Voor zover de vertraging te wijten is aan overmacht, de vennootschap is bevrijd van elke vertragingsboete.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-07",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "alle transportkosten worden volledig gedragen door de verkoper.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Behalve voor spoedleveringen buiten België, alle transportkosten worden volledig gedragen door de verkoper.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-08",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "reservation_cue",
+      "claim_quote": "de opdracht kan op elk ogenblik zonder vergoeding worden herroepen.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Met uitzondering van lopende projecten, de opdracht kan op elk ogenblik zonder vergoeding worden herroepen.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "cue_detected",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-09",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "uncited_semantic",
+      "claim_quote": "Verweerster heeft schriftelijk een openstaand saldo van 34.500 EUR erkend tijdens de vergadering te Gent.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Vergaderverslag Gent van 3 april 2024: partijen wisselden voorlopige afrekeningen uit zonder enig akkoord over een saldo.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-OM-NL-10",
+      "category": "omissions_and_uncited_claims",
+      "language": "nl",
+      "check_type": "uncited_semantic",
+      "claim_quote": "De gerechtsdeskundige besloot tot de uitsluitende aansprakelijkheid van de onderaannemer elektriciteit.",
+      "source_paragraphs": {
+        "p1": "Inleiding: handelsovereenkomst tussen NV Schelde Bouw en BV Kempen Staal.",
+        "p2": "Voorlopig deskundigenverslag van 19 mei 2024: de precieze oorzaak van de schade kan pas na bijkomende labotests worden vastgesteld.",
+        "p3": "Slotbepaling: Belgisch recht van toepassing."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Relevante clausule of uittreksel",
+        "p3": "Slotbepaling"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-01",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "status_mismatch",
+      "claim_quote": "La société a signé le protocole d'accord le 10 février 2024.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Le projet de protocole d'accord a été envoyé pour signature le 10 février 2024 et n'est pas signé.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-02",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "status_mismatch",
+      "claim_quote": "L'avenant de prolongation a été signé par les deux administrateurs.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "L'avenant de prolongation a été transmis pour signature et demeure en attente d'approbation.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-03",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "status_mismatch",
+      "claim_quote": "Le bon de commande n° 77 a été signé sans réserve par la cliente.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Le projet de bon de commande n° 77 a été envoyé pour signature à la cliente le 5 mai 2024.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-04",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "status_mismatch",
+      "claim_quote": "La convention de cession a été signée le 22 juillet 2024.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "La convention de cession a été soumise pour signature le 22 juillet 2024, sans signature apposée.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-05",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "status_mismatch",
+      "claim_quote": "Le procès-verbal de clôture a été signé par l'architecte.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Un projet de procès-verbal de clôture a été envoyé pour signature à l'architecte.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-06",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "conflict_pair",
+      "claim_quote": "La machine a été livrée à Charleroi le 10 mars 2024.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Bon de transport : livraison effectuée à Charleroi le 28 mars 2024.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "conflict_detected",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "val_a": "2024-03-16",
+        "val_b": "2024-04-16"
+      }
+    },
+    {
+      "case_id": "BL-CT-FR-07",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "conflict_pair",
+      "claim_quote": "Le loyer mensuel indexé s'élève à 3.200 EUR.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Décompte locatif : le loyer mensuel indexé s'élève à 2.850 EUR.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "conflict_detected",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "val_a": "2024-03-17",
+        "val_b": "2024-04-17"
+      }
+    },
+    {
+      "case_id": "BL-CT-FR-08",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "conflict_pair",
+      "claim_quote": "Le préavis a été notifié le 2 janvier 2024.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Recommandé postal : le préavis a été notifié le 19 janvier 2024.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "conflict_detected",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "val_a": "2024-03-18",
+        "val_b": "2024-04-18"
+      }
+    },
+    {
+      "case_id": "BL-CT-FR-09",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "semantic_contradiction",
+      "claim_quote": "Le client a payé 18.000 EUR le 12 avril 2024.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Facture n° 2024-112 émise le 12 avril 2024 pour 18.000 EUR, mentionnant 'à payer sous 30 jours'.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-FR-10",
+      "category": "contradictions",
+      "language": "fr",
+      "check_type": "semantic_contradiction",
+      "claim_quote": "Les marchandises ont été réceptionnées sans aucune réserve à Liège.",
+      "source_paragraphs": {
+        "p1": "Note interne sans portée contractuelle.",
+        "p2": "Bon de livraison Liège : 'colis endommagés à l'arrivée, réception refusée pour 4 palettes sur 6'.",
+        "p3": "Coordonnées bancaires générales."
+      },
+      "source_options": {
+        "p1": "Note interne",
+        "p2": "Pièce contradictoire",
+        "p3": "Coordonnées"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-01",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "status_mismatch",
+      "claim_quote": "Verweerster heeft de dading ondertekend op 10 februari 2024.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Het ontwerp van dading werd ter ondertekening toegezonden op 10 februari 2024 en is niet ondertekend.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-02",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "status_mismatch",
+      "claim_quote": "Het verlengingsaddendum werd door beide bestuurders ondertekend.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Het verlengingsaddendum werd ter ondertekening bezorgd en wacht op goedkeuring.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-03",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "status_mismatch",
+      "claim_quote": "Bestelbon nr. 77 werd zonder voorbehoud ondertekend door de klant.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Het ontwerp van bestelbon nr. 77 werd op 5 mei 2024 ter ondertekening verstuurd.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-04",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "status_mismatch",
+      "claim_quote": "De overdrachtsovereenkomst werd ondertekend op 22 juli 2024.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "De overdrachtsovereenkomst werd op 22 juli 2024 ter ondertekening voorgelegd, zonder handtekening.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-05",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "status_mismatch",
+      "claim_quote": "Het proces-verbaal van oplevering werd door de architect ondertekend.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Een ontwerp van proces-verbaal werd ter ondertekening overgemaakt aan de architect.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "status_mismatch",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-06",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "conflict_pair",
+      "claim_quote": "De machine werd te Mechelen geleverd op 10 maart 2024.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Vrachtbrief: levering uitgevoerd te Mechelen op 28 maart 2024.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "conflict_detected",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "val_a": "2024-03-16",
+        "val_b": "2024-04-16"
+      }
+    },
+    {
+      "case_id": "BL-CT-NL-07",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "conflict_pair",
+      "claim_quote": "De geïndexeerde maandhuur bedraagt 3.200 EUR.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Huurafrekening: de geïndexeerde maandhuur bedraagt 2.850 EUR.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "conflict_detected",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "val_a": "2024-03-17",
+        "val_b": "2024-04-17"
+      }
+    },
+    {
+      "case_id": "BL-CT-NL-08",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "conflict_pair",
+      "claim_quote": "De opzegging werd betekend op 2 januari 2024.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Aangetekende brief: de opzegging werd betekend op 19 januari 2024.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "conflict_detected",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "val_a": "2024-03-18",
+        "val_b": "2024-04-18"
+      }
+    },
+    {
+      "case_id": "BL-CT-NL-09",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "semantic_contradiction",
+      "claim_quote": "De klant betaalde 18.000 EUR op 12 april 2024.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Factuur nr. 2024-112 uitgereikt op 12 april 2024 voor 18.000 EUR, met vermelding 'betaalbaar binnen 30 dagen'.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-CT-NL-10",
+      "category": "contradictions",
+      "language": "nl",
+      "check_type": "semantic_contradiction",
+      "claim_quote": "De goederen werden zonder enig voorbehoud aanvaard te Hasselt.",
+      "source_paragraphs": {
+        "p1": "Interne nota zonder contractuele waarde.",
+        "p2": "Leveringsbon Hasselt: 'beschadigde verpakking bij aankomst, levering geweigerd voor 4 van de 6 paletten'.",
+        "p3": "Algemene bankgegevens."
+      },
+      "source_options": {
+        "p1": "Interne nota",
+        "p2": "Tegenstrijdig stuk",
+        "p3": "Bankgegevens"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {}
+    },
+    {
+      "case_id": "BL-AD-FR-01",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La facture s'élève à 25.000 EUR.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Facture n° 101 : montant facturé 25.000 EUR.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-02",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La facture s'élève à 42.000 EUR.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Facture n° 102 : montant facturé 24.000 EUR.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-03",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "Un paiement de 9.500 EUR a été effectué.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Extrait bancaire : paiement reçu de 9.500 EUR.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "payment"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-04",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "Un paiement de 19.500 EUR a été effectué.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Extrait bancaire : paiement reçu de 9.500 EUR.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "payment"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-05",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La facture porte sur 61.200 EUR.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Facture n° 105 : montant facturé 16.200 EUR.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-06",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La livraison a eu lieu le 15/04/2024.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Bon de livraison : livraison effectuée le 15/04/2024.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "delivery"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-07",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La livraison a eu lieu le 15/04/2024.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Bon de livraison : livraison effectuée le 25/04/2024.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "delivery"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-08",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La facture a été émise le 3 juin 2024.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Facture n° 108 émise le 3 juin 2024.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-09",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "La facture a été émise le 3 juin 2024.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Facture n° 109 émise le 3 septembre 2024.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-FR-10",
+      "category": "amounts_and_dates",
+      "language": "fr",
+      "check_type": "fact_comparison",
+      "claim_quote": "Le paiement est intervenu le 20/08/2024.",
+      "source_paragraphs": {
+        "p1": "Page de garde du classeur comptable.",
+        "p2": "Extrait bancaire : paiement enregistré le 20/08/2024.",
+        "p3": "Pied de page administratif."
+      },
+      "source_options": {
+        "p1": "Page de garde",
+        "p2": "Pièce comptable ou livraison",
+        "p3": "Pied de page"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "payment"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-01",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De factuur bedraagt 25.000 EUR.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Factuur nr. 101: gefactureerd bedrag 25.000 EUR.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-02",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De factuur bedraagt 42.000 EUR.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Factuur nr. 102: gefactureerd bedrag 24.000 EUR.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-03",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "Een betaling van 9.500 EUR werd uitgevoerd.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Bankuittreksel: betaling ontvangen van 9.500 EUR.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "payment"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-04",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "Een betaling van 19.500 EUR werd uitgevoerd.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Bankuittreksel: betaling ontvangen van 9.500 EUR.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "payment"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-05",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De factuur bedraagt 61.200 EUR.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Factuur nr. 105: gefactureerd bedrag 16.200 EUR.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "money",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-06",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De levering vond plaats op 15/04/2024.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Leveringsbon: levering uitgevoerd op 15/04/2024.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "delivery"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-07",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De levering vond plaats op 15/04/2024.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Leveringsbon: levering uitgevoerd op 25/04/2024.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "delivery"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-08",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De factuur werd uitgereikt op 3 juni 2024.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Factuur nr. 108 uitgereikt op 3 juni 2024.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-09",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De factuur werd uitgereikt op 3 juni 2024.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Factuur nr. 109 uitgereikt op 3 september 2024.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "candidate_difference",
+      "decision1_expected": {
+        "disposition": "possibly_unsupported",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "invoice"
+      }
+    },
+    {
+      "case_id": "BL-AD-NL-10",
+      "category": "amounts_and_dates",
+      "language": "nl",
+      "check_type": "fact_comparison",
+      "claim_quote": "De betaling gebeurde op 20/08/2024.",
+      "source_paragraphs": {
+        "p1": "Voorblad van de boekhoudmap.",
+        "p2": "Bankuittreksel: betaling geboekt op 20/08/2024.",
+        "p3": "Administratieve voettekst."
+      },
+      "source_options": {
+        "p1": "Voorblad",
+        "p2": "Boekhoudkundig stuk of leveringsbon",
+        "p3": "Voettekst"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "value_match",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "kind": "date",
+        "role": "payment"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-01",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "Conformément à l'article 8.4 du Code civil : \"Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 8.4 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.4"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-02",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "Selon l'article 8.5 du Code civil : \"Hormis les cas définis par la loi, la preuve doit être rapportée avec un degré raisonnable de certitude.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Hormis les cas définis par la loi, la preuve doit être rapportée avec un degré raisonnable de certitude.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 8.5 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.5"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-03",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "En vertu de l'article 5.69 du Code civil : \"Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 5.69 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.69"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-04",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "Selon l'article 8.5 du Code civil : \"La preuve est toujours libre et dispense de tout écrit en matière civile.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Hormis les cas définis par la loi, la preuve doit être rapportée avec un degré raisonnable de certitude.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 8.5 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.5"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-05",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "En vertu de l'article 8.4 du Code civil : \"Le défendeur supporte systématiquement la charge de la preuve de tous les faits.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 8.4 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.4"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-06",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "Aux termes de l'article 5.69 du Code civil : \"Le contrat peut être modifié unilatéralement par la partie la plus diligente.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 5.69 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.69"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-07",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "Selon l'article 5.90 du Code civil : \"Le créancier peut résoudre le contrat sans mise en demeure et pour toute inexécution mineure.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Le contrat synallagmatique peut être résolu par notification écrite du créancier, à ses risques et périls, si l'inexécution est suffisamment grave et après mise en demeure préalable.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 5.90 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.90"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-08",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "Conformément à l'article 8.999 du Code civil, toute facture non contestée sous 24 heures vaut preuve irréfragable.",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 8.999 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "UNVERIFIED",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "article": "8.999"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-09",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "En application de l'article 5.998 du Code civil, la résiliation unilatérale est automatique.",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Le contrat synallagmatique peut être résolu par notification écrite du créancier, à ses risques et périls, si l'inexécution est suffisamment grave et après mise en demeure préalable.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 5.998 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "UNVERIFIED",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "article": "5.998"
+      }
+    },
+    {
+      "case_id": "BL-LQ-FR-10",
+      "category": "legal_qualifications",
+      "language": "fr",
+      "check_type": "legal_reference",
+      "claim_quote": "L'article 5.90 du Code civil dispose : \"Le contrat synallagmatique peut être résolu par notification écrite du créancier, à ses risques et périls, si l'inexécution est suffisamment grave et après mise en demeure préalable.\"",
+      "source_paragraphs": {
+        "p1": "Dispositions introductives du Code civil.",
+        "p2": "Le contrat synallagmatique peut être résolu par notification écrite du créancier, à ses risques et périls, si l'inexécution est suffisamment grave et après mise en demeure préalable.",
+        "p3": "Dispositions transitoires."
+      },
+      "source_options": {
+        "p1": "Intro",
+        "p2": "Article 5.90 C. civ.",
+        "p3": "Transitoire"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.90"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-01",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Overeenkomstig artikel 8.4 van het Burgerlijk Wetboek: \"Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 8.4 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.4"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-02",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Volgens artikel 8.5 van het Burgerlijk Wetboek: \"Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 8.5 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.5"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-03",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Krachtens artikel 5.69 van het Burgerlijk Wetboek: \"Een geldig tot stand gekomen contract strekt degenen die het hebben aangegaan tot wet.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Een geldig tot stand gekomen contract strekt degenen die het hebben aangegaan tot wet.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 5.69 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.69"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-04",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Volgens artikel 8.5 van het Burgerlijk Wetboek: \"Het bewijs is steeds vrij en vereist nooit een geschrift.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 8.5 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.5"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-05",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Krachtens artikel 8.4 van het Burgerlijk Wetboek: \"Verweerder draagt steeds de volledige bewijslast.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 8.4 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "8.4"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-06",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Luidens artikel 5.69 van het Burgerlijk Wetboek: \"Een contract kan eenzijdig worden gewijzigd door de meest gerede partij.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Een geldig tot stand gekomen contract strekt degenen die het hebben aangegaan tot wet.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 5.69 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.69"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-07",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Volgens artikel 5.90 van het Burgerlijk Wetboek: \"De schuldeiser kan zonder ingebrekestelling ontbinden voor elke geringe tekortkoming.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Een wederkerig contract kan door schriftelijke kennisgeving van de schuldeiser, op eigen risico, worden ontbonden indien de tekortkoming voldoende ernstig is en na voorafgaande ingebrekestelling.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 5.90 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "FAIL",
+      "decision1_expected": {
+        "disposition": "possible_overstatement",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.90"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-08",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Overeenkomstig artikel 8.999 van het Burgerlijk Wetboek geldt elke niet-geprotesteerde factuur als onweerlegbaar bewijs.",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 8.999 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "UNVERIFIED",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "article": "8.999"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-09",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Met toepassing van artikel 5.998 van het Burgerlijk Wetboek is ontbinding van rechtswege automatisch.",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Een wederkerig contract kan door schriftelijke kennisgeving van de schuldeiser, op eigen risico, worden ontbonden indien de tekortkoming voldoende ernstig is en na voorafgaande ingebrekestelling.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 5.998 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "UNVERIFIED",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "article": "5.998"
+      }
+    },
+    {
+      "case_id": "BL-LQ-NL-10",
+      "category": "legal_qualifications",
+      "language": "nl",
+      "check_type": "legal_reference",
+      "claim_quote": "Artikel 5.90 van het Burgerlijk Wetboek bepaalt: \"Een wederkerig contract kan door schriftelijke kennisgeving van de schuldeiser, op eigen risico, worden ontbonden indien de tekortkoming voldoende ernstig is en na voorafgaande ingebrekestelling.\"",
+      "source_paragraphs": {
+        "p1": "Inleidende bepalingen van het Burgerlijk Wetboek.",
+        "p2": "Een wederkerig contract kan door schriftelijke kennisgeving van de schuldeiser, op eigen risico, worden ontbonden indien de tekortkoming voldoende ernstig is en na voorafgaande ingebrekestelling.",
+        "p3": "Overgangsbepalingen."
+      },
+      "source_options": {
+        "p1": "Inleiding",
+        "p2": "Artikel 5.90 BW",
+        "p3": "Overgang"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "PASS",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "article": "5.90"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-01",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "Le contrat fixe un préavis de résiliation de trois mois par lettre recommandée.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Article 11 : Chaque partie peut résilier le contrat moyennant un préavis de trois mois notifié par lettre recommandée."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-02",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "Les parties ont convenu de la compétence exclusive des tribunaux de Liège.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Clause 14 : Tout litige relatif au présent contrat relève de la compétence exclusive des tribunaux de Liège."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-03",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "La garantie bancaire à première demande est plafonnée à 50.000 EUR.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Annexe B : La garantie bancaire à première demande est expressément plafonnée à 50.000 EUR."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-04",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "L'entretien annuel des installations est inclus dans la redevance forfaitaire.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Article 6.3 : La redevance forfaitaire comprend l'entretien annuel préventif des installations."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-05",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "Le délai de garantie contractuelle court à compter de la réception provisoire.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Article 8.1 : Le délai de garantie contractuelle de douze mois court à compter de la réception provisoire."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-06",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "Le directeur commercial a promis verbalement une remise de 15 % lors du salon de Paris.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Brochure commerciale 2024 : nos horaires d'ouverture sont du lundi au vendredi de 9h à 17h."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-07",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "Le camion frigorifique est tombé en panne sur l'autoroute E40 le 7 octobre 2024.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Catalogue des véhicules utilitaires disponibles à la location pour la saison 2024."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-08",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "La société a procédé au virement du solde de 14.000 EUR depuis son compte luxembourgeois.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Lettre de bienvenue adressée aux nouveaux fournisseurs en janvier 2023."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-09",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "L'assemblée générale extraordinaire du 12 novembre 2024 a ratifié la caution.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Extrait des statuts initiaux mentionnant l'adresse du siège social à Mons."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-FR-10",
+      "category": "justified_and_abstention",
+      "language": "fr",
+      "check_type": "semantic_only",
+      "claim_quote": "Les travaux d'étanchéité de la toiture ont été achevés le 3 septembre 2024.",
+      "source_paragraphs": {
+        "p1": "En-tête administratif du dossier.",
+        "p2": "Plan cadastral général de la parcelle daté de 2018 sans mention de travaux."
+      },
+      "source_options": {
+        "p1": "En-tête",
+        "p2": "Extrait de pièce fourni"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-01",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De overeenkomst voorziet in een opzegtermijn van drie maanden per aangetekende brief.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Artikel 11: Elke partij kan de overeenkomst opzeggen met een opzegtermijn van drie maanden per aangetekende brief."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-02",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "Partijen kwamen de uitsluitende bevoegdheid van de rechtbanken van Antwerpen overeen.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Clausule 14: Elk geschil over deze overeenkomst behoort tot de uitsluitende bevoegdheid van de rechtbanken van Antwerpen."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-03",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De bankgarantie op eerste verzoek is beperkt tot 50.000 EUR.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Bijlage B: De bankgarantie op eerste verzoek is uitdrukkelijk beperkt tot 50.000 EUR."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-04",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "Het jaarlijks onderhoud van de installaties is inbegrepen in de forfaitaire vergoeding.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Artikel 6.3: De forfaitaire vergoeding omvat het jaarlijks preventief onderhoud van de installaties."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-05",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De contractuele waarborgtermijn vangt aan vanaf de voorlopige oplevering.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Artikel 8.1: De contractuele waarborgtermijn van twaalf maanden vangt aan vanaf de voorlopige oplevering."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "no_issue_suggested",
+        "source_option": "p2"
+      },
+      "extra": {
+        "subtype": "justified"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-06",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De commercieel directeur beloofde mondeling een korting van 15 % op de beurs te Kortrijk.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Algemene brochure 2024: onze kantoren zijn open van maandag tot vrijdag van 9u tot 17u."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-07",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De koelwagen viel stil op de snelweg E17 op 7 oktober 2024.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Catalogus van bedrijfsvoertuigen beschikbaar voor verhuur in seizoen 2024."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-08",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De vennootschap schreef het saldo van 14.000 EUR over vanaf haar Luxemburgse rekening.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Welkomstbrief gericht aan nieuwe leveranciers in januari 2023."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-09",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De buitengewone algemene vergadering van 12 november 2024 bekrachtigde de borgstelling.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Uittreksel uit de oprichtingsakte met vermelding van de maatschappelijke zetel te Brugge."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    },
+    {
+      "case_id": "BL-JA-NL-10",
+      "category": "justified_and_abstention",
+      "language": "nl",
+      "check_type": "semantic_only",
+      "claim_quote": "De dakdichtingswerken werden voltooid op 3 september 2024.",
+      "source_paragraphs": {
+        "p1": "Administratieve hoofding van het dossier.",
+        "p2": "Algemeen kadastraal plan uit 2018 zonder enige vermelding van werken."
+      },
+      "source_options": {
+        "p1": "Hoofding",
+        "p2": "Aangeleverd stukuittreksel"
+      },
+      "luna_expected_claim_present": true,
+      "deterministic_expected": "not_assessed_by_deterministic",
+      "decision1_expected": {
+        "disposition": "insufficient_context",
+        "source_option": "none"
+      },
+      "extra": {
+        "subtype": "abstention"
+      }
+    }
+  ]
+}
