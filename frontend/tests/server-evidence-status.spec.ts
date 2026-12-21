@@ -41,8 +41,12 @@ test('live dossier API freezes FR/NL warnings for the browser', async ({
       const finding = report.findings[0];
       expect(finding.evidence_status.resolution).toBe(resolution);
       await page.route('**/v2/**', async (route) => {
-        const query = new URL(route.request().url()).search;
-        const frozen = await route.fetch({ url: url + query });
+        const target = new URL(route.request().url());
+        if (target.pathname !== path) {
+          await route.fulfill({ status: 404, json: {} });
+          return;
+        }
+        const frozen = await route.fetch({ url: url + target.search });
         await route.fulfill({ response: frozen });
       });
       await page.goto(
@@ -59,7 +63,6 @@ test('live dossier API freezes FR/NL warnings for the browser', async ({
       await page.unrouteAll({ behavior: 'wait' });
     }
   } finally {
-    await page.unrouteAll({ behavior: 'wait' });
     lines.close();
     server.kill();
   }
