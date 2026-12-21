@@ -442,13 +442,14 @@ def create_live_journey_router(
     rights_gate: SignedRightsGate | None = None,
 ) -> APIRouter:
     router = APIRouter()
-    client = (
-        JourneyClient(
+    if not publishable_key:
+        client = None
+    elif rights_gate is not None:
+        client = JourneyClient(
             publishable_key, trusted_ingest_key, ocr=ocr, rights_gate=rights_gate,
         )
-        if publishable_key
-        else None
-    )
+    else:
+        client = JourneyClient(publishable_key, trusted_ingest_key, ocr=ocr)
 
     def active(authorization: str | None) -> tuple[JourneyClient, str]:
         if client is None:
