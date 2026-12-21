@@ -343,3 +343,21 @@ def test_decision1_advisor_keeps_12s_default_transport_unchanged(
     advisor.decide({"source_options": {"p1": "Clause 1"}, "claim_quote": "Test", "source_paragraphs": {"p1": "Clause 1"}})
     assert seen == [12.0]
     assert requesty_multipass_adapter.DEFAULT_LUNA_TIMEOUT_SECONDS == 45.0
+
+
+def test_luna_max_tokens_headroom_prevents_reasoning_token_json_truncation() -> None:
+    seen_max_tokens: list[int] = []
+
+    def spy_post(_key: str, _url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        seen_max_tokens.append(int(payload["max_tokens"]))
+        return {"choices": [{"message": {"content": json.dumps({"claims": []})}}]}
+
+    pass1, pass2 = multipass_provider_ports("test-eu-key", post=spy_post)
+    pass1({"mode": "pass1", "paragraphs": [{"ordinal": 1, "text": "Voir Pièce 1."}]})
+    pass2({"mode": "pass2", "paragraphs": [{"ordinal": 1, "text": "Voir Pièce 1."}]})
+    assert seen_max_tokens == [
+        requesty_multipass_adapter.DEFAULT_PASS1_MAX_TOKENS,
+        requesty_multipass_adapter.DEFAULT_PASS2_MAX_TOKENS,
+    ]
+    assert seen_max_tokens[0] >= 2048
+    assert seen_max_tokens[1] >= 1536
