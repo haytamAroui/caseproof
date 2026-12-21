@@ -269,6 +269,9 @@ def verify_stack() -> dict[str, object]:
                 "assert page.words and len(page.image_sha256) == 64",
                 "png, w, h = client.rasterize_page(pdf, page_number=1)",
                 "assert png[:8] == b'\\x89PNG\\r\\n\\x1a\\n' and w > 0 and h > 0",
+                "visual = client.inspect(pdf, original_sha256=sha, page_number=1)",
+                "assert visual['original_sha256'] == sha and visual['page_number'] == 1",
+                "assert visual['page_context'] or visual['regions']",
                 "print('LIVE_REMOTE_OCR_OK', len(page.words), hashlib.sha256(png).hexdigest()[:12])",
             ])
             ocr_live = _run(
@@ -328,6 +331,7 @@ def verify_stack() -> dict[str, object]:
                 "api_zero_ocr_binaries": True,
                 "ocr_worker_egress_denied": True,
                 "live_remote_ocr_roundtrip": True,
+                "remote_visual_roundtrip": True,
                 "log_redaction_verified": True,
                 "ai_enabled": False,
                 "sec_01_16_approved": False,

@@ -331,6 +331,37 @@ def create_ocr_worker_app(
             return JSONResponse({"error": str(exc)}, status_code=422)
         return JSONResponse(asdict(page))
 
+    @app.post("/v1/ocr/visual")
+    async def visual(request: Request) -> Response:
+        if not _authorized(request):
+            return JSONResponse({"error": "ocr_token_required"}, status_code=403)
+        body = await _read_bounded_body(request)
+        if body is None:
+            return JSONResponse({"error": "ocr_payload_too_large"}, status_code=413)
+        try:
+            payload = RasterizeRequest.model_validate_json(body)
+        except ValidationError:
+            return JSONResponse({"error": "invalid_request"}, status_code=422)
+        try:
+            egress_check()
+        except RuntimeError:
+            return JSONResponse({"error": "ocr_worker_unready"}, status_code=503)
+        try:
+            raw = _decode_and_verify_pdf(
+                payload.pdf_base64, payload.original_sha256, payload.page_number
+            )
+            from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
+
+            page = PDFVisualFidelity().inspect(
+                raw, original_sha256=payload.original_sha256, page_number=payload.page_number
+            )
+            response = JSONResponse(page)
+            if len(response.body) > 24 * 1024 * 1024:
+                raise OCRUnavailable("visual_response_budget")
+            return response
+        except (OCRUnavailable, ValueError, OSError):
+            return JSONResponse({"error": "visual_unavailable"}, status_code=422)
+
     @app.post("/v1/ocr/rasterize")
     async def rasterize(request: Request) -> Response:
         if not _authorized(request):

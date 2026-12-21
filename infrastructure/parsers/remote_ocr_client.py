@@ -13,6 +13,7 @@ import re
 import struct
 from decimal import Decimal, InvalidOperation
 from ipaddress import ip_address
+from typing import Any
 from urllib.parse import urlsplit
 
 from application.capacity_envelope import MAX_PDF_PAGES
@@ -265,3 +266,43 @@ class RemotePDFOCR:
         if not _is_valid_png(raw, width, height):
             raise OCRUnavailable("crop_invalid_raster")
         return raw, width, height
+
+    def inspect(self, raw: bytes, *, original_sha256: str, page_number: int) -> dict[str, Any]:
+        """Accept only a bounded visual report bound to this exact source and page."""
+        if (not raw.startswith(b"%PDF-") or len(raw) > OCR_LIMIT
+                or hashlib.sha256(raw).hexdigest() != original_sha256
+                or type(page_number) is not int or not 1 <= page_number <= MAX_PDF_PAGES):
+            raise OCRUnavailable("visual_input_invalid")
+        status, headers, body = self._post("/v1/ocr/visual", {
+            "pdf_base64": base64.b64encode(raw).decode("ascii"),
+            "original_sha256": original_sha256, "page_number": page_number,
+        }, _MAX_JSON_RESPONSE)
+        if (status != 200 or len(body) > _MAX_JSON_RESPONSE
+                or headers.get("content-type", "").split(";")[0] != "application/json"):
+            raise OCRUnavailable("visual_unavailable")
+        try:
+            page = json.loads(body)
+            if (not isinstance(page, dict) or page.get("schema") != "caseproof.visual-page.v2"
+                    or not isinstance(page.get("regions"), list)
+                    or len(page["regions"]) > MAX_WORDS
+                    or page.get("processed_words") != len(page["regions"])
+                    or type(page.get("complete")) is not bool
+                    or not isinstance(page.get("representation_id"), str)
+                    or not page["representation_id"]):
+                raise ValueError
+            parts = list(page["regions"])
+            if page.get("page_context") is not None:
+                parts.append(page["page_context"])
+            for part in [page, *parts]:
+                if (not isinstance(part, dict) or part.get("original_sha256") != original_sha256
+                        or type(part.get("page_number")) is not int or part["page_number"] != page_number
+                        or part.get("representation_id") != page["representation_id"]):
+                    raise ValueError
+                if part is not page:
+                    crop = base64.b64decode(part["crop_base64"], validate=True)
+                    if (len(crop) < 24 or not _is_valid_png(crop, *struct.unpack(">II", crop[16:24]))
+                            or hashlib.sha256(crop).hexdigest() != part["crop_sha256"]):
+                        raise ValueError
+            return page
+        except (ValueError, KeyError, TypeError, RecursionError):
+            raise OCRUnavailable("visual_invalid_response") from None

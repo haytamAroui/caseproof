@@ -265,6 +265,12 @@ def create_litigation_development_app(
         if publishable_key
         else None
     )
+    if dossier_store is not None and not expose_dev_surfaces:
+        # Packaged requests must never fall back to local OCR executables.
+        from infrastructure.parsers.remote_ocr_client import RemotePDFOCR
+
+        dossier_store.visual = ocr if isinstance(ocr, RemotePDFOCR) else None
+
     app.include_router(
         create_dossier_router(
             dossier_store,

@@ -54,3 +54,5 @@ Stop the packaged stack (`docker compose -f docker/docker-compose.prod.yml down`
 Set CASEPROOF_HTTPS_ORIGIN to the browser-facing HTTPS origin including any nonstandard port, without a trailing slash. The default is https://127.0.0.1:8443. Change it alongside the bind address or external port mapping. The HTTP redirect preserves the path and query and ignores the request Host.
 
 Packaged mode omits the legacy live and signed development routers. The product uses the /v2 workspace and dossier APIs. The disposable Compose receipt covers transport, selected legacy route denials, OCR and log checks. Its synthetic Supabase key cannot establish an authenticated dossier session. Require separate disposable authenticated evidence before pilot authorization.
+
+The packaged dossier visual inspector sends the digest-bound PDF and physical page to the isolated worker. The API checks the source, page, representation and crop digests before using the report. Disabled or unavailable visual processing must remain unassessed. The packaged browser probe opens the sign-in page and submits an invalid session request without sending credentials to a provider.
