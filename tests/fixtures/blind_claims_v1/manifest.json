@@ -1,7 +1,7 @@
 {
   "schema": "caseproof-blind-claims-manifest-v1",
-  "version": "1.0",
-  "description": "100 independently labelled blind FR/NL Belgian litigation claims (50 FR, 50 NL, 5 categories x 20).",
+  "version": "1.1.0",
+  "description": "100 synthetic FR/NL Belgian litigation claims preserved as a synthetic regression benchmark (50 FR, 50 NL, 5 categories x 20). Expected labels were author-created and are pending independent practitioner review before treating results as blind validation. See BENCHMARK_AUDIT.md for exact post-failure edits and cross-dataset overlap findings.",
   "cases": [
     {
       "case_id": "BL-OM-FR-01",
@@ -2520,6 +2520,31 @@
       "extra": {
         "subtype": "abstention"
       }
+    }
+  ],
+  "benchmark_role": "synthetic_regression_benchmark",
+  "independent_lawyer_review": "pending",
+  "provenance_status": "author_generated_synthetic_not_yet_blind_holdout",
+  "label_review_status": "pending_independent_belgian_practitioner_review",
+  "post_failure_edits": [
+    {
+      "case_ids": [
+        "BL-AD-FR-08",
+        "BL-AD-FR-09",
+        "BL-AD-NL-08",
+        "BL-AD-NL-09"
+      ],
+      "change": "Replaced ambiguous numeric dates (03/06/2024, 03/09/2024) with written months (3 juin/septembre 2024; 3 juni/september 2024).",
+      "reason": "factual_values._date_value() intentionally returns needs_context for ambiguous DD/MM vs MM/DD dates when both values <= 12.",
+      "impact": "Converted test focus from ambiguous-date abstention to unambiguous date comparison."
+    },
+    {
+      "case_ids": [
+        "ALL_100_CASES"
+      ],
+      "change": "Prefixed case IDs with 'BL-'.",
+      "reason": "Initial disjointness test flagged ID collisions with accuracy_benchmark_v1/manifest.json.",
+      "impact": "Identifier namespace separation only; no text or label change."
     }
   ]
 }

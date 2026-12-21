@@ -1,0 +1,105 @@
+{
+  "schema": "caseproof-blind-corpus-v1",
+  "version": "1.0.0",
+  "provenance_verified": false,
+  "provenance_status": "synthetic_reference_text_unverified_against_official_justel_pdf",
+  "note": "Synthetic FR/NL reference texts used strictly for regression testing of citation matching mechanics. Not authenticated against official Moniteur belge / Justel PDFs. Do not cite this file as an official statutory consolidation.",
+  "act": "code_civil_be",
+  "declared_version": "synthetic-unverified-v1",
+  "act_aliases": {
+    "C.civ.": "code_civil_be",
+    "Code civil": "code_civil_be",
+    "BW": "code_civil_be",
+    "Burgerlijk Wetboek": "code_civil_be"
+  },
+  "articles": [
+    {
+      "act": "code_civil_be",
+      "article": "8.4",
+      "language": "fr",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/fr/8.4",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent.",
+      "derived_sha256": "67bed1a8e125636f470fb75c1dc220bd71b7fb73239aa7a66aba8f270c1f001b"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "8.5",
+      "language": "fr",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/fr/8.5",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Hormis les cas définis par la loi, la preuve doit être rapportée avec un degré raisonnable de certitude.",
+      "derived_sha256": "a85f9dd15fdb8e0e6aa4cfc495858fd588f9e74a0b5f6ad3097ee78fafe1b798"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "5.69",
+      "language": "fr",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/fr/5.69",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait.",
+      "derived_sha256": "64c5f4686621a635fb7c33e0188e5b8d1df3a0d45a2c5be053a1b59c6c11a369"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "5.90",
+      "language": "fr",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/fr/5.90",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Le contrat synallagmatique peut être résolu par notification écrite du créancier, à ses risques et périls, si l'inexécution est suffisamment grave et après mise en demeure préalable.",
+      "derived_sha256": "f730f8658d3872cc14b8523bf5db4dcd8f873bba6d8adae067f7a061b9835717"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "8.4",
+      "language": "nl",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/nl/8.4",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Hij die meent een andere persoon in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen.",
+      "derived_sha256": "f654459f553e44503117dc2263c32996abed0068910aad9c36eff6881948ae57"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "8.5",
+      "language": "nl",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/nl/8.5",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.",
+      "derived_sha256": "26f0001d1bc574589b15260a80350e9dbd41dca9bfd369bae29d457dbf06d444"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "5.69",
+      "language": "nl",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/nl/5.69",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Een geldig tot stand gekomen contract strekt degenen die het hebben aangegaan tot wet.",
+      "derived_sha256": "3ad375a918a28f09ef16003dc6169bdf51f7032b0d7bc61cc25e8afa8df982f0"
+    },
+    {
+      "act": "code_civil_be",
+      "article": "5.90",
+      "language": "nl",
+      "version": "synthetic-unverified-v1",
+      "source_uri": "unverified://synthetic-regression-corpus/code_civil_be/nl/5.90",
+      "acquired_at": "unverified-synthetic-fixture",
+      "consolidated": false,
+      "derived_text": "Een wederkerig contract kan door schriftelijke kennisgeving van de schuldeiser, op eigen risico, worden ontbonden indien de tekortkoming voldoende ernstig is en na voorafgaande ingebrekestelling.",
+      "derived_sha256": "215343ab3d4fa3f21218471ea9048f7c2db8fcacb7b63dbacab0c70f3173f0a2"
+    }
+  ]
+}

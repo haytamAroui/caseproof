@@ -1,0 +1,321 @@
+{
+  "schema": "caseproof-extraction-documents-v1",
+  "version": "1.0.0",
+  "benchmark_role": "multi_assertion_extraction_regression_fixture",
+  "independent_lawyer_review": "pending",
+  "description": "Document-level FR/NL extraction benchmark with 2-3 independent assertions per paragraph (2 documents, 8 paragraphs, 22 exact annotated assertions: 11 FR + 11 NL). Designed to expose partial claim recall when a model extracts only 1 assertion per paragraph.",
+  "documents": [
+    {
+      "document_id": "EXT-FR-01",
+      "language": "fr",
+      "title": "Conclusions synthétiques multi-affirmations — litige commercial (FR)",
+      "draft_sha256": "64b4216395dc0e7154ee7b6f0230efd032202d8ab9df3a914a1ea25e3701ff34",
+      "complete": true,
+      "paragraphs": [
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "text": "Par contrat conclu le 12 mars 2024 (Pièce 1), la défenderesse s'est engagée à livrer douze machines industrielles. Le prix forfaitaire total a été fixé à 96.000 EUR HTVA. Aucune livraison n'est intervenue avant le 30 juin 2024.",
+          "sha256": "d5a2792db49ccee105d5e2880081537d27d63968ae6b779660b3b69fbe4643fe"
+        },
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "text": "Le procès-verbal du 10 septembre 2024 (Pièce 3) relève un défaut sur le lot n° 3, sous réserve d'examen des autres lots. La défenderesse a néanmoins envoyé un projet d'avenant pour signature le 18 septembre 2024 (Pièce 4), sans qu'il ne soit signé. Ces éléments établissent une inexécution grave.",
+          "sha256": "9e1bf0463b47481489d130201b87f6dc36da65637eaba72c049fed2a8d1ae6d9"
+        },
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 3,
+          "text": "Conformément à l'article 5.90 du Code civil, le créancier peut résoudre le contrat par notification écrite après mise en demeure préalable. Une mise en demeure recommandée a été adressée le 2 octobre 2024 (Pièce 5) laissant un délai de quinze jours.",
+          "sha256": "eecd91aaedc4dc46838162753b3ca16d4f94524d6ce5bc66e5c37d2376dff68e"
+        },
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "text": "Par conséquent, la demanderesse sollicite le remboursement de l'acompte de 32.000 EUR. Elle réclame en outre des dommages et intérêts forfaitaires de 8.500 EUR. Elle demande la condamnation de la défenderesse aux dépens.",
+          "sha256": "b3eeeba612fa5c648fc342859f88430600cf6494b65be0922c422fef8a30048d"
+        }
+      ],
+      "expected_claims": [
+        {
+          "assertion_id": "EXT-FR-01-p1-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "start": 0,
+          "end": 114,
+          "exact_quote": "Par contrat conclu le 12 mars 2024 (Pièce 1), la défenderesse s'est engagée à livrer douze machines industrielles.",
+          "invoked_reference_raw": "Pièce 1",
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p1-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "start": 115,
+          "end": 170,
+          "exact_quote": "Le prix forfaitaire total a été fixé à 96.000 EUR HTVA.",
+          "invoked_reference_raw": null,
+          "claim_kind": "quantified",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p1-c3",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "start": 171,
+          "end": 227,
+          "exact_quote": "Aucune livraison n'est intervenue avant le 30 juin 2024.",
+          "invoked_reference_raw": null,
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p2-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "start": 0,
+          "end": 120,
+          "exact_quote": "Le procès-verbal du 10 septembre 2024 (Pièce 3) relève un défaut sur le lot n° 3, sous réserve d'examen des autres lots.",
+          "invoked_reference_raw": "Pièce 3",
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p2-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "start": 121,
+          "end": 248,
+          "exact_quote": "La défenderesse a néanmoins envoyé un projet d'avenant pour signature le 18 septembre 2024 (Pièce 4), sans qu'il ne soit signé.",
+          "invoked_reference_raw": "Pièce 4",
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p2-c3",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "start": 249,
+          "end": 296,
+          "exact_quote": "Ces éléments établissent une inexécution grave.",
+          "invoked_reference_raw": null,
+          "claim_kind": "legal_reasoning",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p3-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 3,
+          "start": 0,
+          "end": 139,
+          "exact_quote": "Conformément à l'article 5.90 du Code civil, le créancier peut résoudre le contrat par notification écrite après mise en demeure préalable.",
+          "invoked_reference_raw": "article 5.90 du Code civil",
+          "claim_kind": "legal_reasoning",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p3-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 3,
+          "start": 140,
+          "end": 249,
+          "exact_quote": "Une mise en demeure recommandée a été adressée le 2 octobre 2024 (Pièce 5) laissant un délai de quinze jours.",
+          "invoked_reference_raw": "Pièce 5",
+          "claim_kind": "procedural",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p4-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "start": 0,
+          "end": 86,
+          "exact_quote": "Par conséquent, la demanderesse sollicite le remboursement de l'acompte de 32.000 EUR.",
+          "invoked_reference_raw": null,
+          "claim_kind": "dispositive",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p4-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "start": 87,
+          "end": 160,
+          "exact_quote": "Elle réclame en outre des dommages et intérêts forfaitaires de 8.500 EUR.",
+          "invoked_reference_raw": null,
+          "claim_kind": "quantified",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-FR-01-p4-c3",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "start": 161,
+          "end": 220,
+          "exact_quote": "Elle demande la condamnation de la défenderesse aux dépens.",
+          "invoked_reference_raw": null,
+          "claim_kind": "dispositive",
+          "material": true
+        }
+      ]
+    },
+    {
+      "document_id": "EXT-NL-01",
+      "language": "nl",
+      "title": "Syntheseconclusie met meerdere beweringen — handelsgeschil (NL)",
+      "draft_sha256": "3e8fa14b7fdada22780b24702973015c8cf15b882d086627745ed03413dc8dcb",
+      "complete": true,
+      "paragraphs": [
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "text": "Bij overeenkomst van 12 maart 2024 (Stuk 1) verbond verweerster zich tot levering van twaalf industriële machines. De totale forfaitaire prijs werd bepaald op 96.000 EUR excl. BTW. Er vond geen enkele levering plaats vóór 30 juni 2024.",
+          "sha256": "94a1432e98aee8fda6a3e787e12268578b71741a89513c351359950351435547"
+        },
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "text": "Het proces-verbaal van 10 september 2024 (Stuk 3) stelt een gebrek vast aan lot nr. 3, onder voorbehoud van onderzoek van de overige loten. Verweerster bezorgde op 18 september 2024 (Stuk 4) een ontwerp van addendum ter ondertekening, zonder dat dit werd ondertekend. Deze feiten maken een voldoende ernstige tekortkoming uit.",
+          "sha256": "81e68ac19afb95c623eb568cbc8e828448f8f2bf33413d7987095fd60c94e903"
+        },
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 3,
+          "text": "Overeenkomstig artikel 5.90 van het Burgerlijk Wetboek kan de schuldeiser de overeenkomst door schriftelijke kennisgeving ontbinden na voorafgaande ingebrekestelling. Op 2 oktober 2024 werd een aangetekende ingebrekestelling verstuurd (Stuk 5) met een termijn van vijftien dagen.",
+          "sha256": "dcdc5dba6a09fe1c03d8e972778b65ad00d259f580a35dd6d5beb56db5cbaad9"
+        },
+        {
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "text": "Bijgevolg vordert eiseres de terugbetaling van het voorschot van 32.000 EUR. Zij vordert bovendien een forfaitaire schadevergoeding van 8.500 EUR. Zij vraagt de veroordeling van verweerster tot de gerechtskosten.",
+          "sha256": "657c2db064640a99ef63c72d67c18f5a2c8829aeaa7f1caed18b73c070ba7455"
+        }
+      ],
+      "expected_claims": [
+        {
+          "assertion_id": "EXT-NL-01-p1-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "start": 0,
+          "end": 114,
+          "exact_quote": "Bij overeenkomst van 12 maart 2024 (Stuk 1) verbond verweerster zich tot levering van twaalf industriële machines.",
+          "invoked_reference_raw": "Stuk 1",
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p1-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "start": 115,
+          "end": 180,
+          "exact_quote": "De totale forfaitaire prijs werd bepaald op 96.000 EUR excl. BTW.",
+          "invoked_reference_raw": null,
+          "claim_kind": "quantified",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p1-c3",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 1,
+          "start": 181,
+          "end": 235,
+          "exact_quote": "Er vond geen enkele levering plaats vóór 30 juni 2024.",
+          "invoked_reference_raw": null,
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p2-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "start": 0,
+          "end": 139,
+          "exact_quote": "Het proces-verbaal van 10 september 2024 (Stuk 3) stelt een gebrek vast aan lot nr. 3, onder voorbehoud van onderzoek van de overige loten.",
+          "invoked_reference_raw": "Stuk 3",
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p2-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "start": 140,
+          "end": 267,
+          "exact_quote": "Verweerster bezorgde op 18 september 2024 (Stuk 4) een ontwerp van addendum ter ondertekening, zonder dat dit werd ondertekend.",
+          "invoked_reference_raw": "Stuk 4",
+          "claim_kind": "factual",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p2-c3",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 2,
+          "start": 268,
+          "end": 326,
+          "exact_quote": "Deze feiten maken een voldoende ernstige tekortkoming uit.",
+          "invoked_reference_raw": null,
+          "claim_kind": "legal_reasoning",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p3-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 3,
+          "start": 0,
+          "end": 166,
+          "exact_quote": "Overeenkomstig artikel 5.90 van het Burgerlijk Wetboek kan de schuldeiser de overeenkomst door schriftelijke kennisgeving ontbinden na voorafgaande ingebrekestelling.",
+          "invoked_reference_raw": "artikel 5.90 van het Burgerlijk Wetboek",
+          "claim_kind": "legal_reasoning",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p3-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 3,
+          "start": 167,
+          "end": 279,
+          "exact_quote": "Op 2 oktober 2024 werd een aangetekende ingebrekestelling verstuurd (Stuk 5) met een termijn van vijftien dagen.",
+          "invoked_reference_raw": "Stuk 5",
+          "claim_kind": "procedural",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p4-c1",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "start": 0,
+          "end": 76,
+          "exact_quote": "Bijgevolg vordert eiseres de terugbetaling van het voorschot van 32.000 EUR.",
+          "invoked_reference_raw": null,
+          "claim_kind": "dispositive",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p4-c2",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "start": 77,
+          "end": 146,
+          "exact_quote": "Zij vordert bovendien een forfaitaire schadevergoeding van 8.500 EUR.",
+          "invoked_reference_raw": null,
+          "claim_kind": "quantified",
+          "material": true
+        },
+        {
+          "assertion_id": "EXT-NL-01-p4-c3",
+          "part": "word/document.xml",
+          "paragraph_ordinal": 4,
+          "start": 147,
+          "end": 212,
+          "exact_quote": "Zij vraagt de veroordeling van verweerster tot de gerechtskosten.",
+          "invoked_reference_raw": null,
+          "claim_kind": "dispositive",
+          "material": true
+        }
+      ]
+    }
+  ]
+}
