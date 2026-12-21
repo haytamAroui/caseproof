@@ -1,28 +1,16 @@
-"""Single validated runtime configuration source for the Supabase project target.
+"""Resolve the entire Supabase target before returning any routing information.
 
-Centralizes Supabase project reference, host, HTTPS base URL, Auth issuer, and
-originals Storage bucket so no runtime module or operational script hardcodes
-a deployment project identifier.
-
-Environment variables:
-- CASEPROOF_SUPABASE_PROJECT_REF: 20-character lowercase alphanumeric Supabase
-  project reference (same strict shape as supabase_auth_verifier.PROJECT_REF).
-- CASEPROOF_ORIGINALS_BUCKET: Storage bucket name for immutable originals
-  (lowercase alphanumeric and hyphens, 3-63 chars).
-- CASEPROOF_REQUIRE_EXPLICIT_SUPABASE_REF: set to "YES" in non-dev/pilot boots
-  to fail closed when CASEPROOF_SUPABASE_PROJECT_REF (or bucket) is omitted.
-
-When CASEPROOF_REQUIRE_EXPLICIT_SUPABASE_REF is not "YES" and the variable is
-absent, development fallback values preserve backward compatibility for local
-development and existing dev workflows. Setting an explicit but malformed value
-ALWAYS fails closed with ValueError.
+Local development is pinned. Disposable tests and pilots require an explicit
+project and bucket. This configuration does not authorize pilot deployment.
 """
 from __future__ import annotations
 
 import os
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 
+PROFILE_ENV = "CASEPROOF_SUPABASE_PROFILE"
 PROJECT_REF_ENV = "CASEPROOF_SUPABASE_PROJECT_REF"
 ORIGINALS_BUCKET_ENV = "CASEPROOF_ORIGINALS_BUCKET"
 REQUIRE_EXPLICIT_ENV = "CASEPROOF_REQUIRE_EXPLICIT_SUPABASE_REF"
@@ -37,7 +25,11 @@ __all__ = [
     "DEFAULT_DEV_ORIGINALS_BUCKET",
     "DEFAULT_DEV_PROJECT_REF",
     "ORIGINALS_BUCKET_ENV",
+    "PROFILE_ENV",
     "PROJECT_REF_ENV",
+    "SupabaseTarget",
+    "development_target",
+    "resolve_target",
     "REQUIRE_EXPLICIT_ENV",
     "originals_bucket",
     "supabase_auth_issuer",
@@ -67,8 +59,48 @@ def validate_originals_bucket(value: str) -> str:
     return value
 
 
-def _explicit_required(env: Mapping[str, str], require_explicit: bool) -> bool:
-    return require_explicit or env.get(REQUIRE_EXPLICIT_ENV) == "YES"
+@dataclass(frozen=True)
+class SupabaseTarget:
+    profile: str
+    project_ref: str
+    bucket: str
+
+    @property
+    def host(self) -> str:
+        return self.project_ref + ".supabase.co"
+
+
+def resolve_target(
+    environ: Mapping[str, str] | None = None, *, require_explicit: bool = False,
+) -> SupabaseTarget:
+    env = dict(os.environ if environ is None else environ)
+    profile = env.get(PROFILE_ENV, "development")
+    if profile not in ("development", "disposable-test", "pilot"):
+        raise ValueError(f"Invalid {PROFILE_ENV}")
+    flag = env.get(REQUIRE_EXPLICIT_ENV, "NO")
+    if flag not in ("YES", "NO"):
+        raise ValueError(f"{REQUIRE_EXPLICIT_ENV} must be YES or NO")
+    required = require_explicit or flag == "YES" or profile != "development"
+    if required:
+        missing = [k for k in (PROJECT_REF_ENV, ORIGINALS_BUCKET_ENV) if k not in env]
+        if missing:
+            raise ValueError("Missing required settings: " + ", ".join(missing))
+    ref = validate_project_ref(env.get(PROJECT_REF_ENV, DEFAULT_DEV_PROJECT_REF))
+    bucket = validate_originals_bucket(env.get(ORIGINALS_BUCKET_ENV, DEFAULT_DEV_ORIGINALS_BUCKET))
+    if profile == "development":
+        if ref != DEFAULT_DEV_PROJECT_REF or bucket != DEFAULT_DEV_ORIGINALS_BUCKET:
+            raise ValueError("Development target is pinned")
+    elif ref == DEFAULT_DEV_PROJECT_REF or bucket == DEFAULT_DEV_ORIGINALS_BUCKET:
+        raise ValueError("Development settings are forbidden outside development")
+    return SupabaseTarget(profile, ref, bucket)
+
+
+def development_target() -> SupabaseTarget:
+    """Fixture operators must never follow deployment routing overrides."""
+    target = resolve_target()
+    if target.profile != "development":
+        raise ValueError("Development-only operation")
+    return target
 
 
 def supabase_project_ref(
@@ -76,13 +108,7 @@ def supabase_project_ref(
     *,
     require_explicit: bool = False,
 ) -> str:
-    """Resolve the active Supabase project reference from environment config."""
-    env = os.environ if environ is None else environ
-    if PROJECT_REF_ENV in env:
-        return validate_project_ref(env[PROJECT_REF_ENV])
-    if _explicit_required(env, require_explicit):
-        raise ValueError(f"{PROJECT_REF_ENV} is required")
-    return DEFAULT_DEV_PROJECT_REF
+    return resolve_target(environ, require_explicit=require_explicit).project_ref
 
 
 def supabase_host(
@@ -92,12 +118,10 @@ def supabase_host(
     require_explicit: bool = False,
 ) -> str:
     """Return `<project_ref>.supabase.co` for the validated active project ref."""
-    ref = (
-        validate_project_ref(project_ref)
-        if project_ref is not None
-        else supabase_project_ref(environ, require_explicit=require_explicit)
-    )
-    return f"{ref}.supabase.co"
+    target = resolve_target(environ, require_explicit=require_explicit)
+    if project_ref is not None and validate_project_ref(project_ref) != target.project_ref:
+        raise ValueError("Project override conflicts with configured target")
+    return target.host
 
 
 def supabase_url(
@@ -129,10 +153,4 @@ def originals_bucket(
     *,
     require_explicit: bool = False,
 ) -> str:
-    """Resolve the private Storage bucket name for immutable originals."""
-    env = os.environ if environ is None else environ
-    if ORIGINALS_BUCKET_ENV in env:
-        return validate_originals_bucket(env[ORIGINALS_BUCKET_ENV])
-    if _explicit_required(env, require_explicit):
-        raise ValueError(f"{ORIGINALS_BUCKET_ENV} is required")
-    return DEFAULT_DEV_ORIGINALS_BUCKET
+    return resolve_target(environ, require_explicit=require_explicit).bucket

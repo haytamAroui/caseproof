@@ -20,7 +20,6 @@ from apps.api.supabase_config import (
     supabase_host,
     supabase_project_ref,
     validate_originals_bucket,
-    validate_project_ref,
 )
 
 BUCKET = originals_bucket()
@@ -98,7 +97,7 @@ class SignedOriginalsStorage:
         if not 0.1 <= self.timeout_seconds <= 30.0:
             raise ValueError("Invalid storage timeout")
         if self.project_ref is not None:
-            validate_project_ref(self.project_ref)
+            supabase_host(self.project_ref)
         if self.bucket is not None:
             validate_originals_bucket(self.bucket)
 
@@ -111,7 +110,9 @@ class SignedOriginalsStorage:
             or method not in ("POST", "GET")
         ):
             raise ValueError("Invalid signed-user Storage request")
-        active_bucket = self.bucket if self.bucket is not None else originals_bucket()
+        active_bucket = originals_bucket()
+        if self.bucket is not None and self.bucket != active_bucket:
+            raise ValueError("Storage bucket conflicts with configured target")
         prefix = "/storage/v1/object/authenticated/" if method == "GET" else "/storage/v1/object/"
         path = prefix + active_bucket + "/" + quote(ref.path, safe="/")
         if method == "GET":

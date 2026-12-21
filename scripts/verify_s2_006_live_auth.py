@@ -20,10 +20,10 @@ from apps.api.supabase_auth_verifier import (
     HttpsSupabaseUserLookup,
     SupabaseAuthUserVerifier,
 )
-from apps.api.supabase_config import supabase_auth_issuer, supabase_project_ref
+from apps.api.supabase_config import development_target, supabase_auth_issuer
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
 
-PROJECT_REF = supabase_project_ref()
+PROJECT_REF = development_target().project_ref
 
 
 def _required(key: str) -> str:
@@ -34,6 +34,7 @@ def _required(key: str) -> str:
 
 
 def main() -> int:
+    development_target()
     # Fail before network if not explicitly enabled. Secrets are read only
     # from process environment, never command-line flags or repository files.
     if os.getenv("CASEPROOF_LIVE_AUTH_TEST") != "YES":
@@ -51,7 +52,7 @@ def main() -> int:
         )
         if a.email == b.email:
             raise ValueError("Two distinct dev test accounts required")
-        ref = supabase_project_ref()
+        ref = development_target().project_ref
         signin = SupabasePasswordSignin(ref, publishable)
         verifier = SupabaseAuthUserVerifier(
             ref, HttpsSupabaseUserLookup(ref, publishable)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import runpy
 from pathlib import Path
 from uuid import uuid4
 
@@ -23,9 +24,12 @@ from apps.api.supabase_config import (
     DEFAULT_DEV_ORIGINALS_BUCKET,
     DEFAULT_DEV_PROJECT_REF,
     ORIGINALS_BUCKET_ENV,
+    PROFILE_ENV,
     PROJECT_REF_ENV,
     REQUIRE_EXPLICIT_ENV,
+    development_target,
     originals_bucket,
+    resolve_target,
     supabase_auth_issuer,
     supabase_host,
     supabase_project_ref,
@@ -56,6 +60,7 @@ def test_default_dev_fallback_when_env_unset(monkeypatch: pytest.MonkeyPatch) ->
 def test_explicit_env_override_switches_host_url_issuer_and_bucket(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv(PROFILE_ENV, "pilot")
     monkeypatch.setenv(PROJECT_REF_ENV, ALT_REF)
     monkeypatch.setenv(ORIGINALS_BUCKET_ENV, ALT_BUCKET)
 
@@ -78,6 +83,7 @@ def test_require_explicit_mode_fails_closed_when_unset(
     with pytest.raises(ValueError, match=ORIGINALS_BUCKET_ENV):
         originals_bucket()
 
+    monkeypatch.setenv(PROFILE_ENV, "pilot")
     monkeypatch.setenv(PROJECT_REF_ENV, ALT_REF)
     monkeypatch.setenv(ORIGINALS_BUCKET_ENV, ALT_BUCKET)
     assert supabase_project_ref() == ALT_REF
@@ -117,7 +123,9 @@ def test_invalid_originals_bucket_fails_closed(
 def test_dev_app_uses_configured_project_ref_and_still_refuses_non_loopback_403(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv(PROFILE_ENV, "pilot")
     monkeypatch.setenv(PROJECT_REF_ENV, ALT_REF)
+    monkeypatch.setenv(ORIGINALS_BUCKET_ENV, ALT_BUCKET)
     app = create_litigation_development_app(publishable_key=PUB_KEY)
 
     local = TestClient(app, client=("127.0.0.1", 50000))
@@ -138,6 +146,7 @@ def test_dev_app_uses_configured_project_ref_and_still_refuses_non_loopback_403(
 def test_runtime_adapters_route_to_configured_project_ref_and_bucket(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv(PROFILE_ENV, "pilot")
     monkeypatch.setenv(PROJECT_REF_ENV, ALT_REF)
     monkeypatch.setenv(ORIGINALS_BUCKET_ENV, ALT_BUCKET)
 
@@ -230,3 +239,67 @@ def test_no_hardcoded_dev_project_ref_in_python_runtime_or_scripts() -> None:
             if DEFAULT_DEV_PROJECT_REF in py_file.read_text(encoding="utf-8"):
                 offenders.append(str(py_file.relative_to(root)))
     assert offenders == [], f"Hardcoded dev project ref found outside supabase_config.py: {offenders}"
+
+
+@pytest.mark.parametrize("flag", ["yes", "Yes", " YES", "true", "1", "", "off"])
+def test_no_implicit_downgrade(flag: str) -> None:
+    with pytest.raises(ValueError, match=REQUIRE_EXPLICIT_ENV):
+        resolve_target({REQUIRE_EXPLICIT_ENV: flag})
+
+
+@pytest.mark.parametrize("profile", ["pilot", "disposable-test"])
+def test_profile_requires_both_settings_even_with_no_flag(profile: str) -> None:
+    env = {PROFILE_ENV: profile, REQUIRE_EXPLICIT_ENV: "NO"}
+    for partial in ({}, {PROJECT_REF_ENV: ALT_REF}, {ORIGINALS_BUCKET_ENV: ALT_BUCKET}):
+        with pytest.raises(ValueError, match="Missing required"):
+            resolve_target({**env, **partial})
+    full = {**env, PROJECT_REF_ENV: ALT_REF, ORIGINALS_BUCKET_ENV: ALT_BUCKET}
+    assert resolve_target(full).host == ALT_HOST
+    for key, dev in ((PROJECT_REF_ENV, DEFAULT_DEV_PROJECT_REF),
+                     (ORIGINALS_BUCKET_ENV, DEFAULT_DEV_ORIGINALS_BUCKET)):
+        with pytest.raises(ValueError):
+            resolve_target({**full, key: dev})
+
+
+@pytest.mark.parametrize("module", [
+    "phase3_reset_fixture_passwords", "verify_dev_ephemeral_auth", "verify_m1_signed_private_reader",
+    "verify_s2_006_live_auth", "workspace_docx_live", "workspace_f6_live",
+])
+def test_admin_scripts_reject_pilot_before_any_network(monkeypatch: pytest.MonkeyPatch, module: str) -> None:
+    from unittest.mock import Mock
+
+    transport = Mock(side_effect=AssertionError("unexpected network"))
+    monkeypatch.setattr(http.client, "HTTPSConnection", transport)
+    monkeypatch.setenv(PROFILE_ENV, "pilot")
+    monkeypatch.setenv(PROJECT_REF_ENV, ALT_REF)
+    monkeypatch.setenv(ORIGINALS_BUCKET_ENV, ALT_BUCKET)
+    with pytest.raises(ValueError, match="Development-only"):
+        runpy.run_module(f"scripts.{module}", run_name="__main__")
+    transport.assert_not_called()
+
+
+def test_no_io_on_mixed_targets(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import Mock
+
+    transport = Mock(side_effect=AssertionError("unexpected network"))
+    monkeypatch.setattr(http.client, "HTTPSConnection", transport)
+    for name in (PROFILE_ENV, PROJECT_REF_ENV, ORIGINALS_BUCKET_ENV, REQUIRE_EXPLICIT_ENV):
+        monkeypatch.delenv(name, raising=False)
+    assert development_target().profile == "development"
+    with pytest.raises(ValueError):
+        call_rpc(publishable_key=PUB_KEY, bearer="signed", name="caseproof_ping", args={}, project_ref=ALT_REF)
+    with pytest.raises(ValueError):
+        SupabaseWorkspaceAuth(PUB_KEY, project_ref=ALT_REF)
+    monkeypatch.setenv(PROJECT_REF_ENV, ALT_REF)
+    with pytest.raises(ValueError):
+        create_litigation_development_app(publishable_key=PUB_KEY)
+    monkeypatch.setenv(PROFILE_ENV, "pilot")
+    with pytest.raises(ValueError, match=ORIGINALS_BUCKET_ENV):
+        call_rpc(publishable_key=PUB_KEY, bearer="signed", name="caseproof_ping", args={})
+    monkeypatch.setenv(ORIGINALS_BUCKET_ENV, ALT_BUCKET)
+    with pytest.raises(ValueError, match="Development-only"):
+        create_litigation_development_app(publishable_key=PUB_KEY, trusted_ingest_key="sb_secret_synthetic")
+    monkeypatch.setenv(PROFILE_ENV, "production")
+    with pytest.raises(ValueError, match=PROFILE_ENV):
+        supabase_host()
+    transport.assert_not_called()

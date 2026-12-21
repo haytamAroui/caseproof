@@ -50,7 +50,7 @@ from apps.api.supabase_auth_verifier import (
     HttpsSupabaseUserLookup,
     SupabaseAuthUserVerifier,
 )
-from apps.api.supabase_config import supabase_auth_issuer, supabase_project_ref
+from apps.api.supabase_config import resolve_target, supabase_auth_issuer
 
 __all__ = [
     "LiveWorkbenchPorts",
@@ -145,8 +145,13 @@ def assemble_request_workbench(environ: Mapping[str, str], bearer: str) -> Reque
         raise ValueError("CASEPROOF_SUPABASE_PUBLISHABLE_KEY must be a publishable key")
     if not isinstance(bearer, str) or not 0 < len(bearer) <= 8192:
         raise ValueError("verified request bearer required")
-    project_ref = supabase_project_ref(environ)
-    storage = SignedOriginalsStorage(publishable_key=publishable, project_ref=project_ref)
+    target = resolve_target(environ)
+    if target != resolve_target():
+        raise ValueError("Workbench and process Supabase targets differ")
+    project_ref = target.project_ref
+    storage = SignedOriginalsStorage(
+        publishable_key=publishable, project_ref=project_ref, bucket=target.bucket
+    )
     library = SignedSourceLibrary(storage=storage)
     parser_mode = environ.get(_PARSER_ENV, "")
     if parser_mode not in ("", "limited-v1"):

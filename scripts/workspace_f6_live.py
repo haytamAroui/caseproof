@@ -19,10 +19,10 @@ from docx import Document
 from playwright.sync_api import Page, Route, expect
 from pypdf import PdfReader
 
-from apps.api.supabase_config import supabase_host
+from apps.api.supabase_config import development_target
 from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
 
-DEV_HOST = supabase_host()
+DEV_HOST = development_target().host
 
 
 def fixture_export_grant(key: str, run: str, owner: str, case: str, enabled: bool) -> None:
@@ -33,7 +33,7 @@ def fixture_export_grant(key: str, run: str, owner: str, case: str, enabled: boo
         "p_run": str(UUID(run)), "p_owner": str(UUID(owner)),
         "p_case": str(UUID(case)), "p_enable": enabled,
     }
-    conn = http.client.HTTPSConnection(supabase_host(), timeout=20)
+    conn = http.client.HTTPSConnection(development_target().host, timeout=20)
     headers = {"apikey": key, "Content-Type": "application/json"}
     if key.startswith("eyJ"):
         headers["Authorization"] = "Bearer " + key

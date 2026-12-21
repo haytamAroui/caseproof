@@ -9,9 +9,9 @@ import json
 import os
 from uuid import UUID
 
-from apps.api.supabase_config import supabase_host
+from apps.api.supabase_config import development_target
 
-HOST = supabase_host()
+HOST = development_target().host
 USERS = {
     "owner": ("7e1e8ef5-e5d4-41a8-b8d4-5ccf3a6333bd", "Phase3Owner!2026"),
     "ungranted": ("d80ae946-9121-4da6-9770-148b4cec7bbf", "Phase3Ungranted!2026"),
@@ -20,6 +20,7 @@ USERS = {
 
 
 def main() -> int:
+    development_target()
     if (
         os.getenv("GITHUB_REPOSITORY") != "haytamAroui/caseproof"
         or os.getenv("GITHUB_REF") != "refs/heads/feat/phase3-ocr-geometry-crops"
@@ -30,7 +31,7 @@ def main() -> int:
     if not (key.startswith("sb_secret_") or key.startswith("eyJ")):
         raise RuntimeError("dev Auth admin key required")
     for role, (user_id, password) in USERS.items():
-        con = http.client.HTTPSConnection(supabase_host(), timeout=20)
+        con = http.client.HTTPSConnection(development_target().host, timeout=20)
         try:
             con.request(
                 "PUT",

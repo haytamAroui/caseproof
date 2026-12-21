@@ -33,7 +33,9 @@ class DraftRevisionClient:
     def __init__(self, key: str, trusted_key: str | None, *, project_ref: str | None = None):
         self.key = key
         self.trusted_key = trusted_key
-        self.project_ref = project_ref if project_ref is not None else supabase_project_ref()
+        self.project_ref = supabase_project_ref()
+        if project_ref is not None:
+            supabase_host(project_ref)
         self.verifier = SupabaseAuthUserVerifier(
             self.project_ref,
             HttpsSupabaseUserLookup(self.project_ref, key),

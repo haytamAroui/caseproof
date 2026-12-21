@@ -41,7 +41,9 @@ class WorkspaceAuth(Protocol):
 class SupabaseWorkspaceAuth:
     def __init__(self, key: str, *, project_ref: str | None = None):
         self.key = key
-        self.project_ref = project_ref if project_ref is not None else supabase_project_ref()
+        self.project_ref = supabase_project_ref()
+        if project_ref is not None:
+            supabase_host(project_ref)
         self.signin = SupabasePasswordSignin(self.project_ref, key)
         self.verifier = SupabaseAuthUserVerifier(
             self.project_ref, HttpsSupabaseUserLookup(self.project_ref, key)

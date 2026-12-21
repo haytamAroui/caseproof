@@ -37,7 +37,7 @@ from apps.api.signed_supabase_originals import (
 )
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_auth_verifier import HttpsSupabaseUserLookup, SupabaseAuthUserVerifier
-from apps.api.supabase_config import supabase_host, supabase_project_ref
+from apps.api.supabase_config import development_target, supabase_host, supabase_project_ref
 from infrastructure.parsers.ocr_geometry_sidecar import (
     GeometryReference,
     GeometryRejected,
@@ -137,10 +137,14 @@ class JourneyClient:
             trusted_ingest_key.startswith('sb_secret_') or trusted_ingest_key.startswith('eyJ')
         ):
             raise ValueError('protected development admin key required')
+        if trusted_ingest_key is not None:
+            development_target()
         self._trusted_ingest_key = trusted_ingest_key
         self._ocr = ocr
         self.rights_gate = rights_gate
-        self._project_ref = project_ref if project_ref is not None else supabase_project_ref()
+        self._project_ref = supabase_project_ref()
+        if project_ref is not None:
+            supabase_host(project_ref)
         self._verifier = (
             SupabaseAuthUserVerifier(
                 self._project_ref,
@@ -403,6 +407,7 @@ class JourneyClient:
                 bearer=bearer, case_id=case_id, document_id=doc_id,
                 version_id=version_id, action=Action.PROCESS,
             )
+        development_target()
         admin = self._trusted_ingest_key
         headers = {
             "apikey": admin, "Content-Type": "application/json",

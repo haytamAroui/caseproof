@@ -45,7 +45,7 @@ from apps.api.source_rights_api import (
     SourceRightsStore,
     create_source_rights_router,
 )
-from apps.api.supabase_config import supabase_url
+from apps.api.supabase_config import development_target, supabase_url
 from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth_router
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
@@ -200,6 +200,9 @@ def create_litigation_development_app(
     legal_model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
 ) -> FastAPI:
+    if trusted_ingest_key is not None:
+        development_target()
+    supabase_url()  # Validate the entire target before startup, including the bucket.
     app = FastAPI(title="CaseProof loopback development", docs_url=None, redoc_url=None, openapi_url=None)
     # When rights enforcement is active, older optional checker ports lack
     # source-version rights propagation. Disable them fail-closed instead of

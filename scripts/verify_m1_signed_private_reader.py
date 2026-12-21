@@ -23,14 +23,14 @@ from apps.api.access_control import (
     VerifiedSubject,
 )
 from apps.api.signed_private_matter_reader import SignedPrivateMatterReader
-from apps.api.supabase_config import supabase_auth_issuer
+from apps.api.supabase_config import development_target, supabase_auth_issuer
 from scripts.verify_m1_private_rls import seed
 from scripts.verify_s2_002_database import _env, _run
 from scripts.verify_vault_integration import connect
 
 ROLE = "caseproof_m1_reader"
 PASS = "disposable_localhost_not_an_auth_or_db_secret"
-ISSUER = supabase_auth_issuer()
+ISSUER = supabase_auth_issuer(development_target().project_ref)
 
 
 class Verifier(Protocol):
@@ -261,6 +261,7 @@ def run_synthetic() -> None:
 
 
 def main() -> int:
+    development_target()
     try:
         if os.getenv("CASEPROOF_M1_LOCAL_ROLE_TEST") != "YES":
             print("Only explicit disposable local role verification allowed", file=sys.stderr)
