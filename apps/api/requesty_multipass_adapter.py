@@ -54,6 +54,7 @@ from apps.api.requesty_legal_review import (
     Post,
     ProviderTransportError,
     _transport,
+    make_requesty_transport,
 )
 from apps.api.review_content_grants import ReviewContentGrantStore
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
@@ -86,13 +87,31 @@ _PASS2_SYSTEM_PROMPT = (
 )
 
 
+DEFAULT_LUNA_TIMEOUT_SECONDS = 45.0
+MIN_LUNA_TIMEOUT_SECONDS = 5.0
+MAX_LUNA_TIMEOUT_SECONDS = 120.0
+
+
+def validate_luna_timeout(timeout_seconds: float) -> float:
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+        raise ValueError("Luna timeout must be a finite number")
+    value = float(timeout_seconds)
+    if not MIN_LUNA_TIMEOUT_SECONDS <= value <= MAX_LUNA_TIMEOUT_SECONDS:
+        raise ValueError(
+            f"Luna timeout must be within [{MIN_LUNA_TIMEOUT_SECONDS}, {MAX_LUNA_TIMEOUT_SECONDS}] seconds"
+        )
+    return value
+
+
 def multipass_provider_ports(
     api_key: str,
     model: str = DOSSIER_EXTRACTOR_MODEL,
     *,
     post: Post = _transport,
+    timeout_seconds: float = DEFAULT_LUNA_TIMEOUT_SECONDS,
 ) -> tuple[BlockCall, BlockCall]:
     """Build single-attempt EU Requesty Pass-1 and Pass-2 block callables."""
+    bounded_timeout = validate_luna_timeout(timeout_seconds)
     if (
         not isinstance(api_key, str)
         or not 1 <= len(api_key) <= 512
@@ -101,9 +120,10 @@ def multipass_provider_ports(
         or model.lower().startswith("azure/decision-")
     ):
         raise ValueError("configuration requires an independent regional EU extractor model and API key")
+    effective_post = make_requesty_transport(timeout=bounded_timeout) if post is _transport else post
 
     def _call(system_prompt: str, data: Payload, max_tokens: int) -> Payload:
-        result = post(
+        result = effective_post(
             api_key,
             CHAT_ENDPOINT,
             {
@@ -560,6 +580,7 @@ def make_requesty_luna_multipass_advisor(
     max_pass1_calls: int = DEFAULT_MAX_PASS1_CALLS,
     max_pass2_calls: int = DEFAULT_MAX_PASS2_CALLS,
     post: Post = _transport,
+    timeout_seconds: float = DEFAULT_LUNA_TIMEOUT_SECONDS,
     run_ledger: ReviewRunLedger | None = None,
     scoped_release_lookup: ScopedReleaseLookup | None = None,
     native_consent: ReviewContentGrantStore | None = None,
@@ -567,7 +588,9 @@ def make_requesty_luna_multipass_advisor(
     """Explicit trusted-host composition; never reads environment or enables itself."""
     if not callable(issue_release) or not callable(reserve_call):
         raise ValueError("trusted release and atomic budget ports are required")
-    pass1, pass2 = multipass_provider_ports(api_key, DOSSIER_EXTRACTOR_MODEL, post=post)
+    pass1, pass2 = multipass_provider_ports(
+        api_key, DOSSIER_EXTRACTOR_MODEL, post=post, timeout_seconds=timeout_seconds
+    )
     return LunaMultipassAdvisor(
         destination=DOSSIER_REQUESTY_DESTINATION,
         model=DOSSIER_EXTRACTOR_MODEL,

@@ -23,6 +23,9 @@ DECISION_MODEL = "azure/decision-1@francecentral"
 _EXTRACTOR_MODEL = re.compile(r"[a-z0-9._/-]+@(?:francecentral|swedencentral)", re.IGNORECASE)
 _MAX_RESPONSE = 65_536
 _MAX_REQUEST = 24_000
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 12.0
+_MIN_TRANSPORT_TIMEOUT_SECONDS = 1.0
+_MAX_TRANSPORT_TIMEOUT_SECONDS = 120.0
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -38,7 +41,25 @@ class ProviderTransportError(RuntimeError):
         self.http_status = http_status
 
 
-def _transport(api_key: str, url: str, payload: Payload) -> Payload:
+def _validate_timeout(timeout: float) -> float:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError("transport timeout must be a finite number")
+    value = float(timeout)
+    if not _MIN_TRANSPORT_TIMEOUT_SECONDS <= value <= _MAX_TRANSPORT_TIMEOUT_SECONDS:
+        raise ValueError(
+            f"transport timeout must be within [{_MIN_TRANSPORT_TIMEOUT_SECONDS}, {_MAX_TRANSPORT_TIMEOUT_SECONDS}] seconds"
+        )
+    return value
+
+
+def _transport(
+    api_key: str,
+    url: str,
+    payload: Payload,
+    *,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+) -> Payload:
+    bounded_timeout = _validate_timeout(timeout)
     if url not in {CHAT_ENDPOINT, DECISION_ENDPOINT}:
         raise ProviderTransportError("destination not allowed")
     encoded = json.dumps(payload, ensure_ascii=False).encode()
@@ -57,7 +78,7 @@ def _transport(api_key: str, url: str, payload: Payload) -> Payload:
     )
     try:
         # Do not retry billable requests or follow redirects, or use an environment proxy.
-        with build_opener(ProxyHandler({}), _NoRedirect()).open(req, timeout=12) as result:
+        with build_opener(ProxyHandler({}), _NoRedirect()).open(req, timeout=bounded_timeout) as result:
             raw = result.read(_MAX_RESPONSE + 1)
         if len(raw) > _MAX_RESPONSE:
             raise ProviderTransportError("response exceeds budget")
@@ -74,6 +95,16 @@ def _transport(api_key: str, url: str, payload: Payload) -> Payload:
 
 
 Post = Callable[[str, str, Payload], Payload]
+
+
+def make_requesty_transport(*, timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS) -> Post:
+    """Return a single-attempt EU Requesty transport bound to a validated timeout."""
+    bounded_timeout = _validate_timeout(timeout)
+
+    def send(api_key: str, url: str, payload: Payload) -> Payload:
+        return _transport(api_key, url, payload, timeout=bounded_timeout)
+
+    return send
 
 
 def provider_ports(api_key: str, model: str, *, post: Post = _transport) -> tuple[ProviderCall, ProviderCall]:

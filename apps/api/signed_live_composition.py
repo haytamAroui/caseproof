@@ -24,8 +24,18 @@ from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.litigation_original_reader import AuthorizedOriginalReader
 from apps.api.litigation_review_workspace import ReviewLedger, SignedReviewWorkspace
 from apps.api.luna_run_ledger import ReviewRunLedger
-from apps.api.requesty_legal_review import Post, _transport, make_requesty_dossier_advisor
-from apps.api.requesty_multipass_adapter import ScopedReleaseLookup, make_requesty_luna_multipass_advisor
+from apps.api.requesty_legal_review import (
+    Post,
+    _transport,
+    make_requesty_dossier_advisor,
+    make_requesty_transport,
+)
+from apps.api.requesty_multipass_adapter import (
+    DEFAULT_LUNA_TIMEOUT_SECONDS,
+    ScopedReleaseLookup,
+    make_requesty_luna_multipass_advisor,
+    validate_luna_timeout,
+)
 from apps.api.review_content_grants import ReviewContentGrantStore
 from apps.api.signed_supabase_brief_publisher import LiveSignedBriefPublisher
 from apps.api.signed_supabase_check_store import LiveMatterCheckStore
@@ -253,8 +263,15 @@ def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLooku
     if dsn is not None and env.get("CASEPROOF_LUNA_LEDGER_PATH"):
         raise ValueError("choose a single Luna ledger backend")
     ledger = ReviewRunLedger(None if dsn is not None else ledger_path, ledger_key, postgres_dsn=dsn)
+    raw_luna_timeout = env.get("CASEPROOF_LUNA_TIMEOUT_SECONDS", "").strip()
+    luna_timeout = validate_luna_timeout(
+        float(raw_luna_timeout) if raw_luna_timeout else DEFAULT_LUNA_TIMEOUT_SECONDS
+    )
+    luna_post = make_requesty_transport(timeout=luna_timeout) if post is _transport else post
+    decision_post = post
     if native:
-        post = capped_synthetic_transport(ledger, post)
+        luna_post = capped_synthetic_transport(ledger, luna_post)
+        decision_post = capped_synthetic_transport(ledger, decision_post)
     native_store = ReviewContentGrantStore(ledger, fixture_scope=fixture_scope) if native else None
     read_release = native_store.lookup if native_store is not None else lookup
     assert read_release is not None
@@ -269,10 +286,11 @@ def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLooku
         # Per-stage and total reservations are already enforced in this host's
         # shared atomic journal. Also refuse an expired grant at dispatch.
         reserve_call=lambda grant, _stage: grant.expires_at > datetime.now(UTC),
-        scoped_release_lookup=read_release, native_consent=native_store, run_ledger=ledger, post=post,
+        scoped_release_lookup=read_release, native_consent=native_store, run_ledger=ledger,
+        post=luna_post, timeout_seconds=luna_timeout,
     )
     return {"luna_multipass_advisor": multipass, "legal_model_advisor": make_requesty_dossier_advisor(
-        api_key=key, issue_release=read_release, reserve_call=multipass.reserve_decision_host, post=post,
+        api_key=key, issue_release=read_release, reserve_call=multipass.reserve_decision_host, post=decision_post,
     )}
 
 
