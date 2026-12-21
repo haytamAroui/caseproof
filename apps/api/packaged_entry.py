@@ -99,6 +99,16 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     else:
         raise ValueError("CASEPROOF_OCR_MODE must be isolated-worker or disabled")
 
+    # Optional capability issued by the deployment's scoped write gateway.
+    # Never accept a raw Supabase service key or reuse a receipt/proxy key.
+    write_capability = env.get("CASEPROOF_WRITE_CAPABILITY")
+    if write_capability is not None:
+        if (target.profile != "disposable-test" or len(write_capability) != 64
+                or any(c not in "0123456789abcdef" for c in write_capability)
+                or write_capability in {receipt_hmac_secret, page_worker_secret, proxy_shared_secret,
+                                        env.get("CASEPROOF_OCR_WORKER_TOKEN")}):
+            raise ValueError("Invalid dedicated write capability")
+
     workspace_dir = Path(
         env.get("CASEPROOF_WORKSPACE_DIR") or (Path(__file__).resolve().parents[2] / "frontend" / "dist")
     )
@@ -131,6 +141,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         page_worker_secret=page_worker_secret,
         headless=SupabaseHeadlessMatterStore(publishable_key),
         trusted_ingest_key=None,
+        packaged_write_capability=write_capability,
         receipt_hmac_secret=receipt_hmac_secret,
         previous_receipt_hmac_secrets=previous_hmac_secrets,
         ocr=ocr,

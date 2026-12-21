@@ -107,8 +107,10 @@ def run() -> None:
                 env["CASEPROOF_" + setting] = secrets.token_urlsafe(40)
             # No external route from the packaged API. The only TLS upstream is
             # this disposable bridge, whose certificate is trusted only here.
+            env["CASEPROOF_WRITE_CAPABILITY"] = secrets.token_hex(32)
             overlay.write_text(json.dumps({
-                "services": {"api": {"environment": {"SSL_CERT_FILE": "/fixture-ca.crt"},
+                "services": {"api": {"environment": {"SSL_CERT_FILE": "/fixture-ca.crt",
+                                      "CASEPROOF_WRITE_CAPABILITY": "${CASEPROOF_WRITE_CAPABILITY}"},
                                      "volumes": [f"{cert}:/fixture-ca.crt:ro"]}},
                 "networks": {"supabase-egress": {"internal": True}},
             }))
@@ -117,13 +119,18 @@ def run() -> None:
 events {{}}
 http {{
  access_log off;
+ map "$request_method:$uri:$http_apikey" $fixture_key {{
+  default $http_apikey;
+  "POST:/rest/v1/rpc/caseproof_dossier_draft_activate:$CASEPROOF_WRITE_CAPABILITY" "$LOCAL_ADMIN";
+  "POST:/rest/v1/rpc/caseproof_dossier_export_release:$CASEPROOF_WRITE_CAPABILITY" "$LOCAL_ADMIN";
+ }}
  server {{
   listen 443 ssl;
   ssl_certificate /tls.crt;
   ssl_certificate_key /tls.key;
   client_max_body_size 18m;
   location /auth/v1/ {{ proxy_pass http://{clone}:9999/; }}
-  location /rest/v1/ {{ proxy_pass http://{kong}:8000; }}
+  location /rest/v1/ {{ proxy_set_header apikey $fixture_key; proxy_pass http://{kong}:8000; }}
   location /storage/v1/ {{
    rewrite ^/storage/v1/object/(authenticated/)?caseproof-originals-ci/(.*)$ /storage/v1/object/$1{BUCKET}/$2 break;
    proxy_pass http://{kong}:8000;
@@ -134,9 +141,16 @@ http {{
 """)
             print("Building packaged containers", flush=True)
             call(*compose, "create", "--build")
+            if not endpoint.admin.startswith("sb_secret_"):
+                raise RuntimeError("Local API secret required for scoped write relay")
+            env["LOCAL_ADMIN"] = endpoint.admin
             call("docker", "run", "-d", "--name", proxy, "--network", network,
-                 "-v", f"{gateway}:/etc/nginx/nginx.conf:ro", "-v", f"{cert}:/tls.crt:ro",
-                 "-v", f"{key}:/tls.key:ro", "nginx:1.27-alpine")
+                 "-e", "LOCAL_ADMIN", "-e", "CASEPROOF_WRITE_CAPABILITY", "--tmpfs", "/run/fixture",
+                 "-v", f"{gateway}:/template:ro", "-v", f"{cert}:/tls.crt:ro",
+                 "-v", f"{key}:/tls.key:ro", "nginx:1.27-alpine", "sh", "-ec",
+                 "envsubst '$CASEPROOF_WRITE_CAPABILITY $LOCAL_ADMIN' </template >/run/fixture/nginx.conf; "
+                 "exec nginx -c /run/fixture/nginx.conf -g 'daemon off;'")
+            env.pop("LOCAL_ADMIN")
             call("docker", "network", "connect", "--alias", HOST, project + "_supabase-egress", proxy)
             call(*compose, "up", "-d", "--wait", "--wait-timeout", "100")
             assert _https_request(port, "/healthz", ca_path=cert)[0] == 200
