@@ -8,6 +8,20 @@ Rechecks compute fresh results. Frozen reports and release downloads never rerun
 
 Tests exercise FastAPI with synthetic storage and visual inputs, signed release fixtures and Playwright against loopback FastAPI as well as controlled browser fixtures. No production or real-dossier acceptance is claimed.
 
+## 19–21 December 2026 — Reconciled `main` merges (`PR #243`, `#265`–`#279`, baseline `7e091844`)
+
+| PR(s) | Scope merged on `main` | Observed verification (synthetic/dev) | Remaining open gates |
+|---|---|---|---|
+| **#243** | Redesigned `frontend/` 3-pane workspace shell & legal editorial system | Frontend CI + Playwright green | Unassisted practitioner UX observation (`M5`) |
+| **#265, #266** | Whole-pleading verification workflow; isolated OCR second read & quotation spacing | Backend + FR/NL signed journey green | Representative real-dossier recall |
+| **#269** | Signed source-rights recording API, FR/NL/EN panel & `caseproof-dev` migration `20261220032500` | Backend/frontend CI + live dev migration verified | External security/privacy review (`SEC-04`/`SEC-10`) |
+| **#270** | 100-case deterministic FR/NL accuracy benchmark (Wave 1 & 2 fixes: `56 → 100/100`) | 0 paid calls, full CI green | Independent lawyer-authored blind dossiers |
+| **#272** | 180-page bilingual synthetic Belgian dossier validation (`22/22`, 12 OCR scanned pages) | Real `LocalPDFOCR`, full CI green | Real messy court-bundle stress (`P5-03`) |
+| **#267, #271, #273–#276** | Opt-in Requesty EU Luna multipass + Decision-1 v5, Postgres private spend ledger (`20261220161500`), 100-claim blind regression fixture, 50-case neutral replay (`34/50` exact, `0` unflagged false clear) | Live synthetic FR/NL runs + signed DOCX release & cleanup verified; `corpus.json` marked `provenance_verified: false` | Requesty EU residency audit (`SEC-09`); **Pilot 1 stays AI OFF**; native consent pinned to 1 dev fixture |
+| **#277, #278, #279** | Deterministic FR/NL invoice-payment & preliminary-expert guards, cross-passage reconciliation (56/56 backend/frontend parity), frozen server-side `evidence_status` in snapshots & exports (`7e091844`) | `35` CI passed, `1` skipped, `0` failed; 50-case replay `missed_warnings: 4 → 0`, `extra_warnings: 0` | Cited-page-only scope (no cross-exhibit search); pilot accuracy & `SEC-01..16` (`0/16` approved) |
+
+Open non-feature release blockers as of `7e091844`: de-hardcoding `ldwmocpxwskvhoojndrd` (17 runtime/script files + 10 tests + 1 SQL proposal), clean natural-order migration replay ([ADR 0037](adr/0037-migration-history-reconciliation.md) / Issue #216), non-dev ASGI + isolated OCR worker + TLS packaging, five Belgian litigator interviews (`M5-01`), credential rotation (Issue #214), EUIPO/BOIP trademark (`OPS-01`), and `SEC-01..16` sign-off.
+
 ## 6 December 2026 - Local workspace: prior request wording
 
 - The Word recheck now highlights explicit FR/NL request-like paragraphs
