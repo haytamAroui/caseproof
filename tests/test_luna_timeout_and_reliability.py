@@ -343,3 +343,210 @@ def test_decision1_advisor_keeps_12s_default_transport_unchanged(
     advisor.decide({"source_options": {"p1": "Clause 1"}, "claim_quote": "Test", "source_paragraphs": {"p1": "Clause 1"}})
     assert seen == [12.0]
     assert requesty_multipass_adapter.DEFAULT_LUNA_TIMEOUT_SECONDS == 45.0
+
+
+def test_luna_max_tokens_headroom_prevents_reasoning_token_json_truncation() -> None:
+    seen_max_tokens: list[int] = []
+
+    def spy_post(_key: str, _url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        seen_max_tokens.append(int(payload["max_tokens"]))
+        return {"choices": [{"message": {"content": json.dumps({"claims": []})}}]}
+
+    pass1, pass2 = multipass_provider_ports("test-eu-key", post=spy_post)
+    pass1({"mode": "pass1", "paragraphs": [{"ordinal": 1, "text": "Voir Pièce 1."}]})
+    pass2({"mode": "pass2", "paragraphs": [{"ordinal": 1, "text": "Voir Pièce 1."}]})
+    assert seen_max_tokens == [
+        requesty_multipass_adapter.DEFAULT_PASS1_MAX_TOKENS,
+        requesty_multipass_adapter.DEFAULT_PASS2_MAX_TOKENS,
+    ]
+    assert seen_max_tokens[0] >= 2048
+    assert seen_max_tokens[1] >= 1536
+
+
+def test_pass1_truncated_json_with_finish_reason_length_fails_closed_preserving_completed_blocks(
+    tmp_path: Path,
+) -> None:
+    """HTTP 200 + finish_reason='length' + truncated JSON -> provider_error, zero retries, block 0 kept."""
+    from copy import deepcopy
+
+    from cryptography.fernet import Fernet
+
+    dossier = build_realistic_180p_dossier()
+    draft = dossier["draft_bytes"]
+    report, _ = _brief_report(draft, salt="truncated-pass1-")
+    report["findings"] = [
+        {
+            "reference_id": "ref-0001",
+            "literal": "Pièce 9",
+            "identity": "not_in_inventory",
+            "page_mapping": "unmapped",
+            "technical_check": "unresolved",
+        }
+    ]
+    deterministic_before = deepcopy(report["findings"])
+    ledger = ReviewRunLedger(tmp_path / "trunc_p1.sqlite3", Fernet.generate_key())
+    attempts = 0
+
+    def truncating_post(_key: str, _url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        nonlocal attempts
+        attempts += 1
+        body = json.loads(payload["messages"][1]["content"])
+        if attempts == 1:
+            p0 = body["paragraphs"][0]
+            return {
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "claims": [
+                                        {
+                                            "paragraph_ordinal": p0["ordinal"],
+                                            "exact_quote": p0["text"][:50],
+                                            "invoked_reference_raw": None,
+                                            "claim_kind": "factual",
+                                        }
+                                    ]
+                                }
+                            )
+                        },
+                    }
+                ]
+            }
+        # Block 1: HTTP 200 with finish_reason="length" and truncated mid-object JSON
+        p_trunc = body["paragraphs"][0]
+        truncated_json = (
+            '{"claims": [{"paragraph_ordinal": '
+            + str(p_trunc["ordinal"])
+            + ', "exact_quote": "'
+            + p_trunc["text"][:30]
+        )
+        return {
+            "choices": [{"finish_reason": "length", "message": {"content": truncated_json}}],
+            "usage": {"completion_tokens": 768, "completion_tokens_details": {"reasoning_tokens": 558}},
+        }
+
+    advisor = make_requesty_luna_multipass_advisor(
+        api_key="test-eu-key",
+        issue_release=_release_issuer,
+        reserve_call=lambda g, _s: g.expires_at > datetime.now(UTC),
+        max_calls_per_snapshot=12,
+        max_pass1_calls=8,
+        max_pass2_calls=4,
+        post=truncating_post,
+        run_ledger=ledger,
+    )
+    result = advisor.run_queue(
+        report=report,
+        original=draft,
+        bearer="bearer-trunc-p1",
+        enable_pass2=True,
+        max_calls=12,
+        require_current_scope=lambda: None,
+    )
+    assert attempts == 2  # Block 0 ok, Block 1 truncated -> halted, ZERO automatic retries
+    cov = result["coverage"]
+    assert cov["pass1_halted_reason"] == "provider_error"
+    assert cov["analyzed_by_luna_count"] == 8  # Block 0 preserved
+    assert cov["analysis_interrupted_count"] == 8  # Block 1 interrupted (never analyzed)
+    assert cov["not_examined_count"] == 15  # Blocks 2 & 3 explicitly not_examined
+    assert cov["analyzed_means_verified"] is False
+    # No partial JSON from Block 1 accepted; only Block 0's complete anchored claim survives
+    assert len(result["claims"]) == 1
+    assert result["claims"][0]["discovered_by"] == "pass1"
+    # Deterministic verdicts remain strictly immutable
+    assert report["findings"] == deterministic_before
+    # Replay does not re-attempt
+    replay = advisor.run_queue(
+        report=report,
+        original=draft,
+        bearer="bearer-trunc-p1",
+        enable_pass2=True,
+        max_calls=12,
+        require_current_scope=lambda: None,
+    )
+    assert attempts == 2
+    assert replay["idempotent_replay"] is True
+
+
+def test_pass2_truncated_json_with_finish_reason_length_preserves_pass1_claims(
+    tmp_path: Path,
+) -> None:
+    """Pass 2 HTTP 200 + finish_reason='length' + truncated JSON -> provider_error, Pass-1 preserved."""
+    from cryptography.fernet import Fernet
+
+    dossier = build_realistic_180p_dossier()
+    draft = dossier["draft_bytes"]
+    report, _ = _brief_report(draft, salt="truncated-pass2-")
+    ledger = ReviewRunLedger(tmp_path / "trunc_p2.sqlite3", Fernet.generate_key())
+    pass1_calls = 0
+    pass2_calls = 0
+
+    def pass2_truncating_post(_key: str, _url: str, payload: dict[str, Any]) -> dict[str, Any]:
+        nonlocal pass1_calls, pass2_calls
+        body = json.loads(payload["messages"][1]["content"])
+        mode = str(body.get("mode", ""))
+        if "pass1" in mode:
+            pass1_calls += 1
+            p0 = body["paragraphs"][0]
+            return {
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "claims": [
+                                        {
+                                            "paragraph_ordinal": p0["ordinal"],
+                                            "exact_quote": p0["text"][:50],
+                                            "invoked_reference_raw": None,
+                                            "claim_kind": "factual",
+                                        }
+                                    ]
+                                }
+                            )
+                        },
+                    }
+                ]
+            }
+        pass2_calls += 1
+        return {
+            "choices": [
+                {
+                    "finish_reason": "length",
+                    "message": {"content": '{"claims": [{"paragraph_ordinal": 2, "exact_quote": "trun'},
+                }
+            ],
+            "usage": {"completion_tokens": 512, "completion_tokens_details": {"reasoning_tokens": 410}},
+        }
+
+    advisor = make_requesty_luna_multipass_advisor(
+        api_key="test-eu-key",
+        issue_release=_release_issuer,
+        reserve_call=lambda g, _s: g.expires_at > datetime.now(UTC),
+        max_calls_per_snapshot=12,
+        max_pass1_calls=8,
+        max_pass2_calls=4,
+        post=pass2_truncating_post,
+        run_ledger=ledger,
+    )
+    result = advisor.run_queue(
+        report=report,
+        original=draft,
+        bearer="bearer-trunc-p2",
+        enable_pass2=True,
+        max_calls=12,
+        require_current_scope=lambda: None,
+    )
+    assert pass1_calls == 4  # All 4 Pass-1 blocks completed cleanly
+    assert pass2_calls == 1  # Pass-2 truncated on first block -> halted, ZERO automatic retries
+    cov = result["coverage"]
+    assert cov["pass1_halted_reason"] is None
+    assert cov["pass2_halted_reason"] == "provider_error"
+    # All 4 Pass-1 anchored claims remain preserved; zero partial Pass-2 claims accepted
+    assert len(result["claims"]) == 4
+    assert all(c["discovered_by"] == "pass1" for c in result["claims"])
+    assert cov["analysis_interrupted_count"] >= 1
+    assert cov["analyzed_means_verified"] is False

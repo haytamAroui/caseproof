@@ -90,6 +90,10 @@ _PASS2_SYSTEM_PROMPT = (
 DEFAULT_LUNA_TIMEOUT_SECONDS = 45.0
 MIN_LUNA_TIMEOUT_SECONDS = 5.0
 MAX_LUNA_TIMEOUT_SECONDS = 120.0
+# Reasoning models (e.g. azure/gpt-6-luna) count internal reasoning_tokens inside
+# max_tokens; 768/512 truncated dense 8-paragraph legal JSON mid-object.
+DEFAULT_PASS1_MAX_TOKENS = 2048
+DEFAULT_PASS2_MAX_TOKENS = 1536
 
 
 def validate_luna_timeout(timeout_seconds: float) -> float:
@@ -152,10 +156,10 @@ def multipass_provider_ports(
         return parsed
 
     def pass1(data: Payload) -> Payload:
-        return _call(_PASS1_SYSTEM_PROMPT, data, max_tokens=768)
+        return _call(_PASS1_SYSTEM_PROMPT, data, max_tokens=DEFAULT_PASS1_MAX_TOKENS)
 
     def pass2(data: Payload) -> Payload:
-        return _call(_PASS2_SYSTEM_PROMPT, data, max_tokens=512)
+        return _call(_PASS2_SYSTEM_PROMPT, data, max_tokens=DEFAULT_PASS2_MAX_TOKENS)
 
     return pass1, pass2
 
