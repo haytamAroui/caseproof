@@ -354,7 +354,7 @@ def test_case_set_is_balanced_40_fr_nl() -> None:
     assert sum(1 for _, lang, *_ in CASES if lang == "fr") == 20
     assert sum(1 for _, lang, *_ in CASES if lang == "nl") == 20
     assert len({cid for cid, *_ in CASES}) == 40
-    assert RULES == "evidence-status-guard-v2"
+    assert RULES == "evidence-status-guard-v3"
 
 
 @pytest.mark.parametrize(
@@ -413,11 +413,11 @@ _PARITY_FIXTURE = json.loads(
 _PARITY_CASES = _PARITY_FIXTURE["cases"]
 
 
-def test_cross_passage_parity_fixture_is_balanced_24_fr_nl() -> None:
-    assert len(_PARITY_CASES) == 24
-    assert sum(1 for c in _PARITY_CASES if c["language"] == "fr") == 12
-    assert sum(1 for c in _PARITY_CASES if c["language"] == "nl") == 12
-    assert len({c["case_id"] for c in _PARITY_CASES}) == 24
+def test_cross_passage_parity_fixture_is_balanced_40_fr_nl() -> None:
+    assert len(_PARITY_CASES) == 40
+    assert sum(1 for c in _PARITY_CASES if c["language"] == "fr") == 20
+    assert sum(1 for c in _PARITY_CASES if c["language"] == "nl") == 20
+    assert len({c["case_id"] for c in _PARITY_CASES}) == 40
 
 
 @pytest.mark.parametrize("case", _PARITY_CASES, ids=[c["case_id"] for c in _PARITY_CASES])

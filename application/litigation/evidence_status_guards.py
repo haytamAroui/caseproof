@@ -26,7 +26,7 @@ RESOLUTION_NO_GUARD = "no_guard"
 RESOLUTION_WARNING = "warning"
 RESOLUTION_CONFIRMED_ACROSS_PASSAGES = "confirmed_across_passages"
 RESOLUTION_CONTRADICTORY_EVIDENCE = "contradictory_evidence"
-RULES = "evidence-status-guard-v2"
+RULES = "evidence-status-guard-v3"
 
 # Guarded claim negation: avoids suppressing affirmative wording such as "payé sans réserve".
 _NEGATION = re.compile(
@@ -234,6 +234,75 @@ _REF_ID = re.compile(
     re.IGNORECASE,
 )
 
+_PAYMENT_NEGATED_IN_SOURCE = re.compile(
+    r"(?<!\w)(?:aucun(?:e)?\s+(?:en\s+)?(?:paiement|virement|r[èe]glement|versement|encaissement|preuve\s+de\s+paiement)|"
+    r"pas\s+de\s+(?:paiement|virement|r[èe]glement|versement|preuve\s+de\s+paiement)|"
+    r"jamais\s+(?:[ée]t[ée]\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|"
+    r"ne\s+(?:\w+\s+){0,2}(?:pas|jamais|aucun(?:e)?)\s+(?:[ée]t[ée]\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|"
+    r"n['’](?:a|ont)\s+(?:pas|jamais|rien)\s+(?:[ée]t[ée]\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|"
+    r"sans\s+(?:paiement|r[èe]glement)|absence\s+de\s+paiement|d[ée]faut\s+de\s+paiement|"
+    r"geen\s+(?:enkele\s+)?(?:betaling|overschrijving|betalingsbewijs|ontvangst)|"
+    r"nooit\s+(?:betaald|voldaan|vereffend|ontvangen)|"
+    r"zonder\s+betaling|uitblijven\s+van\s+betaling|"
+    r"heeft\s+(?:\w+\s+)?niet\s+(?:betaald|voldaan|vereffend|ontvangen)|"
+    r"no\s+payment\s+received|never\s+paid|without\s+payment)(?!\w)",
+    re.IGNORECASE,
+)
+
+_FUTURE_OR_CONDITIONAL_SOURCE = re.compile(
+    r"(?<!\w)(?:sera|seront|va\s+[êe]tre|doit\s+[êe]tre|devra\s+[êe]tre|devrait|pourrait|"
+    r"prochainement|ult[ée]rieurement|sous\s+peu|[àa]\s+venir|bient[ôo]t|"
+    r"est\s+attendu(?:e)?|en\s+attente|en\s+cours\s+de\s+r[ée]daction|en\s+pr[ée]paration|"
+    r"pr[ée]vu(?:e)?\s+(?:le|pour|en)|promis(?:e)?|annonc[ée](?:e)?|"
+    r"sous\s+r[ée]serve\s+(?:de|que)|[àa]\s+condition\s+que|pour\s+autant\s+que|"
+    r"en\s+cas\s+de|dans\s+l['’]hypoth[èe]se|sauf\s+si|"
+    r"zal|zullen|binnenkort|later|wordt\s+verwacht|in\s+voorbereiding|in\s+opmaak|"
+    r"nog\s+in\s+behandeling|moet\s+nog|zou|zouden|op\s+termijn|aangekondigd|in\s+afwachting|"
+    r"indien|mits|voor\s+zover|in\s+zoverre|onder\s+voorbehoud\s+(?:van|dat)|"
+    r"op\s+voorwaarde\s+dat|ingeval|tenzij|mocht(?:en)?|"
+    r"will\s+be|soon|expected|forthcoming|pending|would|might|could|unless|subject\s+to)(?!\w)"
+    r"|(?:^|[,;:])\s*(?:si|if)\s+",
+    re.IGNORECASE,
+)
+
+_EXPERT_NEGATIVE_CONCLUSION = re.compile(
+    r"(?<!\w)(?:aucune\s+(?:responsabilit[ée]|faute|cause|preuve|lien\s+causal)|"
+    r"ne\s+peut\s+(?:[êe]tre\s+[ée]tabli(?:e)?|conclure)|"
+    r"ne\s+retient\s+(?:aucune|pas\s+de)\s+(?:responsabilit[ée]|faute|cause)|"
+    r"exclut\s+(?:toute\s+)?(?:responsabilit[ée]|faute|cause)|"
+    r"pas\s+de\s+(?:responsabilit[ée]|faute|cause)|"
+    r"sans\s+(?:responsabilit[ée]|faute)|non\s+responsable|non\s+fautif(?:ve)?|"
+    r"non\s+[ée]tabli(?:e)?|impossible\s+(?:de\s+d[ée]terminer|d['’][ée]tablir)|"
+    r"ind[ée]termin[ée](?:e)?|ne\s+permet\s+pas\s+d['’][ée]tablir|"
+    r"geen\s+(?:enkele\s+)?(?:aansprakelijkheid|fout|oorzaak|bewijs|causaal\s+verband)|"
+    r"niet\s+(?:kan|kunnen)\s+worden\s+vastgesteld|kan\s+niet\s+worden\s+vastgesteld|"
+    r"sluit\s+(?:elke\s+|iedere\s+)?(?:aansprakelijkheid|fout)\s+uit|"
+    r"niet\s+aansprakelijk|geen\s+schuld|niet\s+vastgesteld|"
+    r"onmogelijk\s+(?:om\s+)?vast\s+te\s+stellen|onbepaald|"
+    r"laat\s+niet\s+toe\s+.*vast\s+te\s+stellen|"
+    r"no\s+(?:liability|fault|cause)|cannot\s+be\s+established|excludes?\s+liability|not\s+liable|inconclusive)(?!\w)",
+    re.IGNORECASE,
+)
+
+_EXPERT_AFFIRMATIVE_CONCLUSION = re.compile(
+    r"(?<!\w)(?:concluant|conclut|a\s+conclu|[ée]tablit|[ée]tablissant|[ée]tabli(?:e)?|"
+    r"retient|retenant|confirme|confirmant|impute|imputant|attribue|attribuant|"
+    r"d[ée]montre|d[ée]montrant|"
+    r"vastgesteld|vaststelt|stelt\s+vast|besluit|besloot|heeft\s+besloten|"
+    r"bevestigt|bevestigd|toeschrijft|wijt|concludeert|heeft\s+geconcludeerd|aangetoond|"
+    r"concludes?|concluding|established|establishes|confirms?|confirmed|finds?|found)(?!\w)",
+    re.IGNORECASE,
+)
+
+_TOPIC_LIABILITY = re.compile(r"(?<!\w)(?:responsabilit[ée]|aansprakelijk(?:heid)?|liabilit(?:y|ies)|liable)(?!\w)", re.IGNORECASE)
+_TOPIC_FAULT = re.compile(r"(?<!\w)(?:fautes?|fout(?:vaststelling)?|faults?)(?!\w)", re.IGNORECASE)
+_TOPIC_CAUSE = re.compile(r"(?<!\w)(?:causes?|origines?|oorzaa?k(?:en)?|origins?)(?!\w)", re.IGNORECASE)
+_EXPERT_NEGATED_IN_PASSAGE = re.compile(
+    r"(?<!\w)(?:aucun(?:e)?\s+rapport\s+d[ée]finitif|pas\s+de\s+rapport\s+d[ée]finitif|"
+    r"geen\s+(?:definitief\s+verslag|eindverslag)|niet\s+ingediend|non\s+d[ée]pos[ée]|non\s+remis)(?!\w)",
+    re.IGNORECASE,
+)
+
 # Reversal / dispute / contradiction markers for cross-passage reconciliation.
 _PAYMENT_REVERSED = re.compile(
     r"(?<!\w)(?:virement\s+rejet[ée]|rejet\s+de\s+pr[ée]l[èe]vement|rejet[ée]e?s?|"
@@ -350,9 +419,9 @@ def invoice_payment_mismatch(claim: str, excerpt: str) -> dict[str, str] | None:
         or _PARTIAL_PAYMENT.search(excerpt_text)
     ):
         return None
-    # Abstain when the excerpt also confirms payment or receipt (after scrubbing negated/unpaid phrases).
-    scrubbed_excerpt = _UNPAID_PHRASE_SCRUB.sub(" ", excerpt_text)
-    if _PAYMENT_CONFIRMED.search(scrubbed_excerpt):
+    # Abstain when the excerpt also confirms payment or receipt (after scrubbing negated/unpaid phrases),
+    # unless the excerpt negates payment or is future/conditional/hypothetical.
+    if _is_invoice_confirmed_passage(excerpt_text):
         return None
     # Abstain on unrelated transaction IDs or EUR amounts.
     if _has_conflicting_identifiers(claim_text, excerpt_text):
@@ -385,9 +454,8 @@ def expert_conclusion_mismatch(claim: str, excerpt: str) -> dict[str, str] | Non
         or _CONDITIONAL.search(claim_text)
     ):
         return None
-    # Abstain when excerpt also states a final/definitive report (subsequent confirmation).
-    scrubbed_excerpt = _NON_FINAL_SCRUB.sub(" ", excerpt_text)
-    if _EXPERT_FINAL_REPORT.search(scrubbed_excerpt):
+    # Abstain only when excerpt provides a completed, substantive affirmative final report supporting the claim.
+    if _is_expert_confirmed_passage(excerpt_text, claim_text):
         return None
     # Abstain on unrelated dossier/report/exhibit identifiers or EUR amounts.
     if _has_conflicting_identifiers(claim_text, excerpt_text):
@@ -472,15 +540,57 @@ def _passage_identity_relation(
 
 
 def _is_invoice_confirmed_passage(text: str) -> bool:
-    if _PARTIAL_PAYMENT.search(text):
+    if (
+        _PARTIAL_PAYMENT.search(text)
+        or _PAYMENT_NEGATED_IN_SOURCE.search(text)
+        or _FUTURE_OR_CONDITIONAL_SOURCE.search(text)
+    ):
         return False
     scrubbed = _UNPAID_PHRASE_SCRUB.sub(" ", text)
     return _PAYMENT_CONFIRMED.search(scrubbed) is not None
 
 
-def _is_expert_confirmed_passage(text: str) -> bool:
+def _is_expert_final_report_passage(text: str) -> bool:
+    if _EXPERT_NEGATED_IN_PASSAGE.search(text) or _FUTURE_OR_CONDITIONAL_SOURCE.search(text):
+        return False
     scrubbed = _NON_FINAL_SCRUB.sub(" ", text)
     return _EXPERT_FINAL_REPORT.search(scrubbed) is not None
+
+
+def _expert_topics_supported(claim_text: str, passage_text: str) -> bool:
+    matched_any_topic = False
+    for topic_re in (_TOPIC_LIABILITY, _TOPIC_FAULT, _TOPIC_CAUSE):
+        if topic_re.search(claim_text):
+            matched_any_topic = True
+            if topic_re.search(passage_text) is None:
+                return False
+    return matched_any_topic or (_EXPERT_AFFIRMATIVE_CONCLUSION.search(passage_text) is not None)
+
+
+def _is_expert_confirmed_passage(text: str, claim_text: str = "") -> bool:
+    if not _is_expert_final_report_passage(text):
+        return False
+    if _EXPERT_NEGATIVE_CONCLUSION.search(text):
+        return False
+    if _EXPERT_AFFIRMATIVE_CONCLUSION.search(text) is None:
+        return False
+    if claim_text and not _expert_topics_supported(claim_text, text):
+        return False
+    return True
+
+
+def _find_contradiction_in_passage(
+    *,
+    family: str,
+    text: str,
+    reversal_re: re.Pattern[str],
+    check_negative_final: bool = True,
+) -> str | None:
+    if family == "expert" and check_negative_final and _is_expert_final_report_passage(text):
+        neg = _EXPERT_NEGATIVE_CONCLUSION.search(text)
+        if neg is not None:
+            return neg.group(0)
+    return _find_reversal(text, reversal_re)
 
 
 _NEGATED_REVERSAL_SCRUB = re.compile(
@@ -540,55 +650,86 @@ def _reconcile_family(
     confirm_indices = [
         idx
         for idx, p in enumerate(passages)
-        if is_confirm(p) and (family == "invoice" or _EXPERT_CONTEXT.search(claim_text) or _EXPERT_CONTEXT.search(p))
+        if (
+            (is_confirm(p) if family == "invoice" else _is_expert_confirmed_passage(p, claim_text))
+            and (family == "invoice" or _EXPERT_CONTEXT.search(claim_text) or _EXPERT_CONTEXT.search(p))
+        )
     ]
 
     if warning_idx is None:
         # Even without an issued/preliminary warning passage, surface explicit reversal/contradiction
-        # when a confirming passage exists for the same transaction/dossier.
+        # or a negative definitive expert conclusion when a confirming passage exists for the same identity.
         for c_idx in confirm_indices:
             if _has_conflicting_identifiers(claim_text, passages[c_idx]):
                 continue
             for r_idx, p in enumerate(passages):
-                rev_cue = _find_reversal(p, reversal_re)
+                rev_cue = _find_contradiction_in_passage(family=family, text=p, reversal_re=reversal_re)
+                if rev_cue is None and family == "invoice" and r_idx != c_idx:
+                    neg_pay = _PAYMENT_NEGATED_IN_SOURCE.search(p)
+                    if neg_pay is not None:
+                        rev_cue = neg_pay.group(0)
                 if rev_cue is None:
                     continue
-                if r_idx == c_idx:
-                    return {
-                        "kind": KIND_CONTRADICTORY_EVIDENCE,
-                        "resolution": RESOLUTION_CONTRADICTORY_EVIDENCE,
-                        "claim_cue": _find_cue(
-                            claim_text,
-                            _PAYMENT_CLAIM_CUES if family == "invoice" else _EXPERT_DEFINITIVE_CUES,
-                        ),
-                        "passage_cue": rev_cue,
-                        "warning_passage_index": None,
-                        "confirming_passage_index": c_idx,
-                        "contradicting_passage_index": r_idx,
-                    }
-                rel = _passage_identity_relation(claim_text, passages[c_idx], p)
-                if rel in ("match", "amount_conflict"):
-                    return {
-                        "kind": KIND_CONTRADICTORY_EVIDENCE,
-                        "resolution": RESOLUTION_CONTRADICTORY_EVIDENCE,
-                        "claim_cue": _find_cue(
-                            claim_text,
-                            _PAYMENT_CLAIM_CUES if family == "invoice" else _EXPERT_DEFINITIVE_CUES,
-                        ),
-                        "passage_cue": rev_cue,
-                        "warning_passage_index": None,
-                        "confirming_passage_index": c_idx,
-                        "contradicting_passage_index": r_idx,
-                    }
+                if r_idx != c_idx:
+                    rel = _passage_identity_relation(claim_text, passages[c_idx], p)
+                    if rel not in ("match", "amount_conflict"):
+                        continue
+                return {
+                    "kind": KIND_CONTRADICTORY_EVIDENCE,
+                    "resolution": RESOLUTION_CONTRADICTORY_EVIDENCE,
+                    "claim_cue": _find_cue(
+                        claim_text,
+                        _PAYMENT_CLAIM_CUES if family == "invoice" else _EXPERT_DEFINITIVE_CUES,
+                    ),
+                    "passage_cue": rev_cue,
+                    "warning_passage_index": None,
+                    "confirming_passage_index": c_idx,
+                    "contradicting_passage_index": r_idx,
+                }
         return {"resolution": RESOLUTION_NO_GUARD}
 
     assert warning_res is not None
     anchor_text = passages[warning_idx]
+
+    # A definitive expert report that explicitly denies/rejects liability/fault/cause contradicts the claim,
+    # and an older final report superseded by a later preliminary report is a temporal contradiction.
+    if family == "expert":
+        d_warn = _latest_date(anchor_text)
+        for idx, p in enumerate(passages):
+            if idx == warning_idx or not _is_expert_final_report_passage(p):
+                continue
+            rel = _passage_identity_relation(claim_text, anchor_text, p)
+            if rel not in ("match", "amount_conflict"):
+                continue
+            neg = _EXPERT_NEGATIVE_CONCLUSION.search(p)
+            if neg is not None:
+                return {
+                    "kind": KIND_CONTRADICTORY_EVIDENCE,
+                    "resolution": RESOLUTION_CONTRADICTORY_EVIDENCE,
+                    "claim_cue": warning_res["claim_cue"],
+                    "passage_cue": neg.group(0),
+                    "warning_passage_index": warning_idx,
+                    "confirming_passage_index": None,
+                    "contradicting_passage_index": idx,
+                }
+            d_conf = _latest_date(p)
+            if d_warn is not None and d_conf is not None and d_warn > d_conf:
+                return {
+                    "kind": KIND_CONTRADICTORY_EVIDENCE,
+                    "resolution": RESOLUTION_CONTRADICTORY_EVIDENCE,
+                    "claim_cue": warning_res["claim_cue"],
+                    "passage_cue": warning_res["passage_cue"],
+                    "warning_passage_index": warning_idx,
+                    "confirming_passage_index": idx,
+                    "contradicting_passage_index": warning_idx,
+                }
+
     matched_confirm_idx: int | None = None
     for idx, p in enumerate(passages):
         if idx == warning_idx:
             continue
-        if is_confirm(p):
+        confirmed = is_confirm(p) if family == "invoice" else _is_expert_confirmed_passage(p, claim_text)
+        if confirmed:
             rel = _passage_identity_relation(claim_text, anchor_text, p)
             if rel == "amount_conflict":
                 return {
@@ -617,9 +758,13 @@ def _reconcile_family(
                 break
 
     if matched_confirm_idx is not None:
-        # Check if any matching passage (including the confirming passage itself) reverses or disputes it.
+        # Check if any matching passage (including the confirming passage itself) reverses, negates, or disputes it.
         for r_idx, p in enumerate(passages):
-            rev_cue = _find_reversal(p, reversal_re)
+            rev_cue = _find_contradiction_in_passage(family=family, text=p, reversal_re=reversal_re)
+            if rev_cue is None and family == "invoice" and r_idx != matched_confirm_idx:
+                neg_pay = _PAYMENT_NEGATED_IN_SOURCE.search(p)
+                if neg_pay is not None:
+                    rev_cue = neg_pay.group(0)
             if rev_cue is None:
                 continue
             if r_idx != matched_confirm_idx:
@@ -644,6 +789,25 @@ def _reconcile_family(
             "confirming_passage_index": matched_confirm_idx,
             "contradicting_passage_index": None,
         }
+
+    # Even without a qualifying confirmation, preserve explicit reversal/contradiction on the same identity.
+    for r_idx, p in enumerate(passages):
+        if r_idx == warning_idx:
+            continue
+        rev_cue = _find_contradiction_in_passage(family=family, text=p, reversal_re=reversal_re)
+        if rev_cue is None:
+            continue
+        rel = _passage_identity_relation(claim_text, anchor_text, p)
+        if rel in ("match", "amount_conflict"):
+            return {
+                "kind": KIND_CONTRADICTORY_EVIDENCE,
+                "resolution": RESOLUTION_CONTRADICTORY_EVIDENCE,
+                "claim_cue": warning_res["claim_cue"],
+                "passage_cue": rev_cue,
+                "warning_passage_index": warning_idx,
+                "confirming_passage_index": None,
+                "contradicting_passage_index": r_idx,
+            }
 
     return {
         "kind": warning_res["kind"],

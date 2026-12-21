@@ -164,7 +164,7 @@ describe('detectLexicalCue (FE-01)', () => {
     ).toBeNull();
   });
 
-  it('matches backend cross-passage reconciliation on all 24 shared FR/NL parity cases', () => {
+  it('matches backend cross-passage reconciliation on all 40 shared FR/NL parity cases', () => {
     const fixturePath = resolve(
       __dirname,
       '../../../../tests/fixtures/evidence_status_reconciliation_parity.json',
@@ -179,7 +179,7 @@ describe('detectLexicalCue (FE-01)', () => {
         expected_kind: string | null;
       }>;
     };
-    expect(fixture.cases).toHaveLength(24);
+    expect(fixture.cases).toHaveLength(40);
     for (const c of fixture.cases) {
       const res = reconcileEvidenceStatusPassages(c.claim, c.passages);
       expect(res.resolution, c.case_id).toBe(c.expected_resolution);

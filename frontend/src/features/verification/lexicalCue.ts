@@ -73,6 +73,22 @@ const PAYMENT_CONFIRMED =
   /(?<![\p{L}])(pay[ée]e?s?|r[ée]gl[ée]e?s?|acquitt[ée]e?s?|sold[ée]e?s?|encaiss[ée]e?s?|virement\s+re[çc]u|paiement\s+re[çc]u|paiement\s+confirm[ée]|attestation\s+de\s+paiement|preuve\s+de\s+paiement|re[çc]ue?\s+(?:le|en\s+date)|betaald(?:e)?|voldaan|vereffend|betaling\s+ontvangen|overschrijving\s+ontvangen|betaling\s+bevestigd|betalingsbewijs|reeds\s+betaald|ontvangen\s+op|paid|settled|payment\s+received|confirmed\s+paid)(?![\p{L}])/iu;
 const PAYMENT_REVERSED =
   /(?<![\p{L}])(virement\s+rejet[ée]|rejet\s+de\s+pr[ée]l[èe]vement|rejet[ée]e?s?|paiement\s+annul[ée]|annul[ée]e?s?|rembours[ée]e?s?|contrepass[ée]e?s?|sans\s+provision|provision\s+insuffisante|contest[ée]e?s?|impay[ée]\s+constat[ée]|demeure\s+impay[ée]e?|reste\s+impay[ée]e?|teruggeboekt|stornering|geweigerd(?:e)?|geannuleerd(?:e)?|terugbetaald(?:e)?|onvoldoende\s+dekking|betwist(?:e)?|blijft\s+onbetaald|onbetaald\s+gebleven)(?![\p{L}])/iu;
+const PAYMENT_NEGATED_IN_SOURCE =
+  /(?<![\p{L}])(aucun(?:e)?\s+(?:en\s+)?(?:paiement|virement|r[èe]glement|versement|encaissement|preuve\s+de\s+paiement)|pas\s+de\s+(?:paiement|virement|r[èe]glement|versement|preuve\s+de\s+paiement)|jamais\s+(?:[ée]t[ée]\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|ne\s+(?:\w+\s+){0,2}(?:pas|jamais|aucun(?:e)?)\s+(?:[ée]t[ée]\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|n['’](?:a|ont)\s+(?:pas|jamais|rien)\s+(?:[ée]t[ée]\s+)?(?:pay[ée]e?s?|r[èe]gl[ée]e?s?|acquitt[ée]e?s?|re[çc]ue?s?|encaiss[ée]e?s?)|sans\s+(?:paiement|r[èe]glement)|absence\s+de\s+paiement|d[ée]faut\s+de\s+paiement|geen\s+(?:enkele\s+)?(?:betaling|overschrijving|betalingsbewijs|ontvangst)|nooit\s+(?:betaald|voldaan|vereffend|ontvangen)|zonder\s+betaling|uitblijven\s+van\s+betaling|heeft\s+(?:\w+\s+)?niet\s+(?:betaald|voldaan|vereffend|ontvangen)|no\s+payment\s+received|never\s+paid|without\s+payment)(?![\p{L}])/iu;
+const FUTURE_OR_CONDITIONAL_SOURCE =
+  /(?<![\p{L}])(sera|seront|va\s+[êe]tre|doit\s+[êe]tre|devra\s+[êe]tre|devrait|pourrait|prochainement|ult[ée]rieurement|sous\s+peu|[àa]\s+venir|bient[ôo]t|est\s+attendu(?:e)?|en\s+attente|en\s+cours\s+de\s+r[ée]daction|en\s+pr[ée]paration|pr[ée]vu(?:e)?\s+(?:le|pour|en)|promis(?:e)?|annonc[ée](?:e)?|sous\s+r[ée]serve\s+(?:de|que)|[àa]\s+condition\s+que|pour\s+autant\s+que|en\s+cas\s+de|dans\s+l['’]hypoth[èe]se|sauf\s+si|zal|zullen|binnenkort|later|wordt\s+verwacht|in\s+voorbereiding|in\s+opmaak|nog\s+in\s+behandeling|moet\s+nog|zou|zouden|op\s+termijn|aangekondigd|in\s+afwachting|indien|mits|voor\s+zover|in\s+zoverre|onder\s+voorbehoud\s+(?:van|dat)|op\s+voorwaarde\s+dat|ingeval|tenzij|mocht(?:en)?|will\s+be|soon|expected|forthcoming|pending|would|might|could|unless|subject\s+to)(?![\p{L}])|(?:^|[,;:])\s*(?:si|if)\s+/iu;
+const EXPERT_NEGATIVE_CONCLUSION =
+  /(?<![\p{L}])(aucune\s+(?:responsabilit[ée]|faute|cause|preuve|lien\s+causal)|ne\s+peut\s+(?:[êe]tre\s+[ée]tabli(?:e)?|conclure)|ne\s+retient\s+(?:aucune|pas\s+de)\s+(?:responsabilit[ée]|faute|cause)|exclut\s+(?:toute\s+)?(?:responsabilit[ée]|faute|cause)|pas\s+de\s+(?:responsabilit[ée]|faute|cause)|sans\s+(?:responsabilit[ée]|faute)|non\s+responsable|non\s+fautif(?:ve)?|non\s+[ée]tabli(?:e)?|impossible\s+(?:de\s+d[ée]terminer|d['’][ée]tablir)|ind[ée]termin[ée](?:e)?|ne\s+permet\s+pas\s+d['’][ée]tablir|geen\s+(?:enkele\s+)?(?:aansprakelijkheid|fout|oorzaak|bewijs|causaal\s+verband)|niet\s+(?:kan|kunnen)\s+worden\s+vastgesteld|kan\s+niet\s+worden\s+vastgesteld|sluit\s+(?:elke\s+|iedere\s+)?(?:aansprakelijkheid|fout)\s+uit|niet\s+aansprakelijk|geen\s+schuld|niet\s+vastgesteld|onmogelijk\s+(?:om\s+)?vast\s+te\s+stellen|onbepaald|laat\s+niet\s+toe\s+.*vast\s+te\s+stellen|no\s+(?:liability|fault|cause)|cannot\s+be\s+established|excludes?\s+liability|not\s+liable|inconclusive)(?![\p{L}])/iu;
+const EXPERT_AFFIRMATIVE_CONCLUSION =
+  /(?<![\p{L}])(concluant|conclut|a\s+conclu|[ée]tablit|[ée]tablissant|[ée]tabli(?:e)?|retient|retenant|confirme|confirmant|impute|imputant|attribue|attribuant|d[ée]montre|d[ée]montrant|vastgesteld|vaststelt|stelt\s+vast|besluit|besloot|heeft\s+besloten|bevestigt|bevestigd|toeschrijft|wijt|concludeert|heeft\s+geconcludeerd|aangetoond|concludes?|concluding|established|establishes|confirms?|confirmed|finds?|found)(?![\p{L}])/iu;
+const EXPERT_NEGATED_IN_PASSAGE =
+  /(?<![\p{L}])(aucun(?:e)?\s+rapport\s+d[ée]finitif|pas\s+de\s+rapport\s+d[ée]finitif|geen\s+(?:definitief\s+verslag|eindverslag)|niet\s+ingediend|non\s+d[ée]pos[ée]|non\s+remis)(?![\p{L}])/iu;
+const TOPIC_LIABILITY =
+  /(?<![\p{L}])(responsabilit[ée]|aansprakelijk(?:heid)?|liabilit(?:y|ies)|liable)(?![\p{L}])/iu;
+const TOPIC_FAULT =
+  /(?<![\p{L}])(fautes?|fout(?:vaststelling)?|faults?)(?![\p{L}])/iu;
+const TOPIC_CAUSE =
+  /(?<![\p{L}])(causes?|origines?|oorzaa?k(?:en)?|origins?)(?![\p{L}])/iu;
 
 const EXPERT_CONTEXT =
   /(?<![\p{L}])(experts?|expertises?|deskundigen?(?:verslag|onderzoek)?|gerechtsdeskundigen?|rapport\s+(?:d['’]expertise|pr[ée]liminaire|d[ée]finitif)|expert\s+report)(?![\p{L}])/iu;
@@ -296,7 +312,7 @@ function singleInvoiceMismatch(
     !GUARD_CONDITIONAL.test(claimText) &&
     !PARTIAL_PAYMENT.test(claimText) &&
     !PARTIAL_PAYMENT.test(source) &&
-    !PAYMENT_CONFIRMED.test(source.replace(UNPAID_PHRASE_SCRUB, ' ')) &&
+    !isInvoiceConfirmedPassage(source) &&
     !hasConflictingIdentifiers(claimText, source)
   ) {
     return { draftCue: draftPaid[0], sourceCue: sourceIssued[0] };
@@ -317,7 +333,7 @@ function singleExpertMismatch(
     !EXPERT_PRELIMINARY.test(claimText) &&
     !GUARD_NEGATION.test(claimText) &&
     !GUARD_CONDITIONAL.test(claimText) &&
-    !EXPERT_FINAL_REPORT.test(source.replace(NON_FINAL_SCRUB, ' ')) &&
+    !isExpertConfirmedPassage(source, claimText) &&
     !hasConflictingIdentifiers(claimText, source)
   ) {
     return { draftCue: draftDefinitive[0], sourceCue: sourcePreliminary[0] };
@@ -326,12 +342,60 @@ function singleExpertMismatch(
 }
 
 function isInvoiceConfirmedPassage(text: string): boolean {
-  if (PARTIAL_PAYMENT.test(text)) return false;
+  if (
+    PARTIAL_PAYMENT.test(text) ||
+    PAYMENT_NEGATED_IN_SOURCE.test(text) ||
+    FUTURE_OR_CONDITIONAL_SOURCE.test(text)
+  ) {
+    return false;
+  }
   return PAYMENT_CONFIRMED.test(text.replace(UNPAID_PHRASE_SCRUB, ' '));
 }
 
-function isExpertConfirmedPassage(text: string): boolean {
+function isExpertFinalReportPassage(text: string): boolean {
+  if (
+    EXPERT_NEGATED_IN_PASSAGE.test(text) ||
+    FUTURE_OR_CONDITIONAL_SOURCE.test(text)
+  ) {
+    return false;
+  }
   return EXPERT_FINAL_REPORT.test(text.replace(NON_FINAL_SCRUB, ' '));
+}
+
+function expertTopicsSupported(
+  claimText: string,
+  passageText: string,
+): boolean {
+  let matchedAnyTopic = false;
+  for (const topicRe of [TOPIC_LIABILITY, TOPIC_FAULT, TOPIC_CAUSE]) {
+    if (topicRe.test(claimText)) {
+      matchedAnyTopic = true;
+      if (!topicRe.test(passageText)) {
+        return false;
+      }
+    }
+  }
+  return matchedAnyTopic || EXPERT_AFFIRMATIVE_CONCLUSION.test(passageText);
+}
+
+function isExpertConfirmedPassage(text: string, claimText = ''): boolean {
+  if (!isExpertFinalReportPassage(text)) return false;
+  if (EXPERT_NEGATIVE_CONCLUSION.test(text)) return false;
+  if (!EXPERT_AFFIRMATIVE_CONCLUSION.test(text)) return false;
+  if (claimText && !expertTopicsSupported(claimText, text)) return false;
+  return true;
+}
+
+function findContradictionInPassage(
+  family: 'invoice' | 'expert',
+  text: string,
+  reversalRe: RegExp,
+): string | null {
+  if (family === 'expert' && isExpertFinalReportPassage(text)) {
+    const neg = EXPERT_NEGATIVE_CONCLUSION.exec(text);
+    if (neg) return neg[0];
+  }
+  return findReversal(text, reversalRe);
 }
 
 function findReversal(text: string, re: RegExp): string | null {
@@ -374,7 +438,9 @@ function reconcileFamily(
   const singleFn =
     family === 'invoice' ? singleInvoiceMismatch : singleExpertMismatch;
   const isConfirm =
-    family === 'invoice' ? isInvoiceConfirmedPassage : isExpertConfirmedPassage;
+    family === 'invoice'
+      ? (p: string) => isInvoiceConfirmedPassage(p)
+      : (p: string) => isExpertConfirmedPassage(p, claimText);
   const reversalRe =
     family === 'invoice' ? PAYMENT_REVERSED : EXPERT_CONTRADICTED;
   const warningKind =
@@ -413,7 +479,10 @@ function reconcileFamily(
       if (hasConflictingIdentifiers(claimText, confirmText)) continue;
       for (let rIdx = 0; rIdx < passages.length; rIdx += 1) {
         const revText = passages[rIdx] ?? '';
-        const revCue = findReversal(revText, reversalRe);
+        let revCue = findContradictionInPassage(family, revText, reversalRe);
+        if (!revCue && family === 'invoice' && rIdx !== cIdx) {
+          revCue = PAYMENT_NEGATED_IN_SOURCE.exec(revText)?.[0] ?? null;
+        }
         if (!revCue) continue;
         if (rIdx !== cIdx) {
           const rel = passageIdentityRelation(claimText, confirmText, revText);
@@ -434,6 +503,42 @@ function reconcileFamily(
   }
 
   const anchorText = passages[warningIdx] ?? '';
+
+  if (family === 'expert') {
+    const dWarn = latestDate(anchorText);
+    for (let i = 0; i < passages.length; i += 1) {
+      if (i === warningIdx) continue;
+      const p = passages[i] ?? '';
+      if (!isExpertFinalReportPassage(p)) continue;
+      const rel = passageIdentityRelation(claimText, anchorText, p);
+      if (rel !== 'match' && rel !== 'amount_conflict') continue;
+      const neg = EXPERT_NEGATIVE_CONCLUSION.exec(p);
+      if (neg) {
+        return {
+          kind: 'contradictory_evidence',
+          resolution: 'contradictory_evidence',
+          claim_cue: warningCue.draftCue,
+          passage_cue: neg[0],
+          warning_passage_index: warningIdx,
+          confirming_passage_index: null,
+          contradicting_passage_index: i,
+        };
+      }
+      const dConf = latestDate(p);
+      if (dWarn && dConf && dWarn > dConf) {
+        return {
+          kind: 'contradictory_evidence',
+          resolution: 'contradictory_evidence',
+          claim_cue: warningCue.draftCue,
+          passage_cue: warningCue.sourceCue,
+          warning_passage_index: warningIdx,
+          confirming_passage_index: i,
+          contradicting_passage_index: warningIdx,
+        };
+      }
+    }
+  }
+
   let matchedConfirmIdx: number | null = null;
   for (let i = 0; i < passages.length; i += 1) {
     if (i === warningIdx) continue;
@@ -474,7 +579,10 @@ function reconcileFamily(
     const confirmText = passages[matchedConfirmIdx] ?? '';
     for (let rIdx = 0; rIdx < passages.length; rIdx += 1) {
       const revText = passages[rIdx] ?? '';
-      const revCue = findReversal(revText, reversalRe);
+      let revCue = findContradictionInPassage(family, revText, reversalRe);
+      if (!revCue && family === 'invoice' && rIdx !== matchedConfirmIdx) {
+        revCue = PAYMENT_NEGATED_IN_SOURCE.exec(revText)?.[0] ?? null;
+      }
       if (!revCue) continue;
       if (rIdx !== matchedConfirmIdx) {
         const rel = passageIdentityRelation(claimText, confirmText, revText);
@@ -499,6 +607,25 @@ function reconcileFamily(
       confirming_passage_index: matchedConfirmIdx,
       contradicting_passage_index: null,
     };
+  }
+
+  for (let rIdx = 0; rIdx < passages.length; rIdx += 1) {
+    if (rIdx === warningIdx) continue;
+    const revText = passages[rIdx] ?? '';
+    const revCue = findContradictionInPassage(family, revText, reversalRe);
+    if (!revCue) continue;
+    const rel = passageIdentityRelation(claimText, anchorText, revText);
+    if (rel === 'match' || rel === 'amount_conflict') {
+      return {
+        kind: 'contradictory_evidence',
+        resolution: 'contradictory_evidence',
+        claim_cue: warningCue.draftCue,
+        passage_cue: revCue,
+        warning_passage_index: warningIdx,
+        confirming_passage_index: null,
+        contradicting_passage_index: rIdx,
+      };
+    }
   }
 
   return {
