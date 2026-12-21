@@ -1,0 +1,27 @@
+name: Packaged disposable signed dossier
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packaged-disposable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: "true"
+      GITHUB_ACTIONS: "true"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2
+        with:
+          python-version: "3.11"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.1.0
+      - name: Install Chromium
+        run: uv run --locked python -m playwright install --with-deps chromium
+      - name: Exercise packaged API against owned ephemeral Auth, Postgres and Storage
+        run: uv run --locked python -m scripts.packaged_disposable
