@@ -378,12 +378,46 @@ function expertTopicsSupported(
   return matchedAnyTopic || EXPERT_AFFIRMATIVE_CONCLUSION.test(passageText);
 }
 
+// A shared dossier and topic cannot identify the responsible party.
+function attributions(text: string): string[] {
+  const pattern =
+    /(?:^|[\s'’])(?:faute|responsabilité|fout|aansprakelijkheid)(?:\s+(?:établie|exclusive|partagée|vastgesteld))?\s+(?:du |de la |de l['’]|de |van de |van het |van )([^.;:\n]+)/gu;
+  const ending = /\s+(?:definitief )?(?:vastgesteld|bevestigd)(?: werd| is)?$/u;
+  return Array.from(text.matchAll(pattern), (match) =>
+    (match[1] ?? '').trim().replace(ending, ''),
+  );
+}
+
+function supportsAttribution(claim: string, report: string): boolean {
+  const draft = claim.toLowerCase().trim().replace(/\s+/gu, ' ');
+  const source = report.toLowerCase().trim().replace(/\s+/gu, ' ');
+  const parties = attributions(draft);
+  const cited = attributions(source);
+  if (
+    (TOPIC_LIABILITY.test(draft) || TOPIC_FAULT.test(draft)) &&
+    (parties.length !== 1 || cited.length !== 1 || parties[0] !== cited[0])
+  ) {
+    return false;
+  }
+  const exclusive =
+    /\b(?:exclusive|exclusivement|seule|uitsluitend|uitsluitende|exclusief|exclusieve|enige)\b/u;
+  const shared =
+    /\b(?:partagée|conjointe|solidaire|gedeelde?|gezamenlijke?|hoofdelijke?)\b/u;
+  if (exclusive.test(draft)) {
+    return exclusive.test(source) && !shared.test(source);
+  }
+  if (shared.test(draft)) {
+    return shared.test(source) && !exclusive.test(source);
+  }
+  return true;
+}
+
 function isExpertConfirmedPassage(text: string, claimText = ''): boolean {
   if (!isExpertFinalReportPassage(text)) return false;
   if (EXPERT_NEGATIVE_CONCLUSION.test(text)) return false;
   if (!EXPERT_AFFIRMATIVE_CONCLUSION.test(text)) return false;
   if (claimText && !expertTopicsSupported(claimText, text)) return false;
-  return true;
+  return supportsAttribution(claimText, text);
 }
 
 function findContradictionInPassage(

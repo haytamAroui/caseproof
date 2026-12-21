@@ -26,7 +26,7 @@ RESOLUTION_NO_GUARD = "no_guard"
 RESOLUTION_WARNING = "warning"
 RESOLUTION_CONFIRMED_ACROSS_PASSAGES = "confirmed_across_passages"
 RESOLUTION_CONTRADICTORY_EVIDENCE = "contradictory_evidence"
-RULES = "evidence-status-guard-v3"
+RULES = "evidence-status-guard-v4"
 
 # Guarded claim negation: avoids suppressing affirmative wording such as "payé sans réserve".
 _NEGATION = re.compile(
@@ -567,6 +567,36 @@ def _expert_topics_supported(claim_text: str, passage_text: str) -> bool:
     return matched_any_topic or (_EXPERT_AFFIRMATIVE_CONCLUSION.search(passage_text) is not None)
 
 
+_ATTRIBUTION = re.compile(
+    r"(?:^|[\s'’])(?:faute|responsabilité|fout|aansprakelijkheid)"
+    r"(?:\s+(?:établie|exclusive|partagée|vastgesteld))?\s+"
+    r"(?:du |de la |de l['’]|de |van de |van het |van )([^.;:\n]+)"
+)
+
+
+def _attributions(text: str) -> list[str]:
+    return [
+        re.sub(r"\s+(?:definitief )?(?:vastgesteld|bevestigd)(?: werd| is)?$", "", party.strip())
+        for party in _ATTRIBUTION.findall(text)
+    ]
+
+
+def _supports_attribution(claim: str, report: str) -> bool:
+    # A shared dossier and topic cannot identify the responsible party.
+    draft, source = (" ".join(value.lower().split()) for value in (claim, report))
+    parties = _attributions(draft)
+    if _TOPIC_LIABILITY.search(draft) or _TOPIC_FAULT.search(draft):
+        if len(parties) != 1 or parties != _attributions(source):
+            return False
+    exclusive = r"\b(?:exclusive|exclusivement|seule|uitsluitend|uitsluitende|exclusief|exclusieve|enige)\b"
+    shared = r"\b(?:partagée|conjointe|solidaire|gedeelde?|gezamenlijke?|hoofdelijke?)\b"
+    if re.search(exclusive, draft):
+        return bool(re.search(exclusive, source) and not re.search(shared, source))
+    if re.search(shared, draft):
+        return bool(re.search(shared, source) and not re.search(exclusive, source))
+    return True
+
+
 def _is_expert_confirmed_passage(text: str, claim_text: str = "") -> bool:
     if not _is_expert_final_report_passage(text):
         return False
@@ -576,7 +606,7 @@ def _is_expert_confirmed_passage(text: str, claim_text: str = "") -> bool:
         return False
     if claim_text and not _expert_topics_supported(claim_text, text):
         return False
-    return True
+    return _supports_attribution(claim_text, text)
 
 
 def _find_contradiction_in_passage(

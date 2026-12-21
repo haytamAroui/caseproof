@@ -1,6 +1,6 @@
 {
   "schema": "caseproof-evidence-status-reconciliation-parity-v1",
-  "description": "40 previously unseen balanced FR/NL multi-passage cases verifying identical backend/frontend cross-passage reconciliation (including negated, future, conditional, bare-existence, and negative-conclusion counterexamples).",
+  "description": "56 balanced FR/NL multi-passage cases including party identity and liability scope.",
   "cases": [
     {
       "case_id": "CPR-INV-FR-01",
@@ -485,6 +485,198 @@
       ],
       "expected_resolution": "contradictory_evidence",
       "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-FR-wrong_trade",
+      "language": "fr",
+      "scenario": "wrong_trade",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du plombier."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-wrong_company",
+      "language": "fr",
+      "scenario": "wrong_company",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du Valbois.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du Valmont."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-wrong_person",
+      "language": "fr",
+      "scenario": "wrong_person",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du Jean Martin.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du Jean Dupont."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-missing_party",
+      "language": "fr",
+      "scenario": "missing_party",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-exclusive_vs_shared",
+      "language": "fr",
+      "scenario": "exclusive_vs_shared",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la responsabilité partagée du couvreur."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-FR-exclusive_unspecified",
+      "language": "fr",
+      "scenario": "exclusive_unspecified",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la responsabilité du couvreur."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-FR-exclusive_supported",
+      "language": "fr",
+      "scenario": "exclusive_supported",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la responsabilité exclusive du couvreur.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la responsabilité exclusive du couvreur."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-FR-same_person",
+      "language": "fr",
+      "scenario": "same_person",
+      "claim": "Dans le dossier 2025-19, l'expert a conclu à la faute établie du Jean Martin.",
+      "passages": [
+        "Dossier 2025-19 : rapport préliminaire du 12 mars 2025, la cause reste à déterminer.",
+        "Dossier 2025-19 : rapport définitif de l'expert du 18 mai 2025 concluant définitivement à la faute du Jean Martin."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-NL-wrong_trade",
+      "language": "nl",
+      "scenario": "wrong_trade",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de loodgieter definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-wrong_company",
+      "language": "nl",
+      "scenario": "wrong_company",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de Valbois.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de Valmont definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-wrong_person",
+      "language": "nl",
+      "scenario": "wrong_person",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de Jean Martin.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de Jean Dupont definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-missing_party",
+      "language": "nl",
+      "scenario": "missing_party",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-exclusive_vs_shared",
+      "language": "nl",
+      "scenario": "exclusive_vs_shared",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin de gedeelde aansprakelijkheid van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "contradictory_evidence",
+      "expected_kind": "contradictory_evidence"
+    },
+    {
+      "case_id": "CPR-NL-exclusive_unspecified",
+      "language": "nl",
+      "scenario": "exclusive_unspecified",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin de aansprakelijkheid van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "warning",
+      "expected_kind": "preliminary_expert_not_definitive"
+    },
+    {
+      "case_id": "CPR-NL-exclusive_supported",
+      "language": "nl",
+      "scenario": "exclusive_supported",
+      "claim": "In dossier 2025-19 besloot de deskundige tot de uitsluitende aansprakelijkheid van de dakwerker.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin de uitsluitende aansprakelijkheid van de dakwerker definitief vastgesteld werd."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
+    },
+    {
+      "case_id": "CPR-NL-same_person",
+      "language": "nl",
+      "scenario": "same_person",
+      "claim": "In dossier 2025-19 besloot de deskundige tot een vastgestelde fout van de Jean Martin.",
+      "passages": [
+        "Dossier 2025-19: voorlopig deskundigenverslag van 12 maart 2025, oorzaak nog te bepalen.",
+        "Dossier 2025-19: definitief verslag van 18 mei 2025 waarin een fout van de Jean Martin definitief vastgesteld werd."
+      ],
+      "expected_resolution": "confirmed_across_passages",
+      "expected_kind": null
     }
   ]
 }
