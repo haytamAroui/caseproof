@@ -59,21 +59,31 @@ class Store(DossierStore):
         self.claim = case["claim"]
         self.text = "\n".join(case["passages"])
         self.version = "pdf"
+        self.snapshots = {}
+        self.drafts = {}
+        self.brief = "draft"
         self.client = SimpleNamespace(
             read_geometry=lambda *a: (SimpleNamespace(original_sha256=sha(self.text.encode())), {})
         )
         self.visual = SimpleNamespace(inspect=lambda *a, **kw: {"regions": [], "layer_text": self.text})
 
     def rpc(self, token, case, action, data=None):
+        if action == "snapshot":
+            self.snapshots[data["snapshot_hash"]] = data["serialized"]
+            return {}
+        if action in ("read", "historical_read"):
+            return {"serialized": self.snapshots[data["snapshot_hash"]]}
         return {"bundle_signature": "c" * 64, "confirmation": {
             "request_id": "revision", "payload": {"inventory_complete": True, "entries": [
                 {"label": "piece", "number": "2", "source_version_id": self.version, "pages": []}]}}}
 
     def sources(self, token, case, *, inspect_pdf=True):
-        return ([{"role": "draft", "version_id": "draft"}, {"role": "inventory", "version_id": "inv"},
+        raw = self.drafts.setdefault(self.claim, docx(self.claim + " Pièce 2, PDF p. 1."))
+        return ([{"role": "draft", "version_id": self.brief, "sha256": sha(raw)},
+                 {"role": "inventory", "version_id": "inv", "sha256": sha(b"Piece 2 scan")},
                  {"role": "exhibit", "version_id": self.version, "document_id": "doc",
                   "sha256": sha(self.text.encode()), "page_count": 1, "image_only": False}],
-                {"draft": docx(self.claim + " Pièce 2, PDF p. 1."), "inv": b"Piece 2 scan",
+                {self.brief: raw, "inv": b"Piece 2 scan",
                  self.version: self.text.encode()})
 
 
@@ -94,12 +104,19 @@ def test_current_api_rechecks_after_correction_and_replacement(case):
 
     first, status = read()
     assert status["resolution"] == case["expected_resolution"]
+    path = "/v2/matters/case/briefs/draft/dossier"
+    frozen = api.get(path + "?snapshot_hash=" + first, headers=header())
+    assert frozen.json()["findings"][0]["evidence_status"] == status
     store.version = "replacement"
+    assert api.get(path + "?snapshot_hash=" + first, headers=header()).status_code == 409
     store.text = "Unrelated text"
     second, replacement = read()
     assert first != second and replacement["resolution"] == "no_guard"
     store.text = "\n".join(case["passages"])
     store.claim = "Document."
+    assert api.get(path + "?snapshot_hash=" + first, headers=header()).status_code == 409
+    historical = api.get(path + "/history/" + first, headers=header()).json()
+    assert historical["report"]["findings"][0]["evidence_status"] == status
     third, corrected = read()
     assert third not in (first, second) and corrected["resolution"] == "no_guard"
 
@@ -124,3 +141,22 @@ def test_release_binds_frozen_advisory_to_human_review():
             exported = json.loads(data)
             assert exported["findings"][0]["evidence_status"] == row["evidence_status"]
             assert exported["human_decisions"][0]["reference_id"] == row["reference_id"]
+
+
+if __name__ == "__main__":
+    # Playwright launches this loopback-only process. Synthetic inputs only.
+    import socket
+
+    import uvicorn
+
+    application = FastAPI()
+    for fixture_id in ("CPR-INV-FR-01", "CPR-INV-FR-05", "CPR-INV-NL-06", "CPR-NL-wrong_trade"):
+        fixture = next(c for c in CASES if c["case_id"] == fixture_id)
+        backend = Store(fixture)
+        backend.brief = "22222222-2222-4222-8222-222222222222"
+        application.include_router(create_dossier_router(backend), prefix="/" + fixture_id)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        print(sock.getsockname()[1], flush=True)
+        uvicorn.Server(uvicorn.Config(application, log_level="error")).run(sockets=[sock])
