@@ -49,13 +49,17 @@ test('live dossier API freezes FR/NL warnings for the browser', async ({
         `/workspace/matters/${matter}/briefs/${brief}?snapshot=${report.snapshot_hash}&finding=${finding.reference_id}`,
       );
       await page.getByRole('button', { name: 'Connect session' }).click();
-      await expect(page.locator('.draft-context')).toBeVisible();
-      const banner = page.locator('.draft-context .report-failure-banner');
+      const panel = page.getByRole('region', {
+        name: 'Quotation and derived source text',
+      });
+      await expect(panel).toBeVisible();
+      const banner = panel.locator('.report-failure-banner');
       if (title) await expect(banner).toContainText(title);
       else await expect(banner).toHaveCount(0);
-      await page.unroute('**/v2/**');
+      await page.unrouteAll({ behavior: 'wait' });
     }
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
     lines.close();
     server.kill();
   }
