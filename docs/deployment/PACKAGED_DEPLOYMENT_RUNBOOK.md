@@ -26,7 +26,7 @@ Three hardened containers connected by isolated Docker bridge networks:
 
 ## Required Environment
 
-Copy [docker/.env.prod.example](../../docker/.env.prod.example) outside version control and populate from a secret manager:
+Copy [docker/.env.example](../../docker/.env.example) outside version control and populate from a secret manager:
 
 - `CASEPROOF_SUPABASE_PROFILE` (`pilot` or `disposable-test`)
 - `CASEPROOF_SUPABASE_PROJECT_REF` (20 lowercase alphanumerics; dev ref forbidden)
