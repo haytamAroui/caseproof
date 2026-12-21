@@ -8,6 +8,12 @@
           "type": "boolean",
           "required": false,
           "default": false
+        },
+        "run_decision1_benchmark": {
+          "description": "Run the 5-scenario FR/NL Decision-1 reasoning benchmark (10 calls, capped at 12, main only)",
+          "type": "boolean",
+          "required": false,
+          "default": false
         }
       }
     }
@@ -21,7 +27,7 @@
   },
   "jobs": {
     "live-requesty": {
-      "if": "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'haytamAroui/caseproof' }}",
+      "if": "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'haytamAroui/caseproof' && inputs.run_decision1_benchmark != true }}",
       "environment": "caseproof-dev-model",
       "runs-on": "ubuntu-latest",
       "timeout-minutes": 5,
@@ -92,6 +98,44 @@
           "with": {
             "name": "caseproof-public-legal-benchmark",
             "path": "caseproof-public-legal-benchmark.json",
+            "if-no-files-found": "ignore",
+            "retention-days": 7
+          }
+        }
+      ]
+    },
+    "decision1-reasoning-benchmark": {
+      "if": "${{ github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.repository == 'haytamAroui/caseproof' && github.event_name == 'workflow_dispatch' && inputs.run_decision1_benchmark == true }}",
+      "environment": "caseproof-dev-model",
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 5,
+      "steps": [
+        {
+          "uses": "actions/checkout@v7.0.1",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Check trusted runner Python",
+          "run": "python3 -c 'import sys; assert sys.version_info >= (3, 11)'"
+        },
+        {
+          "name": "Run 5-scenario FR/NL Decision-1 reasoning benchmark (10 calls, cap 12)",
+          "env": {
+            "CASEPROOF_LIVE_DECISION1_BENCHMARK": "YES",
+            "CASEPROOF_REQUESTY_API_KEY": "${{ secrets.CASEPROOF_REQUESTY_API_KEY }}"
+          },
+          "run": "python3 -m scripts.run_decision1_reasoning_benchmark --authorize-billable-calls 12 > decision1-reasoning-benchmark.json"
+        },
+        {
+          "name": "Upload Decision-1 reasoning benchmark receipt",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@v7.0.2",
+          "with": {
+            "name": "decision1-reasoning-benchmark",
+            "path": "decision1-reasoning-benchmark.json",
             "if-no-files-found": "ignore",
             "retention-days": 7
           }
