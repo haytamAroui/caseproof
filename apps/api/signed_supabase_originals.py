@@ -15,8 +15,15 @@ from dataclasses import dataclass, field
 from urllib.parse import quote
 from uuid import UUID
 
-BUCKET = "caseproof-originals-dev"
-PROJECT_REF = "ldwmocpxwskvhoojndrd"
+from apps.api.supabase_config import (
+    originals_bucket,
+    supabase_host,
+    supabase_project_ref,
+    validate_originals_bucket,
+)
+
+BUCKET = originals_bucket()
+PROJECT_REF = supabase_project_ref()
 MAX_BYTES = 20 * 1024 * 1024
 MIME = frozenset({
     "application/pdf",
@@ -79,6 +86,8 @@ class OriginalRef:
 class SignedOriginalsStorage:
     publishable_key: str = field(repr=False)
     timeout_seconds: float = 12.0
+    project_ref: str | None = None
+    bucket: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.publishable_key, str) or not API_KEY.fullmatch(
@@ -87,6 +96,10 @@ class SignedOriginalsStorage:
             raise ValueError("Use a Supabase publishable key, never a service key")
         if not 0.1 <= self.timeout_seconds <= 30.0:
             raise ValueError("Invalid storage timeout")
+        if self.project_ref is not None:
+            supabase_host(self.project_ref)
+        if self.bucket is not None:
+            validate_originals_bucket(self.bucket)
 
     def _request(
         self, method: str, ref: OriginalRef, bearer: str, payload: bytes | None,
@@ -97,8 +110,11 @@ class SignedOriginalsStorage:
             or method not in ("POST", "GET")
         ):
             raise ValueError("Invalid signed-user Storage request")
+        active_bucket = originals_bucket()
+        if self.bucket is not None and self.bucket != active_bucket:
+            raise ValueError("Storage bucket conflicts with configured target")
         prefix = "/storage/v1/object/authenticated/" if method == "GET" else "/storage/v1/object/"
-        path = prefix + BUCKET + "/" + quote(ref.path, safe="/")
+        path = prefix + active_bucket + "/" + quote(ref.path, safe="/")
         if method == "GET":
             # Cloudflare's private-object CDN can replay a prior success for
             # this user's same URL after a matter-grant revocation.
@@ -106,7 +122,7 @@ class SignedOriginalsStorage:
             # No sensitive identifier or JWT is included in this query value.
             path += "?cacheNonce=" + secrets.token_hex(16)
         conn = http.client.HTTPSConnection(
-            PROJECT_REF + ".supabase.co", timeout=self.timeout_seconds,
+            supabase_host(self.project_ref), timeout=self.timeout_seconds,
         )
         headers = {
             "apikey": self.publishable_key,

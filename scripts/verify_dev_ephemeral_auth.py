@@ -24,13 +24,14 @@ from apps.api.supabase_auth_verifier import (
     HttpsSupabaseUserLookup,
     SupabaseAuthUserVerifier,
 )
+from apps.api.supabase_config import development_target, supabase_auth_issuer
 from apps.api.supabase_password_signin import (
     PasswordCredentials,
     SupabasePasswordSignin,
 )
 
-PROJECT_REF = "ldwmocpxwskvhoojndrd"  # CaseProof dev. NEVER AZComply.
-ISSUER = f"https://{PROJECT_REF}.supabase.co/auth/v1"
+PROJECT_REF = development_target().project_ref
+ISSUER = supabase_auth_issuer(development_target().project_ref)
 MAX_ADMIN_RESPONSE = 65536
 
 
@@ -72,7 +73,7 @@ class GoTrueDevAdmin:
             method == "DELETE" and path.startswith("/auth/v1/admin/users/")
         ):
             raise EphemeralAuthFailure("admin_path_not_allowed")
-        conn = http.client.HTTPSConnection(f"{PROJECT_REF}.supabase.co", timeout=10)
+        conn = http.client.HTTPSConnection(development_target().host, timeout=10)
         try:
             raw_request = json.dumps(payload).encode() if payload is not None else None
             conn.request(
@@ -185,19 +186,23 @@ def _required(name: str) -> str:
 
 
 def main() -> int:
+    development_target()
     if os.getenv("CASEPROOF_EPHEMERAL_AUTH_TEST") != "YES":
         print("SKIPPED: manual ephemeral Auth smoke only")
         return 2
     try:
         publishable = _required("CASEPROOF_DEV_PUBLISHABLE_KEY")
         admin = GoTrueDevAdmin(_required("CASEPROOF_DEV_AUTH_ADMIN_KEY"))
-        signin = SupabasePasswordSignin(PROJECT_REF, publishable)
+        ref = development_target().project_ref
+        signin = SupabasePasswordSignin(ref, publishable)
         verifier = SupabaseAuthUserVerifier(
-            PROJECT_REF, HttpsSupabaseUserLookup(PROJECT_REF, publishable),
+            ref, HttpsSupabaseUserLookup(ref, publishable),
         )
 
         def probe(a: PasswordCredentials, b: PasswordCredentials) -> SessionProbeResult:
-            return run_live_auth_probe(signin, verifier, a, b, expected_issuer=ISSUER)
+            return run_live_auth_probe(
+                signin, verifier, a, b, expected_issuer=supabase_auth_issuer(ref)
+            )
 
         run_ephemeral_auth_probe(admin=admin, probe=probe)
         print("CASEPROOF_DEV_EPHEMERAL_REAL_AUTH_SIGNIN_AND_TAMPER_REJECTION_PASSED")

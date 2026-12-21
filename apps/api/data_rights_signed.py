@@ -11,9 +11,9 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from application.data_rights import RightsPolicy
-from apps.api.signed_supabase_originals import PROJECT_REF
+from apps.api.supabase_config import supabase_host
 
-PROJECT_HOST = PROJECT_REF + ".supabase.co"
+PROJECT_HOST = supabase_host()
 
 MAX_RESPONSE = 4096
 
@@ -50,7 +50,7 @@ class SignedRightsPolicyReader:
              "p_version": _canonical_uuid(version_id)},
             separators=(",", ":"),
         ).encode("utf-8")
-        conn = http.client.HTTPSConnection(PROJECT_HOST, timeout=self.timeout_seconds)
+        conn = http.client.HTTPSConnection(supabase_host(), timeout=self.timeout_seconds)
         try:
             conn.request(
                 "POST", "/rest/v1/rpc/caseproof_rights_current", body=body,

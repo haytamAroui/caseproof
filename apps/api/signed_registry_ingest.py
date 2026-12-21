@@ -37,11 +37,12 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
 )
+from apps.api.supabase_config import supabase_host, supabase_project_ref
 
 MAX_REPRESENTATION_BYTES = 1_048_576
 MAX_ARGS_BYTES = 1_200_000
 MAX_RESPONSE_BYTES = 65_536
-PROJECT_REF = "ldwmocpxwskvhoojndrd"  # CaseProof dev. Never another project.
+PROJECT_REF = supabase_project_ref()
 SECRET_KEY_ENV = "CASEPROOF_SUPABASE_SECRET_KEY"
 _SECRET_KEY = re.compile(r"^sb_secret_[A-Za-z0-9_-]+$")
 _RPC_NAME = re.compile(r"^caseproof_[a-z0-9_]+$")
@@ -135,9 +136,10 @@ def call_service_rpc(
     if len(payload) > MAX_ARGS_BYTES:
         raise ValueError("RPC arguments outside allowed bounds")
 
+    host = supabase_host()
     factory = _conn_factory or (
         lambda: http.client.HTTPSConnection(
-            PROJECT_REF + ".supabase.co", timeout=timeout_seconds,
+            host, timeout=timeout_seconds,
         )
     )
     conn = factory()  # type: ignore[operator]

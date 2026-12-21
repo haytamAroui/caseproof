@@ -44,12 +44,13 @@ from apps.api.signed_supabase_flags import LivePassageFlags
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
 from apps.api.signed_supabase_review_ledger import LiveReviewLedger
 from apps.api.signed_supabase_review_record import LiveSignedReviewRecord
-from apps.api.signed_supabase_rpc import API_KEY, PROJECT_REF, call_rpc
+from apps.api.signed_supabase_rpc import API_KEY, call_rpc
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_auth_verifier import (
     HttpsSupabaseUserLookup,
     SupabaseAuthUserVerifier,
 )
+from apps.api.supabase_config import resolve_target, supabase_auth_issuer
 
 __all__ = [
     "LiveWorkbenchPorts",
@@ -144,7 +145,13 @@ def assemble_request_workbench(environ: Mapping[str, str], bearer: str) -> Reque
         raise ValueError("CASEPROOF_SUPABASE_PUBLISHABLE_KEY must be a publishable key")
     if not isinstance(bearer, str) or not 0 < len(bearer) <= 8192:
         raise ValueError("verified request bearer required")
-    storage = SignedOriginalsStorage(publishable_key=publishable)
+    target = resolve_target(environ)
+    if target != resolve_target():
+        raise ValueError("Workbench and process Supabase targets differ")
+    project_ref = target.project_ref
+    storage = SignedOriginalsStorage(
+        publishable_key=publishable, project_ref=project_ref, bucket=target.bucket
+    )
     library = SignedSourceLibrary(storage=storage)
     parser_mode = environ.get(_PARSER_ENV, "")
     if parser_mode not in ("", "limited-v1"):
@@ -161,14 +168,14 @@ def assemble_request_workbench(environ: Mapping[str, str], bearer: str) -> Reque
         call_rpc=call_rpc, publishable_key=publishable, bearer=bearer
     )
     verifier = SupabaseAuthUserVerifier(
-        project_ref=PROJECT_REF,
+        project_ref=project_ref,
         user_lookup=HttpsSupabaseUserLookup(
-            project_ref=PROJECT_REF, publishable_key=publishable
+            project_ref=project_ref, publishable_key=publishable
         ),
     )
     checker = AuthorizedLitigationChecker(
         verifier=verifier, store=store,
-        issuer=f"https://{PROJECT_REF}.supabase.co/auth/v1",
+        issuer=supabase_auth_issuer(project_ref),
         audience="authenticated", publisher=ledger,
         legal_corpus_for=legal_corpus_provider(environ),
         passage_flags_for=lambda b: LivePassageFlags(

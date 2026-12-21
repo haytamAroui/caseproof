@@ -45,6 +45,7 @@ from apps.api.source_rights_api import (
     SourceRightsStore,
     create_source_rights_router,
 )
+from apps.api.supabase_config import development_target, supabase_url
 from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth_router
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
@@ -199,6 +200,9 @@ def create_litigation_development_app(
     legal_model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
 ) -> FastAPI:
+    if trusted_ingest_key is not None:
+        development_target()
+    supabase_url()  # Validate the entire target before startup, including the bucket.
     app = FastAPI(title="CaseProof loopback development", docs_url=None, redoc_url=None, openapi_url=None)
     # When rights enforcement is active, older optional checker ports lack
     # source-version rights propagation. Disable them fail-closed instead of
@@ -359,7 +363,7 @@ def create_litigation_development_app(
     def word_public_config() -> dict[str, str]:
         if publishable_key is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        return {"projectUrl": "https://ldwmocpxwskvhoojndrd.supabase.co", "publishableKey": publishable_key}
+        return {"projectUrl": supabase_url(), "publishableKey": publishable_key}
 
     @app.get("/index.html", include_in_schema=False)
     def signed_word_entry(request: Request) -> FileResponse:
@@ -455,7 +459,7 @@ def create_litigation_development_app(
         } or request.url.path.startswith("/word-assets/"):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self' https://appsforoffice.microsoft.com; "
-                "style-src 'self'; connect-src 'self' https://ldwmocpxwskvhoojndrd.supabase.co; "
+                f"style-src 'self'; connect-src 'self' {supabase_url()}; "
                 "img-src 'self' data:; base-uri 'none'; form-action 'none'; "
                 "frame-ancestors 'self' https://*.office.com https://*.officeapps.live.com"
             )
@@ -468,7 +472,7 @@ def create_litigation_development_app(
         elif request.url.path.startswith("/dev/clearbrief"):
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "connect-src 'self' https://ldwmocpxwskvhoojndrd.supabase.co; "
+                f"connect-src 'self' {supabase_url()}; "
                 "img-src 'self' blob:; base-uri 'none'; form-action 'self'; "
                 "frame-ancestors 'none'"
             )

@@ -15,11 +15,12 @@ from uuid import UUID
 from docx import Document
 from playwright.sync_api import Page, Route, expect
 
+from apps.api.supabase_config import development_target
 from scripts.m05_registry import record
 from scripts.workspace_browser_live import ORIGIN
 from scripts.workspace_f6_live import binding, reconfirm_corrected_bundle
 
-_DEV_HOST = "ldwmocpxwskvhoojndrd.supabase.co"
+_DEV_HOST = development_target().host
 
 
 def fixture_editor_grant(
@@ -32,7 +33,7 @@ def fixture_editor_grant(
         "p_run": str(UUID(run)), "p_owner": str(UUID(owner)),
         "p_case": str(UUID(case)), "p_enable": enable,
     }
-    conn = http.client.HTTPSConnection(_DEV_HOST, timeout=20)
+    conn = http.client.HTTPSConnection(development_target().host, timeout=20)
     headers = {"apikey": key, "Content-Type": "application/json"}
     if key.startswith("eyJ"):
         headers["Authorization"] = "Bearer " + key

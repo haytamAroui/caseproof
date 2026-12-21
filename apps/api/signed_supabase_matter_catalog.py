@@ -10,7 +10,7 @@ import json
 from uuid import UUID
 
 from apps.api.access_control import AccessFailure, AccessRejected
-from apps.api.signed_supabase_source_library import PROJECT_HOST
+from apps.api.supabase_config import supabase_host
 
 
 class SignedMatterCatalog:
@@ -25,7 +25,7 @@ class SignedMatterCatalog:
         if (not isinstance(bearer, str) or not 0 < len(bearer) <= 8192
                 or any(not 33 <= ord(char) <= 126 for char in bearer)):
             raise AccessRejected(AccessFailure.AUTHENTICATION_REQUIRED)
-        conn = http.client.HTTPSConnection(PROJECT_HOST, timeout=12)
+        conn = http.client.HTTPSConnection(supabase_host(), timeout=12)
         try:
             path = ("/rest/v1/caseproof_private_matters?"
                     "select=case_id,case_revision,state&order=case_id&limit=101")
