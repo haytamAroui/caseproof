@@ -107,6 +107,12 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
             for f in report["findings"]
         ],
     )
+    advisories = [
+        {"reference_id": f["reference_id"], "evidence_status": f["evidence_status"]}
+        for f in report["findings"] if "evidence_status" in f
+    ]
+    if advisories:
+        text += _section("Evidence status (advisory only)", advisories)
     text += _section(
         "Independent finding dimensions",
         [

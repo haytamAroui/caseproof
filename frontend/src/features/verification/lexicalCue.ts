@@ -714,11 +714,34 @@ export function reconcileEvidenceStatusPassages(
  * ReportScreen. Strictly advisory (! Appréciation requise): never alters
  * finding status and never claims semantic verification.
  */
+function serverEvidenceCue(value: unknown): LexicalCueFlag | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  const kind = row.kind;
+  if (
+    (kind === 'invoice_issued_not_paid' ||
+      kind === 'preliminary_expert_not_definitive' ||
+      kind === 'contradictory_evidence') &&
+    typeof row.claim_cue === 'string' &&
+    typeof row.passage_cue === 'string'
+  ) {
+    return {
+      kind,
+      draftCue: row.claim_cue,
+      sourceCue: row.passage_cue,
+    };
+  }
+  return null;
+}
+
 export function detectLexicalCue(
   draftQuote: string | null | undefined,
   sourceContext: string | null | undefined,
   draftContext?: string | null | undefined,
+  serverStatus?: unknown,
 ): LexicalCueFlag | null {
+  const advisory = serverEvidenceCue(serverStatus);
+  if (advisory) return advisory;
   const draft = typeof draftQuote === 'string' ? draftQuote.trim() : '';
   const source = typeof sourceContext === 'string' ? sourceContext.trim() : '';
   const fullDraft = typeof draftContext === 'string' ? draftContext.trim() : '';
@@ -741,21 +764,23 @@ export function detectLexicalCue(
     };
   }
 
-  const passages = source
-    .split(/\n+/)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0);
-  const reconciled = reconcileEvidenceStatusPassages(
-    draft,
-    passages.length > 0 ? passages : [source],
-    fullDraft || undefined,
-  );
-  if (reconciled.kind && reconciled.claim_cue && reconciled.passage_cue) {
-    return {
-      kind: reconciled.kind,
-      draftCue: reconciled.claim_cue,
-      sourceCue: reconciled.passage_cue,
-    };
+  if (serverStatus === undefined) {
+    const passages = source
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
+    const reconciled = reconcileEvidenceStatusPassages(
+      draft,
+      passages.length > 0 ? passages : [source],
+      fullDraft || undefined,
+    );
+    if (reconciled.kind && reconciled.claim_cue && reconciled.passage_cue) {
+      return {
+        kind: reconciled.kind,
+        draftCue: reconciled.claim_cue,
+        sourceCue: reconciled.passage_cue,
+      };
+    }
   }
 
   const draftLower = draft.toLocaleLowerCase();

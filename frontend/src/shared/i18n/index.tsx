@@ -515,6 +515,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Preliminary expert report vs definitive conclusion · Appraisal required',
     lexicalCueContradictoryTitle:
       'Contradictory evidence across passages · Human review required',
+    evidenceStatusUnresolved:
+      'Evidence status unavailable. Review the original exhibit.',
     lexicalCueStatusDisclaimer:
       'Flagged for lawyer appraisal — not semantically verified.',
     ariaReferencesQueue: 'References',
@@ -1270,6 +1272,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Rapport préliminaire contre conclusion définitive · Appréciation requise',
     lexicalCueContradictoryTitle:
       'Preuves contradictoires entre passages · Revue humaine requise',
+    evidenceStatusUnresolved:
+      'État de la preuve indisponible. Vérifiez la pièce originale.',
     lexicalCueStatusDisclaimer:
       'Signalé à l’appréciation de l’avocat — non vérifié sémantiquement.',
     ariaReferencesQueue: 'Références détectées',
@@ -2036,6 +2040,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Voorlopig deskundigenverslag tegenover definitief besluit · Beoordeling vereist',
     lexicalCueContradictoryTitle:
       'Tegenstrijdig bewijs tussen passages · Menselijke beoordeling vereist',
+    evidenceStatusUnresolved:
+      'Bewijsstatus niet beschikbaar. Controleer het originele stuk.',
     lexicalCueStatusDisclaimer:
       'Gemarkeerd voor beoordeling door de advocaat — niet semantisch geverifieerd.',
     ariaReferencesQueue: 'Gedetecteerde verwijzingen',

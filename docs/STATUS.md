@@ -1,5 +1,13 @@
 # CaseProof — engineering state and dated evidence
 
+## Server evidence reconciliation — 21 December 2026
+
+New dossier snapshots carry advisory evidence_status on exhibit findings, before the server receipt and snapshot hash. The input is the bounded draft paragraph and nonempty lines of the cited physical page's derived text. Source/version, PDF page and half-open Unicode character offsets identify the passages within source_text_context. This does not search other pages or documents. Partial, unavailable or unreliable contexts require manual inspection.
+
+Rechecks compute fresh results. Frozen reports and release downloads never rerun the rules. JSON, Markdown and annotated DOCX include the advisory when present. Human decisions stay bound to the reference and snapshot. Existing rights, review and release checks still apply. The browser uses local evidence reconciliation only for legacy findings without the field. Signing and omitted-reservation cues remain separate.
+
+Tests exercise FastAPI with synthetic storage and visual inputs, signed release fixtures and Playwright against loopback FastAPI as well as controlled browser fixtures. No production or real-dossier acceptance is claimed.
+
 ## 6 December 2026 - Local workspace: prior request wording
 
 - The Word recheck now highlights explicit FR/NL request-like paragraphs

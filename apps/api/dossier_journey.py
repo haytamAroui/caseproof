@@ -26,6 +26,7 @@ from application.litigation.argument_review import build_argument_pairs
 from application.litigation.claim_exhibit_candidates import InvalidClaimPhrase
 from application.litigation.content_release import ContentRelease
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
+from application.litigation.dossier_evidence_status import evidence_status
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
 from application.litigation.exhibit_claim_review import run_exhibit_claim_decision1
@@ -990,6 +991,7 @@ class DossierStore:
                 draft_language=finding.get("draft_language"),
                 source_language=finding.get("source_language"),
             )
+            finding["evidence_status"] = evidence_status(finding)
         found["coverage"]["guarded_term_warning_findings"] = sum(
             bool(f["paraphrase_guard"]["warnings"]) for f in found["findings"]
         )

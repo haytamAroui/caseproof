@@ -854,7 +854,15 @@ function QuoteContext({ finding }: { finding: FindingView }) {
     validQuote ? quote : finding.literal,
     validSource ? source : null,
     finding.literal,
+    finding.evidence_status,
   );
+  const status = finding.evidence_status;
+  const unresolved =
+    status !== undefined &&
+    (!status ||
+      typeof status !== 'object' ||
+      !('resolution' in status) ||
+      status.resolution === 'not_assessed');
   const lexicalCueTitle =
     lexicalCue?.kind === 'status_mismatch'
       ? t('statusCueFlagTitle')
@@ -869,6 +877,7 @@ function QuoteContext({ finding }: { finding: FindingView }) {
     <section className="draft-context" aria-label={t('ariaQuotationDerived')}>
       <h3>{t('quoteCardTitle')}</h3>
       <ParaphraseGuardPanel finding={finding} />
+      {unresolved && <p className="small">{t('evidenceStatusUnresolved')}</p>}
       {lexicalCue && (
         <div
           className="report-failure-banner"
