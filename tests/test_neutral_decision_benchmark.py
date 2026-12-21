@@ -3,7 +3,18 @@ from typing import Any
 from unittest import TestCase
 
 from application.litigation.legal_decision_contract import RUBRIC_VERSION, legal_decision_questions
-from scripts.neutral_decision_benchmark import cases, fingerprint, mapping, model_input, score, summarize
+from scripts.neutral_decision_benchmark import (
+    STRATIFIED_50_IDS,
+    STRATIFIED_50_SELECTION_NAME,
+    cases,
+    fingerprint,
+    main,
+    mapping,
+    model_input,
+    score,
+    select_cases,
+    summarize,
+)
 
 
 def replay(c: dict[str, Any], finding: str, source: str, direct: str | None = None) -> dict[str, Any]:
@@ -56,3 +67,44 @@ class NeutralReplayTests(TestCase):
             self.assertEqual(score(c, "PASS", record)["queue"], "semantic_unresolved")
         with self.assertRaises(ValueError):
             score(c, "PASS", {"input_sha256": "stale"})
+
+    def test_pinned_50_case_selection_enforces_strict_completeness(self) -> None:
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        all_cases = cases()
+        selected = select_cases(all_cases, STRATIFIED_50_SELECTION_NAME)
+        self.assertEqual(len(selected), 50)
+        self.assertEqual(len(set(STRATIFIED_50_IDS)), 50)
+        self.assertEqual(sum(c["language"] == "fr" for c in selected), 25)
+        self.assertEqual(sum(c["language"] == "nl" for c in selected), 25)
+
+        full_replay = {c["case_id"]: replay(c, "no_issue_suggested", "p1") for c in selected}
+        with TemporaryDirectory() as tmp:
+            ok_path = Path(tmp) / "ok50.json"
+            ok_path.write_text(json.dumps(full_replay), encoding="utf-8")
+            main([str(ok_path), "--selection", STRATIFIED_50_SELECTION_NAME])
+
+            # Default all-100 MUST fail on a 50-case file
+            with self.assertRaises(SystemExit) as exc_100:
+                main([str(ok_path)])
+            self.assertEqual(exc_100.exception.code, 1)
+
+            # Missing 1 case inside stratified-50-v5 MUST fail
+            incomplete = dict(full_replay)
+            incomplete.pop(STRATIFIED_50_IDS[0])
+            miss_path = Path(tmp) / "miss49.json"
+            miss_path.write_text(json.dumps(incomplete), encoding="utf-8")
+            with self.assertRaises(SystemExit) as exc_49:
+                main([str(miss_path), "--selection", STRATIFIED_50_SELECTION_NAME])
+            self.assertEqual(exc_49.exception.code, 1)
+
+            # Extra case outside stratified-50-v5 MUST fail
+            extra_case = next(c for c in all_cases if c["case_id"] not in set(STRATIFIED_50_IDS))
+            extra_replay = dict(full_replay)
+            extra_replay[extra_case["case_id"]] = replay(extra_case, "no_issue_suggested", "p1")
+            extra_path = Path(tmp) / "extra51.json"
+            extra_path.write_text(json.dumps(extra_replay), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid replay IDs"):
+                main([str(extra_path), "--selection", STRATIFIED_50_SELECTION_NAME])
