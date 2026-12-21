@@ -231,8 +231,14 @@ def test_container_and_proxy_hardening_invariants() -> None:
     assert "X-CaseProof-Proxy-Secret" in nginx_tpl
     assert 'return 403 \'{"error":"https_required"}\'' in nginx_tpl
 
+    proxy_df = (ROOT / "docker/proxy.Dockerfile").read_text(encoding="utf-8")
+    assert "15-mkdir-nginx-conf.sh" in proxy_df
+    assert "USER 101" in proxy_df
+
     compose = (ROOT / "docker/docker-compose.prod.yml").read_text(encoding="utf-8")
     assert "internal: true" in compose
     assert "read_only: true" in compose
     assert "no-new-privileges:true" in compose
     assert "docker.sock" not in compose
+    proxy_section = compose.split("  proxy:", 1)[1].split("\nnetworks:\n", 1)[0]
+    assert "healthcheck:" in proxy_section

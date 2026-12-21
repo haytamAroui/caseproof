@@ -136,14 +136,18 @@ def verify_stack() -> dict[str, object]:
             # 1. HTTPS TLS handshake + /healthz + /workspace headers
             deadline = time.monotonic() + 30
             status = 0
+            body = b""
             while time.monotonic() < deadline:
                 try:
                     status, _, body = _https_request(https_port, "/healthz", ca_path=cert_path)
                     if status == 200:
                         break
                 except OSError:
-                    time.sleep(0.5)
-            assert status == 200 and json.loads(body) == {"status": "ok"}
+                    pass
+                time.sleep(0.5)
+            assert status == 200 and json.loads(body) == {"status": "ok"}, (
+                f"/healthz unexpected response: status={status} body={body[:300]!r}"
+            )
 
             ws_status, ws_headers, ws_body = _https_request(https_port, "/workspace", ca_path=cert_path)
             assert ws_status == 200, f"/workspace returned {ws_status}"
@@ -213,11 +217,11 @@ def verify_stack() -> dict[str, object]:
             ocr_probe_script = (
                 "import hashlib, io, os, urllib.request, urllib.error; "
                 "from datetime import UTC, datetime; "
-                "from PIL import Image, ImageDraw; "
+                "from PIL import Image, ImageDraw, ImageFont; "
                 "from infrastructure.parsers.remote_ocr_client import RemotePDFOCR; "
                 "from packages.evidence_kernel.domain.source_versions import SourceVersion; "
-                "img = Image.new('RGB', (600, 180), 'white'); "
-                "ImageDraw.Draw(img).text((30, 70), 'CASEPROOF 12345', fill='black'); "
+                "img = Image.new('RGB', (700, 200), 'white'); "
+                "ImageDraw.Draw(img).text((30, 50), 'CASEPROOF 12345', fill='black', font=ImageFont.load_default(size=48)); "
                 "buf = io.BytesIO(); img.save(buf, format='PDF'); pdf = buf.getvalue(); "
                 "sha = hashlib.sha256(pdf).hexdigest(); "
                 "req = urllib.request.Request('http://ocr-worker:8001/v1/ocr/recognize', data=b'{}', "
@@ -228,7 +232,7 @@ def verify_stack() -> dict[str, object]:
                 "  assert e.code == 403, e.code\n"
                 "client = RemotePDFOCR(os.environ['CASEPROOF_OCR_WORKER_URL'], os.environ['CASEPROOF_OCR_WORKER_TOKEN']); "
                 "src = SourceVersion('doc-ci', 'ver-ci', sha, pdf, datetime.now(UTC), 'application/pdf'); "
-                "page = client.recognize(src, page_number=1, languages=('eng',)); "
+                "page = client.recognize(src, page_number=1, languages=('en',)); "
                 "assert page.words and len(page.image_sha256) == 64; "
                 "png, w, h = client.rasterize_page(pdf, page_number=1); "
                 "assert png[:8] == b'\\x89PNG\\r\\n\\x1a\\n' and w > 0 and h > 0; "
@@ -264,6 +268,9 @@ def verify_stack() -> dict[str, object]:
             logs_res = _run([*compose_base, "logs", "--no-color", "proxy", "api", "ocr-worker"], env=env, timeout=30)
             combined_logs = logs_res.stdout + "\n" + logs_res.stderr
             assert combined_logs.strip(), "expected non-empty container logs"
+            assert "path=/v2/workspace/session" in combined_logs, (
+                "missing positive control log entry for /v2/workspace/session"
+            )
             for secret_value in (
                 sentinel_jwt,
                 sentinel_cookie,
@@ -291,6 +298,14 @@ def verify_stack() -> dict[str, object]:
                 "client_data_authorized": False,
                 "receipt_sha256": hashlib.sha256(ocr_live.stdout.encode()).hexdigest(),
             }
+        except Exception:
+            logs_res = _run([*compose_base, "logs", "--no-color", "proxy", "api", "ocr-worker"], env=env, timeout=30)
+            diagnostic = logs_res.stdout + "\n" + logs_res.stderr
+            for generated in (proxy_secret, ocr_token, hmac_secret, worker_secret):
+                diagnostic = diagnostic.replace(generated, "[redacted]")
+            print("=== REDACTED PACKAGED STACK LOGS ===", flush=True)
+            print(diagnostic[-4000:], flush=True)
+            raise
         finally:
             _run([*compose_base, "down", "-v", "--remove-orphans"], env=env, timeout=120)
 
