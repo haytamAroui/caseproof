@@ -186,26 +186,25 @@ def verify_stack() -> dict[str, object]:
             assert api_check.returncode == 0 and "API_SURFACE_CLEAN" in api_check.stdout, api_check.stderr
 
             # 5. OCR worker has zero default route, outbound TCP denied, unauth 403, and real OCR works from API container
+            egress_script = "\n".join([
+                "import errno, json, socket, urllib.request",
+                "from apps.ocr_worker.server import assert_no_default_route",
+                "assert_no_default_route()",
+                "h = json.loads(urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3).read())",
+                "assert h == {'status': 'ok', 'egress': 'denied_no_default_route'}",
+                "s = socket.socket()",
+                "s.settimeout(2)",
+                "try:",
+                "    s.connect(('93.184.215.14', 80))",
+                "    raise AssertionError('unexpected outbound connect')",
+                "except OSError as exc:",
+                "    assert exc.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EPERM, errno.EACCES), exc",
+                "finally:",
+                "    s.close()",
+                "print('OCR_EGRESS_DENIED')",
+            ])
             egress_check = _run(
-                [
-                    *compose_base, "exec", "-T", "ocr-worker", "python", "-c",
-                    (
-                        "import errno, json, socket, urllib.request; "
-                        "from apps.ocr_worker.server import assert_no_default_route; "
-                        "assert_no_default_route(); "
-                        "h = json.loads(urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3).read()); "
-                        "assert h == {'status': 'ok', 'egress': 'denied_no_default_route'}; "
-                        "s = socket.socket(); s.settimeout(2); "
-                        "try:\n"
-                        "  s.connect(('93.184.215.14', 80))\n"
-                        "  raise AssertionError('unexpected outbound connect')\n"
-                        "except OSError as exc:\n"
-                        "  assert exc.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EPERM, errno.EACCES), exc\n"
-                        "finally:\n"
-                        "  s.close()\n"
-                        "print('OCR_EGRESS_DENIED')"
-                    ),
-                ],
+                [*compose_base, "exec", "-T", "ocr-worker", "python", "-c", egress_script],
                 env=env,
                 timeout=30,
             )
@@ -214,30 +213,32 @@ def verify_stack() -> dict[str, object]:
             )
 
             # Live authenticated OCR roundtrip executed from inside the API container via RemotePDFOCR
-            ocr_probe_script = (
-                "import hashlib, io, os, urllib.request, urllib.error; "
-                "from datetime import UTC, datetime; "
-                "from PIL import Image, ImageDraw, ImageFont; "
-                "from infrastructure.parsers.remote_ocr_client import RemotePDFOCR; "
-                "from packages.evidence_kernel.domain.source_versions import SourceVersion; "
-                "img = Image.new('RGB', (700, 200), 'white'); "
-                "ImageDraw.Draw(img).text((30, 50), 'CASEPROOF 12345', fill='black', font=ImageFont.load_default(size=48)); "
-                "buf = io.BytesIO(); img.save(buf, format='PDF'); pdf = buf.getvalue(); "
-                "sha = hashlib.sha256(pdf).hexdigest(); "
-                "req = urllib.request.Request('http://ocr-worker:8001/v1/ocr/recognize', data=b'{}', "
-                "headers={'Content-Type': 'application/json'}, method='POST'); "
-                "try:\n"
-                "  urllib.request.urlopen(req, timeout=5); raise AssertionError('unauth accepted')\n"
-                "except urllib.error.HTTPError as e:\n"
-                "  assert e.code == 403, e.code\n"
-                "client = RemotePDFOCR(os.environ['CASEPROOF_OCR_WORKER_URL'], os.environ['CASEPROOF_OCR_WORKER_TOKEN']); "
-                "src = SourceVersion('doc-ci', 'ver-ci', sha, pdf, datetime.now(UTC), 'application/pdf'); "
-                "page = client.recognize(src, page_number=1, languages=('en',)); "
-                "assert page.words and len(page.image_sha256) == 64; "
-                "png, w, h = client.rasterize_page(pdf, page_number=1); "
-                "assert png[:8] == b'\\x89PNG\\r\\n\\x1a\\n' and w > 0 and h > 0; "
-                "print('LIVE_REMOTE_OCR_OK', len(page.words), hashlib.sha256(png).hexdigest()[:12])"
-            )
+            ocr_probe_script = "\n".join([
+                "import hashlib, io, os, urllib.error, urllib.request",
+                "from datetime import UTC, datetime",
+                "from PIL import Image, ImageDraw, ImageFont",
+                "from infrastructure.parsers.remote_ocr_client import RemotePDFOCR",
+                "from packages.evidence_kernel.domain.source_versions import SourceVersion",
+                "img = Image.new('RGB', (700, 200), 'white')",
+                "ImageDraw.Draw(img).text((30, 50), 'CASEPROOF 12345', fill='black', font=ImageFont.load_default(size=48))",
+                "buf = io.BytesIO()",
+                "img.save(buf, format='PDF')",
+                "pdf = buf.getvalue()",
+                "sha = hashlib.sha256(pdf).hexdigest()",
+                "req = urllib.request.Request('http://ocr-worker:8001/v1/ocr/recognize', data=b'{}', headers={'Content-Type': 'application/json'}, method='POST')",
+                "try:",
+                "    urllib.request.urlopen(req, timeout=5)",
+                "    raise AssertionError('unauth accepted')",
+                "except urllib.error.HTTPError as e:",
+                "    assert e.code == 403, e.code",
+                "client = RemotePDFOCR(os.environ['CASEPROOF_OCR_WORKER_URL'], os.environ['CASEPROOF_OCR_WORKER_TOKEN'])",
+                "src = SourceVersion('doc-ci', 'ver-ci', sha, pdf, datetime.now(UTC), 'application/pdf')",
+                "page = client.recognize(src, page_number=1, languages=('en',))",
+                "assert page.words and len(page.image_sha256) == 64",
+                "png, w, h = client.rasterize_page(pdf, page_number=1)",
+                "assert png[:8] == b'\\x89PNG\\r\\n\\x1a\\n' and w > 0 and h > 0",
+                "print('LIVE_REMOTE_OCR_OK', len(page.words), hashlib.sha256(png).hexdigest()[:12])",
+            ])
             ocr_live = _run(
                 [*compose_base, "exec", "-T", "api", "python", "-c", ocr_probe_script],
                 env=env,
