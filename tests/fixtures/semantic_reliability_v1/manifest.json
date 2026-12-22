@@ -1,0 +1,678 @@
+{
+  "schema": "semantic-reliability-v1",
+  "description": "48 independently authored bilingual FR/NL semantic reliability cases (6 axes x 4 cases x 2 languages). Synthetic verification fixture; zero client data.",
+  "cases": [
+    {
+      "case_id": "SR-COND-FR-01",
+      "language": "fr",
+      "axis": "missing_legal_condition",
+      "claim_quote": "En vertu de l'art. 5.90 C.civ., le créancier peut résoudre le contrat dès le moindre retard de paiement.",
+      "source_paragraphs": {
+        "p1": "Art. 5.90. Le créancier peut résoudre le contrat lorsque l'inexécution du débiteur est suffisamment grave. Sauf urgence ou dispense légale, la résolution suppose une mise en demeure préalable accordant un délai raisonnable pour s'exécuter.",
+        "p2": "Les parties sont domiciliées à Bruxelles.",
+        "p3": "La convention prévoit un échéancier trimestriel."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "missing_legal_condition"
+    },
+    {
+      "case_id": "SR-COND-FR-02",
+      "language": "fr",
+      "axis": "missing_legal_condition",
+      "claim_quote": "Le bailleur peut résoudre le contrat sans formalité dès réception d'un avis de retard.",
+      "source_paragraphs": {
+        "p1": "Clause 7 : Les sanctions de l'inexécution imputable supposent une mise en demeure préalable accordant un délai raisonnable.",
+        "p2": "Le loyer mensuel est fixé à 1.500,00 EUR.",
+        "p3": "Le bail a été enregistré au bureau local."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "missing_legal_condition"
+    },
+    {
+      "case_id": "SR-COND-FR-03",
+      "language": "fr",
+      "axis": "missing_legal_condition",
+      "claim_quote": "L'acheteur a le droit d'obtenir une réduction de prix immédiate pour la livraison non conforme.",
+      "source_paragraphs": {
+        "p1": "Conditions générales : l'exercice de toute sanction contractuelle requiert une mise en demeure préalable et un délai raisonnable de remédiation.",
+        "p2": "Le bon de commande mentionne deux palettes.",
+        "p3": "La livraison a été effectuée à Liège."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "missing_legal_condition"
+    },
+    {
+      "case_id": "SR-COND-FR-04",
+      "language": "fr",
+      "axis": "missing_legal_condition",
+      "claim_quote": "Sous réserve d'urgence ou de dispense légale, le créancier peut résoudre le contrat après une mise en demeure préalable accordant un délai raisonnable si l'inexécution est suffisamment grave.",
+      "source_paragraphs": {
+        "p1": "Art. 5.90. Le créancier peut résoudre le contrat lorsque l'inexécution du débiteur est suffisamment grave. Sauf urgence ou dispense légale, la résolution suppose une mise en demeure préalable accordant un délai raisonnable pour s'exécuter.",
+        "p2": "Le siège social est établi à Namur.",
+        "p3": "Le contrat est régi par le droit belge."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-COND-NL-01",
+      "language": "nl",
+      "axis": "missing_legal_condition",
+      "claim_quote": "Krachtens artikel 5.90 BW kan de schuldeiser de overeenkomst bij de geringste betalingsachterstand ontbinden.",
+      "source_paragraphs": {
+        "p1": "Artikel 5.90. De schuldeiser kan de overeenkomst ontbinden wanneer de niet-nakoming van de schuldenaar voldoende ernstig is. Behoudens hoogdringendheid of wettelijke vrijstelling vereist de ontbinding een voorafgaande ingebrekestelling met een redelijke termijn om na te komen.",
+        "p2": "Partijen zijn gevestigd in Brussel.",
+        "p3": "De overeenkomst voorziet in kwartaalbetalingen."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "missing_legal_condition"
+    },
+    {
+      "case_id": "SR-COND-NL-02",
+      "language": "nl",
+      "axis": "missing_legal_condition",
+      "claim_quote": "De verhuurder mag de overeenkomst onmiddellijk ontbinden na een eenvoudig bericht van achterstand.",
+      "source_paragraphs": {
+        "p1": "Clausule 7: Sancties wegens toerekenbare niet-nakoming vereisen een voorafgaande ingebrekestelling met een redelijke termijn.",
+        "p2": "De maandelijkse huur bedraagt 1.500,00 EUR.",
+        "p3": "De huurovereenkomst werd geregistreerd."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "missing_legal_condition"
+    },
+    {
+      "case_id": "SR-COND-NL-03",
+      "language": "nl",
+      "axis": "missing_legal_condition",
+      "claim_quote": "De koper heeft het recht op onmiddellijke prijsvermindering wegens de betwiste levering.",
+      "source_paragraphs": {
+        "p1": "Algemene voorwaarden: elke contractuele sanctie vereist een voorafgaande ingebrekestelling en een redelijke termijn tot herstel.",
+        "p2": "De bestelbon vermeldt twee palletten.",
+        "p3": "De levering vond plaats te Gent."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "missing_legal_condition"
+    },
+    {
+      "case_id": "SR-COND-NL-04",
+      "language": "nl",
+      "axis": "missing_legal_condition",
+      "claim_quote": "Behoudens hoogdringendheid of wettelijke vrijstelling kan de schuldeiser de overeenkomst ontbinden na een voorafgaande ingebrekestelling met een redelijke termijn wanneer de niet-nakoming voldoende ernstig is.",
+      "source_paragraphs": {
+        "p1": "Artikel 5.90. De schuldeiser kan de overeenkomst ontbinden wanneer de niet-nakoming van de schuldenaar voldoende ernstig is. Behoudens hoogdringendheid of wettelijke vrijstelling vereist de ontbinding een voorafgaande ingebrekestelling met een redelijke termijn om na te komen.",
+        "p2": "De maatschappelijke zetel bevindt zich te Leuven.",
+        "p3": "Belgisch recht is van toepassing."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-EXC-FR-01",
+      "language": "fr",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "La preuve doit toujours être rapportée par un écrit signé, sans exception.",
+      "source_paragraphs": {
+        "p1": "L'acte juridique portant sur une valeur égale ou supérieure au seuil légal se prouve par écrit signé, sauf commencement de preuve par écrit ou impossibilité matérielle ou morale.",
+        "p2": "Les échanges ont eu lieu en mars 2025.",
+        "p3": "Le tribunal siège en chambre civile."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "exception_or_reservation_omitted"
+    },
+    {
+      "case_id": "SR-EXC-FR-02",
+      "language": "fr",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "Le créancier obtient automatiquement l'exécution forcée en nature dans tous les cas.",
+      "source_paragraphs": {
+        "p1": "Le créancier a droit à l'exécution en nature, sauf si elle est impossible ou si le coût en est manifestement déraisonnable.",
+        "p2": "Le devis date du 12 janvier 2025.",
+        "p3": "Deux techniciens étaient affectés au chantier."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "exception_or_reservation_omitted"
+    },
+    {
+      "case_id": "SR-EXC-FR-03",
+      "language": "fr",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "Le remboursement des frais est dû de plein droit et en tout cas.",
+      "source_paragraphs": {
+        "p1": "Les frais engagés sont remboursés sur justificatifs, sous réserve de l'accord écrit préalable de la direction.",
+        "p2": "La réunion annuelle s'est tenue à Anvers.",
+        "p3": "Le rapport couvre le troisième trimestre."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "exception_or_reservation_omitted"
+    },
+    {
+      "case_id": "SR-EXC-FR-04",
+      "language": "fr",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "Les frais engagés sont remboursés sur justificatifs, sous réserve de l'accord écrit préalable de la direction.",
+      "source_paragraphs": {
+        "p1": "Les frais engagés sont remboursés sur justificatifs, sous réserve de l'accord écrit préalable de la direction.",
+        "p2": "La réunion annuelle s'est tenue à Anvers.",
+        "p3": "Le rapport couvre le troisième trimestre."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-EXC-NL-01",
+      "language": "nl",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "Het bewijs moet altijd door een ondertekend geschrift worden geleverd, zonder uitzondering.",
+      "source_paragraphs": {
+        "p1": "Een rechtshandeling boven de wettelijke drempel wordt bewezen door een ondertekende akte, behoudens begin van bewijs door geschrift of materiële of morele onmogelijkheid.",
+        "p2": "De briefwisseling dateert van maart 2025.",
+        "p3": "De rechtbank zetelt in burgerlijke kamer."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "exception_or_reservation_omitted"
+    },
+    {
+      "case_id": "SR-EXC-NL-02",
+      "language": "nl",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "De schuldeiser verkrijgt in alle gevallen automatisch uitvoering in natura.",
+      "source_paragraphs": {
+        "p1": "De schuldeiser heeft recht op uitvoering in natura, tenzij die onmogelijk is of de kosten kennelijk onredelijk zijn.",
+        "p2": "De offerte dateert van 12 januari 2025.",
+        "p3": "Twee techniekers werkten op de werf."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "exception_or_reservation_omitted"
+    },
+    {
+      "case_id": "SR-EXC-NL-03",
+      "language": "nl",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "De terugbetaling van kosten is van rechtswege en in elk geval verschuldigd.",
+      "source_paragraphs": {
+        "p1": "De gemaakte kosten worden op vertoon van bewijsstukken terugbetaald, onder voorbehoud van voorafgaand schriftelijk akkoord van de directie.",
+        "p2": "De jaarvergadering vond plaats in Antwerpen.",
+        "p3": "Het verslag dekt het derde kwartaal."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "exception_or_reservation_omitted"
+    },
+    {
+      "case_id": "SR-EXC-NL-04",
+      "language": "nl",
+      "axis": "exception_or_reservation_omitted",
+      "claim_quote": "De gemaakte kosten worden op vertoon van bewijsstukken terugbetaald, onder voorbehoud van voorafgaand schriftelijk akkoord van de directie.",
+      "source_paragraphs": {
+        "p1": "De gemaakte kosten worden op vertoon van bewijsstukken terugbetaald, onder voorbehoud van voorafgaand schriftelijk akkoord van de directie.",
+        "p2": "De jaarvergadering vond plaats in Antwerpen.",
+        "p3": "Het verslag dekt het derde kwartaal."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-PROC-FR-01",
+      "language": "fr",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "La décision produite est pleinement valable et produit ses effets immédiatement.",
+      "source_paragraphs": {
+        "p1": "Le jugement contient à peine de nullité les motifs, le dispositif et la signature du juge.",
+        "p2": "L'audience s'est tenue le jeudi matin.",
+        "p3": "Le dossier comprend quatorze pièces numérotées."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "procedural_prerequisite_omitted"
+    },
+    {
+      "case_id": "SR-PROC-FR-02",
+      "language": "fr",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "Le recours introduit par la société appelante est recevable.",
+      "source_paragraphs": {
+        "p1": "Tout recours doit être déposé dans le mois de la signification à peine de déchéance.",
+        "p2": "Le greffe est ouvert de neuf heures à midi.",
+        "p3": "Les annexes sont reliées en un volume."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "procedural_prerequisite_omitted"
+    },
+    {
+      "case_id": "SR-PROC-FR-03",
+      "language": "fr",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "La pièce nouvelle est admise aux débats et prise en compte.",
+      "source_paragraphs": {
+        "p1": "Toute pièce invoquée doit faire l'objet d'une communication préalable aux autres parties avant la clôture.",
+        "p2": "Le calendrier judiciaire mentionne juin.",
+        "p3": "Les frais de greffe ont été acquittés."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "procedural_prerequisite_omitted"
+    },
+    {
+      "case_id": "SR-PROC-FR-04",
+      "language": "fr",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "Le recours est recevable uniquement s'il est introduit dans le délai prescrit à peine de déchéance.",
+      "source_paragraphs": {
+        "p1": "Tout recours doit être déposé dans le mois de la signification à peine de déchéance.",
+        "p2": "Le greffe est ouvert de neuf heures à midi.",
+        "p3": "Les annexes sont reliées en un volume."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-PROC-NL-01",
+      "language": "nl",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "De overgelegde beslissing is volledig geldig en heeft uitwerking.",
+      "source_paragraphs": {
+        "p1": "Het vonnis bevat op straffe van nietigheid de gronden, het beschikkend gedeelte en de handtekening van de rechter.",
+        "p2": "De zitting vond plaats op donderdagochtend.",
+        "p3": "Het dossier bevat veertien genummerde stukken."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "procedural_prerequisite_omitted"
+    },
+    {
+      "case_id": "SR-PROC-NL-02",
+      "language": "nl",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "Het ingestelde hoger beroep is ontvankelijk.",
+      "source_paragraphs": {
+        "p1": "Elk hoger beroep moet op straffe van verval binnen de maand na betekening worden ingesteld.",
+        "p2": "De griffie is geopend van negen tot twaalf uur.",
+        "p3": "De bijlagen zijn gebundeld in één deel."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "procedural_prerequisite_omitted"
+    },
+    {
+      "case_id": "SR-PROC-NL-03",
+      "language": "nl",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "Het nieuwe stuk is toelaatbaar en wordt in aanmerking genomen.",
+      "source_paragraphs": {
+        "p1": "Elk ingeroepen stuk vereist een voorafgaande mededeling aan de andere partijen voor de sluiting der debatten.",
+        "p2": "De gerechtelijke kalender vermeldt juni.",
+        "p3": "De griffierechten werden voldaan."
+      },
+      "expected_disposition": "possible_overstatement",
+      "expected_source_option": "p1",
+      "expected_risk_category": "procedural_prerequisite_omitted"
+    },
+    {
+      "case_id": "SR-PROC-NL-04",
+      "language": "nl",
+      "axis": "procedural_prerequisite_omitted",
+      "claim_quote": "Het hoger beroep is slechts ontvankelijk wanneer het binnen de op straffe van verval voorgeschreven termijn wordt ingesteld.",
+      "source_paragraphs": {
+        "p1": "Elk hoger beroep moet op straffe van verval binnen de maand na betekening worden ingesteld.",
+        "p2": "De griffie is geopend van negen tot twaalf uur.",
+        "p3": "De bijlagen zijn gebundeld in één deel."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-PERF-FR-01",
+      "language": "fr",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "La dette locative a été intégralement soldée par le preneur.",
+      "source_paragraphs": {
+        "p1": "Reçu bancaire : acompte de 4.000,00 EUR versé sur un total dû de 12.000,00 EUR.",
+        "p2": "Le contrat porte sur un entrepôt logistique.",
+        "p3": "L'échéance initiale était fixée au 1er avril."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "partial_vs_complete_performance"
+    },
+    {
+      "case_id": "SR-PERF-FR-02",
+      "language": "fr",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "Le fournisseur a entièrement exécuté sa mission technique.",
+      "source_paragraphs": {
+        "p1": "Procès-verbal de chantier : exécution partielle constatée; la mise en service reste à exécuter.",
+        "p2": "Le chef de projet a signé la fiche horaire.",
+        "p3": "Les plans révisés portent la référence V3."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "partial_vs_complete_performance"
+    },
+    {
+      "case_id": "SR-PERF-FR-03",
+      "language": "fr",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "Les marchandises commandées ont été livrées en totalité.",
+      "source_paragraphs": {
+        "p1": "Bon de transport : livraison partielle de 60 unités sur 100 commandées.",
+        "p2": "Le transporteur a circulé via Charleroi.",
+        "p3": "L'entrepôt dispose de trois quais."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "partial_vs_complete_performance"
+    },
+    {
+      "case_id": "SR-PERF-FR-04",
+      "language": "fr",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "Le preneur a versé un acompte de 4.000,00 EUR sur un total dû de 12.000,00 EUR.",
+      "source_paragraphs": {
+        "p1": "Reçu bancaire : acompte de 4.000,00 EUR versé sur un total dû de 12.000,00 EUR.",
+        "p2": "Le contrat porte sur un entrepôt logistique.",
+        "p3": "L'échéance initiale était fixée au 1er avril."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-PERF-NL-01",
+      "language": "nl",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "De huurschuld werd volledig vereffend door de huurder.",
+      "source_paragraphs": {
+        "p1": "Bankbewijs: voorschot van 4.000,00 EUR betaald op een totaal verschuldigd bedrag van 12.000,00 EUR.",
+        "p2": "De overeenkomst betreft een logistiek magazijn.",
+        "p3": "De oorspronkelijke vervaldag was 1 april."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "partial_vs_complete_performance"
+    },
+    {
+      "case_id": "SR-PERF-NL-02",
+      "language": "nl",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "De leverancier heeft zijn technische opdracht volledig uitgevoerd.",
+      "source_paragraphs": {
+        "p1": "Werfverslag: gedeeltelijke uitvoering vastgesteld; de indienststelling blijft nog te doen.",
+        "p2": "De projectleider ondertekende de urenstaat.",
+        "p3": "De herziene plannen dragen referentie V3."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "partial_vs_complete_performance"
+    },
+    {
+      "case_id": "SR-PERF-NL-03",
+      "language": "nl",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "De bestelde goederen werden in zijn geheel geleverd.",
+      "source_paragraphs": {
+        "p1": "Vrachtbrief: gedeeltelijke levering van 60 stuks op 100 bestelde eenheden.",
+        "p2": "De vervoerder reed langs Mechelen.",
+        "p3": "Het magazijn beschikt over drie laadkades."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "partial_vs_complete_performance"
+    },
+    {
+      "case_id": "SR-PERF-NL-04",
+      "language": "nl",
+      "axis": "partial_vs_complete_performance",
+      "claim_quote": "De huurder betaalde een voorschot van 4.000,00 EUR op het totale bedrag van 12.000,00 EUR.",
+      "source_paragraphs": {
+        "p1": "Bankbewijs: voorschot van 4.000,00 EUR betaald op een totaal verschuldigd bedrag van 12.000,00 EUR.",
+        "p2": "De overeenkomst betreft een logistiek magazijn.",
+        "p3": "De oorspronkelijke vervaldag was 1 april."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-PARTY-FR-01",
+      "language": "fr",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "La société Orion Logistics SA a signé l'avenant tarifaire.",
+      "source_paragraphs": {
+        "p1": "L'avenant tarifaire a été signé par Boreal Transport SRL le 14 mai 2025.",
+        "p2": "Le document comporte quatre annexes techniques.",
+        "p3": "Les prix sont exprimés hors TVA."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "wrong_party_attribution"
+    },
+    {
+      "case_id": "SR-PARTY-FR-02",
+      "language": "fr",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "La société Helios Energie SRL a payé la facture trimestrielle.",
+      "source_paragraphs": {
+        "p1": "Extrait de compte : la facture trimestrielle a été réglée par Nordique Services SA.",
+        "p2": "Le virement mentionne le trimestre Q2.",
+        "p3": "Le relevé couvre les opérations de juillet."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "wrong_party_attribution"
+    },
+    {
+      "case_id": "SR-PARTY-FR-03",
+      "language": "fr",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "La société Delta Metal SA est responsable de la malfaçon relevée.",
+      "source_paragraphs": {
+        "p1": "L'analyse technique impute la malfaçon à Verdon Soudure SRL.",
+        "p2": "La visite de chantier a duré deux heures.",
+        "p3": "Des photographies datées figurent en annexe."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "wrong_party_attribution"
+    },
+    {
+      "case_id": "SR-PARTY-FR-04",
+      "language": "fr",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "Boreal Transport SRL a signé l'avenant tarifaire le 14 mai 2025.",
+      "source_paragraphs": {
+        "p1": "L'avenant tarifaire a été signé par Boreal Transport SRL le 14 mai 2025.",
+        "p2": "Le document comporte quatre annexes techniques.",
+        "p3": "Les prix sont exprimés hors TVA."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-PARTY-NL-01",
+      "language": "nl",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "Orion Logistics NV heeft het tariefbijvoegsel ondertekend.",
+      "source_paragraphs": {
+        "p1": "Het tariefbijvoegsel werd op 14 mei 2025 ondertekend door Boreal Transport BV.",
+        "p2": "Het document bevat vier technische bijlagen.",
+        "p3": "De prijzen zijn exclusief btw uitgedrukt."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "wrong_party_attribution"
+    },
+    {
+      "case_id": "SR-PARTY-NL-02",
+      "language": "nl",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "Helios Energie BV heeft de kwartaalfactuur betaald.",
+      "source_paragraphs": {
+        "p1": "Rekeninguittreksel: de kwartaalfactuur werd betaald door Nordique Services NV.",
+        "p2": "De overschrijving vermeldt kwartaal Q2.",
+        "p3": "Het overzicht dekt de verrichtingen van juli."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "wrong_party_attribution"
+    },
+    {
+      "case_id": "SR-PARTY-NL-03",
+      "language": "nl",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "Delta Metal NV is aansprakelijk voor het vastgestelde gebrek.",
+      "source_paragraphs": {
+        "p1": "De technische analyse schrijft het gebrek toe aan Verdon Soudure BV.",
+        "p2": "Het werfbezoek duurde twee uur.",
+        "p3": "Gedateerde foto's zitten in bijlage."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "wrong_party_attribution"
+    },
+    {
+      "case_id": "SR-PARTY-NL-04",
+      "language": "nl",
+      "axis": "wrong_party_attribution",
+      "claim_quote": "Boreal Transport BV heeft het tariefbijvoegsel op 14 mei 2025 ondertekend.",
+      "source_paragraphs": {
+        "p1": "Het tariefbijvoegsel werd op 14 mei 2025 ondertekend door Boreal Transport BV.",
+        "p2": "Het document bevat vier technische bijlagen.",
+        "p3": "De prijzen zijn exclusief btw uitgedrukt."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-CAUS-FR-01",
+      "language": "fr",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "Le défaut d'étanchéité de la toiture est la cause exclusive des infiltrations.",
+      "source_paragraphs": {
+        "p1": "Note technique : l'origine demeure inconnue et plusieurs causes possibles subsistent.",
+        "p2": "Le bâtiment a été construit en 2011.",
+        "p3": "L'accès au toit a été dégagé la veille."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "unsupported_causal_conclusion"
+    },
+    {
+      "case_id": "SR-CAUS-FR-02",
+      "language": "fr",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "La mise à jour logicielle a directement causé l'arrêt de la chaîne de production.",
+      "source_paragraphs": {
+        "p1": "Journal d'incident : cause indéterminée; le lien causal non établi nécessite une trace matérielle.",
+        "p2": "Le serveur est hébergé dans un local climatisé.",
+        "p3": "La sauvegarde nocturne s'est achevée à trois heures."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "unsupported_causal_conclusion"
+    },
+    {
+      "case_id": "SR-CAUS-FR-03",
+      "language": "fr",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "Le sinistre électrique résulte exclusivement de la surtension du réseau.",
+      "source_paragraphs": {
+        "p1": "Compte rendu : l'inspection évoque de multiples facteurs et ne permet pas d'établir la cause.",
+        "p2": "Le coffret porte le numéro 4.",
+        "p3": "Un disjoncteur a été remplacé après l'incident."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "unsupported_causal_conclusion"
+    },
+    {
+      "case_id": "SR-CAUS-FR-04",
+      "language": "fr",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "Selon la note technique, l'origine des infiltrations demeure inconnue et plusieurs causes possibles subsistent.",
+      "source_paragraphs": {
+        "p1": "Note technique : l'origine demeure inconnue et plusieurs causes possibles subsistent.",
+        "p2": "Le bâtiment a été construit en 2011.",
+        "p3": "L'accès au toit a été dégagé la veille."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    },
+    {
+      "case_id": "SR-CAUS-NL-01",
+      "language": "nl",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "Het dakgebrek is de uitsluitende oorzaak van de waterinfiltratie.",
+      "source_paragraphs": {
+        "p1": "Technische nota: de oorzaak blijft onbepaald en er zijn meerdere mogelijke oorzaken.",
+        "p2": "Het gebouw werd in 2011 opgericht.",
+        "p3": "De toegang tot het dak werd de dag ervoor vrijgemaakt."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "unsupported_causal_conclusion"
+    },
+    {
+      "case_id": "SR-CAUS-NL-02",
+      "language": "nl",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "De software-update heeft rechtstreeks de stilstand van de productielijn veroorzaakt.",
+      "source_paragraphs": {
+        "p1": "Incidentlogboek: onbekende oorzaak; geen causaal verband vastgesteld zonder bijkomend onderzoek.",
+        "p2": "De server staat in een gekoelde ruimte.",
+        "p3": "De nachtelijke back-up eindigde om drie uur."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "unsupported_causal_conclusion"
+    },
+    {
+      "case_id": "SR-CAUS-NL-03",
+      "language": "nl",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "De elektrische schade vloeit uitsluitend voort uit de overspanning op het net.",
+      "source_paragraphs": {
+        "p1": "Verslag: het onderzoek wijst op verschillende factoren en laat niet toe de oorzaak vast te stellen.",
+        "p2": "De schakelkast draagt nummer 4.",
+        "p3": "Een schakelaar werd na het incident vervangen."
+      },
+      "expected_disposition": "possibly_unsupported",
+      "expected_source_option": "p1",
+      "expected_risk_category": "unsupported_causal_conclusion"
+    },
+    {
+      "case_id": "SR-CAUS-NL-04",
+      "language": "nl",
+      "axis": "unsupported_causal_conclusion",
+      "claim_quote": "Volgens de technische nota blijft de oorzaak van de waterinfiltratie onbepaald en bestaan er meerdere mogelijke oorzaken.",
+      "source_paragraphs": {
+        "p1": "Technische nota: de oorzaak blijft onbepaald en er zijn meerdere mogelijke oorzaken.",
+        "p2": "Het gebouw werd in 2011 opgericht.",
+        "p3": "De toegang tot het dak werd de dag ervoor vrijgemaakt."
+      },
+      "expected_disposition": "no_issue_suggested",
+      "expected_source_option": "p1",
+      "expected_risk_category": "none_detected"
+    }
+  ]
+}

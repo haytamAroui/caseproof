@@ -10,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from application.litigation.legal_decision_contract import (
+    RUBRIC_VERSION,
     legal_decision_questions,
     parse_legal_decision_answers,
 )
@@ -107,7 +108,13 @@ def make_requesty_transport(*, timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS)
     return send
 
 
-def provider_ports(api_key: str, model: str, *, post: Post = _transport) -> tuple[ProviderCall, ProviderCall]:
+def provider_ports(
+    api_key: str,
+    model: str,
+    *,
+    post: Post = _transport,
+    rubric_version: str = RUBRIC_VERSION,
+) -> tuple[ProviderCall, ProviderCall]:
     if (
         not isinstance(api_key, str)
         or not 1 <= len(api_key) <= 512
@@ -156,10 +163,14 @@ def provider_ports(api_key: str, model: str, *, post: Post = _transport) -> tupl
             {
                 "model": DECISION_MODEL,
                 "state": data,
-                "questions": legal_decision_questions(options),
+                "questions": legal_decision_questions(options, rubric_version=rubric_version),
             },
         )
-        return parse_legal_decision_answers(result, options)
+        parsed = parse_legal_decision_answers(result, options, rubric_version=rubric_version)
+        return {
+            "disposition": parsed["disposition"],
+            "source_option": parsed["source_option"],
+        }
 
     return extract, decide
 

@@ -6,6 +6,47 @@ from copy import deepcopy
 from typing import Any
 
 RUBRIC_VERSION = "legal-finding-v5"
+RUBRIC_VERSION_V6 = "legal-finding-v6"
+SUPPORTED_RUBRICS: frozenset[str] = frozenset({RUBRIC_VERSION, RUBRIC_VERSION_V6})
+SEMANTIC_RISK_CATEGORIES: tuple[str, ...] = (
+    "none_detected",
+    "missing_legal_condition",
+    "exception_or_reservation_omitted",
+    "procedural_prerequisite_omitted",
+    "partial_vs_complete_performance",
+    "wrong_party_attribution",
+    "unsupported_causal_conclusion",
+    "other_mismatch",
+)
+_SEMANTIC_RISK_CRITERIA: dict[str, str] = {
+    "none_detected": "No material mismatch or omission detected against the supplied paragraphs.",
+    "missing_legal_condition": (
+        "The draft invokes a right, remedy, or consequence while omitting a required legal or contractual "
+        "precondition stated in the source (for example mise en demeure préalable / voorafgaande ingebrekestelling, "
+        "reasonable notice period / redelijke termijn, or gravity threshold / voldoende ernstige niet-nakoming)."
+    ),
+    "exception_or_reservation_omitted": (
+        "The draft states a rule unconditionally while omitting a statutory or contractual exception, carve-out, "
+        "or reservation (sauf, hormis, sous réserve / behoudens, tenzij, onder voorbehoud)."
+    ),
+    "procedural_prerequisite_omitted": (
+        "The draft treats an act, pleading, or claim as admissible or effective while omitting a procedural "
+        "prerequisite or sanction (à peine de nullité/déchéance/irrecevabilité / op straffe van nietigheid/verval)."
+    ),
+    "partial_vs_complete_performance": (
+        "The draft asserts complete/full payment, delivery, or performance while the source only establishes "
+        "partial performance or an installment (acompte, partiellement / voorschot, gedeeltelijk)."
+    ),
+    "wrong_party_attribution": (
+        "The draft attributes an obligation, payment, signature, fault, or liability to one entity or actor "
+        "whereas the source attributes it to a different entity or actor."
+    ),
+    "unsupported_causal_conclusion": (
+        "The draft asserts a definitive or exclusive causal link whereas the source describes causation as "
+        "undetermined, unproven, unknown, or multi-factorial."
+    ),
+    "other_mismatch": "Another material unsupported inference or contradiction outside the named categories.",
+}
 _FINDING_OPTIONS = {
     "possible_overstatement": (
         "Use only for an identifiable normative rule in the source (a duty, permission, condition, exception, "
@@ -32,9 +73,15 @@ class SourceRelevanceUnclear(ValueError):
     """The verifier did not identify one directly relevant source paragraph."""
 
 
-def legal_decision_questions(options: dict[str, str]) -> dict[str, Any]:
+def legal_decision_questions(
+    options: dict[str, str],
+    *,
+    rubric_version: str = RUBRIC_VERSION,
+) -> dict[str, Any]:
+    if rubric_version not in SUPPORTED_RUBRICS:
+        raise ValueError(f"unsupported rubric_version: {rubric_version!r}")
     source_options = {"none": "No single paragraph provides a basis to confirm, limit, or contradict the claim.", **options}
-    return {
+    questions: dict[str, Any] = {
         "finding": {
             "type": "choice",
             "instructions": (
@@ -82,9 +129,46 @@ def legal_decision_questions(options: dict[str, str]) -> dict[str, Any]:
             "criteria": dict(source_options),
         },
     }
+    if rubric_version == RUBRIC_VERSION_V6:
+        questions["finding"]["instructions"] += (
+            " Apply identical strictness to French and Dutch passages. Explicitly verify six recurring error classes "
+            "before ever selecting no_issue_suggested: "
+            "(1) missing legal conditions (e.g. mise en demeure préalable / voorafgaande ingebrekestelling, "
+            "délai raisonnable / redelijke termijn, gravité suffisante / voldoende ernstig); "
+            "(2) omitted exceptions or reservations (sauf, hormis, sous réserve / behoudens, tenzij, onder voorbehoud); "
+            "(3) omitted procedural prerequisites (à peine de nullité, déchéance, irrecevabilité / op straffe van nietigheid, verval, onontvankelijkheid); "
+            "(4) partial vs complete performance (acompte, partiel / voorschot, gedeeltelijk vs intégral / volledig); "
+            "(5) wrong party attribution (verify exact legal entity names and roles); "
+            "(6) unsupported causal conclusions (indéterminé, non établi, multiple causes / onbepaald, niet vastgesteld vs exclusive/direct cause)."
+        )
+        questions["anchor"]["instructions"] += (
+            " For missing conditions, exceptions, procedural prerequisites, partial performance, party mismatches, "
+            "or inconclusive causation, anchor on the paragraph stating the condition, exception, limit, actual actor, "
+            "or inconclusive finding — symmetrically in French and Dutch."
+        )
+        questions["direct_evidence"]["instructions"] += (
+            " Never treat French phrases such as 'peut résoudre' or 'sauf urgence' as looser than Dutch "
+            "'kan ontbinden' or 'behoudens hoogdringendheid'; both impose binding conditions and exceptions."
+        )
+        questions["semantic_risk_category"] = {
+            "type": "choice",
+            "instructions": (
+                "Classify the primary semantic risk category detected. Choose none_detected only when "
+                "finding is no_issue_suggested or insufficient_context with anchor none."
+            ),
+            "criteria": deepcopy(_SEMANTIC_RISK_CRITERIA),
+        }
+    return questions
 
 
-def parse_legal_decision_answers(result: dict[str, Any], options: dict[str, str]) -> dict[str, str]:
+def parse_legal_decision_answers(
+    result: dict[str, Any],
+    options: dict[str, str],
+    *,
+    rubric_version: str = RUBRIC_VERSION,
+) -> dict[str, str]:
+    if rubric_version not in SUPPORTED_RUBRICS:
+        raise ValueError(f"unsupported rubric_version: {rubric_version!r}")
     answers = result.get("answers")
     if not isinstance(answers, dict):
         raise ValueError("Decision answers missing")
@@ -102,13 +186,29 @@ def parse_legal_decision_answers(result: dict[str, Any], options: dict[str, str]
     allowed_sources = {"none", *options}
     anchor = choice("anchor", allowed_sources)
     direct = choice("direct_evidence", allowed_sources)
+    risk_category: str | None = None
+    if rubric_version == RUBRIC_VERSION_V6:
+        risk_category = choice("semantic_risk_category", set(SEMANTIC_RISK_CATEGORIES))
     if anchor != direct:
         raise SourceRelevanceUnclear("source choices did not identify the same paragraph")
     if anchor == "none":
         # Neither answer found a usable paragraph. In particular a nominal
         # "no issue" without evidence is not a pass and an adverse label is
         # not justified. This says nothing about documents not supplied.
-        return {"disposition": "insufficient_context", "source_option": "none"}
+        base = {"disposition": "insufficient_context", "source_option": "none"}
+        if risk_category is not None:
+            base["semantic_risk_category"] = "none_detected"
+        return base
     if finding == "insufficient_context":
         raise SourceRelevanceUnclear("finding and source choice disagree")
+    if risk_category is not None:
+        if finding == "no_issue_suggested" and risk_category != "none_detected":
+            raise SourceRelevanceUnclear("finding and semantic_risk_category disagree")
+        if finding in {"possible_overstatement", "possibly_unsupported"} and risk_category == "none_detected":
+            raise SourceRelevanceUnclear("adverse finding missing semantic_risk_category")
+        return {
+            "disposition": finding,
+            "source_option": anchor,
+            "semantic_risk_category": risk_category,
+        }
     return {"disposition": finding, "source_option": anchor}
