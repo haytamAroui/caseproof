@@ -299,7 +299,9 @@ def exercise(
         deep_section.get_by_text(
             "Engine rejection cannot be cleared or downgraded by any AI opinion.", exact=False
         ).wait_for(timeout=30_000)
-        deep_section.get_by_text("Pass 2 omission", exact=True).first.wait_for(timeout=30_000)
+        deep_section.locator("li p").get_by_text("Pass 2 omission", exact=False).first.wait_for(
+            timeout=30_000
+        )
         if stub_state is not None:
             st = stub_state()
             assert st["luna_pass1_calls"] == 1 and st["luna_pass2_calls"] == 1, f"Unexpected Luna calls: {st}"
@@ -424,8 +426,10 @@ def exercise(
         expected_docx_sha = str(receipt["manifest"]["artifacts"]["docx"]["sha256"])
 
         download_btn = page.get_by_role("button", name="Verify SHA-256 and download DOCX")
+        select_btn = page.get_by_role("button", name=f"Select release {release_id[:8]}")
+        download_btn.or_(select_btn).first.wait_for(timeout=30_000)
         if download_btn.count() == 0:
-            page.get_by_role("button", name=f"Select release {release_id[:8]}").click()
+            select_btn.click()
         download_btn.wait_for(timeout=30_000)
         with page.expect_download() as dl_info:
             download_btn.click()
