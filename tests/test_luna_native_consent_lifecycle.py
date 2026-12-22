@@ -260,13 +260,36 @@ def test_native_entry_cannot_reuse_old_consent_after_revision_changes(native: Se
 def test_native_entry_cannot_grant_when_source_processing_is_not_permitted(native: Session) -> None:
     native.processing_permitted = False
     with native.client() as client:
+        assert client.get(POLICY, headers=_headers()).status_code in {403, 404}
         result = client.post(_base() + "/consent", headers=_headers(), json=_consent_body())
         assert result.status_code in {403, 404}, result.text
         assert not native.fixture.calls
 
         native.processing_permitted = True
+        assert client.get(POLICY, headers=_headers()).status_code == 200
         assert _get_capability(client)["available"] is False
         assert _queue(client)["claims"] == []
+        assert not native.fixture.calls
+
+
+def test_native_entry_blocks_ineligible_confidential_dossier_across_all_ai_routes(
+    native: Session, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.review_content_grants import ReviewContentGrantStore
+
+    monkeypatch.setattr(ReviewContentGrantStore, "allows_case", lambda _self, _c: False)
+    with native.client() as client:
+        assert client.get(POLICY, headers=_headers()).status_code in {403, 404}
+        assert client.get(_base() + "/capability", headers=_headers()).status_code in {403, 404}
+        assert client.post(_base() + "/consent", headers=_headers(), json=_consent_body()).status_code in {403, 404}
+        assert client.post(
+            _base() + "/consent",
+            headers=_headers(),
+            json={"terms_version": "other", "destination": "other", "queue_item_id": None},
+        ).status_code == 404
+        assert client.post(
+            _base() + "/luna-queue", headers=_headers(), json={"enable_pass2": False},
+        ).status_code in {403, 404}
         assert not native.fixture.calls
 
 

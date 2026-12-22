@@ -13,12 +13,15 @@ service keys are rejected by the transport itself.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
+from uuid import UUID
 
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.litigation_original_reader import AuthorizedOriginalReader
@@ -57,7 +60,11 @@ __all__ = [
     "RequestWorkbench",
     "assemble_live_workbench",
     "assemble_request_workbench",
+    "capped_ai_transport",
+    "dossier_ai_classification_provider",
+    "dossier_ai_eligible_provider",
     "live_signed_ports",
+    "packaged_opt_in_deep_review_ports",
 ]
 
 _PUBLISHABLE_ENV = "CASEPROOF_SUPABASE_PUBLISHABLE_KEY"
@@ -106,14 +113,20 @@ class RequestWorkbench:
 
 def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
     """Per-matter corpus choice, explicit: CASEPROOF_LEGAL_CORPUS_BY_CASE is a
-    JSON object mapping a case id to a corpus directory. A matter not listed
-    has no corpus (its articles are reported unchecked); there is no default."""
-    import json
-    from pathlib import Path
-
+    JSON object mapping a case id to a corpus directory, or
+    CASEPROOF_LEGAL_CORPUS_MAP_FILE points to a JSON file with that mapping.
+    A matter not listed has no corpus (its articles are reported unchecked);
+    there is no default."""
+    from application.litigation.corpus import CorpusError
     from application.litigation.legal_references import load_corpus_config
-    raw = environ.get("CASEPROOF_LEGAL_CORPUS_BY_CASE", "")
+
+    raw = environ.get("CASEPROOF_LEGAL_CORPUS_BY_CASE", "").strip()
+    raw_map_file = environ.get("CASEPROOF_LEGAL_CORPUS_MAP_FILE", "").strip()
+    if raw and raw_map_file:
+        raise ValueError("choose either CASEPROOF_LEGAL_CORPUS_BY_CASE or CASEPROOF_LEGAL_CORPUS_MAP_FILE")
+
     mapping: dict[str, str] = {}
+    map_path: Path | None = None
     if raw:
         try:
             decoded = json.loads(raw)
@@ -123,10 +136,32 @@ def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
                 isinstance(k, str) and isinstance(v, str) for k, v in decoded.items()):
             raise ValueError("CASEPROOF_LEGAL_CORPUS_BY_CASE must map case id to directory")
         mapping = decoded
+    elif raw_map_file:
+        candidate = Path(raw_map_file)
+        if not candidate.is_absolute() or candidate.is_symlink():
+            raise ValueError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must be an absolute non-symlink path")
+        map_path = candidate
+
     cache: dict[str, Any] = {}
 
+    def _current_map() -> dict[str, str]:
+        if map_path is None:
+            return mapping
+        if map_path.is_symlink():
+            raise CorpusError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must not be a symlink")
+        if not map_path.exists():
+            return {}
+        try:
+            decoded = json.loads(map_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise CorpusError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must contain valid JSON") from None
+        if not isinstance(decoded, dict) or not all(
+                isinstance(k, str) and isinstance(v, str) for k, v in decoded.items()):
+            raise CorpusError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must map case id to directory")
+        return decoded
+
     def provider(case_id: str) -> Any:
-        directory = mapping.get(str(case_id))
+        directory = _current_map().get(str(case_id))
         if directory is None:
             return None
         if directory not in cache:
@@ -230,16 +265,275 @@ def signed_dev_app_ports(
     }
 
 
-def capped_synthetic_transport(ledger: ReviewRunLedger, post: Post) -> Post:
-    """One durable allowance across both languages, revisions, models and workers."""
-    allowance = ledger.budget("synthetic-fr-nl-267-v1", 12, {})
+_ALLOWED_AI_CLASSIFICATIONS = frozenset(
+    {"confidential_client", "synthetic_demo", "approved_anonymized_pilot"}
+)
+_PERMITTED_AI_CLASSIFICATIONS = frozenset({"synthetic_demo", "approved_anonymized_pilot"})
+_AI_CLASSIFICATION_CEILINGS: dict[str, frozenset[str]] = {
+    "confidential_client": frozenset(),
+    "synthetic_demo": frozenset({"synthetic_demo"}),
+    "approved_anonymized_pilot": frozenset({"synthetic_demo", "approved_anonymized_pilot"}),
+}
+_MAX_CLASSIFICATION_MAP_BYTES = 1_048_576
+
+
+def _is_canonical_nonzero_uuid(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = UUID(value)
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return str(parsed) == value and parsed.int != 0
+
+
+def _validate_dossier_classification_map(decoded: object) -> dict[str, str]:
+    if not isinstance(decoded, dict):
+        raise ValueError("Per-dossier AI classification map must be a JSON object")
+    validated: dict[str, str] = {}
+    for case_id, level in decoded.items():
+        if not _is_canonical_nonzero_uuid(case_id):
+            raise ValueError("Per-dossier AI classification keys must be canonical UUIDs")
+        if not isinstance(level, str) or level not in _ALLOWED_AI_CLASSIFICATIONS:
+            raise ValueError("Per-dossier AI classification value is invalid")
+        validated[case_id] = level
+    return validated
+
+
+def _read_classification_map_file(path: Path) -> dict[str, str]:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE must be a regular non-symlink file")
+    with path.open("rb") as handle:
+        raw = handle.read(_MAX_CLASSIFICATION_MAP_BYTES + 1)
+    if len(raw) > _MAX_CLASSIFICATION_MAP_BYTES:
+        raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE exceeds 1 MiB limit")
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE must be valid UTF-8 JSON") from None
+    return _validate_dossier_classification_map(decoded)
+
+
+def dossier_ai_classification_provider(
+    environ: Mapping[str, str],
+    *,
+    deployment_ceiling: str,
+) -> Callable[[str], str]:
+    """Server-controlled per-dossier AI classification lookup; unlisted cases fail closed."""
+    if deployment_ceiling not in _AI_CLASSIFICATION_CEILINGS:
+        raise ValueError("Invalid CASEPROOF_AI_DATA_CLASSIFICATION")
+    raw_by_case = environ.get("CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE", "").strip()
+    raw_map_file = environ.get("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE", "").strip()
+    if raw_by_case and raw_map_file:
+        raise ValueError(
+            "choose either CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE or "
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE"
+        )
+    if not raw_by_case and not raw_map_file:
+        raise ValueError(
+            "Packaged opt-in AI requires per-dossier server classification via "
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE or "
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE"
+        )
+    static_map: dict[str, str] | None = None
+    map_path: Path | None = None
+    if raw_by_case:
+        try:
+            decoded = json.loads(raw_by_case)
+        except ValueError:
+            raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE must be valid JSON") from None
+        static_map = _validate_dossier_classification_map(decoded)
+    else:
+        candidate = Path(raw_map_file)
+        if not candidate.is_absolute() or candidate.is_symlink():
+            raise ValueError(
+                "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE must be an absolute non-symlink path"
+            )
+        if candidate.exists():
+            _read_classification_map_file(candidate)
+        map_path = candidate
+
+    def classification_for(case_id: str) -> str:
+        if not _is_canonical_nonzero_uuid(case_id):
+            return "confidential_client"
+        if static_map is not None:
+            return static_map.get(case_id, "confidential_client")
+        assert map_path is not None
+        try:
+            current_map = _read_classification_map_file(map_path)
+        except (OSError, ValueError):
+            return "confidential_client"
+        return current_map.get(case_id, "confidential_client")
+
+    return classification_for
+
+
+def dossier_ai_eligible_provider(
+    environ: Mapping[str, str],
+    *,
+    deployment_ceiling: str,
+) -> Callable[[str], bool]:
+    """Return True iff the server-assigned dossier class is within the deployment ceiling."""
+    classify = dossier_ai_classification_provider(environ, deployment_ceiling=deployment_ceiling)
+    allowed = _AI_CLASSIFICATION_CEILINGS[deployment_ceiling]
+
+    def is_eligible(case_id: str) -> bool:
+        return classify(case_id) in allowed
+
+    return is_eligible
+
+
+def capped_ai_transport(
+    ledger: ReviewRunLedger,
+    post: Post,
+    *,
+    budget_key: str,
+    max_calls: int,
+) -> Post:
+    """One durable allowance across matters, revisions, models and workers; zero auto-retries."""
+    allowance = ledger.budget(budget_key, max_calls, {})
 
     def send(key: str, url: str, payload: dict[str, Any]) -> dict[str, Any]:
         if not allowance.reserve("attempt"):
-            raise RuntimeError("combined synthetic call allowance exhausted")
+            raise RuntimeError("combined AI call allowance exhausted")
         return post(key, url, payload)
 
     return send
+
+
+def capped_synthetic_transport(ledger: ReviewRunLedger, post: Post) -> Post:
+    """One durable allowance across both languages, revisions, models and workers."""
+    return capped_ai_transport(ledger, post, budget_key="synthetic-fr-nl-267-v1", max_calls=12)
+
+
+def _parse_strict_int(raw: str, name: str, *, minimum: int, maximum: int) -> int:
+    if not re.fullmatch(r"[0-9]{1,6}", raw):
+        raise ValueError(f"{name} must be an integer between {minimum} and {maximum}")
+    value = int(raw)
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be an integer between {minimum} and {maximum}")
+    return value
+
+
+def _build_encrypted_opt_in_ledger(env: Mapping[str, str]) -> ReviewRunLedger:
+    dsn = env.get("CASEPROOF_LUNA_POSTGRES_DSN", "").strip() or None
+    raw_path = env.get("CASEPROOF_LUNA_LEDGER_PATH", "").strip()
+    if (dsn is None) == (not raw_path):
+        raise ValueError(
+            "Packaged opt-in AI requires exactly one of "
+            "CASEPROOF_LUNA_POSTGRES_DSN or CASEPROOF_LUNA_LEDGER_PATH"
+        )
+    ledger_key = env.get("CASEPROOF_LUNA_LEDGER_FERNET_KEY", "").strip().encode()
+    if not ledger_key:
+        raise ValueError("CASEPROOF_LUNA_LEDGER_FERNET_KEY required for packaged opt-in AI")
+    if dsn is not None:
+        return ReviewRunLedger(None, ledger_key, postgres_dsn=dsn)
+    ledger_path = Path(raw_path)
+    if not ledger_path.is_absolute():
+        raise ValueError("CASEPROOF_LUNA_LEDGER_PATH must be an absolute path")
+    parent = ledger_path.parent
+    if not parent.exists() and not parent.is_symlink():
+        grandparent = parent.parent
+        if grandparent.is_dir() and not grandparent.is_symlink():
+            os.mkdir(parent, 0o700)
+            os.chmod(parent, 0o700)
+    return ReviewRunLedger(ledger_path, ledger_key)
+
+
+def packaged_opt_in_deep_review_ports(
+    environ: Mapping[str, str],
+    *,
+    profile: str,
+    post: Post = _transport,
+) -> dict[str, Any]:
+    """Build opt-in AI ports for packaged pilot/disposable deployments (ADR 0046).
+
+    Confidential client dossiers fail closed unless separately authorized.
+    Defaults remain off (returns empty mapping, zero AI routes mounted).
+    """
+    mode = environ.get("CASEPROOF_LUNA_DEEP_REVIEW", "").strip()
+    classification = (
+        environ.get("CASEPROOF_AI_DATA_CLASSIFICATION", "confidential_client").strip()
+        or "confidential_client"
+    )
+    if classification not in _ALLOWED_AI_CLASSIFICATIONS:
+        raise ValueError("Invalid CASEPROOF_AI_DATA_CLASSIFICATION")
+    if mode in {"", "off"}:
+        return {}
+    if mode != "opt-in-pilot-v1":
+        raise ValueError("AI deep review must be off or opt-in-pilot-v1 in packaged mode")
+    if profile not in {"pilot", "disposable-test"}:
+        raise ValueError("Opt-in AI deep review is only permitted for pilot or disposable-test profiles")
+    if classification not in _PERMITTED_AI_CLASSIFICATIONS:
+        raise ValueError(
+            "Confidential client dossiers are blocked from external AI until separately authorized"
+        )
+    if environ.get("ENFORCE_DOCUMENT_RIGHTS", "true") != "true":
+        raise ValueError("ENFORCE_DOCUMENT_RIGHTS must remain true when opt-in AI is enabled")
+    api_key = environ.get("CASEPROOF_REQUESTY_EU_KEY", "").strip()
+    if (
+        not 16 <= len(api_key) <= 512
+        or any(ch.isspace() for ch in api_key)
+        or api_key.startswith(("sb_", "eyJ"))
+    ):
+        raise ValueError("CASEPROOF_REQUESTY_EU_KEY must be a dedicated provider key (>=16 chars)")
+
+    ledger = _build_encrypted_opt_in_ledger(environ)
+    max_calls_total = _parse_strict_int(
+        environ.get("CASEPROOF_AI_MAX_CALLS_TOTAL", "").strip() or "12",
+        "CASEPROOF_AI_MAX_CALLS_TOTAL",
+        minimum=1,
+        maximum=200,
+    )
+    from application.litigation.luna_multipass_orchestrator import DEFAULT_MAX_CALLS_TOTAL
+
+    snapshot_cap = _parse_strict_int(
+        environ.get("CASEPROOF_LUNA_SNAPSHOT_CALL_CAP", "").strip() or str(DEFAULT_MAX_CALLS_TOTAL),
+        "CASEPROOF_LUNA_SNAPSHOT_CALL_CAP",
+        minimum=1,
+        maximum=DEFAULT_MAX_CALLS_TOTAL,
+    )
+    effective_snapshot_cap = min(snapshot_cap, max_calls_total)
+    budget_key = (
+        environ.get("CASEPROOF_AI_BUDGET_KEY", "").strip()
+        or f"packaged-{profile}-{classification}-v1"
+    )
+    if not re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", budget_key):
+        raise ValueError("Invalid CASEPROOF_AI_BUDGET_KEY")
+    raw_luna_timeout = environ.get("CASEPROOF_LUNA_TIMEOUT_SECONDS", "").strip()
+    luna_timeout = validate_luna_timeout(
+        float(raw_luna_timeout) if raw_luna_timeout else DEFAULT_LUNA_TIMEOUT_SECONDS
+    )
+    luna_post = make_requesty_transport(timeout=luna_timeout) if post is _transport else post
+    capped_luna_post = capped_ai_transport(
+        ledger, luna_post, budget_key=budget_key, max_calls=max_calls_total
+    )
+    capped_decision_post = capped_ai_transport(
+        ledger, post, budget_key=budget_key, max_calls=max_calls_total
+    )
+    case_eligible = dossier_ai_eligible_provider(environ, deployment_ceiling=classification)
+    native_store = ReviewContentGrantStore(ledger, fixture_scope=None, case_eligible=case_eligible)
+    read_release = native_store.lookup
+    multipass = make_requesty_luna_multipass_advisor(
+        max_calls_per_snapshot=effective_snapshot_cap,
+        api_key=api_key,
+        issue_release=lambda b, c, v, s, d: read_release(b, c, v, s, None, d),
+        reserve_call=lambda grant, _stage: grant.expires_at > datetime.now(UTC),
+        scoped_release_lookup=read_release,
+        native_consent=native_store,
+        run_ledger=ledger,
+        post=capped_luna_post,
+        timeout_seconds=luna_timeout,
+    )
+    return {
+        "luna_multipass_advisor": multipass,
+        "legal_model_advisor": make_requesty_dossier_advisor(
+            api_key=api_key,
+            issue_release=read_release,
+            reserve_call=multipass.reserve_decision_host,
+            post=capped_decision_post,
+        ),
+    }
 
 
 def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLookup | None, post: Post) -> dict[str, Any]:

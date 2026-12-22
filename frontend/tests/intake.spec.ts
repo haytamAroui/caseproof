@@ -484,3 +484,111 @@ test('oversized inventory is refused before any browser write', async ({
   ).toBeVisible();
   expect(writes).toBe(0);
 });
+
+test('rights-enforced upload reveals reserved source rights panels without signing out', async ({
+  page,
+}) => {
+  let rightsRecorded = false;
+  let uploadCalls = 0;
+  const reservedView = {
+    ...intake(false),
+    sources: sources.map((s) => ({
+      ...s,
+      readback: 'unknown',
+      processing: 'preserved',
+    })),
+  };
+  await page.route('**/intake/matters/' + caseId, (route) =>
+    route.fulfill({ json: intake(false) }),
+  );
+  await page.route('**/intake/matters/' + caseId + '/reservations', (route) =>
+    route.fulfill({ json: reservedView }),
+  );
+  await page.route('**/intake/matters/' + caseId + '/sources', (route) => {
+    uploadCalls++;
+    if (!rightsRecorded) {
+      return route.fulfill({ status: 404, json: { error: 'rights_missing' } });
+    }
+    return route.fulfill({ json: intake(true) });
+  });
+  await page.route('**/rights', (route) => {
+    const match = route
+      .request()
+      .url()
+      .match(/versions\/([^/]+)\/rights$/);
+    const versionId = match?.[1] ?? '';
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-source-rights-v1',
+        case_id: caseId,
+        document_id:
+          sources.find((s) => s.version_id === versionId)?.document_id ?? '',
+        version_id: versionId,
+        recorded: {
+          policy_status: 'missing',
+          policy_version: 0,
+          authorization_reference_present: false,
+          process: false,
+          export: false,
+          indexForSearch: false,
+          useAcrossMatters: false,
+        },
+        effective: {
+          policy_status: 'missing',
+          policy_version: 0,
+          authorization_reference_present: false,
+          process: false,
+          export: false,
+          indexForSearch: false,
+          useAcrossMatters: false,
+        },
+        effective_parent_policy_versions: [],
+        effective_block_reason: null,
+        inherited_from_version_id: null,
+        recorded_by_user_id: null,
+        recorded_at: null,
+      },
+    });
+  });
+
+  await connect(page, '/workspace/matters/' + caseId + '/sources');
+  for (const [i, label] of [
+    'DOCX draft',
+    'UTF-8 inventory',
+    'First PDF exhibit',
+    'Second PDF exhibit or scan',
+  ].entries()) {
+    await page.getByLabel(label, { exact: true }).setInputFiles({
+      name: sources[i]!.filename,
+      mimeType: sources[i]!.media_type,
+      buffer: Buffer.from('synthetic original'),
+    });
+  }
+  await page
+    .getByRole('button', { name: 'Preserve or reconcile originals' })
+    .click();
+  await expect(
+    page.getByText(
+      'Originals are reserved. Record processing and export rights',
+      {
+        exact: false,
+      },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Sign in', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('.source-rights-toggle')).toHaveCount(4);
+  expect(uploadCalls).toBe(1);
+
+  rightsRecorded = true;
+  await page
+    .getByRole('button', { name: 'Preserve or reconcile originals' })
+    .click();
+  await expect(
+    page.getByText('All originals passed fresh authorized hash readback.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  expect(uploadCalls).toBe(2);
+});

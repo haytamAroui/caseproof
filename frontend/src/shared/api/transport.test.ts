@@ -516,6 +516,48 @@ describe('native Word binary upload security and signed session boundary', () =>
     expect(clear401).toHaveBeenCalledOnce();
     expect(s401.getSnapshot().connected).toBe(false);
   });
+
+  it('preserves session on POST intake /sources 403/404, but clears on 401 and GET matter 404', async () => {
+    const matterPath =
+      '/v2/workspace/intake/matters/11111111-1111-4111-8111-111111111111';
+    const sourcesPath = `${matterPath}/sources`;
+    for (const status of [403, 404]) {
+      const s = session();
+      const clear = vi.fn();
+      s.onClear(clear);
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      await expect(
+        new ApiClient(s, send).post(sourcesPath, { files: [] }),
+      ).rejects.toThrow();
+      expect(clear).not.toHaveBeenCalled();
+      expect(s.getSnapshot().connected).toBe(true);
+    }
+
+    for (const [label, run] of [
+      [
+        '401 on POST /sources',
+        (api: ApiClient) => api.post(sourcesPath, { files: [] }),
+      ],
+      ['404 on GET matter', (api: ApiClient) => api.get(matterPath)],
+      [
+        '404 on POST /reservations',
+        (api: ApiClient) => api.post(`${matterPath}/reservations`, {}),
+      ],
+    ] as const) {
+      const s = session();
+      const clear = vi.fn();
+      s.onClear(clear);
+      const status = label.startsWith('401') ? 401 : 404;
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      await expect(run(new ApiClient(s, send))).rejects.toThrow();
+      expect(clear, label).toHaveBeenCalledOnce();
+      expect(s.getSnapshot().connected, label).toBe(false);
+    }
+  });
 });
 
 describe('source rights boundary and idempotent mutation headers', () => {

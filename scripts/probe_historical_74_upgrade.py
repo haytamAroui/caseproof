@@ -1,11 +1,11 @@
-"""Reconstruct the immutable 74-record applied history and test the pending upgrade.
+"""Reconstruct the immutable 74-record applied history and test upgrading through migration 79.
 
-The recorded `caseproof-dev` history now holds 76 applied migrations. The
-previously verified 74-record base is still reconstructed byte-for-byte and
-replayed in a local Supabase CLI profile, and the two migrations applied after
-that base (the PR204 release-acknowledgement fence and the platform hardening
-migration) are then applied on top of it without a reset. That proves the
-upgrade path from the previously recorded history to the current one.
+The recorded `caseproof-dev` history snapshot holds 78 applied migrations. The
+previously verified 74-record base is reconstructed byte-for-byte and replayed
+in a local Supabase CLI profile, and the 7 subsequent migrations (PR204, platform
+hardening, matter conditions, omission disposition, recorded rights projection,
+private Luna ledger, and legal-reference review decisions) are then applied on
+top of it in order without a reset.
 
 Local Supabase CLI only: no live access, no writes to historical migrations,
 and no claim of schema parity with the currently running shared dev project.
@@ -37,7 +37,10 @@ PR204 = ROOT / "supabase/migrations/20261106210000_caseproof_release_acknowledge
 HARDENING = ROOT / "supabase/migrations/20261113000000_caseproof_platform_hardening.sql"
 CONDITIONS = ROOT / "supabase/migrations/20261124030604_caseproof_signed_matter_conditions.sql"
 OMISSION = ROOT / "supabase/migrations/20261124030659_caseproof_signed_review_omission_disposition.sql"
-PENDING = (PR204, HARDENING, CONDITIONS, OMISSION)
+RIGHTS_RECORDED = ROOT / "supabase/migrations/20261220032500_caseproof_rights_recorded_projection.sql"
+LUNA_LEDGER = ROOT / "supabase/migrations/20261220161500_caseproof_luna_private_ledger.sql"
+LEGAL_DECISIONS = ROOT / "supabase/migrations/20261222120000_caseproof_legal_reference_decisions.sql"
+PENDING = (PR204, HARDENING, CONDITIONS, OMISSION, RIGHTS_RECORDED, LUNA_LEDGER, LEGAL_DECISIONS)
 BASE_COUNT = 74
 HISTORY_COUNT = 78
 APPLY = re.compile(r"Applying migration ([0-9]{14}_[A-Za-z0-9_-]+\.sql)")
@@ -168,23 +171,26 @@ def probe_historical_upgrade() -> dict[str, object]:
                 shutil.copyfile(pending, folder / pending.name)
                 if (folder / pending.name).read_bytes() != pending.read_bytes():
                     raise RuntimeError(f"Pending SQL bytes changed: {pending.name}")
-            # Apply exactly the next pending migrations without resetting.
+            # Apply exactly the next pending migrations in order without resetting.
             upgrade = execute(["supabase", "migration", "up", "--local"], root, env, 360)
             out = upgrade.stdout + "\n" + upgrade.stderr
             applied = APPLY.findall(out)
-            pending_names = {pending.name for pending in PENDING}
-            if upgrade.returncode or not pending_names.issubset(set(applied)):
+            pending_names = [pending.name for pending in PENDING]
+            if upgrade.returncode or applied != pending_names:
                 return result | {
                     "status": "PENDING_HISTORICAL_LOCAL_UPGRADE_BLOCKED",
-                    "observed_pending_apply": sorted(pending_names & set(applied)),
+                    "observed_pending_apply": applied,
+                    "expected_pending_apply": pending_names,
                     "error_category": error_category(out),
                     "cli_output_tail": output_tail(out),
                     "historical_profile_sha256": receipt,
                 }
             return result | {
-                "status": "HISTORICAL_74_TO_78_LOCAL_UPGRADE_PASSED",
+                "status": "HISTORICAL_74_TO_CURRENT_LOCAL_UPGRADE_PASSED",
                 "historical_applied_count": BASE_COUNT,
                 "pending_applied_count": len(PENDING),
+                "latest_pending_migration": PENDING[-1].name,
+                "repo_migration_count": len(list((ROOT / "supabase/migrations").glob("*.sql"))),
                 "historical_profile_sha256": receipt,
                 "historical_replay_verified": True,
                 "local_upgrade_path_verified": True,
@@ -201,7 +207,7 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
-    return 0 if report["status"] == "HISTORICAL_74_TO_78_LOCAL_UPGRADE_PASSED" else 2
+    return 0 if report["status"] == "HISTORICAL_74_TO_CURRENT_LOCAL_UPGRADE_PASSED" else 2
 
 
 if __name__ == "__main__":

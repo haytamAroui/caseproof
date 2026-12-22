@@ -21,6 +21,7 @@ from apps.api.signed_live_composition import (
     assemble_request_workbench,
     legal_corpus_provider,
     live_signed_ports,
+    packaged_opt_in_deep_review_ports,
 )
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
 from apps.api.signed_supabase_rpc import API_KEY
@@ -67,10 +68,6 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     for forbidden in _FORBIDDEN_DEV_VARS:
         if env.get(forbidden):
             raise ValueError(f"Development-only setting forbidden in packaged mode: {forbidden}")
-
-    deep_review_mode = env.get("CASEPROOF_LUNA_DEEP_REVIEW", "").strip()
-    if deep_review_mode not in ("", "off"):
-        raise ValueError("AI deep review must remain off in packaged Pilot 1 mode")
 
     publishable_key = env.get("CASEPROOF_SUPABASE_PUBLISHABLE_KEY", "")
     if not publishable_key or not API_KEY.fullmatch(publishable_key):
@@ -134,6 +131,19 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     if not (workspace_dir / "index.html").is_file():
         raise ValueError("Built frontend workspace index.html required")
 
+    internal_secrets = {
+        receipt_hmac_secret,
+        page_worker_secret,
+        proxy_shared_secret,
+        env.get("CASEPROOF_OCR_WORKER_TOKEN", ""),
+        env.get("CASEPROOF_WRITE_AUTH_HMAC_SECRET", ""),
+    }
+    for ai_secret_name in ("CASEPROOF_REQUESTY_EU_KEY", "CASEPROOF_LUNA_LEDGER_FERNET_KEY"):
+        ai_secret = env.get(ai_secret_name, "").strip()
+        if ai_secret and ai_secret in internal_secrets:
+            raise ValueError(f"{ai_secret_name} must be distinct from internal secrets")
+    ai_ports = packaged_opt_in_deep_review_ports(env, profile=target.profile)
+
     previous_hmac_raw = env.get("CASEPROOF_RECEIPT_HMAC_PREVIOUS_SECRETS", "")
     previous_hmac_secrets = tuple(s.strip() for s in previous_hmac_raw.split(",") if s.strip())
 
@@ -168,6 +178,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         require_https=True,
         proxy_shared_secret=proxy_shared_secret,
         expose_dev_surfaces=False,
+        **ai_ports,
     )
 
 

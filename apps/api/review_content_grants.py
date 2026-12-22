@@ -47,9 +47,20 @@ class ReviewContentGrantStore:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 
     fixture_scope: tuple[str, str] | None = None
+    case_eligible: Callable[[str], bool] | None = None
+
+    def allows_case(self, case: str) -> bool:
+        if self.case_eligible is not None:
+            try:
+                return self.case_eligible(case) is True
+            except Exception:
+                return False
+        return True
 
     def allows_native_scope(self, case: str, brief: str) -> bool:
-        return self.fixture_scope is None or self.fixture_scope == (case, brief)
+        if self.fixture_scope is not None and self.fixture_scope != (case, brief):
+            return False
+        return self.allows_case(case)
 
     def __post_init__(self) -> None:
         if self.ledger.managed_schema:
@@ -137,7 +148,7 @@ class ReviewContentGrantStore:
     def revoke_grant(
         self, case: str, brief: str, snapshot: str, bearer: str, reference: str | None, destination: str
     ) -> None:
-        if not self.allows_native_scope(case, brief):
+        if self.fixture_scope is not None and self.fixture_scope != (case, brief):
             raise ValueError("review is not enabled for this fixture")
         caller = hashlib.sha256(bearer.encode()).hexdigest()
         scope, _, key = _grant_keys(case, brief, snapshot, caller, reference, destination)

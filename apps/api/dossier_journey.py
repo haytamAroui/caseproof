@@ -710,6 +710,25 @@ class DossierStore:
     def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None:
         self.require_current_processing_scope(bearer, report)
 
+    def require_active_bundle_processing_rights(
+        self, bearer: str, case_id: str, brief_id: str,
+    ) -> None:
+        """Fail closed unless the active draft matches brief_id and all bundle sources allow PROCESS."""
+        entries = self.client.bundle_manifest(bearer, case_id).get("sources")
+        if not isinstance(entries, list) or not entries:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        drafts = [
+            row.get("version_id")
+            for row in entries
+            if isinstance(row, dict) and row.get("role") == "draft"
+        ]
+        if drafts != [brief_id]:
+            raise HTTPException(412, "draft superseded")
+        gate = getattr(self, "rights_gate", None)
+        if gate is None:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        gate.require_bundle(bearer=bearer, case_id=case_id, sources=entries, action=Action.PROCESS)
+
     def require_current_processing_scope(self, bearer: str, report: dict[str, Any]) -> None:
         """Recheck signed bundle identities and processing rights before returning data."""
         case = report["case_id"]
@@ -1381,6 +1400,11 @@ def create_dossier_router(
             authorization: str | None = Header(default=None),
         ) -> Response:
             s, bearer = active(authorization)
+            if (
+                multipass.native_consent is not None
+                and not multipass.native_consent.allows_case(case_id)
+            ):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
             report, original = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
             return deep_review_response({
                 "schema": "caseproof-luna-multipass-capability-v1",
@@ -1401,8 +1425,19 @@ def create_dossier_router(
             s, bearer = active(authorization)
             if if_match != "snapshot_id:" + snapshot_hash:
                 raise HTTPException(412, "snapshot precondition required")
+            if (
+                multipass.native_consent is not None
+                and not multipass.native_consent.allows_case(case_id)
+            ):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
             report, original = current_deep_review_scope(s, bearer, case_id, brief_id, snapshot_hash)
+
             def require_current() -> None:
+                if (
+                    multipass.native_consent is not None
+                    and not multipass.native_consent.allows_case(case_id)
+                ):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
                 s.require_current_model_scope(bearer, report)
                 if multipass.native_consent is not None:
                     s.require_deep_review_issuer(bearer, case_id, verify_identity=False)
@@ -1470,6 +1505,11 @@ def create_dossier_router(
                 initial_binding = hashlib.sha256(canonical([current, report]).encode()).digest()
 
                 def authorized() -> tuple[ContentRelease, ContentRelease]:
+                    if (
+                        multipass.native_consent is not None
+                        and not multipass.native_consent.allows_case(case_id)
+                    ):
+                        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
                     s.require_current_model_scope(bearer, report)
                     if multipass.native_consent is not None:
                         s.require_deep_review_issuer(bearer, case_id, verify_identity=False)
