@@ -43,7 +43,7 @@ from infrastructure.parsers.ocr_geometry_sidecar import (
     GeometryRejected,
     verify_page_geometry,
 )
-from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable
+from infrastructure.parsers.pdf_ocr import OCRUnavailable, PDFOCRAdapter
 from infrastructure.parsers.pdf_source_crop import CropBox, crop_scanned_pdf
 
 HOST = supabase_host()
@@ -127,7 +127,7 @@ class AuthoredBrief(BaseModel):
 
 class JourneyClient:
     def __init__(self, publishable_key: str, trusted_ingest_key: str | None = None,
-                 *, ocr: LocalPDFOCR | None = None,
+                 *, ocr: PDFOCRAdapter | None = None,
                   rights_gate: SignedRightsGate | None = None,
                   project_ref: str | None = None):
         if not publishable_key.startswith("sb_publishable_"):
@@ -443,7 +443,7 @@ class JourneyClient:
 
 def create_live_journey_router(
     publishable_key: str | None, trusted_ingest_key: str | None = None,
-    *, ocr: LocalPDFOCR | None = None,
+    *, ocr: PDFOCRAdapter | None = None,
     rights_gate: SignedRightsGate | None = None,
 ) -> APIRouter:
     router = APIRouter()
@@ -645,9 +645,15 @@ def create_live_journey_router(
         if hashlib.sha256(original).hexdigest() != source.get("original_sha"):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         try:
+            remote_rasterizer = getattr(c._ocr, "rasterize_page", None)
             png = crop_scanned_pdf(
                 original, page_number=body.page_number,
                 box=CropBox(body.left, body.top, body.width, body.height),
+                rasterizer=(
+                    (lambda data, page: remote_rasterizer(data, page_number=page))
+                    if callable(remote_rasterizer)
+                    else None
+                ),
             )
         except OCRUnavailable:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None

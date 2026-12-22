@@ -6,9 +6,10 @@ accept credentials from requests, install schemas or authorize live deployment.
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Callable
 from dataclasses import dataclass
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -50,7 +51,7 @@ from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
 from apps.api.workspace_reports import WorkspaceReports, create_workspace_reports_router
-from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable
+from infrastructure.parsers.pdf_ocr import OCRUnavailable, PDFOCRAdapter
 from infrastructure.parsers.pdf_source_crop import render_pdf_page
 
 
@@ -190,7 +191,7 @@ def create_litigation_development_app(
     trusted_ingest_key: str | None = None,
     receipt_hmac_secret: str | None = None,
     previous_receipt_hmac_secrets: tuple[str, ...] = (),
-    ocr: LocalPDFOCR | None = None,
+    ocr: PDFOCRAdapter | None = None,
     headless: HeadlessMatterStore | None = None,
     page_worker_secret: str | None = None,
     rights_gate: SignedRightsGate | None = None,
@@ -199,11 +200,34 @@ def create_litigation_development_app(
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     legal_model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
+    trusted_proxy_cidrs: tuple[str, ...] = (),
+    require_https: bool = False,
+    proxy_shared_secret: str | None = None,
+    expose_dev_surfaces: bool = True,
+    packaged_write_capability: str | None = None,
 ) -> FastAPI:
+    if packaged_write_capability is not None and (
+        expose_dev_surfaces or trusted_ingest_key is not None or not receipt_hmac_secret or not require_https
+    ):
+        raise ValueError("Write capability requires isolated packaged composition")
     if trusted_ingest_key is not None:
         development_target()
+    trusted_networks = tuple(ip_network(cidr, strict=False) for cidr in trusted_proxy_cidrs)
+    if proxy_shared_secret is not None and (
+        not isinstance(proxy_shared_secret, str)
+        or not 32 <= len(proxy_shared_secret) <= 256
+        or any(ch.isspace() for ch in proxy_shared_secret)
+        or proxy_shared_secret.startswith(("sb_", "eyJ"))
+    ):
+        raise ValueError("Dedicated proxy shared secret (>=32 chars) required")
+    if require_https and not trusted_networks:
+        raise ValueError("require_https requires explicit trusted_proxy_cidrs")
     supabase_url()  # Validate the entire target before startup, including the bucket.
     app = FastAPI(title="CaseProof loopback development", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
     # When rights enforcement is active, older optional checker ports lack
     # source-version rights propagation. Disable them fail-closed instead of
     # allowing an independently injected checker to bypass signed policies.
@@ -237,7 +261,7 @@ def create_litigation_development_app(
     dossier_store = (
         DossierStore(
             publishable_key,
-            trusted_ingest_key,
+            packaged_write_capability if packaged_write_capability is not None else trusted_ingest_key,
             rights_gate=rights_gate,
             hmac_secret=receipt_hmac_secret,
             previous_hmac_secrets=previous_receipt_hmac_secrets,
@@ -246,6 +270,12 @@ def create_litigation_development_app(
         if publishable_key
         else None
     )
+    if dossier_store is not None and not expose_dev_surfaces:
+        # Packaged requests must never fall back to local OCR executables.
+        from infrastructure.parsers.remote_ocr_client import RemotePDFOCR
+
+        dossier_store.visual = ocr if isinstance(ocr, RemotePDFOCR) else None
+
     app.include_router(
         create_dossier_router(
             dossier_store,
@@ -259,6 +289,7 @@ def create_litigation_development_app(
             signed_workbench_factory,
             workspace_intake.context if workspace_intake is not None else None,
             _conditions_store(publishable_key, signed_workbench_factory),
+            expose_dev_surfaces=expose_dev_surfaces,
         )
     )
     app.include_router(create_workspace_intake_router(workspace_intake))
@@ -275,27 +306,29 @@ def create_litigation_development_app(
 
         app.include_router(create_page_job_router(SignedPageJobs(dossier_store, page_worker_secret)))
     app.include_router(create_headless_review_router(headless))
-    # The direct legacy RPCs are now wrapped with transactional rights checks
-    # by the PR2 signed-legacy-RPC migration; preserve their genuine signed
-    # review/correction flow. This remains a no-op when no publishable key is
-    # configured, and never expands the underlying actor's matter grants.
-    app.include_router(create_live_review_router(publishable_key))
-    app.include_router(
-        create_live_journey_router(
-            publishable_key,
-            trusted_ingest_key,
-            ocr=ocr,
-            **({"rights_gate": rights_gate} if rights_gate is not None else {}),
+    if expose_dev_surfaces:
+        # The direct legacy RPCs are now wrapped with transactional rights checks
+        # by the PR2 signed-legacy-RPC migration; preserve their genuine signed
+        # review/correction flow. This remains a no-op when no publishable key is
+        # configured, and never expands the underlying actor's matter grants.
+        app.include_router(create_live_review_router(publishable_key))
+        app.include_router(
+            create_live_journey_router(
+                publishable_key,
+                trusted_ingest_key,
+                ocr=ocr,
+                **({"rights_gate": rights_gate} if rights_gate is not None else {}),
+            )
         )
-    )
 
-    @app.get("/dev/clearbrief/config", include_in_schema=False)
-    def lawyer_config() -> dict[str, str | bool | None]:
-        return {
-            "schema": "caseproof-clearbrief-dev-config-v1",
-            "publishable_key": publishable_key,
-            "signed_workbench": signed_workbench_factory is not None,
-        }
+    if expose_dev_surfaces:
+        @app.get("/dev/clearbrief/config", include_in_schema=False)
+        def lawyer_config() -> dict[str, str | bool | None]:
+            return {
+                "schema": "caseproof-clearbrief-dev-config-v1",
+                "publishable_key": publishable_key,
+                "signed_workbench": signed_workbench_factory is not None,
+            }
 
     catalog = SignedMatterCatalog(publishable_key) if publishable_key else None
     app.include_router(create_workspace_catalog_router(catalog))
@@ -306,14 +339,15 @@ def create_litigation_development_app(
         create_workspace_auth_router(SupabaseWorkspaceAuth(publishable_key) if publishable_key else None)
     )
 
-    @app.get("/dev/clearbrief/matters", include_in_schema=False)
-    def lawyer_matters(authorization: str | None = Header(default=None)) -> dict[str, object]:
-        if catalog is None:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        return {
-            "schema": "caseproof-clearbrief-matters-v1",
-            "matters": catalog.list_matters(_token(authorization)),
-        }
+    if expose_dev_surfaces:
+        @app.get("/dev/clearbrief/matters", include_in_schema=False)
+        def lawyer_matters(authorization: str | None = Header(default=None)) -> dict[str, object]:
+            if catalog is None:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            return {
+                "schema": "caseproof-clearbrief-matters-v1",
+                "matters": catalog.list_matters(_token(authorization)),
+            }
 
     if workspace_directory is not None:
         root = workspace_directory.resolve(strict=True)
@@ -330,95 +364,117 @@ def create_litigation_development_app(
                 return FileResponse(assets[workspace_path])
             return FileResponse(assets["index.html"], media_type="text/html")
 
-    # Fixed static assets: no user-defined paths and no production mount.
-    _workspace = Path(__file__).resolve().parents[1] / "web" / "clearbrief"
+    if expose_dev_surfaces:
+        # Fixed static assets: no user-defined paths and no production mount.
+        _workspace = Path(__file__).resolve().parents[1] / "web" / "clearbrief"
 
-    @app.get("/dev/clearbrief", include_in_schema=False)
-    def lawyer_workspace() -> FileResponse:
-        return FileResponse(_workspace / "index.html", media_type="text/html")
+        @app.get("/dev/clearbrief", include_in_schema=False)
+        def lawyer_workspace() -> FileResponse:
+            return FileResponse(_workspace / "index.html", media_type="text/html")
 
-    @app.get("/dev/clearbrief/{asset}", include_in_schema=False)
-    def lawyer_asset(asset: str) -> FileResponse:
-        if asset not in {"workspace.css", "workspace.js", "fidelity-panel.js"}:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        return FileResponse(_workspace / asset)
+        @app.get("/dev/clearbrief/{asset}", include_in_schema=False)
+        def lawyer_asset(asset: str) -> FileResponse:
+            if asset not in {"workspace.css", "workspace.js", "fidelity-panel.js"}:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return FileResponse(_workspace / asset)
 
-    # Word's pinned localhost sideload origin now serves the same signed
-    # application APIs. The browser receives only a publishable key. No
-    # customer/public listener, admin credentials or production routes.
-    _word = Path(__file__).resolve().parents[1] / "word_addin"
-    _word_files = {
-        "index.html": "text/html",
-        "taskpane.js": "application/javascript",
-        "taskpane.css": "text/css",
-        "demo-session.js": "application/javascript",
-        "auth/live-ui.js": "application/javascript",
-        "auth/office-callback.js": "application/javascript",
-        "auth-callback.html": "text/html",
-        "dist/live-auth.js": "application/javascript",
-        "manifest-live-dev.xml": "application/xml",
-    }
+        # Word's pinned localhost sideload origin now serves the same signed
+        # application APIs. The browser receives only a publishable key. No
+        # customer/public listener, admin credentials or production routes.
+        _word = Path(__file__).resolve().parents[1] / "word_addin"
+        _word_files = {
+            "index.html": "text/html",
+            "taskpane.js": "application/javascript",
+            "taskpane.css": "text/css",
+            "demo-session.js": "application/javascript",
+            "auth/live-ui.js": "application/javascript",
+            "auth/office-callback.js": "application/javascript",
+            "auth-callback.html": "text/html",
+            "dist/live-auth.js": "application/javascript",
+            "manifest-live-dev.xml": "application/xml",
+        }
 
-    @app.get("/caseproof-public-config.json", include_in_schema=False)
-    def word_public_config() -> dict[str, str]:
-        if publishable_key is None:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        return {"projectUrl": supabase_url(), "publishableKey": publishable_key}
+        @app.get("/caseproof-public-config.json", include_in_schema=False)
+        def word_public_config() -> dict[str, str]:
+            if publishable_key is None:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            return {"projectUrl": supabase_url(), "publishableKey": publishable_key}
 
-    @app.get("/index.html", include_in_schema=False)
-    def signed_word_entry(request: Request) -> FileResponse:
-        if request.query_params.get("demo") == "1" or publishable_key is None:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        return FileResponse(_word / "index.html", media_type="text/html")
+        @app.get("/index.html", include_in_schema=False)
+        def signed_word_entry(request: Request) -> FileResponse:
+            if request.query_params.get("demo") == "1" or publishable_key is None:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return FileResponse(_word / "index.html", media_type="text/html")
 
-    @app.get("/word-assets/{asset_path:path}", include_in_schema=False)
-    def signed_word_asset(asset_path: str) -> FileResponse:
-        # Exact allowlist. No path normalization, traversal or arbitrary
-        # open-file primitive from the Office task pane.
-        if publishable_key is None or asset_path not in _word_files:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        return FileResponse(_word / asset_path, media_type=_word_files[asset_path])
+        @app.get("/word-assets/{asset_path:path}", include_in_schema=False)
+        def signed_word_asset(asset_path: str) -> FileResponse:
+            # Exact allowlist. No path normalization, traversal or arbitrary
+            # open-file primitive from the Office task pane.
+            if publishable_key is None or asset_path not in _word_files:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return FileResponse(_word / asset_path, media_type=_word_files[asset_path])
 
-    @app.get("/taskpane.js", include_in_schema=False)
-    def word_taskpane_js() -> FileResponse:
-        return signed_word_asset("taskpane.js")
+        @app.get("/taskpane.js", include_in_schema=False)
+        def word_taskpane_js() -> FileResponse:
+            return signed_word_asset("taskpane.js")
 
-    @app.get("/taskpane.css", include_in_schema=False)
-    def word_taskpane_css() -> FileResponse:
-        return signed_word_asset("taskpane.css")
+        @app.get("/taskpane.css", include_in_schema=False)
+        def word_taskpane_css() -> FileResponse:
+            return signed_word_asset("taskpane.css")
 
-    @app.get("/demo-session.js", include_in_schema=False)
-    def word_demo_js() -> FileResponse:
-        return signed_word_asset("demo-session.js")
+        @app.get("/demo-session.js", include_in_schema=False)
+        def word_demo_js() -> FileResponse:
+            return signed_word_asset("demo-session.js")
 
-    @app.get("/auth/live-ui.js", include_in_schema=False)
-    def word_auth_ui() -> FileResponse:
-        return signed_word_asset("auth/live-ui.js")
+        @app.get("/auth/live-ui.js", include_in_schema=False)
+        def word_auth_ui() -> FileResponse:
+            return signed_word_asset("auth/live-ui.js")
 
-    @app.get("/auth/office-callback.js", include_in_schema=False)
-    def word_auth_callback_js() -> FileResponse:
-        return signed_word_asset("auth/office-callback.js")
+        @app.get("/auth/office-callback.js", include_in_schema=False)
+        def word_auth_callback_js() -> FileResponse:
+            return signed_word_asset("auth/office-callback.js")
 
-    @app.get("/auth-callback.html", include_in_schema=False)
-    def word_auth_callback_html() -> FileResponse:
-        return signed_word_asset("auth-callback.html")
+        @app.get("/auth-callback.html", include_in_schema=False)
+        def word_auth_callback_html() -> FileResponse:
+            return signed_word_asset("auth-callback.html")
 
-    @app.get("/dist/live-auth.js", include_in_schema=False)
-    def word_auth_bundle() -> FileResponse:
-        return signed_word_asset("dist/live-auth.js")
+        @app.get("/dist/live-auth.js", include_in_schema=False)
+        def word_auth_bundle() -> FileResponse:
+            return signed_word_asset("dist/live-auth.js")
 
-    @app.get("/manifest-live-dev.xml", include_in_schema=False)
-    def word_live_manifest() -> FileResponse:
-        return signed_word_asset("manifest-live-dev.xml")
+        @app.get("/manifest-live-dev.xml", include_in_schema=False)
+        def word_live_manifest() -> FileResponse:
+            return signed_word_asset("manifest-live-dev.xml")
 
     @app.middleware("http")
     async def local_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
         try:
-            local = request.client is not None and ip_address(request.client.host).is_loopback
+            client_ip = ip_address(request.client.host) if request.client is not None else None
         except ValueError:
-            local = False
-        if not local:
-            return JSONResponse({"error": "loopback_only"}, status_code=403)
+            client_ip = None
+        if trusted_networks:
+            in_proxy = client_ip is not None and any(client_ip in net for net in trusted_networks)
+            is_health = request.url.path == "/healthz"
+            if is_health and (in_proxy or (client_ip is not None and client_ip.is_loopback)):
+                pass
+            else:
+                if not in_proxy:
+                    return JSONResponse({"error": "proxy_required"}, status_code=403)
+                if proxy_shared_secret is not None:
+                    supplied_proxy_secret = request.headers.get("x-caseproof-proxy-secret", "")
+                    if not supplied_proxy_secret or not hmac.compare_digest(
+                        supplied_proxy_secret, proxy_shared_secret
+                    ):
+                        return JSONResponse({"error": "proxy_auth_required"}, status_code=403)
+                forwarded_proto = request.headers.get("x-forwarded-proto", "").strip().lower()
+                if require_https and forwarded_proto != "https":
+                    return JSONResponse({"error": "https_required"}, status_code=403)
+                if forwarded_proto == "https":
+                    request.scope["scheme"] = "https"
+        else:
+            local = client_ip is not None and client_ip.is_loopback
+            if not local:
+                return JSONResponse({"error": "loopback_only"}, status_code=403)
         if request.method == "POST" and request.url.path.startswith("/v2/workspace/intake/"):
             chunks = []
             size = 0
@@ -445,6 +501,8 @@ def create_litigation_development_app(
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        if require_https:
+            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
         if request.url.path in {
             "/index.html",
             "/caseproof-public-config.json",
@@ -549,7 +607,16 @@ def create_litigation_development_app(
         if item.media_type != "application/pdf":
             raise HTTPException(status_code=404, detail="physical_page_unavailable")
         try:
-            png = render_pdf_page(item.data, page_number=pdf_page)
+            remote_rasterizer = getattr(ocr, "rasterize_page", None)
+            png = render_pdf_page(
+                item.data,
+                page_number=pdf_page,
+                rasterizer=(
+                    (lambda data, page: remote_rasterizer(data, page_number=page))
+                    if callable(remote_rasterizer)
+                    else None
+                ),
+            )
         except OCRUnavailable as exc:
             if str(exc) in {"crop_rasterizer_unavailable", "crop_pillow_unavailable"}:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
@@ -564,6 +631,10 @@ def create_litigation_development_app(
                 "X-CaseProof-Physical-Page": str(pdf_page),
             },
         )
+
+    # The remaining handlers serve only the legacy development client.
+    if not expose_dev_surfaces:
+        return app
 
     @app.get("/dev/signed/matters/{case_id}/documents/{document_id}/versions/{version_id}/original")
     def signed_original(

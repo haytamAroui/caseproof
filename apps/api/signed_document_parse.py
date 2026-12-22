@@ -18,7 +18,7 @@ from application.extraction.contracts import ExtractionError
 from infrastructure.parsers.engines import DOCX_MIME
 from infrastructure.parsers.limited import LimitedDocumentParser
 from infrastructure.parsers.ocr_geometry_sidecar import GeometryReference, encode_page_geometry
-from infrastructure.parsers.pdf_ocr import LocalPDFOCR, OCRUnavailable
+from infrastructure.parsers.pdf_ocr import OCRUnavailable, PDFOCRAdapter
 from packages.evidence_kernel.domain.source_versions import SourceVersion
 
 BINARY_MEDIA = frozenset({"application/pdf", DOCX_MIME})
@@ -33,7 +33,7 @@ def parse_verified_original(
     data: bytes,
     media_type: str,
     parser: LimitedDocumentParser | None = None,
-    ocr: LocalPDFOCR | None = None,
+    ocr: PDFOCRAdapter | None = None,
     ocr_languages: tuple[str, ...] = ("nl", "fr"),
     persist_geometry: Callable[[GeometryReference, bytes], None] | None = None,
 ) -> tuple[str, dict[str, Any]]:

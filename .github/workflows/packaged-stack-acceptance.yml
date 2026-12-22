@@ -1,0 +1,27 @@
+name: Packaged stack acceptance (TLS, isolated OCR, log redaction)
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packaged-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2
+        with:
+          python-version: "3.11"
+      - name: Install locked Playwright Chromium
+        run: uv run --locked python -m playwright install --with-deps chromium
+      - name: Verify packaged Docker Compose stack end-to-end
+        run: uv run --locked python -m scripts.verify_packaged_stack --output /tmp/caseproof-packaged-stack.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: packaged-stack-acceptance-evidence
+          path: /tmp/caseproof-packaged-stack.json
+          retention-days: 14

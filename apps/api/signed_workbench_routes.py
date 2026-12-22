@@ -171,8 +171,11 @@ def create_signed_workbench_router(
     factory: Callable[[str], _Workbench] | None,
     intake_context: Callable[[str, str], Any] | None = None,
     conditions_store: Any | None = None,
+    *,
+    expose_dev_surfaces: bool = True,
 ) -> APIRouter:
     router = APIRouter()
+    legacy = router if expose_dev_surfaces else APIRouter()
     base = "/dev/signed/matters/{case_id}/briefs/{brief_version_id}"
 
     def bench(authorization: str | None) -> tuple[str, _Workbench]:
@@ -184,8 +187,8 @@ def create_signed_workbench_router(
         except ValueError:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
-    @router.get(base + "/check")
-    @router.post(base + "/check")
+    @legacy.get(base + "/check")
+    @legacy.post(base + "/check")
     def signed_check(
         case_id: str, brief_version_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -247,7 +250,7 @@ def create_signed_workbench_router(
             raise AccessRejected(AccessFailure.STALE_SNAPSHOT)
         return data, checkpoint, run.snapshot_hash
 
-    @router.get(base + "/offline-legal-pack")
+    @legacy.get(base + "/offline-legal-pack")
     def signed_offline_legal_pack(
         case_id: str, brief_version_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -291,7 +294,7 @@ def create_signed_workbench_router(
             "X-CaseProof-Legal-Review-SHA256": checkpoint,
         })
 
-    @router.get(base + "/legal-references")
+    @legacy.get(base + "/legal-references")
     def signed_legal_references(
         case_id: str, brief_version_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -334,7 +337,7 @@ def create_signed_workbench_router(
             ],
         }
 
-    @router.get("/dev/signed/matters/{case_id}/facts")
+    @legacy.get("/dev/signed/matters/{case_id}/facts")
     def signed_facts(
         case_id: str, authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
@@ -346,7 +349,7 @@ def create_signed_workbench_router(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         return {"schema": "caseproof-signed-facts-v1", "note": _FACT_NOTE, "facts": list(rows)}
 
-    @router.post("/dev/signed/matters/{case_id}/facts")
+    @legacy.post("/dev/signed/matters/{case_id}/facts")
     def signed_fact_confirm(
         case_id: str, body: FactConfirmBody,
         authorization: Annotated[str | None, Header()] = None,
@@ -365,7 +368,7 @@ def create_signed_workbench_router(
         return {"schema": "caseproof-signed-fact-recorded-v1", "recorded": recorded,
                 "note": _FACT_NOTE}
 
-    @router.post("/dev/signed/matters/{case_id}/passage-flags")
+    @legacy.post("/dev/signed/matters/{case_id}/passage-flags")
     def signed_passage_flag(
         case_id: str, body: PassageFlagBody,
         authorization: Annotated[str | None, Header()] = None,
@@ -394,7 +397,7 @@ def create_signed_workbench_router(
         return {"schema": "caseproof-human-passage-flag-v1", "recorded": recorded,
                 "note": "Human-reported passage; exact text existence checked, not semantic support. Recheck required."}
 
-    @router.get(base + "/legal-references/{reference_id}/passage")
+    @legacy.get(base + "/legal-references/{reference_id}/passage")
     def signed_legal_passage(
         case_id: str, brief_version_id: str, reference_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -666,7 +669,7 @@ def create_signed_workbench_router(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         return view.model_dump(by_alias=True)
 
-    @router.get(base + "/sources")
+    @legacy.get(base + "/sources")
     def signed_sources(
         case_id: str, brief_version_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -675,7 +678,7 @@ def create_signed_workbench_router(
         return SignedBriefSources(wb.checker).inventory(
             bearer=bearer, case_id=case_id, brief_version_id=brief_version_id)
 
-    @router.get(base + "/sources/{source_id}")
+    @legacy.get(base + "/sources/{source_id}")
     def signed_source_preview(
         case_id: str, brief_version_id: str, source_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -685,7 +688,7 @@ def create_signed_workbench_router(
             bearer=bearer, case_id=case_id, brief_version_id=brief_version_id,
             source_id=source_id)
 
-    @router.post(base + "/evidence/search")
+    @legacy.post(base + "/evidence/search")
     def signed_search(
         case_id: str, brief_version_id: str, body: SearchBody,
         authorization: Annotated[str | None, Header()] = None,
@@ -711,7 +714,7 @@ def create_signed_workbench_router(
             bearer=bearer, case_id=case_id, brief_version_id=brief_version_id,
             source_id=source_id, version_id=version_id)
 
-    @router.get(base + "/sources/{source_id}/versions/{version_id}/original")
+    @legacy.get(base + "/sources/{source_id}/versions/{version_id}/original")
     @router.get("/v2/matters/{case_id}/briefs/{brief_version_id}/sources/{source_id}/versions/{version_id}/original")
     def signed_original(
         case_id: str, brief_version_id: str, source_id: str, version_id: str,
@@ -729,7 +732,7 @@ def create_signed_workbench_router(
                 "X-CaseProof-Original-Media-Type": item.media_type,
             })
 
-    @router.get(base + "/sources/{source_id}/versions/{version_id}/pages/{pdf_page}")
+    @legacy.get(base + "/sources/{source_id}/versions/{version_id}/pages/{pdf_page}")
     def signed_original_page(
         case_id: str, brief_version_id: str, source_id: str, version_id: str,
         pdf_page: int, authorization: Annotated[str | None, Header()] = None,
@@ -750,7 +753,7 @@ def create_signed_workbench_router(
             "X-CaseProof-Original-SHA256": item.sha256_hex,
             "X-CaseProof-Physical-Page": str(pdf_page)})
 
-    @router.get(base + "/review")
+    @legacy.get(base + "/review")
     def signed_review_state(
         case_id: str, brief_version_id: str,
         authorization: Annotated[str | None, Header()] = None,
@@ -759,7 +762,7 @@ def create_signed_workbench_router(
         return wb.workspace.state(
             bearer=bearer, case_id=case_id, brief_version_id=brief_version_id)
 
-    @router.post(base + "/review")
+    @legacy.post(base + "/review")
     def signed_review_record(
         case_id: str, brief_version_id: str, body: ReviewBody,
         authorization: Annotated[str | None, Header()] = None,
@@ -776,7 +779,7 @@ def create_signed_workbench_router(
             ),
         )
 
-    @router.post(base + "/correction-preview")
+    @legacy.post(base + "/correction-preview")
     def signed_correction_preview(
         case_id: str, brief_version_id: str, body: CorrectionPreviewBody,
         authorization: Annotated[str | None, Header()] = None,

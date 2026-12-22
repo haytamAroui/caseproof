@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -389,6 +389,7 @@ dependencies = [
     { name = "opentelemetry-api" },
     { name = "pillow" },
     { name = "pypdf" },
+    { name = "python-docx" },
     { name = "segno" },
     { name = "uvicorn" },
 ]
@@ -401,7 +402,6 @@ dev = [
     { name = "playwright" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pytest" },
-    { name = "python-docx" },
     { name = "reportlab" },
     { name = "ruff" },
 ]
@@ -414,6 +414,7 @@ requires-dist = [
     { name = "opentelemetry-api", specifier = ">=1.38,<2" },
     { name = "pillow", specifier = ">=11,<13" },
     { name = "pypdf", specifier = ">=6.21.2,<7" },
+    { name = "python-docx", specifier = ">=1.2,<2" },
     { name = "segno", specifier = ">=1.6,<2" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
@@ -426,7 +427,6 @@ dev = [
     { name = "playwright", specifier = ">=1.64.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "pytest", specifier = ">=8,<10" },
-    { name = "python-docx", specifier = ">=1.2,<2" },
     { name = "reportlab", specifier = ">=4.4,<5" },
     { name = "ruff", specifier = ">=0.9,<1" },
 ]
@@ -1303,7 +1303,7 @@ resolution-markers = [
     "python_full_version < '3.12'",
 ]
 dependencies = [
-    { name = "typing-extensions" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/8b/04/e7c1fe4dc78a6fdbfd6c337b1c3732ff543b8a397683ab38378447baa331/pyee-13.0.1.tar.gz", hash = "sha256:0b931f7c14535667ed4c7e0d531716368715e860b988770fc7eb8578d1f67fc8", size = 31655, upload-time = "2026-02-14T21:12:28.044Z" }
 wheels = [
@@ -1319,7 +1319,7 @@ resolution-markers = [
     "python_full_version >= '3.12' and python_full_version < '3.15'",
 ]
 dependencies = [
-    { name = "typing-extensions" },
+    { name = "typing-extensions", marker = "python_full_version >= '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/1d/f1/fdedc2c75c3e31a330659c85e5793bb18b3397981fbf0844c6dee5b18926/pyee-14.0.0.tar.gz", hash = "sha256:76dd0f4314ecd27f02dc73589dea7fd3853f9b6176d8ef9b122860657e3602de", size = 98760, upload-time = "2026-08-13T04:26:11.021Z" }
 wheels = [

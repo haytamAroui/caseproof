@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response
@@ -269,6 +269,10 @@ def _derive_receipt_key(secret: str | None, *, allow_supabase_secret: bool = Fal
     return hmac.digest(secret.encode(), b"caseproof:dossier-receipt:v1", "sha256")
 
 
+class VisualInspector(Protocol):
+    def inspect(self, raw: bytes, *, original_sha256: str, page_number: int) -> dict[str, Any]: ...
+
+
 class DossierStore:
     def __init__(
         self,
@@ -284,7 +288,7 @@ class DossierStore:
         self.client = JourneyClient(key, rights_gate=rights_gate)
         self.rights_gate = rights_gate
         self.revisions = DraftRevisionClient(key, receipt_secret)
-        self.visual = PDFVisualFidelity()
+        self.visual: VisualInspector | None = PDFVisualFidelity()
         self.legal_corpus_for = legal_corpus_for
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
@@ -959,7 +963,10 @@ class DossierStore:
                 try:
                     if len(visual_pages) >= visual_budget:
                         raise OCRUnavailable("visual_page_budget_exceeded")
-                    visual_pages[key] = getattr(self, "visual", PDFVisualFidelity()).inspect(
+                    inspector = getattr(self, "visual", PDFVisualFidelity())
+                    if inspector is None:
+                        raise OCRUnavailable("visual_disabled")
+                    visual_pages[key] = inspector.inspect(
                         originals[version], original_sha256=source["sha256"], page_number=page_number
                     )
                 except OCRUnavailable as error:
