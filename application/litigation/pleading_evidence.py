@@ -12,6 +12,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
+from application.capacity_envelope import MAX_SOURCE_BYTES
 from application.litigation.argument_review import ArgumentPassage
 
 _SHA = re.compile(r"[a-f0-9]{64}")
@@ -71,7 +72,7 @@ def _exhibit_target(
     length = source.get("byte_length")
     return {
         "version_id": version_id, "sha256": source["sha256"], "filename": source["filename"], "pdf_page": page,
-        "byte_length": length if type(length) is int and 0 < length <= 32 * 1024 * 1024 else None,
+        "byte_length": length if type(length) is int and 0 < length <= MAX_SOURCE_BYTES else None,
     }
 
 

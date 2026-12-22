@@ -1,15 +1,19 @@
+import capacity from './capacity-policy.json';
 import organizationsValidator from './organizations-generated-validator';
 import createdValidator from './created-generated-validator';
 import intakeValidator from './intake-generated-validator';
+import sourceUploadValidator from './source-upload-generated-validator';
 import confirmationValidator from './confirmation-generated-validator';
 import { ContractError } from './contracts';
 import type { IntakeView } from './intake-generated';
+import type { SourceUploadReceipt } from './source-upload-generated';
 export type {
   IntakeView,
   IdentityConfirmation,
   PageConfirmation,
   InventoryReviewException,
 } from './intake-generated';
+export type { SourceUploadReceipt } from './source-upload-generated';
 export type { InventoryConfirmation } from './confirmation-generated';
 const uuid = (s: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s) &&
@@ -50,25 +54,54 @@ export function parseIntake(value: unknown, caseId: string): IntakeView {
     new Set(sources.map((s) => s.filename)).size !== sources.length
   )
     throw new ContractError();
+  const exhibitCount = sources.filter((s) => s.role === 'exhibit').length;
   if (
     value.readback_complete &&
-    (sources.length !== 4 ||
+    (sources.length < capacity.min_source_count ||
+      sources.length > capacity.max_source_count ||
       !value.brief_id ||
       !value.bundle_signature ||
       sources.filter(
         (s) => s.role === 'draft' && s.version_id === value.brief_id,
       ).length !== 1 ||
-      sources.filter((s) => s.role === 'inventory').length !== 1)
+      sources.filter((s) => s.role === 'inventory').length !== 1 ||
+      exhibitCount < capacity.min_exhibits ||
+      exhibitCount > capacity.max_exhibits)
   )
     throw new ContractError();
+  const isExhibit = (id: string) =>
+    sources.some((s) => s.role === 'exhibit' && s.version_id === id);
   if (
     value.entries.some(
       (e) =>
-        e.source_version_id &&
-        !sources.some(
-          (s) => s.role === 'exhibit' && s.version_id === e.source_version_id,
+        (e.source_version_id && !isExhibit(e.source_version_id)) ||
+        (e.source_bindings ?? []).some(
+          (b) => !uuid(b.source_version_id) || !isExhibit(b.source_version_id),
+        ) ||
+        (e.pages ?? []).some(
+          (p) =>
+            p.source_version_id != null &&
+            (!uuid(p.source_version_id) || !isExhibit(p.source_version_id)),
         ),
     )
+  )
+    throw new ContractError();
+  return value;
+}
+
+export function parseSourceUploadReceipt(
+  value: unknown,
+  caseId: string,
+  versionId: string,
+): SourceUploadReceipt {
+  if (
+    !sourceUploadValidator(value) ||
+    value.schema !== 'caseproof-workspace-source-upload-v1' ||
+    value.case_id !== caseId ||
+    !uuid(caseId) ||
+    value.source.version_id !== versionId ||
+    !uuid(value.source.document_id) ||
+    !uuid(value.source.version_id)
   )
     throw new ContractError();
   return value;

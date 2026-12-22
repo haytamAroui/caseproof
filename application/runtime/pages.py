@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from time import monotonic
 from typing import Any
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from application.extraction.contracts import (
     ExtractionError,
     Scope,
@@ -40,7 +41,7 @@ class PageInput:
         if (type(self.version_id) is not str or not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}', self.version_id)
                 or type(self.original_sha256) is not str
                 or not re.fullmatch(r'[0-9a-f]{64}', self.original_sha256)
-                or type(self.pdf_page) is not int or not 1 <= self.pdf_page <= 200):
+                or type(self.pdf_page) is not int or not 1 <= self.pdf_page <= MAX_PDF_PAGES):
             raise ExtractionError('invalid page identity')
 
 
@@ -53,7 +54,7 @@ class PagePlan:
     deadline_seconds: int = 600
 
     def __post_init__(self) -> None:
-        if (type(self.pages) is not tuple or not 1 <= len(self.pages) <= 200
+        if (type(self.pages) is not tuple or not 1 <= len(self.pages) <= MAX_PDF_PAGES
                 or any(not isinstance(p, PageInput) for p in self.pages)
                 or len(set(self.pages)) != len(self.pages)
                 or type(self.engine_version) is not str or not 1 <= len(self.engine_version) <= 128

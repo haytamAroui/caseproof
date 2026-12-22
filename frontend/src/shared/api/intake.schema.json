@@ -1,5 +1,154 @@
 {
   "$defs": {
+    "DuplicateContentGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "filenames": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 2,
+          "title": "Filenames",
+          "type": "array"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "minItems": 2,
+          "title": "Version Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sha256",
+        "version_ids",
+        "filenames"
+      ],
+      "title": "DuplicateContentGroup",
+      "type": "object"
+    },
+    "DuplicateExhibitsSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "duplicate_content": {
+          "items": {
+            "$ref": "#/$defs/DuplicateContentGroup"
+          },
+          "maxItems": 50,
+          "title": "Duplicate Content",
+          "type": "array"
+        },
+        "duplicate_inventory_entries": {
+          "items": {
+            "$ref": "#/$defs/DuplicateInventoryEntry"
+          },
+          "maxItems": 64,
+          "title": "Duplicate Inventory Entries",
+          "type": "array"
+        }
+      },
+      "title": "DuplicateExhibitsSummary",
+      "type": "object"
+    },
+    "DuplicateInventoryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "descriptions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Descriptions",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "stuk",
+            "piece"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "number": {
+          "pattern": "^\\d{1,4}(?:bis|ter)?$",
+          "title": "Number",
+          "type": "string"
+        },
+        "occurrences": {
+          "maximum": 512,
+          "minimum": 2,
+          "title": "Occurrences",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "number",
+        "occurrences",
+        "descriptions"
+      ],
+      "title": "DuplicateInventoryEntry",
+      "type": "object"
+    },
+    "ExhibitSourceBinding": {
+      "additionalProperties": false,
+      "description": "Explicit ordered PDF part (and optional sub-PDF page span) for an exhibit.",
+      "properties": {
+        "part_order": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Part Order",
+          "type": "integer"
+        },
+        "pdf_page_end": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Page End"
+        },
+        "pdf_page_start": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Page Start"
+        },
+        "source_version_id": {
+          "pattern": "^[0-9a-f-]{36}$",
+          "title": "Source Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_version_id"
+      ],
+      "title": "ExhibitSourceBinding",
+      "type": "object"
+    },
     "IdentityConfirmation": {
       "additionalProperties": false,
       "properties": {
@@ -20,8 +169,16 @@
           "items": {
             "$ref": "#/$defs/PageConfirmation"
           },
-          "maxItems": 128,
+          "maxItems": 512,
           "title": "Pages",
+          "type": "array"
+        },
+        "source_bindings": {
+          "items": {
+            "$ref": "#/$defs/ExhibitSourceBinding"
+          },
+          "maxItems": 50,
+          "title": "Source Bindings",
           "type": "array"
         },
         "source_version_id": {
@@ -42,6 +199,139 @@
         "number"
       ],
       "title": "IdentityConfirmation",
+      "type": "object"
+    },
+    "IntakeMatchingSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "advisory_notice": {
+          "maxLength": 320,
+          "title": "Advisory Notice",
+          "type": "string"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/InventoryMatchCandidate"
+          },
+          "maxItems": 512,
+          "title": "Candidates",
+          "type": "array"
+        },
+        "duplicate_exhibits": {
+          "$ref": "#/$defs/DuplicateExhibitsSummary"
+        },
+        "max_total_dossier_pages": {
+          "minimum": 1,
+          "title": "Max Total Dossier Pages",
+          "type": "integer"
+        },
+        "missing_exhibits": {
+          "items": {
+            "$ref": "#/$defs/MissingExhibitAnomaly"
+          },
+          "maxItems": 512,
+          "title": "Missing Exhibits",
+          "type": "array"
+        },
+        "schema": {
+          "const": "caseproof-intake-matching-v1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "total_pdf_pages": {
+          "minimum": 0,
+          "title": "Total Pdf Pages",
+          "type": "integer"
+        },
+        "unexpected_exhibits": {
+          "items": {
+            "$ref": "#/$defs/UnexpectedExhibitAnomaly"
+          },
+          "maxItems": 50,
+          "title": "Unexpected Exhibits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "duplicate_exhibits",
+        "total_pdf_pages",
+        "max_total_dossier_pages",
+        "advisory_notice"
+      ],
+      "title": "IntakeMatchingSummary",
+      "type": "object"
+    },
+    "InventoryMatchCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "maxLength": 120,
+          "title": "Basis",
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "confirmed": {
+          "const": false,
+          "default": false,
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "inventory_description": {
+          "maxLength": 240,
+          "title": "Inventory Description",
+          "type": "string"
+        },
+        "label": {
+          "enum": [
+            "stuk",
+            "piece"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "match_kind": {
+          "enum": [
+            "single_pdf",
+            "multi_exhibit_bundle_candidate",
+            "multi_pdf_exhibit_candidate",
+            "ambiguous",
+            "unmatched"
+          ],
+          "title": "Match Kind",
+          "type": "string"
+        },
+        "number": {
+          "pattern": "^\\d{1,4}(?:bis|ter)?$",
+          "title": "Number",
+          "type": "string"
+        },
+        "suggested_bindings": {
+          "items": {
+            "$ref": "#/$defs/SuggestedBinding"
+          },
+          "maxItems": 50,
+          "title": "Suggested Bindings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "number",
+        "inventory_description",
+        "match_kind",
+        "confidence",
+        "basis"
+      ],
+      "title": "InventoryMatchCandidate",
       "type": "object"
     },
     "InventoryReviewException": {
@@ -89,6 +379,36 @@
       "title": "InventoryReviewException",
       "type": "object"
     },
+    "MissingExhibitAnomaly": {
+      "additionalProperties": false,
+      "properties": {
+        "inventory_description": {
+          "maxLength": 240,
+          "title": "Inventory Description",
+          "type": "string"
+        },
+        "label": {
+          "enum": [
+            "stuk",
+            "piece"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "number": {
+          "pattern": "^\\d{1,4}(?:bis|ter)?$",
+          "title": "Number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "number",
+        "inventory_description"
+      ],
+      "title": "MissingExhibitAnomaly",
+      "type": "object"
+    },
     "PageConfirmation": {
       "additionalProperties": false,
       "properties": {
@@ -100,7 +420,7 @@
           "type": "string"
         },
         "pdf_page": {
-          "maximum": 64,
+          "maximum": 300,
           "minimum": 1,
           "title": "Pdf Page",
           "type": "integer"
@@ -110,6 +430,19 @@
           "minLength": 3,
           "title": "Rationale",
           "type": "string"
+        },
+        "source_version_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f-]{36}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version Id"
         },
         "space": {
           "enum": [
@@ -133,7 +466,7 @@
       "additionalProperties": false,
       "properties": {
         "byte_length": {
-          "maximum": 20971520,
+          "maximum": 52428800,
           "minimum": 1,
           "title": "Byte Length",
           "type": "integer"
@@ -157,7 +490,7 @@
         "page_count": {
           "anyOf": [
             {
-              "maximum": 200,
+              "maximum": 300,
               "minimum": 0,
               "type": "integer"
             },
@@ -219,6 +552,84 @@
         "processing"
       ],
       "title": "SourceView",
+      "type": "object"
+    },
+    "SuggestedBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "part_order": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Part Order",
+          "type": "integer"
+        },
+        "pdf_page_end": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Page End"
+        },
+        "pdf_page_start": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Page Start"
+        },
+        "source_version_id": {
+          "pattern": "^[0-9a-f-]{36}$",
+          "title": "Source Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_version_id"
+      ],
+      "title": "SuggestedBinding",
+      "type": "object"
+    },
+    "UnexpectedExhibitAnomaly": {
+      "additionalProperties": false,
+      "properties": {
+        "filename": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version_id": {
+          "pattern": "^[0-9a-f-]{36}$",
+          "title": "Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version_id",
+        "filename",
+        "sha256"
+      ],
+      "title": "UnexpectedExhibitAnomaly",
       "type": "object"
     }
   },
@@ -289,6 +700,23 @@
       "title": "Inventory Complete",
       "type": "boolean"
     },
+    "matching": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IntakeMatchingSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "max_total_dossier_pages": {
+      "default": 1000,
+      "minimum": 1,
+      "title": "Max Total Dossier Pages",
+      "type": "integer"
+    },
     "readback_complete": {
       "title": "Readback Complete",
       "type": "boolean"
@@ -302,9 +730,15 @@
       "items": {
         "$ref": "#/$defs/SourceView"
       },
-      "maxItems": 32,
+      "maxItems": 52,
       "title": "Sources",
       "type": "array"
+    },
+    "total_pdf_pages": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Pdf Pages",
+      "type": "integer"
     }
   },
   "required": [

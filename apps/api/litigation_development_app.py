@@ -7,6 +7,7 @@ accept credentials from requests, install schemas or authorize live deployment.
 from __future__ import annotations
 
 import hmac
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from ipaddress import ip_address, ip_network
@@ -477,11 +478,18 @@ def create_litigation_development_app(
             if not local:
                 return JSONResponse({"error": "loopback_only"}, status_code=403)
         if request.method == "POST" and request.url.path.startswith("/v2/workspace/intake/"):
+            is_source_bytes = bool(
+                re.fullmatch(
+                    r"/v2/workspace/intake/matters/[0-9a-f-]{36}/sources/[0-9a-f-]{36}/[0-9a-f-]{36}/bytes",
+                    request.url.path,
+                )
+            )
+            limit = MAX_BYTES if is_source_bytes else 17_000_000
             chunks = []
             size = 0
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > 17_000_000:
+                if size > limit:
                     return JSONResponse({"error": "intake_body_too_large"}, status_code=413)
                 chunks.append(chunk)
             request._body = b"".join(chunks)

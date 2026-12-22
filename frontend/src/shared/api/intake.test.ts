@@ -1,7 +1,54 @@
 import capacity from './capacity-policy.json';
 import { expect, it } from 'vitest';
-import { parseIntake, parseCreated, parseOrganizations } from './intake';
+import {
+  parseIntake,
+  parseCreated,
+  parseOrganizations,
+  parseSourceUploadReceipt,
+} from './intake';
+
 const id = '11111111-1111-4111-8111-111111111111';
+const docx =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+function makeSources(exhibitCount: number) {
+  const mkId = (n: number) =>
+    `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`;
+  return [
+    {
+      role: 'draft' as const,
+      filename: 'draft.docx',
+      document_id: mkId(1),
+      version_id: mkId(1),
+      sha256: 'a'.repeat(64),
+      byte_length: 12,
+      media_type: docx,
+      processing: 'preserved' as const,
+    },
+    {
+      role: 'inventory' as const,
+      filename: 'inventory.txt',
+      document_id: mkId(2),
+      version_id: mkId(2),
+      sha256: 'b'.repeat(64),
+      byte_length: 12,
+      media_type: 'text/plain',
+      processing: 'preserved' as const,
+    },
+    ...Array.from({ length: exhibitCount }, (_, idx) => ({
+      role: 'exhibit' as const,
+      filename: `piece_${idx + 1}.pdf`,
+      document_id: mkId(idx + 3),
+      version_id: mkId(idx + 3),
+      sha256: String(idx % 10).repeat(64),
+      byte_length: 12,
+      media_type: 'application/pdf',
+      page_count: 1,
+      processing: 'text_extracted' as const,
+    })),
+  ];
+}
+
 it('rejects foreign, nil, duplicate and unknown intake contracts', () => {
   const empty = {
     schema: 'caseproof-workspace-intake-v1',
@@ -39,14 +86,112 @@ it('rejects foreign, nil, duplicate and unknown intake contracts', () => {
   ).toThrow();
 });
 
-it('shares conservative intake and export caps from the generated Python policy', () => {
-  expect(capacity.schema).toBe('caseproof-capacity-envelope-v1');
+it('accepts 1, 10 and 50 exhibits and rejects 0, 51 or foreign source_bindings', () => {
+  for (const count of [1, 10, 50]) {
+    const sources = makeSources(count);
+    const parsed = parseIntake(
+      {
+        schema: 'caseproof-workspace-intake-v1',
+        case_id: id,
+        brief_id: sources[0]!.version_id,
+        bundle_signature: 'c'.repeat(64),
+        sources,
+        entries: [
+          {
+            label: 'piece',
+            number: '1',
+            source_version_id: null,
+            source_bindings: [
+              {
+                source_version_id: sources[2]!.version_id,
+                part_order: 1,
+                pdf_page_start: 1,
+                pdf_page_end: 1,
+              },
+            ],
+            pages: [],
+          },
+        ],
+        readback_complete: true,
+        inventory_complete: false,
+      },
+      id,
+    );
+    expect(parsed.sources).toHaveLength(count + 2);
+  }
+  const zero = makeSources(0);
+  expect(() =>
+    parseIntake(
+      {
+        schema: 'caseproof-workspace-intake-v1',
+        case_id: id,
+        brief_id: zero[0]!.version_id,
+        bundle_signature: 'c'.repeat(64),
+        sources: zero,
+        entries: [],
+        readback_complete: true,
+        inventory_complete: false,
+      },
+      id,
+    ),
+  ).toThrow();
+  const one = makeSources(1);
+  expect(() =>
+    parseIntake(
+      {
+        schema: 'caseproof-workspace-intake-v1',
+        case_id: id,
+        brief_id: one[0]!.version_id,
+        bundle_signature: 'c'.repeat(64),
+        sources: one,
+        entries: [
+          {
+            label: 'piece',
+            number: '1',
+            source_version_id: null,
+            source_bindings: [
+              {
+                source_version_id: '99999999-1111-4111-8111-111111111111',
+                part_order: 1,
+              },
+            ],
+            pages: [],
+          },
+        ],
+        readback_complete: true,
+        inventory_complete: false,
+      },
+      id,
+    ),
+  ).toThrow();
+  const receiptSource = one[2]!;
+  expect(
+    parseSourceUploadReceipt(
+      {
+        schema: 'caseproof-workspace-source-upload-v1',
+        case_id: id,
+        source: { ...receiptSource, readback: 'verified' },
+        total_pdf_pages: 1,
+        readback_complete: false,
+      },
+      id,
+      receiptSource.version_id,
+    ).source.readback,
+  ).toBe('verified');
+});
+
+it('shares multi-exhibit v2 intake and inline-aligned export caps from Python', () => {
+  expect(capacity.schema).toBe('caseproof-capacity-envelope-v2');
   expect(capacity.approval).toBe('development_only_not_pilot_approved');
-  expect(capacity.source_count).toBe(4);
-  expect(capacity.max_source_bytes).toBe(5_242_880);
-  expect(capacity.max_intake_bytes).toBe(12_000_000);
+  expect(capacity.min_exhibits).toBe(1);
+  expect(capacity.max_exhibits).toBe(50);
+  expect(capacity.min_source_count).toBe(3);
+  expect(capacity.max_source_count).toBe(52);
+  expect(capacity.max_source_bytes).toBe(52_428_800);
+  expect(capacity.max_intake_bytes).toBe(500_000_000);
   expect(capacity.max_inventory_bytes).toBe(1_048_576);
-  expect(capacity.max_pdf_pages_per_source).toBe(64);
+  expect(capacity.max_pdf_pages_per_source).toBe(300);
+  expect(capacity.max_total_dossier_pages).toBe(1_000);
   expect(capacity.max_export_json_bytes).toBe(2_000_000);
   expect(capacity.max_export_markdown_bytes).toBe(2_000_000);
   expect(capacity.max_export_docx_bytes).toBe(5_242_880);

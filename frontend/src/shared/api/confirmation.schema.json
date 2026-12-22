@@ -1,5 +1,56 @@
 {
   "$defs": {
+    "ExhibitSourceBinding": {
+      "additionalProperties": false,
+      "description": "Explicit ordered PDF part (and optional sub-PDF page span) for an exhibit.",
+      "properties": {
+        "part_order": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Part Order",
+          "type": "integer"
+        },
+        "pdf_page_end": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Page End"
+        },
+        "pdf_page_start": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Page Start"
+        },
+        "source_version_id": {
+          "pattern": "^[0-9a-f-]{36}$",
+          "title": "Source Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_version_id"
+      ],
+      "title": "ExhibitSourceBinding",
+      "type": "object"
+    },
     "IdentityConfirmation": {
       "additionalProperties": false,
       "properties": {
@@ -20,8 +71,16 @@
           "items": {
             "$ref": "#/$defs/PageConfirmation"
           },
-          "maxItems": 128,
+          "maxItems": 512,
           "title": "Pages",
+          "type": "array"
+        },
+        "source_bindings": {
+          "items": {
+            "$ref": "#/$defs/ExhibitSourceBinding"
+          },
+          "maxItems": 50,
+          "title": "Source Bindings",
           "type": "array"
         },
         "source_version_id": {
@@ -100,7 +159,7 @@
           "type": "string"
         },
         "pdf_page": {
-          "maximum": 64,
+          "maximum": 300,
           "minimum": 1,
           "title": "Pdf Page",
           "type": "integer"
@@ -110,6 +169,19 @@
           "minLength": 3,
           "title": "Rationale",
           "type": "string"
+        },
+        "source_version_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f-]{36}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version Id"
         },
         "space": {
           "enum": [

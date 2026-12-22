@@ -11,6 +11,7 @@ for (const [name, type, stem] of [
   ['organizations', 'OrganizationView', 'organizations-generated'],
   ['created', 'CreatedMatter', 'created-generated'],
   ['intake', 'IntakeView', 'intake-generated'],
+  ['source-upload', 'SourceUploadReceipt', 'source-upload-generated'],
   ['confirmation', 'InventoryConfirmation', 'confirmation-generated'],
   ['review-ledger', 'ReviewLedgerView', 'review-ledger-generated'],
   ['draft-excerpt', 'DraftExcerptView', 'draft-excerpt-generated'],

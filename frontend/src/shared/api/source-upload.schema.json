@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "SourceView": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_length": {
+          "maximum": 52428800,
+          "minimum": 1,
+          "title": "Byte Length",
+          "type": "integer"
+        },
+        "document_id": {
+          "pattern": "^[0-9a-f-]{36}$",
+          "title": "Document Id",
+          "type": "string"
+        },
+        "filename": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        },
+        "media_type": {
+          "maxLength": 100,
+          "title": "Media Type",
+          "type": "string"
+        },
+        "page_count": {
+          "anyOf": [
+            {
+              "maximum": 300,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Count"
+        },
+        "processing": {
+          "enum": [
+            "preserved",
+            "text_extracted",
+            "partial",
+            "unavailable"
+          ],
+          "title": "Processing",
+          "type": "string"
+        },
+        "readback": {
+          "default": "unknown",
+          "enum": [
+            "verified",
+            "unknown",
+            "integrity_mismatch"
+          ],
+          "title": "Readback",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "draft",
+            "inventory",
+            "exhibit"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "version_id": {
+          "pattern": "^[0-9a-f-]{36}$",
+          "title": "Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "filename",
+        "document_id",
+        "version_id",
+        "sha256",
+        "byte_length",
+        "media_type",
+        "processing"
+      ],
+      "title": "SourceView",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "pattern": "^[0-9a-f-]{36}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "readback_complete": {
+      "title": "Readback Complete",
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "caseproof-workspace-source-upload-v1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceView"
+    },
+    "total_pdf_pages": {
+      "minimum": 0,
+      "title": "Total Pdf Pages",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "case_id",
+    "source",
+    "total_pdf_pages",
+    "readback_complete"
+  ],
+  "title": "SourceUploadReceipt",
+  "type": "object"
+}

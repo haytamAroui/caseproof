@@ -274,8 +274,11 @@ def exercise(
         print("Matter created via browser UI", flush=True)
 
         # 3. Browser upload -> record processing & export rights on all 4 sources in UI -> verify readback.
-        for idx, key in enumerate(("draft", "inventory", "exhibit1", "exhibit2")):
-            page.locator(f'input[name="file-{idx}"]').set_input_files(str(paths[key]))
+        page.locator('input[name="file-0"]').set_input_files(str(paths["draft"]))
+        page.locator('input[name="file-1"]').set_input_files(str(paths["inventory"]))
+        page.locator('input[name="exhibits"]').set_input_files(
+            [str(paths["exhibit1"]), str(paths["exhibit2"])]
+        )
         page.get_by_role("button", name="Preserve or reconcile originals").click()
         # Wait for registered sources (either immediate readback complete or rights-gated reservation).
         page.locator("button.source-rights-toggle").first.wait_for(timeout=60_000)
@@ -504,8 +507,11 @@ def exercise(
             admin("rights_fixture_grant", p_case=conf_case, p_owner=owner)
             admin("f6_fixture_export_grant", p_owner=owner, p_case=conf_case, p_enable=True)
             # Deliberately omit conf_case from the server AI classification map (fails closed to confidential_client).
-            for idx, key in enumerate(("draft", "inventory", "exhibit1", "exhibit2")):
-                page.locator(f'input[name="file-{idx}"]').set_input_files(str(paths[key]))
+            page.locator('input[name="file-0"]').set_input_files(str(paths["draft"]))
+            page.locator('input[name="file-1"]').set_input_files(str(paths["inventory"]))
+            page.locator('input[name="exhibits"]').set_input_files(
+                [str(paths["exhibit1"]), str(paths["exhibit2"])]
+            )
             page.get_by_role("button", name="Preserve or reconcile originals").click()
             page.locator("button.source-rights-toggle").first.wait_for(timeout=60_000)
             _record_all_source_rights_in_ui(

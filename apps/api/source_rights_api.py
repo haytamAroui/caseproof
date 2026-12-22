@@ -23,6 +23,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from application.capacity_envelope import MAX_SOURCE_COUNT
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_evidence_app import _token
 from apps.api.supabase_config import supabase_host
@@ -78,7 +79,7 @@ class SourceRightsView(_StrictContract):
     recorded_by_user_id: str | None = Field(default=None, pattern=UUID_PATTERN)
     recorded_at: str | None = Field(default=None, max_length=64)
     inherited_from_version_id: str | None = Field(default=None, pattern=UUID_PATTERN)
-    effective_parent_policy_versions: list[ParentPolicyVersionView] = Field(max_length=32)
+    effective_parent_policy_versions: list[ParentPolicyVersionView] = Field(max_length=MAX_SOURCE_COUNT)
 
 
 class SourceRightsWriteCommand(_StrictContract):

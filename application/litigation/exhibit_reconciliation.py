@@ -11,6 +11,20 @@ MAX_ROWS = 100
 MAX_GROUP_PREVIEWS = 20
 
 
+def _entry_bound_versions(row: Mapping[str, Any]) -> list[str]:
+    versions: list[str] = []
+    raw_bindings = row.get("source_bindings")
+    if isinstance(raw_bindings, list) and raw_bindings:
+        for binding in raw_bindings:
+            if isinstance(binding, Mapping):
+                ver = binding.get("source_version_id")
+                if isinstance(ver, str) and ver and ver not in versions:
+                    versions.append(ver)
+    elif isinstance(row.get("source_version_id"), str) and row["source_version_id"]:
+        versions.append(str(row["source_version_id"]))
+    return versions
+
+
 def build_exhibit_reconciliation(
     references: Sequence[ExhibitReference],
     *,
@@ -25,13 +39,28 @@ def build_exhibit_reconciliation(
     inventory = set(inventory_identities) if inventory_readable else set()
     cited = {("stuk" if ref.label.startswith("stuk") else "piece", ref.number) for ref in references
              if ref.label.startswith(("stuk", "pie", "pièce"))}
-    uploads = {row["version_id"] for row in sources if row["role"] == "exhibit"}
-    by_label: dict[tuple[str, str], list[str | None]] = defaultdict(list)
+    exhibit_sources = [row for row in sources if row["role"] == "exhibit"]
+    uploads = {row["version_id"] for row in exhibit_sources}
+    sha_groups: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in exhibit_sources:
+        sha = row.get("sha256")
+        if isinstance(sha, str) and len(sha) == 64:
+            sha_groups[sha].append(row)
+    duplicate_content = [
+        {
+            "sha256": sha,
+            "version_ids": [str(r["version_id"]) for r in rows],
+            "filenames": [str(r.get("filename", "")) for r in rows],
+        }
+        for sha, rows in sorted(sha_groups.items())
+        if len(rows) > 1
+    ]
+    by_label: dict[tuple[str, str], list[list[str]]] = defaultdict(list)
     if confirmed_entries is not None and inventory_readable:
         for row in confirmed_entries:
             identity = (row["label"], row["number"])
             if identity in inventory:
-                by_label[identity].append(row.get("source_version_id"))
+                by_label[identity].append(_entry_bound_versions(row))
     groups: list[dict[str, Any]] = []
     group_count = 0
     for part, text in (draft_regions or {}).items():
@@ -78,16 +107,22 @@ def build_exhibit_reconciliation(
             if len(mappings) > 1:
                 add("binding_ambiguous", identity=identity)
                 continue
-            version = mappings[0] if mappings else None
-            if version is None:
+            versions = mappings[0] if mappings else []
+            if not versions:
                 add("listed_without_confirmed_upload", identity=identity)
-            elif version not in uploads:
+            elif any(ver not in uploads for ver in versions):
                 add("listed_upload_missing", identity=identity)
             else:
-                bound[version].add(identity)
+                for ver in versions:
+                    bound[ver].add(identity)
         # A candidate upload with conflicting mappings cannot be called uncited.
-        ambiguous_versions = {v for mappings in by_label.values() if len(mappings) > 1
-                              for v in mappings if v is not None}
+        ambiguous_versions = {
+            v
+            for mappings in by_label.values()
+            if len(mappings) > 1
+            for vers in mappings
+            for v in vers
+        }
         for version in sorted(uploads):
             if version in ambiguous_versions:
                 continue
@@ -105,5 +140,6 @@ def build_exhibit_reconciliation(
         "uploaded_exhibits": len(uploads),
         "rows": issue_rows,
         "omitted_rows": omitted,
+        **({"duplicate_content": duplicate_content} if duplicate_content else {}),
         **({"grouped_citations": {"count": group_count, "previews": groups}} if group_count else {}),
     }

@@ -15,6 +15,7 @@ from defusedxml import ElementTree as SafeXML  # type: ignore[import-untyped]
 from pypdf import PdfReader
 from pypdf import __version__ as PDF_VERSION
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from application.documents.contracts import MAX_BLOCKS, MAX_TEXT_CHARS, PARSER_SCHEMA
 from application.extraction.contracts import ExtractionError
 from infrastructure.parsers.safe_docx_xml import parse_docx_xml
@@ -68,7 +69,7 @@ def parse_pdf(raw: bytes) -> dict[str, Any]:
     reader = PdfReader(io.BytesIO(raw), strict=True)
     if reader.is_encrypted:
         raise ExtractionError("encrypted_pdf_unsupported")
-    if not 1 <= len(reader.pages) <= 64:
+    if not 1 <= len(reader.pages) <= MAX_PDF_PAGES:
         raise ExtractionError("pdf_page_limit")
     root: Any = reader.trailer["/Root"]
     if any(k in root for k in ("/OpenAction", "/AA", "/AcroForm", "/AF")):

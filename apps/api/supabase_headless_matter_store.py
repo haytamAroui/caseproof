@@ -12,6 +12,12 @@ import re
 from typing import Any
 from uuid import UUID
 
+from application.capacity_envelope import (
+    MAX_EXHIBITS,
+    MAX_SOURCE_COUNT,
+    MIN_EXHIBITS,
+    MIN_SOURCE_COUNT,
+)
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_live_journey import HOST, JourneyClient
 from apps.api.signed_supabase_originals import PrivateStorageFailure
@@ -26,12 +32,12 @@ class SupabaseHeadlessMatterStore:
             UUID(case_id)
             data = self.client.bundle_manifest(bearer, case_id)
             sources = data["sources"]
-            if len(sources) != 4 or not all(
+            if not isinstance(sources, list) or not MIN_SOURCE_COUNT <= len(sources) <= MAX_SOURCE_COUNT or not all(
                 isinstance(item, dict) and item.get("role") in {"draft", "inventory", "exhibit"}
                 for item in sources
             ):
                 raise ValueError("incomplete bundle")
-            return sources
+            return [item for item in sources if isinstance(item, dict)]
         except (ValueError, KeyError, TypeError):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
 
@@ -55,7 +61,7 @@ class SupabaseHeadlessMatterStore:
         sources = self._bundle(bearer=bearer, case_id=case_id)
         inventories = [s for s in sources if s["role"] == "inventory"]
         exhibits = [s for s in sources if s["role"] == "exhibit"]
-        if len(inventories) != 1 or len(exhibits) != 2:
+        if len(inventories) != 1 or not MIN_EXHIBITS <= len(exhibits) <= MAX_EXHIBITS:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         inventory = inventories[0]
         try:
@@ -96,25 +102,26 @@ class SupabaseHeadlessMatterStore:
                             bearer, source["version_id"], 1,
                         )
                         words = geometry["words"]
-                        expected = {"piece", "pièce", number, *re.findall(r"[a-z]{4,}", description.casefold())}
-                        matches = [
-                            w for w in words if isinstance(w, dict)
-                            and str(w.get("text", "")).casefold().strip(".,:") in expected
-                        ]
-                        if matches:
-                            w = matches[0]
-                            if all(type(w.get(k)) is int for k in
-                                   ("left", "top", "width", "height")):
-                                item["ocr_crop"] = {
-                                    "page_number": 1,
-                                    "left": w["left"], "top": w["top"],
-                                    "width": w["width"], "height": w["height"],
-                                    "coordinate_basis": geometry["coordinate_basis"],
-                                    "geometry_sha256": self.client.read_geometry(
-                                        bearer, source["version_id"], 1,
-                                    )[0].geometry_sha256,
-                                }
-                                item["ocr_uncertainty"] = "requires_human_confirmation"
+                        if isinstance(words, list):
+                            expected = {"piece", "pièce", number, *re.findall(r"[a-z]{4,}", description.casefold())}
+                            matches = [
+                                w for w in words if isinstance(w, dict)
+                                and str(w.get("text", "")).casefold().strip(".,:") in expected
+                            ]
+                            if matches:
+                                w = matches[0]
+                                if all(type(w.get(k)) is int for k in
+                                       ("left", "top", "width", "height")):
+                                    item["ocr_crop"] = {
+                                        "page_number": 1,
+                                        "left": w["left"], "top": w["top"],
+                                        "width": w["width"], "height": w["height"],
+                                        "coordinate_basis": geometry["coordinate_basis"],
+                                        "geometry_sha256": self.client.read_geometry(
+                                            bearer, source["version_id"], 1,
+                                        )[0].geometry_sha256,
+                                    }
+                                    item["ocr_uncertainty"] = "requires_human_confirmation"
                     except AccessRejected:
                         pass
             results.append(item)

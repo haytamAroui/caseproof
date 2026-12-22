@@ -22,7 +22,12 @@ from fastapi import APIRouter, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pypdf import PdfReader, PdfWriter
 
-from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
+from application.capacity_envelope import (
+    CAPACITY_POLICY,
+    MAX_EXHIBITS,
+    MAX_PDF_PAGES,
+    MAX_TOTAL_DOSSIER_PAGES,
+)
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
 from application.litigation.argument_review import build_argument_pairs
@@ -92,12 +97,35 @@ def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+class ExhibitSourceBinding(BaseModel):
+    """Explicit ordered PDF part (and optional sub-PDF page span) for an exhibit."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source_version_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    part_order: int = Field(default=1, ge=1, le=MAX_EXHIBITS)
+    pdf_page_start: int | None = Field(default=None, ge=1, le=MAX_PDF_PAGES)
+    pdf_page_end: int | None = Field(default=None, ge=1, le=MAX_PDF_PAGES)
+
+    @model_validator(mode="after")
+    def check_range(self) -> ExhibitSourceBinding:
+        if (self.pdf_page_start is None) != (self.pdf_page_end is None):
+            raise ValueError("pdf_page_start and pdf_page_end must be set together")
+        if (
+            self.pdf_page_start is not None
+            and self.pdf_page_end is not None
+            and self.pdf_page_start > self.pdf_page_end
+        ):
+            raise ValueError("pdf_page_start must be <= pdf_page_end")
+        return self
+
+
 class PageConfirmation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     space: Literal["printed", "bundle"]
     label: str = Field(min_length=1, max_length=12, pattern=PAGE_LABEL_PATTERN)
     pdf_page: int = Field(ge=1, le=MAX_PDF_PAGES)
     rationale: str = Field(min_length=3, max_length=500)
+    source_version_id: str | None = Field(default=None, pattern=r"^[0-9a-f-]{36}$")
 
 
 class IdentityConfirmation(BaseModel):
@@ -105,7 +133,33 @@ class IdentityConfirmation(BaseModel):
     label: Literal["stuk", "piece"]
     number: str = Field(pattern=r"^\d{1,4}(?:bis|ter)?$")
     source_version_id: str | None = None
-    pages: list[PageConfirmation] = Field(default_factory=list, max_length=128)
+    source_bindings: list[ExhibitSourceBinding] = Field(default_factory=list, max_length=MAX_EXHIBITS)
+    pages: list[PageConfirmation] = Field(default_factory=list, max_length=512)
+
+    @model_validator(mode="after")
+    def check_bindings(self) -> IdentityConfirmation:
+        if not self.source_bindings:
+            return self
+        orders = [b.part_order for b in self.source_bindings]
+        if sorted(orders) != list(range(1, len(orders) + 1)):
+            raise ValueError("source_bindings part_order must be unique and contiguous from 1")
+        if (
+            len(self.source_bindings) == 1
+            and self.source_version_id is not None
+            and self.source_version_id != self.source_bindings[0].source_version_id
+        ):
+            raise ValueError("source_version_id conflicts with source_bindings")
+        spans_by_source: dict[str, list[tuple[int | None, int | None]]] = {}
+        for binding in self.source_bindings:
+            span = (binding.pdf_page_start, binding.pdf_page_end)
+            prior = spans_by_source.setdefault(binding.source_version_id, [])
+            for prev_start, prev_end in prior:
+                if prev_start is None or span[0] is None:
+                    raise ValueError("duplicate whole-source binding for same PDF")
+                if prev_end is not None and span[1] is not None and span[0] <= prev_end and prev_start <= span[1]:
+                    raise ValueError("overlapping page spans for same PDF")
+            prior.append(span)
+        return self
 
 
 class InventoryReviewException(BaseModel):
@@ -153,7 +207,7 @@ class InventoryConfirmation(BaseModel):
 class VerificationOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     draft_language: Literal["nl", "fr", "en", "de"] | None = None
-    source_languages: dict[str, Literal["nl", "fr", "en", "de"]] = Field(default_factory=dict, max_length=32)
+    source_languages: dict[str, Literal["nl", "fr", "en", "de"]] = Field(default_factory=dict, max_length=MAX_EXHIBITS)
     require_confirmed_inventory: bool = False
 
 
@@ -338,7 +392,7 @@ class DossierStore:
                 },
             )
             res = con.getresponse()
-            status, raw = res.status, res.read(4_000_001)
+            status, raw = res.status, res.read(8_500_001)
         except (OSError, TimeoutError, http.client.HTTPException):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         finally:
@@ -351,7 +405,7 @@ class DossierStore:
                     raise HTTPException(412, "snapshot is stale")
                 raise StaleDossierConflict()
             raise HTTPException(409, "stale dossier or idempotency conflict")
-        if status != 200 or len(raw) > 4_000_000:
+        if status != 200 or len(raw) > 8_500_000:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         try:
             result = json.loads(raw)
@@ -883,6 +937,11 @@ class DossierStore:
                 bearer=bearer, case_id=case, sources=signed_manifest, action=Action.PROCESS,
             )
         sources, originals = self.sources(bearer, case)
+        total_pdf_pages = sum(
+            int(s.get("page_count") or 0) for s in sources if s["role"] == "exhibit"
+        )
+        if total_pdf_pages > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
         drafts = [s for s in sources if s["role"] == "draft" and s["version_id"] == brief]
         if len(drafts) != 1:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
@@ -949,12 +1008,24 @@ class DossierStore:
             )
             # Only retrieve stored geometry for explicitly mapped physical pages.
             for source in sources:
-                pages = {
-                    p["pdf_page"]
-                    for e in confirmation["payload"]["entries"]
-                    if e.get("source_version_id") == source["version_id"]
-                    for p in e["pages"]
-                }
+                pages: set[int] = set()
+                for e in confirmation["payload"]["entries"]:
+                    binding_ids = [
+                        b["source_version_id"]
+                        for b in (e.get("source_bindings") or [])
+                        if isinstance(b, dict) and isinstance(b.get("source_version_id"), str)
+                    ]
+                    entry_primary = e.get("source_version_id")
+                    for p in e["pages"]:
+                        p_ver = p.get("source_version_id")
+                        if p_ver == source["version_id"] or (
+                            p_ver is None
+                            and (
+                                entry_primary == source["version_id"]
+                                or binding_ids == [source["version_id"]]
+                            )
+                        ):
+                            pages.add(p["pdf_page"])
                 # Resolve actual referenced physical pages independently of the
                 # whole-file text status, including scanned pages in mixed PDFs.
                 pages.update(
@@ -1118,7 +1189,7 @@ class DossierStore:
         report["findings"].extend(legal_findings)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
-        if len(serialized.encode()) > 1_900_000:
+        if len(serialized.encode()) > 7_500_000:
             raise HTTPException(422, "visual snapshot budget exceeded; reduce assessed pages")
         report["snapshot_hash"] = hashlib.sha256(serialized.encode()).hexdigest()
         if rights_gate is not None:
@@ -2190,20 +2261,54 @@ def create_dossier_router(
                 if exception.citation not in inventory_text:
                     raise ValueError("inventory exception not anchored in original")
             identities = {("stuk" if r.label.startswith("stuk") else "piece", r.number) for r in refs}
+            source_by_id = {x["version_id"]: x for x in sources if x["role"] == "exhibit"}
             for entry in body.entries:
                 if (entry.label, entry.number) not in identities:
                     raise ValueError("identity absent from preserved inventory")
-                matches = [
-                    x
-                    for x in sources
-                    if x["version_id"] == entry.source_version_id and x["role"] == "exhibit"
-                ]
-                if entry.source_version_id is not None and len(matches) != 1:
+                if entry.source_version_id is not None and entry.source_version_id not in source_by_id:
                     raise ValueError("source outside bundle")
-                if entry.pages and (
-                    not matches or any(p.pdf_page > matches[0].get("page_count", 0) for p in entry.pages)
-                ):
-                    raise ValueError("page outside preserved source")
+                if entry.source_bindings:
+                    effective_bindings = list(entry.source_bindings)
+                    for binding in effective_bindings:
+                        src = source_by_id.get(binding.source_version_id)
+                        if src is None:
+                            raise ValueError("source outside bundle")
+                        if (
+                            binding.pdf_page_end is not None
+                            and binding.pdf_page_end > src.get("page_count", 0)
+                        ):
+                            raise ValueError("binding page range outside preserved source")
+                elif entry.source_version_id is not None:
+                    effective_bindings = [
+                        ExhibitSourceBinding(source_version_id=entry.source_version_id, part_order=1)
+                    ]
+                else:
+                    effective_bindings = []
+                for page in entry.pages:
+                    if not effective_bindings:
+                        raise ValueError("page mapping without bound source")
+                    if page.source_version_id is not None:
+                        if page.source_version_id not in source_by_id:
+                            raise ValueError("page mapping source outside bundle")
+                        matching_bindings = [
+                            b for b in effective_bindings if b.source_version_id == page.source_version_id
+                        ]
+                        if not matching_bindings:
+                            raise ValueError("page mapping source not bound to exhibit")
+                    else:
+                        if len(effective_bindings) != 1:
+                            raise ValueError("multi-PDF exhibit requires explicit page source_version_id")
+                        matching_bindings = effective_bindings
+                    if not any(
+                        page.pdf_page <= source_by_id[b.source_version_id].get("page_count", 0)
+                        and (
+                            b.pdf_page_start is None
+                            or b.pdf_page_end is None
+                            or b.pdf_page_start <= page.pdf_page <= b.pdf_page_end
+                        )
+                        for b in matching_bindings
+                    ):
+                        raise ValueError("page outside preserved source or confirmed exhibit range")
         except (ValueError, UnicodeError):
             raise HTTPException(422, "invalid inventory/source/page confirmation") from None
         if body.inventory_complete and {(e.label, e.number) for e in body.entries} != identities:

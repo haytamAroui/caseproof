@@ -36,7 +36,12 @@ from apps.api.source_rights_api import (
     SourceRightsWriteReceipt,
 )
 from apps.api.workspace_auth import SessionView
-from apps.api.workspace_intake import CreatedMatter, IntakeView, OrganizationView
+from apps.api.workspace_intake import (
+    CreatedMatter,
+    IntakeView,
+    OrganizationView,
+    SourceUploadReceipt,
+)
 
 TARGET = Path(__file__).resolve().parents[1] / "frontend/src/shared/api/dossier.schema.json"
 
@@ -60,6 +65,7 @@ def main() -> None:
         (OrganizationView, TARGET.with_name("organizations.schema.json")),
         (CreatedMatter, TARGET.with_name("created.schema.json")),
         (IntakeView, TARGET.with_name("intake.schema.json")),
+        (SourceUploadReceipt, TARGET.with_name("source-upload.schema.json")),
         (InventoryConfirmation, TARGET.with_name("confirmation.schema.json")),
         (ViewerContext, TARGET.with_name("viewer.schema.json")),
         (ReviewLedgerView, TARGET.with_name("review-ledger.schema.json")),

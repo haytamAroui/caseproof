@@ -1,28 +1,28 @@
 import capacity from '../../shared/api/capacity-policy.json';
 
-const DOCX =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export const slots = [
-  { label: 'DOCX draft', role: 'draft', media: DOCX, accept: '.docx' },
-  {
-    label: 'UTF-8 inventory',
-    role: 'inventory',
-    media: 'text/plain',
-    accept: '.txt',
-  },
-  {
-    label: 'First PDF exhibit',
-    role: 'exhibit',
-    media: 'application/pdf',
-    accept: '.pdf',
-  },
-  {
-    label: 'Second PDF exhibit or scan',
-    role: 'exhibit',
-    media: 'application/pdf',
-    accept: '.pdf',
-  },
-] as const;
+export const DOCX_MIME =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document' as const;
+export const TXT_MIME = 'text/plain' as const;
+export const PDF_MIME = 'application/pdf' as const;
+
+export type IntakeRole = 'draft' | 'inventory' | 'exhibit';
+
+export type SelectedSourceFile = {
+  role: IntakeRole;
+  media_type: typeof DOCX_MIME | typeof TXT_MIME | typeof PDF_MIME;
+  accept: '.docx' | '.txt' | '.pdf';
+  label: string;
+  file: File;
+};
+
+export type ManifestSourceMetadata = {
+  role: IntakeRole;
+  filename: string;
+  media_type: typeof DOCX_MIME | typeof TXT_MIME | typeof PDF_MIME;
+  byte_length: number;
+  sha256: string;
+};
+
 export type IntakeFileIssue = {
   filename: string;
   role: string;
@@ -40,56 +40,68 @@ export class IntakeValidationError extends Error {
   }
 }
 
-export async function prepareFiles(files: File[], signal: AbortSignal) {
-  if (
-    files.length !== capacity.source_count ||
-    new Set(files.map((f) => f.name)).size !== 4 ||
-    files.reduce((n, f) => n + f.size, 0) > capacity.max_intake_bytes
-  ) {
-    const oversized = files
-      .map((file, index) => ({ file, slot: slots[index] }))
-      .filter(
-        ({ file, slot }) =>
-          slot != null &&
-          (file.size > capacity.max_source_bytes ||
-            (slot.role === 'inventory' &&
-              file.size > capacity.max_inventory_bytes)),
-      )
-      .map(({ file, slot }) => ({
-        filename: file.name,
-        role: slot!.role,
-        code: 'OVERSIZED_FILE',
-        message: `Exceeds the per-file size limit for ${slot!.label}.`,
-      }));
-    const validNames = files
-      .map((f) => f.name)
-      .filter((name) => !oversized.some((err) => err.filename === name));
-    throw new IntakeValidationError(
-      `Choose ${capacity.source_count} uniquely named files, up to ${capacity.max_intake_bytes} bytes combined.`,
-      oversized,
-      validNames,
-    );
-  }
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MiB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${bytes} B`;
+}
+
+export function validateSelectedFiles(items: SelectedSourceFile[]): {
+  fileErrors: IntakeFileIssue[];
+  validFiles: string[];
+} {
   const fileErrors: IntakeFileIssue[] = [];
   const validFiles: string[] = [];
-  for (const [index, file] of files.entries()) {
-    const slot = slots[index]!;
+  const seenNames = new Set<string>();
+  const exhibits = items.filter((item) => item.role === 'exhibit');
+  if (
+    exhibits.length < capacity.min_exhibits ||
+    exhibits.length > capacity.max_exhibits
+  ) {
+    fileErrors.push({
+      filename: 'exhibits',
+      role: 'exhibit',
+      code: 'CAPACITY_SOURCE_COUNT',
+      message: `Select between ${capacity.min_exhibits} and ${capacity.max_exhibits} PDF exhibits.`,
+    });
+  }
+  const totalBytes = items.reduce((sum, item) => sum + item.file.size, 0);
+  if (totalBytes > capacity.max_intake_bytes) {
+    fileErrors.push({
+      filename: 'bundle',
+      role: 'exhibit',
+      code: 'CAPACITY_INTAKE_BYTES',
+      message: `Combined intake size (${formatBytes(totalBytes)}) exceeds the ${capacity.max_intake_bytes.toLocaleString('en-GB')} byte limit.`,
+    });
+  }
+  for (const item of items) {
+    const file = item.file;
+    if (seenNames.has(file.name)) {
+      fileErrors.push({
+        filename: file.name,
+        role: item.role,
+        code: 'DUPLICATE_FILENAME',
+        message: 'Each selected file must have a unique filename.',
+      });
+      continue;
+    }
+    seenNames.add(file.name);
     if (file.size < 1) {
       fileErrors.push({
         filename: file.name,
-        role: slot.role,
+        role: item.role,
         code: 'EMPTY_FILE',
-        message: `${slot.label} is empty.`,
+        message: `${item.label} is empty.`,
       });
     } else if (
       file.size > capacity.max_source_bytes ||
-      (slot.role === 'inventory' && file.size > capacity.max_inventory_bytes)
+      (item.role === 'inventory' && file.size > capacity.max_inventory_bytes)
     ) {
       fileErrors.push({
         filename: file.name,
-        role: slot.role,
+        role: item.role,
         code: 'OVERSIZED_FILE',
-        message: `${slot.label} exceeds the intake size limit.`,
+        message: `${item.label} exceeds the per-file size limit.`,
       });
     } else if (
       file.name.length > 128 ||
@@ -102,49 +114,64 @@ export async function prepareFiles(files: File[], signal: AbortSignal) {
     ) {
       fileErrors.push({
         filename: file.name,
-        role: slot.role,
+        role: item.role,
         code: 'FILENAME_INVALID',
-        message: `${slot.label} has an unsupported filename.`,
+        message: `${item.label} has an unsupported filename.`,
       });
-    } else if (!file.name.toLowerCase().endsWith(slot.accept)) {
+    } else if (!file.name.toLowerCase().endsWith(item.accept)) {
       fileErrors.push({
         filename: file.name,
-        role: slot.role,
+        role: item.role,
         code: 'MEDIA_TYPE_MISMATCH',
-        message: `${slot.label} must end with ${slot.accept}.`,
+        message: `${item.label} must end with ${item.accept}.`,
       });
     } else {
       validFiles.push(file.name);
     }
   }
-  if (fileErrors.length > 0) {
-    throw new IntakeValidationError(
-      'One or more selected files failed intake validation; no originals were written.',
-      fileErrors,
-      validFiles,
-    );
-  }
-  const result = [];
-  for (const [index, file] of files.entries()) {
-    const slot = slots[index]!;
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    signal.throwIfAborted();
-    const sha256 = Array.from(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
-      (b) => b.toString(16).padStart(2, '0'),
-    ).join('');
-    let binary = '';
-    for (let start = 0; start < bytes.length; start += 16384)
-      binary += String.fromCharCode(...bytes.subarray(start, start + 16384));
-    result.push({
-      role: slot.role,
-      filename: file.name,
-      media_type: slot.media,
-      byte_length: file.size,
-      sha256,
-      content_base64: btoa(binary),
-    });
-  }
+  return { fileErrors, validFiles };
+}
+
+export async function hashFileSha256(
+  file: File,
+  signal: AbortSignal,
+): Promise<{ sha256: string; bytes: Uint8Array }> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
   signal.throwIfAborted();
-  return result;
+  const sha256 = Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+    (b) => b.toString(16).padStart(2, '0'),
+  ).join('');
+  signal.throwIfAborted();
+  return { sha256, bytes };
+}
+
+export function buildSelection(
+  draft: File,
+  inventory: File,
+  exhibits: File[],
+): SelectedSourceFile[] {
+  return [
+    {
+      role: 'draft',
+      media_type: DOCX_MIME,
+      accept: '.docx',
+      label: 'DOCX draft',
+      file: draft,
+    },
+    {
+      role: 'inventory',
+      media_type: TXT_MIME,
+      accept: '.txt',
+      label: 'UTF-8 inventory',
+      file: inventory,
+    },
+    ...exhibits.map((file, idx) => ({
+      role: 'exhibit' as const,
+      media_type: PDF_MIME,
+      accept: '.pdf' as const,
+      label: `PDF exhibit ${idx + 1}`,
+      file,
+    })),
+  ];
 }

@@ -11,12 +11,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from application.capacity_envelope import MAX_SOURCE_COUNT
 from application.data_rights import Action, Decision, Evaluation, RightsPolicy, evaluate_detail
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_signed import ShadowLookupUnavailable
 
 LOGGER = logging.getLogger("caseproof.rights.enforcement")
-MAX_BUNDLE_SOURCES = 32
+MAX_BUNDLE_SOURCES = MAX_SOURCE_COUNT
 
 
 class RightsPolicyReader(Protocol):

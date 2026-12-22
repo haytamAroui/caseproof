@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
+from application.capacity_envelope import MAX_SOURCE_COUNT
 from application.documents.intake import EntityAssignment
 from application.extraction.contracts import (
     ClaimSlot,
@@ -87,7 +88,7 @@ class JobSpec:
             raise ExtractionError("bounded attempts required")
         if type(self.max_runtime_seconds) is not int or not 30 <= self.max_runtime_seconds <= 3600:
             raise ExtractionError("bounded total job deadline required")
-        if type(self.sources) is not tuple or not 1 <= len(self.sources) <= 32:
+        if type(self.sources) is not tuple or not 1 <= len(self.sources) <= MAX_SOURCE_COUNT:
             raise ExtractionError("bounded immutable source references required")
         if any(not isinstance(s, SourceRef) for s in self.sources):
             raise ExtractionError("typed source references required")

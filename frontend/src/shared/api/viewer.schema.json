@@ -9,7 +9,7 @@
       "type": "string"
     },
     "byte_length": {
-      "maximum": 20000000,
+      "maximum": 52428800,
       "minimum": 1,
       "title": "Byte Length",
       "type": "integer"
@@ -48,7 +48,7 @@
     "pdf_page": {
       "anyOf": [
         {
-          "maximum": 200,
+          "maximum": 300,
           "minimum": 1,
           "type": "integer"
         },
