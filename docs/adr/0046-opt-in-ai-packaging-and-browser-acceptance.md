@@ -39,6 +39,12 @@ Keep **`CASEPROOF_LUNA_DEEP_REVIEW=off`** and **`CASEPROOF_AI_DATA_CLASSIFICATIO
 
 `scripts/packaged_disposable.py` runs an isolated TLS stub for `router.eu.requesty.ai` (`scripts/disposable_requesty_stub.py`) on the internal `supabase-egress` network without adding any SSRF override to production code. `scripts/packaged_dossier_probe.py` drives the full lawyer journey through Chromium UI interactions: login, matter creation, rights-enforced upload (including the `IntakeScreen` reservation reveal fix), inventory confirmation, explicit Luna consent, Pass 1 + Pass 2 extraction, Decision-1 disagreement banner, human review, Word correction via `write-authorizer`, AI invalidation with zero automatic calls, non-silent provider error with zero retries, signed release export download with SHA-256 verification and OOXML reopen, historical read-only reopen, and negative authorization/revocation checks.
 
+## Schema Defect Uncovered by Browser Acceptance
+
+During `packaged-disposable` browser acceptance against real PostgreSQL 17, saving a human decision on a legal-corpus finding (`law-<64-hex>`, emitted by `application/litigation/dossier_legal_findings.py`) returned HTTP `404` and ended the session. The root cause was a legacy `CHECK (reference_id ~ '^ref-[0-9]{4}$')` constraint on `caseproof._phase4_reference_decisions` (`20261030150030_caseproof_phase4_signed_reference_review.sql`), even though `public.caseproof_dossier` already validates `reference_id` against the frozen snapshot findings.
+
+Forward-only migration `supabase/migrations/20261222120000_caseproof_legal_reference_decisions.sql` relaxes that constraint to `^(ref-[0-9]{4,5}|law-[0-9a-f]{64})$` using `NOT VALID` followed by `VALIDATE CONSTRAINT`, without weakening RLS, grants, triggers, or RPC checks. It has **not** been applied to `caseproof-dev` or production yet and awaits PR #285 review/merge before `caseproof-dev` MCP application per `AGENTS.md`.
+
 ## Consequences and Remaining Gates
 
 - This ADR does **not** authorize confidential client dossier uploads to external AI providers. `SEC-01..16`, GDPR/DPA review, branch protection, and independent security approval remain mandatory gates before live confidential processing.

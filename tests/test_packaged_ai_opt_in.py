@@ -255,3 +255,20 @@ def test_log_redaction_scrubs_ai_secrets_and_dsn() -> None:
     assert REQUESTY_KEY not in redacted
     assert "abcDEF123456==" not in redacted
     assert "supersecret" not in redacted
+
+
+def test_legal_reference_decisions_migration_contract() -> None:
+    migration = (
+        Path(__file__).resolve().parents[1]
+        / "supabase"
+        / "migrations"
+        / "20261222120000_caseproof_legal_reference_decisions.sql"
+    )
+    assert migration.is_file()
+    sql = migration.read_text(encoding="utf-8")
+    lower = sql.lower()
+    assert "^(ref-[0-9]{4,5}|law-[0-9a-f]{64})$" in sql
+    assert "not valid;" in lower
+    assert "validate constraint _phase4_reference_decisions_reference_id_check;" in lower
+    assert "grant " not in lower
+    assert "disable row level security" not in lower

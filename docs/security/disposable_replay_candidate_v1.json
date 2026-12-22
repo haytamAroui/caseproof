@@ -80,7 +80,8 @@
     "20261124030604_caseproof_signed_matter_conditions.sql",
     "20261124030659_caseproof_signed_review_omission_disposition.sql",
     "20261220032500_caseproof_rights_recorded_projection.sql",
-    "20261220161500_caseproof_luna_private_ledger.sql"
+    "20261220161500_caseproof_luna_private_ledger.sql",
+    "20261222120000_caseproof_legal_reference_decisions.sql"
   ],
   "deferred_suffix": []
 }
