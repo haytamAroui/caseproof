@@ -147,6 +147,7 @@ def _in_memory_intake(
     client.library.read.side_effect = read
 
     store = DossierStore.__new__(DossierStore)
+    store.receipt_key = b"test-intake-key"
     store.client = client
     store.rights_gate = rights_gate
     store.rpc = Mock(return_value={"bundle_signature": "d" * 64, "confirmation": None})
@@ -173,6 +174,20 @@ def _in_memory_intake(
     return TestClient(app), rows, storage, calls
 
 
+def _checks(client: TestClient, files: list[tuple[str, str, bytes]]) -> list[dict[str, object]]:
+    results = []
+    for role, name, raw in files:
+        meta = _meta(role, name, raw)
+        response = client.post(
+            f"/v2/workspace/intake/matters/{CASE_ID}/preflight/{role}",
+            headers={"Authorization": "Bearer synthetic", "Content-Type": str(meta["media_type"]),
+                     "X-CaseProof-SHA256": str(meta["sha256"])}, content=raw,
+        )
+        assert response.status_code == 200, response.text
+        results.append(response.json())
+    return results
+
+
 def test_ten_exhibit_three_hundred_page_milestone_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     draft = _make_docx([f"Voir Pièce {i}, PDF p. 1." for i in range(1, 11)])
     inventory = "\n".join(f"Pièce {i} - Annexe {i}" for i in range(1, 11)).encode("utf-8")
@@ -181,6 +196,7 @@ def test_ten_exhibit_three_hundred_page_milestone_end_to_end(monkeypatch: pytest
 
     client, rows, _storage, calls = _in_memory_intake(monkeypatch, files)
     manifest_payload = {
+        "checks": _checks(client, files),
         "request_id": str(uuid4()),
         "files": [_meta(role, name, raw) for role, name, raw in files],
     }
@@ -219,6 +235,11 @@ def test_ten_exhibit_three_hundred_page_milestone_end_to_end(monkeypatch: pytest
     assert final.status_code == 200
     view = final.json()
     assert view["readback_complete"] is True
+    replay = client.post(
+        f"/v2/workspace/intake/matters/{CASE_ID}/manifests",
+        headers={"Authorization": "Bearer synthetic"}, json=manifest_payload,
+    )
+    assert replay.json() == view and calls["put"] == 12
     assert view["total_pdf_pages"] == 300
     assert view["max_total_dossier_pages"] == 1000
     assert len(view["matching"]["candidates"]) == 10
@@ -484,7 +505,8 @@ def test_staged_upload_recovery_tampered_sha_foreign_version_and_rights_denial(
     client.post(
         f"/v2/workspace/intake/matters/{CASE_ID}/manifests",
         headers={"Authorization": "Bearer synthetic"},
-        json={"request_id": str(uuid4()), "files": [_meta(r, n, d) for r, n, d in files]},
+        json={"request_id": str(uuid4()), "checks": _checks(client, files),
+              "files": [_meta(r, n, d) for r, n, d in files]},
     )
 
     # Tampered SHA rejected with 422 and zero Storage write.
@@ -687,3 +709,29 @@ def test_total_dossier_page_overflow_rejected_before_registration() -> None:
         preflight(cmd)
     assert failure.value.status_code == 422
     assert "CAPACITY_TOTAL_DOSSIER_PAGES" in str(failure.value.detail)
+
+
+def test_invalid_inventory_rejected_before_registration(monkeypatch: pytest.MonkeyPatch) -> None:
+    files = [("draft", "d.docx", _make_docx(["draft"])), ("inventory", "i.txt", b"Piece 1"),
+             ("exhibit", "p.pdf", _make_pdf(1))]
+    client, _, storage, _ = _in_memory_intake(monkeypatch, files)
+    url = f"/v2/workspace/intake/matters/{CASE_ID}"
+    auth = {"Authorization": "Bearer synthetic"}
+    invalid = b"\xff"
+    assert client.post(url + "/preflight/inventory", content=invalid, headers={
+        **auth, "Content-Type": "text/plain", "X-CaseProof-SHA256": hashlib.sha256(invalid).hexdigest(),
+    }).status_code == 422
+    checks = _checks(client, files)
+    data = {"request_id": str(uuid4()), "checks": checks, "files": [_meta(*item) for item in files]}
+    checks[-1]["pages"] = 2
+    assert client.post(url + "/manifests", headers=auth, json=data).status_code == 422
+    checks[-1]["pages"] = 1
+    assert client.post(url + "/manifests", headers=auth, json=data).status_code == 200
+    assert not storage
+
+
+def test_oversized_duplicate_summary_keeps_inventory_readable() -> None:
+    inventory = "".join(f"Piece {i}\n" * 2 for i in range(1, 66)) + "Piece 66\n" * 513
+    summary = build_intake_matching(inventory_text=inventory, sources=[])
+    assert len(summary.duplicate_exhibits.duplicate_inventory_entries) == 64
+    assert "omitted from summary: 2" in summary.advisory_notice

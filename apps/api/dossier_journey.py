@@ -99,6 +99,34 @@ from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
 
 
+def _budget_snapshot_crops(report: dict[str, Any]) -> None:
+    """Charge each serialized occurrence, even if findings share a region object."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+
+    def visit(value: Any) -> None:
+        if isinstance(value, dict):
+            if isinstance(value.get("crop_base64"), str):
+                identity = str(value.get("region_id") or id(value))
+                groups.setdefault(identity, []).append(value)
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                visit(child)
+
+    visit(report["visual_pages"])
+    visit(report["findings"])
+    remaining = MAX_SNAPSHOT_VISUAL_CROP_BYTES
+    for copies in groups.values():
+        cost = sum(len(region["crop_base64"]) for region in copies)
+        if cost <= remaining:
+            remaining -= cost
+            continue
+        for region in copies:
+            region.pop("crop_base64", None)
+            region["crop_omitted_for_snapshot_budget"] = True
+
+
 def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
@@ -1331,6 +1359,7 @@ class DossierStore:
         # Keep exhibit coverage denominators unchanged. The signed ledger and
         # release completeness now include both kinds of findings.
         report["findings"].extend(legal_findings)
+        _budget_snapshot_crops(report)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 7_500_000:

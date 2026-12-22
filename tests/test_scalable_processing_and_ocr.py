@@ -41,7 +41,7 @@ from application.litigation.ocr_quality_gate import assess_ocr_passage_quality
 from application.litigation.regional_fidelity import select_visual_assessment
 from application.runtime.pages import PageCoordinator, PageInput, PagePlan, prioritize_page_inputs
 from apps.api.access_control import AccessFailure, AccessRejected
-from apps.api.dossier_journey import DossierStore, create_dossier_router
+from apps.api.dossier_journey import DossierStore, _budget_snapshot_crops, create_dossier_router
 from apps.api.signed_ocr_cache import SignedSupabaseOCRCache
 from apps.api.signed_page_jobs import SignedPageJobs, compute_page_job_progress
 from apps.ocr_worker.server import TOKEN_HEADER, create_ocr_worker_app
@@ -514,7 +514,7 @@ def test_reliable_ocr_scan_reaches_decision1_while_unreliable_stays_blocked() ->
         "source_sha256": _SHA,
         "pdf_page": 1,
         "visual_assessment": select_visual_assessment(good_page, None),
-        "fidelity": "not_assessed",
+        "fidelity": "ocr_unreliable",
     }
     assert finding["visual_assessment"]["state"] == "not_assessed"
     assert finding["visual_assessment"]["reason"] == "reliable_ocr_scan_requires_human_confirmation"
@@ -771,3 +771,19 @@ def test_migration_81_static_security_and_capacity_contracts() -> None:
     assert "entry ? 'cited'" in lower
     assert "jsonb_array_length(v_pages) not between 1 and 1000" in lower
     assert "grant insert" not in lower
+
+
+def test_budget_counts_shared_and_copied_finding_crops() -> None:
+    pages: dict[str, Any] = {}
+    findings = []
+    for i in range(24):
+        region = {"region_id": str(i), "crop_base64": "A" * 186_000}
+        pages[str(i)] = {"regions": [region]}
+        findings.append({"visual_assessment": {"regions": [region if i % 2 else dict(region)]}})
+    report = {"visual_pages": pages, "findings": findings}
+    _budget_snapshot_crops(report)
+    serialized = json.dumps(report)
+    assert 0 < serialized.count("A") <= MAX_SNAPSHOT_VISUAL_CROP_BYTES
+    assert len(serialized.encode()) < 7_500_000
+    for i, finding in enumerate(findings):
+        assert finding["visual_assessment"]["regions"] == pages[str(i)]["regions"]
