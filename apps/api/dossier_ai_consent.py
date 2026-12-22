@@ -103,9 +103,9 @@ def mount_native_consent(
         authorization: str | None = Header(default=None), if_match: str | None = Header(default=None),
     ) -> Response:
         dossier, bearer = signed(authorization)
-        validate_request(body, snapshot_hash, if_match)
         if not store.allows_native_scope(case_id, brief_id):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        validate_request(body, snapshot_hash, if_match)
         identity_expires = dossier.require_deep_review_issuer(bearer, case_id)
         now = datetime.now(UTC)
         if identity_expires is None or identity_expires <= now:

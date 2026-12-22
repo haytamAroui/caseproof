@@ -283,6 +283,11 @@ def test_native_entry_blocks_ineligible_confidential_dossier_across_all_ai_route
         assert client.get(_base() + "/capability", headers=_headers()).status_code in {403, 404}
         assert client.post(_base() + "/consent", headers=_headers(), json=_consent_body()).status_code in {403, 404}
         assert client.post(
+            _base() + "/consent",
+            headers=_headers(),
+            json={"terms_version": "other", "destination": "other", "queue_item_id": None},
+        ).status_code == 404
+        assert client.post(
             _base() + "/luna-queue", headers=_headers(), json={"enable_pass2": False},
         ).status_code in {403, 404}
         assert not native.fixture.calls

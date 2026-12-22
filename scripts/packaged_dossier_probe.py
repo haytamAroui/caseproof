@@ -18,6 +18,8 @@ from playwright.sync_api import Page, sync_playwright
 from reportlab.pdfgen.canvas import Canvas
 
 from apps.api.access_control import InvalidBearer
+from apps.api.requesty_legal_review import DOSSIER_REQUESTY_DESTINATION
+from apps.api.review_content_grants import REVIEW_CONSENT_TERMS
 from apps.api.supabase_auth_verifier import SupabaseAuthUserVerifier
 from scripts.local_signed_original_acceptance import LocalStackEndpoint, _json_post, _session, _user
 
@@ -516,8 +518,8 @@ def exercise(
                 origin + conf_base + f"/snapshots/{conf_snap}/deep-review/consent", method="POST",
                 headers=conf_if_match,
                 data={
-                    "terms_version": "caseproof-requesty-eu-v1",
-                    "destination": "https://router.eu.requesty.ai",
+                    "terms_version": REVIEW_CONSENT_TERMS,
+                    "destination": DOSSIER_REQUESTY_DESTINATION,
                     "queue_item_id": None,
                 },
                 timeout=30000, max_redirects=0,
