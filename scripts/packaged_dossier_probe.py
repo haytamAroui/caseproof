@@ -14,7 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 from docx import Document
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, Response, sync_playwright
 from reportlab.pdfgen.canvas import Canvas
 
 from apps.api.access_control import InvalidBearer
@@ -142,7 +142,8 @@ def _review_exhibit_and_legal_in_ui(page: Page, *, rationale_suffix: str) -> Non
     # 2. Expand Article 8.5 legal finding, inspect, and confirm contradiction.
     legal_section = page.locator('section[aria-labelledby="dossier-legal-heading"]').first
     legal_details = legal_section.locator("details").filter(has_text="Article 8.5").first
-    legal_details.locator("summary").first.click()
+    if not legal_details.evaluate("(node) => node.open"):
+        legal_details.locator("summary").first.click()
     legal_details.get_by_role("button", name="Review this legal finding").click()
     legal_details.get_by_label(
         "I inspected the frozen citation and its evidence or stated limitation."
@@ -227,6 +228,13 @@ def exercise(
             accept_downloads=True,
         )
         page = context.new_page()
+        reports: list[Response] = []
+
+        def capture_report(response: Response) -> None:
+            if response.ok and response.url.split("?", 1)[0].endswith(("/dossier", "/dossier/checks")):
+                reports.append(response)
+
+        page.on("response", capture_report)
 
         # 1. Browser login.
         page.goto(origin + "/workspace/")
@@ -315,12 +323,27 @@ def exercise(
 
         # 6. Separate per-selection Decision-1 consent on Art. 8.5 (disagreement banner) & exhibit 1.
         art_item = deep_section.locator("li").filter(has_text="Article 8.5").first
-        art_item.get_by_role("button", name="Examine link to source").click()
+        with page.expect_response(lambda r: r.url.endswith("/model-advisory") and r.ok) as decision:
+            art_item.get_by_role("button", name="Examine link to source").click()
+        disposition = decision.value.json()["advisory"]["advisory"]["disposition"]
+        assert disposition == "no_issue_suggested"
         art_item.get_by_text(
             "Conflict: Decision-1 flagged no issue, but the engine rejection remains authoritative and unchanged.",
             exact=False,
         ).wait_for(timeout=30_000)
-        assert art_item.get_by_text("FAIL", exact=False).count() > 0
+        art_item.get_by_text("FAIL", exact=False).first.wait_for(state="visible")
+        page.remove_listener("response", capture_report)
+        report = next(
+            data for data in (response.json() for response in reports)
+            if data.get("snapshot_hash") == initial_snapshot and "findings" in data
+        )
+        assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in report["legal_check"]["rows"])
+        exhibits = [row for row in report["findings"] if row.get("finding_kind") != "legal"]
+        pages = [row.get("pdf_page") for row in exhibits]
+        assert 1 in pages
+        requested = sum(bool(row.get("requested_page")) for row in exhibits)
+        print(f"Snapshot exhibits={len(exhibits)} mapped={sum(p is not None for p in pages)} "
+              f"requested={requested} legal_disposition={disposition}", flush=True)
 
         exhibit_item = deep_section.locator("li").filter(has_text="Pièce 1").first
         exhibit_item.get_by_role("button", name="Examine link to source").click()

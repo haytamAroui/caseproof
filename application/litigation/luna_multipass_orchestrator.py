@@ -358,6 +358,15 @@ def _matches_row(
         if row.get("draft_context") != paragraph.text or not row.get("article"):
             return False
         literal = row.get("citation")
+        # Luna may include the French determiner preceding the statutory span.
+        # Move only the join cursor, preserving the original quote and Word offsets.
+        if (
+            isinstance(literal, str)
+            and not literal.startswith(invoked[:2])
+            and re.match(r"[lL]['’](?=(?:article|art\.)\s*\d)", invoked, re.I)
+        ):
+            invoked = invoked[2:]
+            rel_start += 2
         start, end = row.get("start"), row.get("end")
     else:
         literal = row.get("literal") or row.get("raw_citation") or row.get("literal_citation")
@@ -501,6 +510,8 @@ def resolve_claim_tier1_context(
         # Keep the original result visible; only a distinct assertion merits advice.
         selected = paragraph.text[claim_start:claim_end]
         citation = str(matched_legal["citation"])
+        if re.match(r"[lL]['’](?=(?:article|art\.)\s*\d)", selected, re.I) and selected[2:].startswith(citation):
+            selected = selected[2:]
         remainder = selected.replace(citation, "", 1).strip(" .,:;–-\t\n")
         literal_quote = matched_legal.get("quote")
         if not remainder or (

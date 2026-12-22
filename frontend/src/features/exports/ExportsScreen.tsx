@@ -381,7 +381,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
                     completed review or legal approval; the manifest and DOCX
                     will permanently disclose this limited scope.
                   </Notice>
-                  <label>
+                  <label className="partial-release-ack">
                     <input
                       type="checkbox"
                       checked={partialAcknowledged}
