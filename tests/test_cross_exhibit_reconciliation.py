@@ -384,8 +384,10 @@ def test_reconciliation_reuses_bounded_parser_and_records_missing_pages() -> Non
     store = _ThreePdfStore()
     rows, originals = store.sources("fixture", store.case)
     for row in rows:
-        if row["role"] == "exhibit":
-            row["media_type"] = "application/pdf"
+        row["media_type"] = {
+            "draft": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "inventory": "text/plain", "exhibit": "application/pdf",
+        }[str(row["role"])]
         row["byte_length"] = len(originals[str(row["version_id"])])
         row.setdefault("document_id", str(uuid4()))
     store.client.bundle_manifest = lambda *_: {"sources": rows}
