@@ -99,7 +99,12 @@ def test_confidential_client_dossiers_fail_closed(
 def test_opt_in_ai_mounts_deep_review_routes_for_approved_classes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, classification: str
 ) -> None:
-    env = _opt_in_env(tmp_path, classification=classification)
+    env = _opt_in_env(tmp_path, classification=classification) | {
+        "CASEPROOF_AI_BUDGET_KEY": "",
+        "CASEPROOF_AI_MAX_CALLS_TOTAL": "",
+        "CASEPROOF_LUNA_SNAPSHOT_CALL_CAP": "",
+        "CASEPROOF_LUNA_TIMEOUT_SECONDS": "",
+    }
     for k in ("CASEPROOF_SUPABASE_PROFILE", "CASEPROOF_SUPABASE_PROJECT_REF", "CASEPROOF_ORIGINALS_BUCKET"):
         monkeypatch.setenv(k, env[k])
     app = create_packaged_app(env)

@@ -365,7 +365,7 @@ def packaged_opt_in_deep_review_ports(
 
     ledger = _build_encrypted_opt_in_ledger(environ)
     max_calls_total = _parse_strict_int(
-        environ.get("CASEPROOF_AI_MAX_CALLS_TOTAL", "12").strip(),
+        environ.get("CASEPROOF_AI_MAX_CALLS_TOTAL", "").strip() or "12",
         "CASEPROOF_AI_MAX_CALLS_TOTAL",
         minimum=1,
         maximum=200,
@@ -373,14 +373,15 @@ def packaged_opt_in_deep_review_ports(
     from application.litigation.luna_multipass_orchestrator import DEFAULT_MAX_CALLS_TOTAL
 
     snapshot_cap = _parse_strict_int(
-        environ.get("CASEPROOF_LUNA_SNAPSHOT_CALL_CAP", str(DEFAULT_MAX_CALLS_TOTAL)).strip(),
+        environ.get("CASEPROOF_LUNA_SNAPSHOT_CALL_CAP", "").strip() or str(DEFAULT_MAX_CALLS_TOTAL),
         "CASEPROOF_LUNA_SNAPSHOT_CALL_CAP",
         minimum=1,
         maximum=DEFAULT_MAX_CALLS_TOTAL,
     )
     effective_snapshot_cap = min(snapshot_cap, max_calls_total)
     budget_key = (
-        environ.get("CASEPROOF_AI_BUDGET_KEY", f"packaged-{profile}-{classification}-v1").strip()
+        environ.get("CASEPROOF_AI_BUDGET_KEY", "").strip()
+        or f"packaged-{profile}-{classification}-v1"
     )
     if not re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", budget_key):
         raise ValueError("Invalid CASEPROOF_AI_BUDGET_KEY")
