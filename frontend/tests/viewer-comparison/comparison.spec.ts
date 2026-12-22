@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
+import capacity from '../../src/shared/api/capacity-policy.json';
 interface Fixture {
   name: string;
   pages: number;
@@ -41,7 +42,9 @@ test('same-fixture server-image versus pinned PDF.js: geometry, budgets and clea
     openMs: number;
     maxCssGeometryError: number;
   }[] = [];
-  for (const fixture of corpus.fixtures.filter((f) => f.pages <= 200)) {
+  for (const fixture of corpus.fixtures.filter(
+    (f) => f.pages <= capacity.max_pdf_pages_per_source,
+  )) {
     let maxCssGeometryError = 0;
     const opened = await page.evaluate(
       (name) => window.f2Harness.open(name),
@@ -150,7 +153,10 @@ test('same-fixture server-image versus pinned PDF.js: geometry, budgets and clea
     expect(closed.pages).toBe(0);
     expect(closed.disposalFailed).toBe(false);
   }
-  for (const name of ['corrupt', 'overflow201'])
+  for (const name of [
+    'corrupt',
+    `overflow${capacity.max_pdf_pages_per_source + 1}`,
+  ])
     await expect(
       page.evaluate((n) => window.f2Harness.open(n), name),
     ).rejects.toThrow();
