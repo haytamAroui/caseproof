@@ -445,8 +445,12 @@ def exercise(
         assert "Pièce 2" in exported_text, "Corrected reference missing from exported DOCX"
         print("Browser-downloaded DOCX verified against manifest SHA-256 and reopened", flush=True)
 
-        # Open superseded initial revision via URL and confirm historical read-only mode.
-        page.goto(f"{origin}/workspace/matters/{case}/briefs/{initial_brief}?snapshot={initial_snapshot}")
+        # Navigate via in-app catalog links (memory-only session clears on full reload).
+        page.get_by_role("navigation", name="Primary workspace").get_by_role(
+            "link", name="Matter"
+        ).click()
+        page.locator("a.matter-table-row").filter(has_text=case).first.click()
+        page.locator("a.report-table-row").filter(has_text=initial_snapshot).first.click()
         page.get_by_text("Historical report · read-only", exact=False).wait_for(timeout=30_000)
         print("Historical read-only report reopened via browser UI", flush=True)
 
