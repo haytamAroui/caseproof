@@ -18,9 +18,12 @@ from typing import Any, Literal
 
 from application.litigation.corpus import (
     PDF_KIND,
+    ArticleRecord,
     CorpusError,
     _ws,
     check_derived_binding,
+    is_article_span_boundary,
+    is_structural_title,
     strip_footers,
 )
 from application.litigation.legal_references import LegalCorpusConfig, load_corpus_config
@@ -170,7 +173,14 @@ def split_official_capture(
             continue
         article = match.group(1)
         j = i + 1
-        while j < len(lines) and _ARTICLE_HEAD_RE.match(lines[j]) is None:
+        while j < len(lines):
+            # For PDF layers use the identical boundary rule as the loader. In
+            # plain text, an ordinary line such as 'Titre de propriete ...' can
+            # be body prose; only a numbered structural title ends its span.
+            if _ARTICLE_HEAD_RE.match(lines[j]) or is_structural_title(lines[j]) or (
+                layer and is_article_span_boundary(lines[j])
+            ):
+                break
             j += 1
         text = _ws(" ".join(ln for ln in lines[i:j] if ln.strip()))
         if article in spans:
@@ -415,10 +425,33 @@ def ingest_belgian_sources_to_pack(
     )
 
 
+def _selected_articles(config: LegalCorpusConfig) -> dict[str, ArticleRecord]:
+    """Project the selected edition of each act, never individual historical fallback rows."""
+    by_act: dict[str, set[str]] = {}
+    for record in config.records:
+        by_act.setdefault(record.act, set()).add(record.version)
+    chosen = dict(config.chosen_versions)
+    for act, edition in chosen.items():
+        if edition not in by_act.get(act, set()):
+            raise CorpusError(f"requested edition {edition!r} absent for act {act!r}")
+    for act, editions in by_act.items():
+        if act not in chosen:
+            if len(editions) != 1:
+                raise CorpusError(f"ambiguous editions for act {act!r}; choose a version")
+            chosen[act] = next(iter(editions))
+    result: dict[str, ArticleRecord] = {}
+    for record in config.records:
+        if record.version == chosen[record.act]:
+            if record.base_key in result:
+                raise CorpusError(f"duplicate article in selected edition: {record.key}")
+            result[record.base_key] = record
+    return result
+
+
 def compare_corpus_editions(older: LegalCorpusConfig, newer: LegalCorpusConfig) -> dict[str, Any]:
     """Deterministically diff two frozen corpus editions by `(act, article, language)`."""
-    old_map = {r.base_key: r for r in older.records}
-    new_map = {r.base_key: r for r in newer.records}
+    old_map = _selected_articles(older)
+    new_map = _selected_articles(newer)
     old_keys = set(old_map)
     new_keys = set(new_map)
 
