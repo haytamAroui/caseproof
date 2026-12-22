@@ -40,6 +40,9 @@ def test_elision_preserves_exact_legal_anchor(prefix: str, short: bool) -> None:
 
 
 @pytest.mark.parametrize("clause", [
+    "En vertu de l'article 7.1 du contrat cadre (Voir Pièce 1, PDF p. 27), la résiliation est acquise.",
+    "En vertu de l’article 7.1 du contrat cadre, le paiement est dû.",
+    "Krachtens artikel 7.1 van de raamovereenkomst (Zie Stuk 1, PDF p. 27), is betaling vereist.",
     "article 7.1 du contrat cadre (Voir Pièce 1, PDF p. 27)",
     "artikel 7.1 van de raamovereenkomst (Zie Stuk 1, PDF p. 27)",
 ])
@@ -50,6 +53,10 @@ def test_contract_clause_keeps_neighboring_statute(clause: str) -> None:
 
 @pytest.mark.parametrize(("text", "count"), [
     ("Stuk 2, PDF p. 27 vermeldt bijlage nr. 2", 1),
+    ("Stuk 2 vermeldt bijlage nr. 2, bundel p. 16", 2),
+    ("Stuk 2 vermeldt bijlage nr. 2, printed p. iv", 2),
+    ("Stuk 2 vermeldt bijlage nr. 2 (blz. XII)", 2),
+    ("Stuk 2 vermeldt bijlage nr. 2, p. vii", 2),
     ("bijlage nr. 2", 1),
     ("Stuk 2 en bijlage nr. 2", 2),
     ("Stuk 2 vermeldt bijlage nr. 3", 2),
@@ -62,3 +69,9 @@ def test_qualified_dutch_annex(text: str, count: int) -> None:
     refs = detect_exhibit_references(text, region="word/document.xml")
     assert len(refs) == count
     assert all(text[r.start:r.end] == r.raw for r in refs)
+
+
+def test_contract_does_not_hide_other_authority_cues() -> None:
+    text = "En vertu de l’article 7.1 du contrat cadre, la loi impose une notification."
+    rows = check_legal_references(text, [], {}, strict=True, v3=True, authority=True)
+    assert len(rows) == 1 and rows[0].start == text.index("la loi")

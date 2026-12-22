@@ -352,6 +352,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     modelAdvice_possibly_unsupported: 'The source may not establish this claim',
     modelAdviceInsufficientSource:
       'No relevant passage was identified in the supplied text. Check that the right source is attached before assessing this claim.',
+    modelAdviceUnresolvedConditions:
+      'AI flagged no issue, but the legal check remains unresolved. Review the applicable conditions against the source.',
     modelAdvice_no_issue_suggested:
       'No issue suggested; not a legal verification',
     lunaDeepReviewTitle: 'Passages to review',
@@ -1106,6 +1108,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'La source n’établit peut-être pas cette affirmation',
     modelAdviceInsufficientSource:
       'Aucun passage pertinent n’a été identifié dans le texte fourni. Vérifiez que la bonne source est jointe avant d’évaluer cette affirmation.',
+    modelAdviceUnresolvedConditions:
+      'L’IA ne signale aucun problème, mais le contrôle juridique reste indéterminé. Vérifiez les conditions applicables dans la source.',
     modelAdvice_no_issue_suggested:
       'Aucun problème signalé ; ce n’est pas une validation juridique',
     lunaDeepReviewTitle: 'Passages à relire',
@@ -1873,6 +1877,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'De bron onderbouwt deze bewering mogelijk niet',
     modelAdviceInsufficientSource:
       'In de aangeleverde tekst is geen relevante passage gevonden. Controleer of de juiste bron is toegevoegd voordat u deze bewering beoordeelt.',
+    modelAdviceUnresolvedConditions:
+      'De AI meldt geen probleem, maar de juridische controle blijft onbeslist. Controleer de toepasselijke voorwaarden in de bron.',
     modelAdvice_no_issue_suggested:
       'Geen probleem gesignaleerd; geen juridische verificatie',
     lunaDeepReviewTitle: 'Na te lezen passages',

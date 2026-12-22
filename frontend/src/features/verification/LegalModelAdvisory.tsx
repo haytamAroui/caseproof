@@ -85,7 +85,10 @@ export function LegalModelAdvisory({
       >
         {t('modelAdviceRun')}
       </Button>
-      <ModelAdviceResult {...{ submitted, failed, result }} />
+      <ModelAdviceResult
+        {...{ submitted, failed, result }}
+        unresolved={row.status === 'UNDETERMINED'}
+      />
     </section>
   );
 }
@@ -94,7 +97,9 @@ export function ModelAdviceResult({
   submitted,
   failed,
   result,
+  unresolved,
 }: {
+  unresolved: boolean;
   submitted: boolean;
   failed: boolean;
   result: ModelAdvisory | null;
@@ -123,9 +128,13 @@ export function ModelAdviceResult({
       )}
       {result?.state === 'advisory_only' && (
         <div>
-          <p>
-            <strong>{t(`modelAdvice_${result.disposition}`)}</strong>
-          </p>
+          {unresolved && result.disposition === 'no_issue_suggested' ? (
+            <Notice error>{t('modelAdviceUnresolvedConditions')}</Notice>
+          ) : (
+            <p>
+              <strong>{t(`modelAdvice_${result.disposition}`)}</strong>
+            </p>
+          )}
           <p>{t('legalDraft')}</p>
           <blockquote>{result.draftQuote}</blockquote>
           <p>{t('legalStored')}</p>

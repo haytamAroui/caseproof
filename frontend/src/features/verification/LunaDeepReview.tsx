@@ -45,6 +45,7 @@ type SourceLinkState =
   | {
       kind: 'legal_advisory';
       advisory: ModelAdvisory;
+      unresolved: boolean;
       conflictWithTier1Rejection: boolean;
     }
   | {
@@ -266,6 +267,9 @@ export function LunaDeepReview({
         next = {
           kind: 'legal_advisory',
           advisory: advice,
+          unresolved:
+            row.status === 'UNDETERMINED' ||
+            tier1Context?.tier1Status === 'UNDETERMINED',
           conflictWithTier1Rejection:
             (tier1Context?.tier1RejectedMustRemainVisible === true ||
               row.status === 'FAIL') &&
@@ -536,6 +540,7 @@ export function LunaDeepReview({
                         <ModelAdviceResult
                           submitted={true}
                           failed={false}
+                          unresolved={st.unresolved}
                           result={st.advisory}
                         />
                       </div>
