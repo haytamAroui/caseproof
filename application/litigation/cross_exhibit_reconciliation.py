@@ -313,6 +313,13 @@ _CONTRACT_DISPUTED_RE = re.compile(
     r"terminated|rescinded|revoked|annulled|void)(?!\w)",
     re.IGNORECASE,
 )
+_NEGATED_SIGNATURE = re.compile(
+    r"\b(?:(?:pas|jamais|non|aucunement|nullement|sans)\s+(?:encore\s+)?(?:été\s+)?"
+    r"(?:sign[ée]e?s?|conclu[es]*|ratifi[ée]e?s?)|"
+    r"niet\s+(?:meer\s+)?(?:ondertekend[e]?|gesloten|bekrachtigd)|"
+    r"(?:not|never)\s+(?:yet\s+)?(?:been\s+)?(?:signed|executed))\b",
+    re.IGNORECASE,
+)
 _CONTRACT_UNSIGNED_RE = re.compile(
     r"(?<!\w)(?:envoy[ée]e?\s+pour\s+signature|pour\s+signature|non\s+sign[ée]e?|"
     r"projet\s+d['’](?:avenant|accord|contrat)|"
@@ -512,7 +519,7 @@ def _classify_segments(text: str) -> list[tuple[EventFamily, str]]:
     # 3. Contract family.
     if _CONTRACT_CONTEXT_RE.search(text):
         has_disputed = _CONTRACT_DISPUTED_RE.search(scrubbed_rev) is not None
-        has_unsigned = _CONTRACT_UNSIGNED_RE.search(text) is not None
+        has_unsigned = bool(_CONTRACT_UNSIGNED_RE.search(text) or _NEGATED_SIGNATURE.search(text))
         has_reservation = _RESERVATION_RE.search(text) is not None
         has_signed = _CONTRACT_SIGNED_RE.search(text) is not None and not is_future
         if has_disputed:

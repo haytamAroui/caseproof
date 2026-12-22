@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 from docx import Document
@@ -361,3 +362,54 @@ def test_dossier_route_discovers_uncited_exhibits_and_exports_cross_reconciliati
     assert any("Cross-exhibit reconciliation (advisory only)" in p.text for p in Document(io.BytesIO(docx_bytes)).paragraphs)
     parsed_json = json.loads(render_dossier_export(export_report, format="json"))
     assert parsed_json["cross_exhibit_reconciliation"] == cross
+
+
+def test_signature_denials_never_corroborate_a_draft() -> None:
+    for phrase in ("pas signé", "n’a pas été signé", "jamais signé", "niet ondertekend", "not signed"):
+        result = build_cross_exhibit_reconciliation([
+            _page("Pièce 1", "v1", "Contrat C-10 envoyé pour signature le 01/02/2025."),
+            _page("Pièce 2", "v2", f"Contrat C-10 {phrase} le 01/03/2025."),
+        ])
+        assert result["corroborated_clusters"] == 0
+    positive = build_cross_exhibit_reconciliation([
+        _page("Pièce 1", "v1", "Contrat C-10 envoyé pour signature le 01/02/2025."),
+        _page("Pièce 2", "v2", "Contrat C-10 signé le 01/03/2025."),
+    ])
+    assert positive["corroborated_clusters"] == 1
+
+
+def test_reconciliation_reuses_bounded_parser_and_records_missing_pages() -> None:
+    from application.extraction.contracts import ExtractionError
+
+    store = _ThreePdfStore()
+    rows, originals = store.sources("fixture", store.case)
+    for row in rows:
+        if row["role"] == "exhibit":
+            row["media_type"] = "application/pdf"
+        row["byte_length"] = len(originals[str(row["version_id"])])
+        row.setdefault("document_id", str(uuid4()))
+    store.client.bundle_manifest = lambda *_: {"sources": rows}
+    store.client.library = SimpleNamespace(read=lambda **kw: originals[kw["version_id"]])
+    visited: list[str] = []
+
+    def bounded(*, version_id: str, **kwargs: object) -> tuple[str, dict[str, object]]:
+        visited.append(version_id)
+        if version_id == store.v12:
+            raise ExtractionError("invalid_pdf")
+        text = "Facture F-2025-104"
+        pages = [{"pdf_page": 1, "status": "text_extracted"}]
+        if version_id == store.v7:
+            pages.append({"pdf_page": 2, "status": "needs_ocr"})
+        return text, {"pages": pages, "blocks": [
+            {"page_index": 0, "kind": "pdf_page", "start": 0, "end": len(text)},
+        ]}
+
+    with patch.object(store, "sources", wraps=DossierStore.sources.__get__(store)), patch(
+        "apps.api.dossier_journey.parse_verified_original", side_effect=bounded,
+    ):
+        report, _ = store.load("fixture", store.case, store.brief)
+    assert sorted(visited) == sorted([store.v4, store.v7, store.v12])
+    exclusions = report["cross_exhibit_reconciliation"]["excluded_sources"]
+    assert any(e["version_id"] == store.v7 and e["pdf_page"] == 2
+               and e["reason"] == "unprocessed_scan_requires_ocr" for e in exclusions)
+    assert any(e["version_id"] == store.v12 and e["reason"] == "text_layer_unavailable" for e in exclusions)

@@ -99,9 +99,36 @@ from infrastructure.parsers.docx_paragraph_review_anchor import comparable_main_
 from infrastructure.parsers.docx_reference_discovery import discover_docx_references
 from infrastructure.parsers.docx_text_regions import MAX_PARAGRAPH_ROWS, extract_docx_text_regions
 from infrastructure.parsers.dossier_docx_export import annotated_docx, corrected_docx_preview
-from infrastructure.parsers.engines import parse_pdf
 from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
+
+
+def _budget_snapshot_crops(report: dict[str, Any]) -> None:
+    """Charge each serialized occurrence, even if findings share a region object."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+
+    def visit(value: Any) -> None:
+        if isinstance(value, dict):
+            if isinstance(value.get("crop_base64"), str):
+                identity = str(value.get("region_id") or id(value))
+                groups.setdefault(identity, []).append(value)
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                visit(child)
+
+    visit(report["visual_pages"])
+    visit(report["findings"])
+    remaining = MAX_SNAPSHOT_VISUAL_CROP_BYTES
+    for copies in groups.values():
+        cost = sum(len(region["crop_base64"]) for region in copies)
+        if cost <= remaining:
+            remaining -= cost
+            continue
+        for region in copies:
+            region.pop("crop_base64", None)
+            region["crop_omitted_for_snapshot_budget"] = True
 
 
 def canonical(value: object) -> str:
@@ -339,6 +366,14 @@ def _derive_receipt_key(secret: str | None, *, allow_supabase_secret: bool = Fal
 
 class VisualInspector(Protocol):
     def inspect(self, raw: bytes, *, original_sha256: str, page_number: int) -> dict[str, Any]: ...
+
+
+class _ParsedOriginals(dict[str, bytes]):
+    """Per-load artifacts, separate from the metadata persisted in the report."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.pdf: dict[str, tuple[str, dict[str, Any]]] = {}
 
 
 class DossierStore:
@@ -899,7 +934,7 @@ class DossierStore:
         self, bearer: str, case: str, *, inspect_pdf: bool = True
     ) -> tuple[list[dict[str, Any]], dict[str, bytes]]:
         manifest = self.client.bundle_manifest(bearer, case)["sources"]
-        originals = {}
+        originals = _ParsedOriginals()
         sources = []
         for item in manifest:
             row = dict(item)
@@ -914,12 +949,13 @@ class DossierStore:
             originals[row["version_id"]] = raw
             if inspect_pdf and row["media_type"] == "application/pdf":
                 try:
-                    _, manifest = parse_verified_original(
+                    parsed_text, manifest = parse_verified_original(
                         document_id=row["document_id"],
                         version_id=row["version_id"],
                         data=raw,
                         media_type=row["media_type"],
                     )
+                    originals.pdf[row["version_id"]] = (parsed_text, manifest)
                     row["page_count"] = len(manifest["pages"])
                     row["image_only_pages"] = [
                         p["pdf_page"] for p in manifest["pages"] if p["status"] == "needs_ocr"
@@ -1337,19 +1373,34 @@ class DossierStore:
         # release completeness now include both kinds of findings.
         report["findings"].extend(legal_findings)
         exhibit_labels: dict[str, str] = {}
+        spans: dict[str, list[tuple[int, int, str]]] = {}
         if confirmation:
             for entry in confirmation["payload"]["entries"]:
                 lbl = f"{'Stuk' if entry['label'] == 'stuk' else 'Pièce'} {entry['number']}"
                 bound_vers: list[str] = []
                 for binding in entry.get("source_bindings") or []:
                     if isinstance(binding, dict) and isinstance(binding.get("source_version_id"), str):
-                        bound_vers.append(binding["source_version_id"])
+                        bver = binding["source_version_id"]
+                        bound_vers.append(bver)
+                        spans.setdefault(bver, []).append((
+                            binding.get("pdf_page_start") or 1,
+                            binding.get("pdf_page_end") or MAX_PDF_PAGES, lbl,
+                        ))
                 if not bound_vers and isinstance(entry.get("source_version_id"), str):
                     bound_vers.append(entry["source_version_id"])
                 for bver in bound_vers:
                     exhibit_labels.setdefault(bver, lbl)
         for ver, src in source_by_version.items():
             exhibit_labels.setdefault(ver, str(src.get("filename") or ver[:8]))
+
+        def label_for(version_id: str, physical: int) -> str:
+            if version_id not in spans:
+                return exhibit_labels[version_id]
+            labels = {name for lo, hi, name in spans[version_id] if lo <= physical <= hi}
+            if len(labels) == 1:
+                return next(iter(labels))
+            return str(source_by_version[version_id].get("filename") or version_id[:8])
+
         cross_pages: list[AuthorizedExhibitPage] = []
         excluded_cross_sources: list[dict[str, Any]] = []
         seen_cross_pages: set[tuple[str, int]] = set()
@@ -1367,7 +1418,7 @@ class DossierStore:
             exhibit_src = source_by_version.get(ver)
             if exhibit_src is None:
                 continue
-            label = exhibit_labels[ver]
+            label = label_for(ver, pg)
             seen_cross_pages.add((ver, pg))
             if pdata.get("error"):
                 excluded_cross_sources.append({
@@ -1418,31 +1469,43 @@ class DossierStore:
             src = source_by_version[ver]
             label = exhibit_labels[ver]
             raw_pdf = originals.get(ver, b"")
-            if not raw_pdf.startswith(b"%PDF-"):
-                if not any(v == ver for v, _ in seen_cross_pages):
+            if src.get("parse_error") or not raw_pdf.startswith(b"%PDF-"):
+                if src.get("parse_error") or not any(v == ver for v, _ in seen_cross_pages):
                     excluded_cross_sources.append({
                         "version_id": ver, "exhibit_label": label, "pdf_page": None,
                         "reason": "text_layer_unavailable",
                     })
                 continue
             try:
-                parsed_pdf = parse_pdf(raw_pdf)
-            except (ExtractionError, ValueError):
+                if isinstance(originals, _ParsedOriginals):
+                    full_text, parsed_pdf = originals.pdf[ver]
+                else:
+                    # Alternate source adapters must use the same isolated parser.
+                    full_text, parsed_pdf = parse_verified_original(
+                        document_id=str(src.get("document_id") or ver), version_id=ver,
+                        data=raw_pdf, media_type="application/pdf",
+                    )
+            except (ExtractionError, ValueError, KeyError):
                 excluded_cross_sources.append({
                     "version_id": ver, "exhibit_label": label, "pdf_page": None,
                     "reason": "text_layer_unavailable",
                 })
                 continue
-            full_text = str(parsed_pdf.get("text") or "")
-            for block in parsed_pdf.get("blocks") or []:
-                if not isinstance(block, dict) or block.get("kind") != "pdf_page":
-                    continue
-                pg = int(block["page_index"]) + 1
+            page_texts: dict[int, list[str]] = {}
+            for block in parsed_pdf["blocks"]:
+                if block["kind"] == "pdf_page":
+                    page_texts.setdefault(block["page_index"] + 1, []).append(
+                        full_text[block["start"]:block["end"]]
+                    )
+            # Physical page coverage includes scans with zero text blocks.
+            for physical_page in parsed_pdf["pages"]:
+                pg = int(physical_page["pdf_page"])
                 if (ver, pg) in seen_cross_pages:
                     continue
                 seen_cross_pages.add((ver, pg))
-                seg = full_text[int(block["start"]) : int(block["end"])]
-                if not seg.strip():
+                label = label_for(ver, pg)
+                seg = "\n\n".join(page_texts.get(pg, []))
+                if not seg.strip() or physical_page["status"] == "needs_ocr":
                     excluded_cross_sources.append({
                         "version_id": ver, "exhibit_label": label, "pdf_page": pg,
                         "reason": "unprocessed_scan_requires_ocr",
@@ -1464,6 +1527,7 @@ class DossierStore:
             excluded_sources=excluded_cross_sources,
             findings=report["findings"],
         )
+        _budget_snapshot_crops(report)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 7_500_000:
