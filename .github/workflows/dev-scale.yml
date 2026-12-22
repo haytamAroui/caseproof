@@ -1,0 +1,74 @@
+name: Protected FR then NL full-scale synthetic dossier
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        type: choice
+        description: 'PDFs × pages per dossier in each language'
+        options: [limit, representative]
+        default: limit
+permissions:
+  contents: read
+concurrency:
+  group: caseproof-dev-synthetic-scale
+  cancel-in-progress: false
+jobs:
+  signed:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'haytamAroui/caseproof'
+    environment: caseproof-dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CASEPROOF_PHASE3_LIVE: 'YES'
+      CASEPROOF_REQUIRE_EXPLICIT_SUPABASE_REF: 'YES'
+      CASEPROOF_SUPABASE_PROFILE: development
+      CASEPROOF_SUPABASE_PROJECT_REF: ldwmocpxwskvhoojndrd
+      CASEPROOF_ORIGINALS_BUCKET: caseproof-originals-dev
+      ENFORCE_DOCUMENT_RIGHTS: 'true'
+      CASEPROOF_WORKSPACE_ENABLED: 'YES'
+      CASEPROOF_OCR_SANDBOX: docker
+      CASEPROOF_OCR_IMAGE: caseproof-ocr-worker:ci
+      CASEPROOF_DEV_SCALE_SIZE: ${{ inputs.scale }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.2
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - run: npm ci && npm run contracts:check && npm run build
+        working-directory: frontend
+      - run: docker build -f docker/ocr-worker.Dockerfile -t caseproof-ocr-worker:ci .
+      - run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-fra tesseract-ocr-nld poppler-utils fonts-dejavu-core
+      - run: uv run --locked python -m playwright install --with-deps chromium
+      - name: Register, review, correct, sign, download and independently verify cleanup before next language
+        env:
+          CASEPROOF_DEV_AUTH_ADMIN_KEY: ${{ secrets.CASEPROOF_DEV_AUTH_ADMIN_KEY }}
+          CASEPROOF_DEV_PUBLISHABLE_KEY: ${{ secrets.CASEPROOF_DEV_PUBLISHABLE_KEY }}
+          CASEPROOF_RECEIPT_HMAC_SECRET: ${{ secrets.CASEPROOF_RECEIPT_HMAC_SECRET }}
+        run: |
+          set -euo pipefail
+          for language in fr nl; do
+            # Fail on the runner exit code; stream only bounded evidence, never driver logs.
+            CASEPROOF_DEV_SCALE_LANG="$language" uv run --locked python -m scripts.dossier_live 2>&1 |
+              python -m scripts.dev_scale_evidence
+          done
+
+      - name: Recover only this job's registered synthetic runs on interrupt or error
+        if: always()
+        env:
+          CASEPROOF_DEV_AUTH_ADMIN_KEY: ${{ secrets.CASEPROOF_DEV_AUTH_ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          for language in fr nl; do
+            ledger="$RUNNER_TEMP/caseproof-scale-$language.id"
+            [ -s "$ledger" ] || continue
+            run="$(cat "$ledger")"
+            uv run --locked python -m scripts.teardown_test_run --run-id "$run"
+            uv run --locked python -c 'import os,sys; from scripts.m05_registry import call; assert call(os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"], "verify", sys.argv[1]) is True' "$run"
+          done

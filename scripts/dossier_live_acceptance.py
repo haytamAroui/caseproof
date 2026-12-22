@@ -192,7 +192,7 @@ def fixture_correction_command(anchor, first, current, original, *, fixture=None
     return command
 
 
-def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None):
+def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None, scale=None):
     """Opt-in installed-schema acceptance; reserve cleanup ownership before upload."""
     first = current['findings'][0]
     anchor = json_request(
@@ -262,7 +262,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         reopened = json_request(fresh, 'GET', new_base + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
         if reopened != exported:
             raise RuntimeError('CORRECTION_COLD_REOPEN_CHANGED_REPORT')
-        if is_luna_fixture_dispatch(os.environ):
+        if scale is not None or is_luna_fixture_dispatch(os.environ):
             from scripts.dossier_native_consent_smoke import verify_native_consent
             from scripts.workspace_f6_live import fixture_export_grant
 
@@ -276,6 +276,9 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             reconfirm_body = confirmation(
                 reopened['bundle_signature'], str(uuid4()), text['version_id'], scan['version_id'], fixture=fixture,
             )
+            if scale is not None:
+                from scripts.synthetic_scale_fixture import complete_bindings
+                complete_bindings(reconfirm_body, registered, fixture)
             json_request(fresh, 'POST', new_base + '/confirmation', reconfirm_body)
             confirmed_final = json_request(fresh, 'GET', new_base)
             if (confirmed_final.get('brief_id') != committed['version_id']
@@ -284,6 +287,13 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                     or not confirmed_final.get('findings')):
                 raise RuntimeError('CORRECTION_FINAL_CONFIRMATION_NOT_BOUND')
             final_first = confirmed_final['findings'][0]
+            if scale is not None:
+                # The corrected first reference names a missing exhibit. Never affirm its support:
+                # explicitly keep it unresolved and review a different, mapped physical page.
+                if final_first['identity'] == 'resolved':
+                    raise RuntimeError('SCALE_MISSING_REFERENCE_INCORRECTLY_RESOLVED')
+                final_first = next(f for f in reversed(confirmed_final['findings'])
+                                   if f.get('technical_check') == 'checked' and f.get('version_id') is not None)
             json_request(fresh, 'POST', new_base + '/reviews', {
                 'snapshot_hash': confirmed_final['snapshot_hash'],
                 'reference_id': final_first['reference_id'],
@@ -303,12 +313,22 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             owner_id = str(sessions['owner'].user_id)
             fixture_export_grant(admin_key, run, owner_id, case, True)
             try:
-                verify_protected_signed_release(
+                release = verify_protected_signed_release(
                     fresh, sessions, new_base, final_report, label='CORRECTED_FINAL'
                 )
+                if scale is not None:
+                    from scripts.dev_scale_live import browser_final_release
+                    from scripts.synthetic_scale_fixture import check_scale_report
+
+                    check_scale_report(final_report, registered, scale)
+                    frozen = json_request(fresh, 'GET', new_base + '/releases/' + release['release_id'])
+                    signer = DossierStore(os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
+                                          hmac_secret=os.environ['CASEPROOF_RECEIPT_HMAC_SECRET'])
+                    browser_final_release(signer, final_report, frozen, hashlib.sha256(derivative).hexdigest())
             finally:
                 fixture_export_grant(admin_key, run, owner_id, case, False)
-            verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
+            if scale is None:
+                verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):

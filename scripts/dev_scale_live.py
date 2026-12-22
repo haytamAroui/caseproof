@@ -1,0 +1,184 @@
+"""Protected, synthetic DEV large-dossier probe. Never accepts arbitrary cases, URLs or files."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from docx import Document
+from playwright.sync_api import expect
+
+from apps.api.dossier_export_release import verify_signed_export_artifact
+from apps.api.dossier_journey import canonical
+from apps.api.supabase_config import development_target, resolve_target
+from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
+from scripts.dossier_live_acceptance import correction_acceptance, json_request
+from scripts.m05_registry import record
+from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
+from scripts.rights_signed_live import request as rights_rpc
+from scripts.synthetic_scale_fixture import SIZES, check_scale_report, complete_bindings, make_bundle
+from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
+from scripts.verify_dev_live_txt_journey import success
+from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
+from tests.fixtures.dossier_journey import confirmation
+
+
+def settings(env):
+    if (env.get("GITHUB_REPOSITORY") != "haytamAroui/caseproof"
+            or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+            or env.get("GITHUB_REF") != "refs/heads/main"
+            or env.get("GITHUB_WORKFLOW_REF") != "haytamAroui/caseproof/.github/workflows/dev-scale.yml@refs/heads/main"
+            or env.get("CASEPROOF_DEV_SCALE_LANG") not in {"fr", "nl"}
+            or env.get("CASEPROOF_DEV_SCALE_SIZE") not in SIZES
+            or env.get("ENFORCE_DOCUMENT_RIGHTS") != "true" or env.get("CASEPROOF_REQUESTY_EU_KEY")
+            or env.get("CASEPROOF_PHASE3_LIVE") != "YES"
+            or len(env.get("CASEPROOF_RECEIPT_HMAC_SECRET", "")) < 32
+            or env["CASEPROOF_RECEIPT_HMAC_SECRET"].startswith(("sb_", "eyJ"))
+            or env["CASEPROOF_RECEIPT_HMAC_SECRET"] in {env.get("CASEPROOF_DEV_AUTH_ADMIN_KEY"),
+                                                        env.get("CASEPROOF_DEV_PUBLISHABLE_KEY")}):
+        raise RuntimeError("DEV_SCALE_PROTECTED_SYNTHETIC_CONTEXT_REQUIRED")
+    if env.get("CASEPROOF_SUPABASE_PROFILE") != "development" or resolve_target(
+        env, require_explicit=True
+    ).profile != "development":
+        raise RuntimeError("DEV_SCALE_SYNTHETIC_TARGET_REQUIRED")
+    return env["CASEPROOF_DEV_SCALE_LANG"], env["CASEPROOF_DEV_SCALE_SIZE"]
+
+
+def _browser_intake(browser, bundle, org, run, key, owner):
+    page = browser.page
+    page.set_default_timeout(120_000)
+    page.goto(ORIGIN + "/workspace/matters/new")
+    browser.login(page)
+    page.get_by_label("Organization", exact=True).select_option(org)
+    page.get_by_label("Matter title").fill("Owned synthetic verification at scale")
+    with page.expect_response(lambda r: r.url.endswith("/intake/matters") and r.request.method == "POST") as created:
+        page.get_by_role("button", name="Create matter", exact=True).click()
+    if not created.value.ok:
+        raise RuntimeError("SCALE_CREATE_FAILED")
+    case = str(UUID(created.value.json()["case_id"]))
+    record(key, run, "matter", case, "CREATED")
+    code, ok = rights_rpc(key, "/rest/v1/rpc/caseproof_rights_fixture_grant",
+                          {"p_run": run, "p_case": case, "p_owner": owner})
+    if code != 200 or ok is not True:
+        raise RuntimeError("SCALE_OWNER_GRANT_FAILED")
+
+    def file(src):
+        return {"name": src.filename, "mimeType": src.media_type, "buffer": src.content}
+
+    page.locator('input[name="file-0"]').set_input_files(file(bundle[0]))
+    page.locator('input[name="file-1"]').set_input_files(file(bundle[1]))
+    page.locator('input[name="exhibits"]').set_input_files([file(s) for s in bundle[2:]])
+    rows = []
+
+    def own_manifest(route):
+        response = route.fetch(timeout=180_000)
+        try:
+            if not response.ok:
+                raise RuntimeError("SCALE_MANIFEST_FAILED")
+            registered = response.json()["sources"]
+            if len(registered) != len(bundle):
+                raise RuntimeError("SCALE_RESERVATION_COUNT")
+            for row, source in zip(registered, bundle, strict=True):
+                if row["sha256"] != source.sha256 or row["role"] != source.role:
+                    raise RuntimeError("SCALE_RESERVATION_SOURCE_HASH")
+                path = "/".join([org, case, str(UUID(row["document_id"])), str(UUID(row["version_id"])), source.sha256])
+                record(key, run, "storage_file", path)
+            rows[:] = registered
+        except Exception:
+            route.abort()
+            raise
+        route.fulfill(response=response)
+
+    page.route("**/intake/matters/*/manifests", own_manifest)
+    page.get_by_role("button", name="Preserve or reconcile originals").click()
+    page.locator("button.source-rights-toggle").first.wait_for()
+    _record_all_source_rights_in_ui(page, tuple(s.filename for s in bundle))
+    banner = page.get_by_text("All originals passed fresh authorized hash readback.", exact=False)
+    if not banner.is_visible():
+        page.get_by_role("button", name="Preserve or reconcile originals").click()
+    expect(banner).to_be_visible(timeout=240_000)
+    if len(rows) != len(bundle):
+        raise RuntimeError("SCALE_NO_OWNED_MANIFEST")
+    return case, rows
+
+
+def browser_final_release(ctx, report, release, original_sha):
+    case, brief, snapshot = report["case_id"], report["brief_id"], report["snapshot_hash"]
+    browser = WorkspaceBrowserAcceptance(case, snapshot)
+    try:
+        page = browser.page
+        page.goto(ORIGIN + f"/workspace/matters/{case}/exports?brief={brief}&snapshot={snapshot}")
+        browser.login(page)
+        select = page.get_by_role("button", name="Select release " + release["release_id"][:8])
+        select.click(timeout=120_000)
+        with page.expect_download(timeout=120_000) as download:
+            page.get_by_role("button", name="Verify SHA-256 and download DOCX").click()
+        item = download.value
+        if item.failure():
+            raise RuntimeError("SCALE_DOWNLOAD_FAILED")
+        data = Path(item.path()).read_bytes()
+        manifest = release["manifest"]
+        expected_sources = {(r["version_id"], r["sha256"], r["role"]) for r in report["sources"]}
+        frozen_sources = [(r["version_id"], r["sha256"], r["role"]) for r in manifest["sources"]]
+        count, _ = SIZES[os.environ["CASEPROOF_DEV_SCALE_SIZE"]]
+        if len(frozen_sources) != count + 2 or set(frozen_sources) != expected_sources:
+            raise RuntimeError("DEV_SCALE_SIGNED_SOURCE_SCOPE_MISMATCH")
+        review = report["human_decisions"]
+        evidence = verify_signed_export_artifact(
+            manifest, data, kind="docx", verify_receipt=ctx.verify_receipt,
+            expected_case_id=case, expected_brief_id=brief, expected_snapshot_hash=snapshot,
+            expected_release_id=release["release_id"], expected_source_sha256=original_sha,
+            expected_review_request_ids=[r["request_id"] for r in review],
+            expected_review_sha256=hashlib.sha256(canonical(review).encode()).hexdigest(),
+        )
+        expected = ("Pièce" if os.environ["CASEPROOF_DEV_SCALE_LANG"] == "fr" else "Stuk") + " 99"
+        if expected not in Document(io.BytesIO(data)).paragraphs[0].text:
+            raise RuntimeError("SCALE_CORRECTED_TEXT_ABSENT")
+        print("DEV_SCALE_SIGNED " + json.dumps({**evidence, "lang": os.environ["CASEPROOF_DEV_SCALE_LANG"],
+              "scale": os.environ["CASEPROOF_DEV_SCALE_SIZE"], "commit": os.environ["GITHUB_SHA"]}), flush=True)
+    finally:
+        browser.close()
+
+
+def main():
+    lang, size = settings(os.environ)
+    target = development_target()
+    key, publish, run, org = (os.environ[n] for n in ("CASEPROOF_DEV_AUTH_ADMIN_KEY", "CASEPROOF_DEV_PUBLISHABLE_KEY",
+                                                       "CASEPROOF_P3_RUN_ID", "CASEPROOF_P3_ORG_ID"))
+    fixture, bundle = make_bundle(lang, size)
+    credentials = {role: PasswordCredentials(email=os.environ[f"CASEPROOF_P3_{role.upper()}_EMAIL"],
+                                             password=os.environ[f"CASEPROOF_P3_{role.upper()}_PASSWORD"])
+                   for role in ("owner", "ungranted", "foreign")}
+    signin = SupabasePasswordSignin(target.project_ref, publish)
+    sessions = {r: signin.sign_in(c) for r, c in credentials.items()}
+    owner = sessions["owner"]
+    proc = _server_start()
+    try:
+        browser = WorkspaceBrowserAcceptance("", "")
+        try:
+            print("DEV_SCALE_INTAKE_STARTED", flush=True)
+            case, rows = _browser_intake(browser, bundle, org, run, key, str(owner.user_id))
+        finally:
+            browser.close()
+        print("DEV_SCALE_INTAKE_COMPLETE", flush=True)
+        token = owner.access_token
+        base = f"/v2/matters/{case}/briefs/{rows[0]['version_id']}/dossier"
+        scan = rows[3]
+        success(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
+        before = json_request(token, "GET", base)
+        body = confirmation(before["bundle_signature"], str(uuid4()), rows[2]["version_id"], scan["version_id"], fixture=fixture)
+        json_request(token, "POST", base + "/confirmation", complete_bindings(body, rows, fixture))
+        report = json_request(token, "GET", base)
+        check_scale_report(report, rows, size)
+        if (report["findings"][1]["ocr_uncertainty"] != "requires_human_confirmation"
+                or not report["findings"][1]["ocr_crop"]):
+            raise RuntimeError("DEV_SCALE_SCAN_NOT_EXERCISED")
+        print("DEV_SCALE_OCR_CHECKED", flush=True)
+        correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
+                              fixture=fixture, scale=size)
+    finally:
+        _server_stop(proc)

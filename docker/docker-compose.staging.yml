@@ -1,0 +1,43 @@
+# Isolated staging overlay for CaseProof (PR #293).
+# Usage:
+#   docker compose -f docker/docker-compose.prod.yml -f docker/docker-compose.staging.yml --env-file /path/to/staging.env up -d --wait
+#
+# Synthetic dossiers ONLY. Confidential client documents remain blocked until
+# all SEC-01..16 controls, DPA/professional secrecy review, independent security
+# assessment, and owner branch-protection gates are signed off.
+
+services:
+  ocr-worker:
+    restart: unless-stopped
+
+  write-authorizer:
+    restart: unless-stopped
+    environment:
+      CASEPROOF_SUPABASE_PROFILE: staging
+      CASEPROOF_REQUIRE_EXPLICIT_SUPABASE_REF: "YES"
+      CASEPROOF_LUNA_DEEP_REVIEW: "off"
+      CASEPROOF_WRITE_AUDIT_LOG_PATH: /var/log/caseproof/write-authorizer-audit.jsonl
+    volumes:
+      - ${CASEPROOF_STAGING_AUDIT_DIR:?set CASEPROOF_STAGING_AUDIT_DIR}:/var/log/caseproof:rw
+
+  api:
+    restart: unless-stopped
+    environment:
+      CASEPROOF_SUPABASE_PROFILE: staging
+      CASEPROOF_REQUIRE_EXPLICIT_SUPABASE_REF: "YES"
+      CASEPROOF_LUNA_DEEP_REVIEW: ${CASEPROOF_LUNA_DEEP_REVIEW:-off}
+      CASEPROOF_AI_DATA_CLASSIFICATION: synthetic_demo
+      CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE: ""
+      CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE: /etc/caseproof/staging/ai-classification-map.json
+      CASEPROOF_LUNA_POSTGRES_DSN: ${CASEPROOF_LUNA_POSTGRES_DSN:?set CASEPROOF_LUNA_POSTGRES_DSN}
+      CASEPROOF_LUNA_LEDGER_PATH: ""
+      CASEPROOF_LUNA_LEDGER_FERNET_KEY: ${CASEPROOF_LUNA_LEDGER_FERNET_KEY:?set CASEPROOF_LUNA_LEDGER_FERNET_KEY}
+      CASEPROOF_AI_MAX_CALLS_TOTAL: ${CASEPROOF_AI_MAX_CALLS_TOTAL:-24}
+      CASEPROOF_LUNA_SNAPSHOT_CALL_CAP: ${CASEPROOF_LUNA_SNAPSHOT_CALL_CAP:-8}
+      CASEPROOF_AI_BUDGET_KEY: ${CASEPROOF_AI_BUDGET_KEY:-staging-synthetic-eu-v1}
+      CASEPROOF_LEGAL_CORPUS_MAP_FILE: /etc/caseproof/staging/legal-corpus-map.json
+    volumes:
+      - ${CASEPROOF_STAGING_CONFIG_DIR:?set CASEPROOF_STAGING_CONFIG_DIR}:/etc/caseproof/staging:ro
+
+  proxy:
+    restart: unless-stopped

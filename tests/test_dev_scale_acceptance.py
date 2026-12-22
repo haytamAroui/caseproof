@@ -1,0 +1,88 @@
+"""Fixture ground truth checked against genuine parsers; no network or developer credentials."""
+
+import io
+import json
+from uuid import uuid4
+
+import pytest
+from pypdf import PdfReader
+
+from domains.disputes.dossier_verification import build_findings
+from domains.disputes.exhibit_identity import InventoryStatus
+from infrastructure.parsers.docx_reference_discovery import discover_docx_references
+from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
+from scripts.dev_scale_live import settings
+from scripts.synthetic_scale_fixture import SIZES, check_scale_report, complete_bindings, make_bundle
+from tests.fixtures.dossier_journey import EXPECTED_IDENTITIES, confirmation
+
+
+@pytest.mark.parametrize("language", ["fr", "nl"])
+@pytest.mark.parametrize("scale", ["representative", "limit"])
+def test_real_synthetic_inputs_and_last_page_source_identity(language, scale):
+    fixture, bundle = make_bundle(language, scale)
+    count, pages = SIZES[scale]
+    assert len(bundle) == count + 2
+    assert len({s.sha256 for s in bundle}) == len(bundle)
+    rows = []
+    for src in bundle:
+        row = dict(src.metadata(), filename=src.filename, version_id=str(uuid4()), document_id=str(uuid4()))
+        if src.role == "exhibit":
+            reader = PdfReader(io.BytesIO(src.content))
+            row["page_count"] = len(reader.pages)
+            n = int(src.filename.removesuffix(".pdf").split("-")[-1])
+            assert f"{language.upper()} - {n}/{pages}" in reader.pages[-1].extract_text()
+            if n == 2:
+                assert not reader.pages[0].extract_text().strip() and len(reader.pages[0].images) == 1
+        rows.append(row)
+    body = complete_bindings(confirmation("a"*64, str(uuid4()), rows[2]["version_id"], rows[3]["version_id"],
+                                          fixture=fixture), rows, fixture)
+    found = build_findings(discover_docx_references(bundle[0].content),
+                           {r.part: r.text for r in extract_docx_text_regions(bundle[0].content).regions},
+                           rows, {"request_id": body["request_id"], "payload": body},
+                           inventory_status=InventoryStatus.CONFIRMED_COMPLETE)
+    assert [r["identity"] for r in found["findings"][:8]] == EXPECTED_IDENTITIES
+    # Production computes processing_progress after deterministic matching; our stub is only
+    # supplying the denominator calculated from the independently parsed PDF pages, not an OCR result.
+    found["sources"] = rows
+    found["coverage"]["processing_progress"] = {"total_dossier_pages": sum(row.get("page_count", 0) for row in rows),
+                                               "coverage_complete": False}
+    check_scale_report(found, rows, scale)
+    lost = found["findings"].pop()
+    assert lost["pdf_page"] == pages
+    with pytest.raises(RuntimeError, match="SCOPE_MISMATCH"):
+        check_scale_report(found, rows, scale)
+
+
+@pytest.mark.parametrize(("name", "value"), [
+    ("GITHUB_REF", "refs/heads/feature"), ("GITHUB_EVENT_NAME", "push"),
+    ("GITHUB_REPOSITORY", "untrusted/fork"), ("GITHUB_WORKFLOW_REF", "wrong"),
+    ("CASEPROOF_DEV_SCALE_LANG", "other"), ("CASEPROOF_REQUESTY_EU_KEY", "not-for-this-run"),
+    ("ENFORCE_DOCUMENT_RIGHTS", "false"), ("CASEPROOF_RECEIPT_HMAC_SECRET", ""),
+    ("CASEPROOF_SUPABASE_PROFILE", "pilot"), ("CASEPROOF_SUPABASE_PROJECT_REF", "invalid"),
+    ("CASEPROOF_ORIGINALS_BUCKET", "other"),
+])
+def test_preflight_refuses_nonprotected_or_paid_context(name, value):
+    good = {"GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REPOSITORY": "haytamAroui/caseproof",
+            "GITHUB_WORKFLOW_REF": "haytamAroui/caseproof/.github/workflows/dev-scale.yml@refs/heads/main",
+            "CASEPROOF_DEV_SCALE_LANG": "fr", "CASEPROOF_DEV_SCALE_SIZE": "limit",
+            "CASEPROOF_SUPABASE_PROFILE": "development", "CASEPROOF_SUPABASE_PROJECT_REF": "ldwmocpxwskvhoojndrd",
+            "CASEPROOF_ORIGINALS_BUCKET": "caseproof-originals-dev", "ENFORCE_DOCUMENT_RIGHTS": "true", "CASEPROOF_PHASE3_LIVE": "YES",
+            "CASEPROOF_RECEIPT_HMAC_SECRET": "offline-test-only"*3}
+    assert settings(good) == ("fr", "limit")
+    with pytest.raises((ValueError, RuntimeError)):
+        settings({**good, name: value})
+
+
+def test_evidence_stream_never_echoes_arbitrary_output_and_requires_cleanup(capsys):
+    from scripts.dev_scale_evidence import emit
+
+    row = dict(verified=True, artifact_kind="docx", artifact_sha256="b"*64, manifest_sha256="c"*64,
+               snapshot_hash="d"*64, commit="1"*40, lang="fr", scale="limit", byte_length=6000,
+               case_id=str(uuid4()), brief_id=str(uuid4()), release_id=str(uuid4()), unexpected="SENSITIVE")
+    raw = ["Error: SENSITIVE", "DEV_SCALE_SIGNED " + json.dumps(row)]
+    assert emit(raw) == 1
+    assert emit([*raw, "ZERO_RESIDUAL_VERIFIED"]) == 0
+    assert emit(["DEV_SCALE_SIGNED " + json.dumps(row | {"snapshot_hash": "SENSITIVE"})]) == 1
+    captured = capsys.readouterr().out
+    assert "SENSITIVE" not in captured and row["release_id"] in captured

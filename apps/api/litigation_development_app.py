@@ -204,6 +204,7 @@ def create_litigation_development_app(
     trusted_proxy_cidrs: tuple[str, ...] = (),
     require_https: bool = False,
     proxy_shared_secret: str | None = None,
+    previous_proxy_shared_secrets: tuple[str, ...] = (),
     expose_dev_surfaces: bool = True,
     write_authorizer: Any | None = None,
 ) -> FastAPI:
@@ -214,13 +215,21 @@ def create_litigation_development_app(
     if trusted_ingest_key is not None:
         development_target()
     trusted_networks = tuple(ip_network(cidr, strict=False) for cidr in trusted_proxy_cidrs)
-    if proxy_shared_secret is not None and (
-        not isinstance(proxy_shared_secret, str)
-        or not 32 <= len(proxy_shared_secret) <= 256
-        or any(ch.isspace() for ch in proxy_shared_secret)
-        or proxy_shared_secret.startswith(("sb_", "eyJ"))
+    if previous_proxy_shared_secrets and proxy_shared_secret is None:
+        raise ValueError("previous_proxy_shared_secrets requires proxy_shared_secret")
+    for candidate_secret in (
+        () if proxy_shared_secret is None else (proxy_shared_secret, *previous_proxy_shared_secrets)
     ):
-        raise ValueError("Dedicated proxy shared secret (>=32 chars) required")
+        if (
+            not isinstance(candidate_secret, str)
+            or not 32 <= len(candidate_secret) <= 256
+            or any(ch.isspace() for ch in candidate_secret)
+            or candidate_secret.startswith(("sb_", "eyJ"))
+        ):
+            raise ValueError("Dedicated proxy shared secret (>=32 chars) required")
+    proxy_secrets = (
+        () if proxy_shared_secret is None else (proxy_shared_secret, *previous_proxy_shared_secrets)
+    )
     if require_https and not trusted_networks:
         raise ValueError("require_https requires explicit trusted_proxy_cidrs")
     supabase_url()  # Validate the entire target before startup, including the bucket.
@@ -462,10 +471,10 @@ def create_litigation_development_app(
             else:
                 if not in_proxy:
                     return JSONResponse({"error": "proxy_required"}, status_code=403)
-                if proxy_shared_secret is not None:
+                if proxy_secrets:
                     supplied_proxy_secret = request.headers.get("x-caseproof-proxy-secret", "")
-                    if not supplied_proxy_secret or not hmac.compare_digest(
-                        supplied_proxy_secret, proxy_shared_secret
+                    if not supplied_proxy_secret or not any(
+                        hmac.compare_digest(supplied_proxy_secret, secret) for secret in proxy_secrets
                     ):
                         return JSONResponse({"error": "proxy_auth_required"}, status_code=403)
                 forwarded_proto = request.headers.get("x-forwarded-proto", "").strip().lower()

@@ -170,6 +170,42 @@ class ReviewRunLedger:
     def budget(self, key: str, limit: int, stages: Mapping[str, int]) -> AtomicCallBudget:
         return _LedgerBudget(self, key, limit, stages)
 
+    def rotate_encryption_key(
+        self,
+        old_key: bytes,
+        new_key: bytes,
+        *,
+        postgres_maintenance_dsn: str | None = None,
+    ) -> dict[str, int]:
+        """Re-encrypt stored run envelopes under new_key while preserving spend counters."""
+        if not isinstance(old_key, bytes) or not isinstance(new_key, bytes):
+            raise ValueError("old_key and new_key must be Fernet key bytes")
+        if old_key == new_key:
+            raise ValueError("new_key must differ from old_key")
+        old_cipher = Fernet(old_key)
+        new_cipher = Fernet(new_key)
+        old_key_id = hashlib.sha256(old_key).hexdigest()
+        new_key_id = hashlib.sha256(new_key).hexdigest()
+
+        if self._postgres is None:
+            if postgres_maintenance_dsn is not None:
+                raise ValueError("postgres_maintenance_dsn is only valid for PostgreSQL ledgers")
+            with self._txn() as db:
+                counts = _rotate_ledger_in_session(
+                    db, old_cipher, new_cipher, old_key_id, new_key_id
+                )
+        else:
+            if postgres_maintenance_dsn is None or not postgres_maintenance_dsn.strip():
+                raise ValueError(
+                    "explicit maintenance PostgreSQL DSN required for ledger key rotation"
+                )
+            with _postgres_maintenance_transaction(postgres_maintenance_dsn) as db:
+                counts = _rotate_ledger_in_session(
+                    db, old_cipher, new_cipher, old_key_id, new_key_id
+                )
+        self.cipher = new_cipher
+        return counts
+
 
 class _LedgerBudget(AtomicCallBudget):
     """Atomic across independent processes on the same ledger volume; reservations never refunded."""
@@ -246,3 +282,59 @@ def _postgres_transaction(dsn: str) -> Iterator[_PostgresSession]:
         if private != (True,):
             raise ValueError("private migrated Luna runtime role required")
         yield _PostgresSession(conn)
+
+
+@contextmanager
+def _postgres_maintenance_transaction(dsn: str) -> Iterator[_PostgresSession]:
+    import psycopg
+    from psycopg.conninfo import conninfo_to_dict
+
+    settings = conninfo_to_dict(dsn)
+    loopback = {"127.0.0.1", "::1"}
+    local = settings.get("host") in loopback and settings.get("hostaddr", settings.get("host")) in loopback
+    with psycopg.connect(dsn, connect_timeout=5, sslmode="prefer" if local else "verify-full") as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        conn.execute("SET LOCAL lock_timeout = '5s'")
+        conn.execute("SET LOCAL statement_timeout = '10s'")
+        conn.execute("SET LOCAL search_path = pg_catalog, caseproof_luna, pg_temp")
+        conn.execute("SELECT pg_advisory_xact_lock(164792035, 267)")
+        yield _PostgresSession(conn)
+
+
+def _rotate_ledger_in_session(
+    db: Any,
+    old_cipher: Fernet,
+    new_cipher: Fernet,
+    old_key_id: str,
+    new_key_id: str,
+) -> dict[str, int]:
+    row = db.execute("SELECT key_id FROM ledger_identity WHERE slot=1").fetchone()
+    if row != (old_key_id,):
+        raise ValueError("old ledger key does not match ledger_identity")
+    spend_before = {
+        (item[0], item[1]): int(item[2])
+        for item in db.execute("SELECT k, stage, n FROM spend").fetchall()
+    }
+    runs = db.execute("SELECT k, policy, owner, body FROM review_run WHERE body IS NOT NULL").fetchall()
+    for run_key, policy, owner, body in runs:
+        envelope = json.loads(old_cipher.decrypt(bytes(body)))
+        if (
+            not isinstance(envelope, dict)
+            or envelope.get("binding") != digest_key(run_key, owner, policy)
+            or not isinstance(envelope.get("result"), dict)
+        ):
+            raise ValueError("private queue result does not match run during key rotation")
+        reencrypted = new_cipher.encrypt(json.dumps(envelope, separators=(",", ":")).encode())
+        db.execute("UPDATE review_run SET body=? WHERE k=?", (reencrypted, run_key))
+    db.execute("UPDATE ledger_identity SET key_id=? WHERE slot=1", (new_key_id,))
+    spend_after = {
+        (item[0], item[1]): int(item[2])
+        for item in db.execute("SELECT k, stage, n FROM spend").fetchall()
+    }
+    if spend_after != spend_before:
+        raise RuntimeError("spend ledger changed during key rotation")
+    return {
+        "reencrypted_runs": len(runs),
+        "preserved_spend_rows": len(spend_before),
+        "preserved_spend_total": sum(spend_before.values()),
+    }

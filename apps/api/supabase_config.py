@@ -75,7 +75,7 @@ def resolve_target(
 ) -> SupabaseTarget:
     env = dict(os.environ if environ is None else environ)
     profile = env.get(PROFILE_ENV, "development")
-    if profile not in ("development", "disposable-test", "pilot"):
+    if profile not in ("development", "disposable-test", "staging", "pilot"):
         raise ValueError(f"Invalid {PROFILE_ENV}")
     flag = env.get(REQUIRE_EXPLICIT_ENV, "NO")
     if flag not in ("YES", "NO"):

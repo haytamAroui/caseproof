@@ -60,7 +60,7 @@ jobs:
       - name: Install real disposable migrations and negative retention tests
         run: uv run --locked python -m scripts.verify_retention_disposable
       - name: Backup, restore, check private grants, replay synthetic erasure and destroy copy
-        run: uv run --locked python -m scripts.p6_disposable_restore
+        run: uv run --locked python -m scripts.verify_staging_backup_restore --disposable-postgres
 
   supply-chain:
     runs-on: ubuntu-latest

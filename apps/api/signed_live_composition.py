@@ -462,12 +462,24 @@ def packaged_opt_in_deep_review_ports(
         return {}
     if mode != "opt-in-pilot-v1":
         raise ValueError("AI deep review must be off or opt-in-pilot-v1 in packaged mode")
-    if profile not in {"pilot", "disposable-test"}:
-        raise ValueError("Opt-in AI deep review is only permitted for pilot or disposable-test profiles")
+    if profile not in {"pilot", "staging", "disposable-test"}:
+        raise ValueError(
+            "Opt-in AI deep review is only permitted for staging, pilot or disposable-test profiles"
+        )
     if classification not in _PERMITTED_AI_CLASSIFICATIONS:
         raise ValueError(
             "Confidential client dossiers are blocked from external AI until separately authorized"
         )
+    if profile == "staging":
+        if classification != "synthetic_demo":
+            raise ValueError("Staging opt-in AI is restricted to synthetic_demo dossiers")
+        if (
+            not environ.get("CASEPROOF_LUNA_POSTGRES_DSN", "").strip()
+            or environ.get("CASEPROOF_LUNA_LEDGER_PATH", "").strip()
+        ):
+            raise ValueError(
+                "Staging opt-in AI requires shared PostgreSQL ledger via CASEPROOF_LUNA_POSTGRES_DSN"
+            )
     if environ.get("ENFORCE_DOCUMENT_RIGHTS", "true") != "true":
         raise ValueError("ENFORCE_DOCUMENT_RIGHTS must remain true when opt-in AI is enabled")
     api_key = environ.get("CASEPROOF_REQUESTY_EU_KEY", "").strip()

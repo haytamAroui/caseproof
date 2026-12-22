@@ -28,7 +28,7 @@ server {
     ssl_prefer_server_ciphers off;
     ssl_session_tickets off;
 
-    client_max_body_size 18m;
+    client_max_body_size 52m;
 
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -43,7 +43,7 @@ server {
         proxy_set_header X-CaseProof-Proxy-Secret "${CASEPROOF_PROXY_SHARED_SECRET}";
         proxy_buffering off;
         proxy_cache off;
-        proxy_read_timeout 120s;
+        proxy_read_timeout 180s;
         proxy_send_timeout 60s;
     }
 }
