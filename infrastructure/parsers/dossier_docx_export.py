@@ -365,6 +365,9 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             if finding.get("legal_semantic_advisory"):
                 details("Bounded legal advisory (human review required)", finding["legal_semantic_advisory"])
             line("Automated legal support", "not_assessed", indent=1)
+        cross = report.get("cross_exhibit_reconciliation")
+        if isinstance(cross, dict) and (cross.get("clusters") or cross.get("excluded_sources")):
+            details("Cross-exhibit reconciliation (advisory only)", cross)
         line("Persisted human review / menselijke beoordeling / revue humaine", heading=True)
         line("Number of decision receipts", len(decisions))
         for index, decision in enumerate(decisions, 1):
