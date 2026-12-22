@@ -19,6 +19,13 @@ _REFERENCE = re.compile(
 )
 
 
+_ANNEX_PAGE = re.compile(
+    r"\s*[,:(]?\s*(?:(?:pdf|bundel|printed|gedrukt(?:e)?)\s*)?"
+    r"(?:p(?:p|ag(?:ina)?)?\.?|blz\.?|pages?)\s*(?:\d|[ivxlcdm]+\b)",
+    re.I,
+)
+
+
 @dataclass(frozen=True)
 class ExhibitReference:
     label: str
@@ -63,7 +70,7 @@ def detect_exhibit_references(text: str, *, region: str) -> tuple[ExhibitReferen
                 and gap.strip()
                 and not re.search(r"[!?;\n]|(?<!\bp)\.(?=\s+(?:[A-Za-z]|$))", gap)
                 and not re.search(r"(?:\b(?:en|of|zie|volgens|ook|alsook|evenals|naast)|[+/])\s*$", gap, re.I)
-                and not re.match(r"\s*[,:(]?\s*(?:pdf\s*)?(?:p(?:p|ag(?:ina)?)?\.?|blz\.?)\s*\d", text[end:end + 80], re.I)
+                and not _ANNEX_PAGE.match(text, end)
             ):
                 continue
         found.append(

@@ -81,6 +81,7 @@ _CONTRACT_MENTION = re.compile(
     r"|van\s+de\s+(?:raam)?overeenkomst|van\s+het\s+(?:raam)?contract)\b",
     re.IGNORECASE,
 )
+_CONTRACT_LINK = re.compile(r"[^\S\r\n]+(?:l['’][^\S\r\n]*)?", re.I)
 _MENTION = re.compile(r"(?<![\w])(?:art(?:icles?|ikels?)?\.?)\s+\d", re.IGNORECASE)
 _MENTION_STRICT = re.compile(r"(?<![\w])(?:art(?:icles?|ikels?)?\.?)\s*\d", re.IGNORECASE)
 _QUOTE_STRICT = re.compile(r"«\s*(.+?)\s*»|\u201c\s*(.+?)\s*\u201d|\u201e\s*(.+?)\s*[\u201c\u201d]|\"\s*([^\"]+?)\s*\"", re.DOTALL)
@@ -371,6 +372,14 @@ def check_legal_references(
             line_start = text.rfind("\n", 0, am.start()) + 1
             line_end = text.find("\n", am.end())
             line_end = len(text) if line_end < 0 else line_end
+            # Ignore a cue directly introducing a private agreement only.
+            # Do not add a contract to known: that could hide nearby authority gaps.
+            if am.group().casefold() in {
+                "en vertu de", "conformément à", "conformement à", "krachtens", "overeenkomstig",
+            }:
+                link = _CONTRACT_LINK.match(text, am.end(), line_end)
+                if link and _CONTRACT_MENTION.match(text, link.end(), line_end):
+                    continue
             if any(line_start <= a and b <= line_end and abs(a - am.start()) <= _AUTHORITY_WINDOW for a, b in known):
                 continue
             last_end = min(line_end, am.start() + _AUTHORITY_WINDOW)

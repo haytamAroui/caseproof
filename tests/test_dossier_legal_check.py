@@ -24,6 +24,8 @@ def test_pinned_legal_rows_are_part_of_frozen_dossier_and_export(tmp_path: Path)
             "Article 8.5 du Code civil : « La preuve n’est jamais nécessaire. »",
             f"Article 8.5 du Code civil : « {DERIVED} » (version au 1er janvier 1970).",
             "Voir pièce 7, p. 12.",
+            "En vertu de l'article 7.1 du contrat cadre, la somme est due.",
+            "Krachtens artikel 7.1 van de raamovereenkomst is betaling vereist.",
         ]
     )
     sent: dict[str, Any] = {}
@@ -53,6 +55,7 @@ def test_pinned_legal_rows_are_part_of_frozen_dossier_and_export(tmp_path: Path)
     legal = parsed.legal_check
     assert legal is not None and legal.corpus_pack_sha256 == config.pack_sha256
     assert legal.claim_support == "not_assessed"
+    assert all("7.1" not in row.citation for row in legal.rows)
     assert [r.status for r in legal.rows if r.article] == ["UNVERIFIED", "FAIL", "UNDETERMINED"]
     assert parsed.findings and parsed.findings[0].literal == "pièce 7"
     assert legal.rows[1].source_sha256 == config.records[0].derived_sha256

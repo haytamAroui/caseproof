@@ -21,6 +21,7 @@ from apps.api.access_control import InvalidBearer
 from apps.api.requesty_legal_review import DOSSIER_REQUESTY_DESTINATION
 from apps.api.review_content_grants import REVIEW_CONSENT_TERMS
 from apps.api.supabase_auth_verifier import SupabaseAuthUserVerifier
+from scripts.browser_review_metrics import disposition, exhibit_pages, initial_report, report_path
 from scripts.local_signed_original_acceptance import LocalStackEndpoint, _json_post, _session, _user
 
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -38,6 +39,8 @@ def _write_synthetic_files(target_dir: Path) -> dict[str, Path]:
     doc.add_paragraph(
         "La partie adverse a reconnu sa responsabilité intégrale lors de la réunion du 15 avril."
     )
+    doc.add_paragraph("En vertu de l’article 7.1 du contrat cadre, le paiement est dû.")
+    doc.add_paragraph("Krachtens artikel 7.1 van de raamovereenkomst is betaling vereist.")
     draft_path = target_dir / "draft.docx"
     doc.save(str(draft_path))
 
@@ -231,7 +234,7 @@ def exercise(
         reports: list[Response] = []
 
         def capture_report(response: Response) -> None:
-            if response.ok and response.url.split("?", 1)[0].endswith(("/dossier", "/dossier/checks")):
+            if response.ok and response.request.method in {"GET", "POST"} and report_path(response.url):
                 reports.append(response)
 
         page.on("response", capture_report)
@@ -325,28 +328,28 @@ def exercise(
         art_item = deep_section.locator("li").filter(has_text="Article 8.5").first
         with page.expect_response(lambda r: r.url.endswith("/model-advisory") and r.ok) as decision:
             art_item.get_by_role("button", name="Examine link to source").click()
-        disposition = decision.value.json()["advisory"]["advisory"]["disposition"]
-        assert disposition == "no_issue_suggested"
+        legal_result = disposition(decision.value.json())
+        assert legal_result == "no_issue_suggested"
         art_item.get_by_text(
             "Conflict: Decision-1 flagged no issue, but the engine rejection remains authoritative and unchanged.",
             exact=False,
         ).wait_for(timeout=30_000)
         art_item.get_by_text("FAIL", exact=False).first.wait_for(state="visible")
         page.remove_listener("response", capture_report)
-        report = next(
-            data for data in (response.json() for response in reports)
-            if data.get("snapshot_hash") == initial_snapshot and "findings" in data
-        )
-        assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in report["legal_check"]["rows"])
-        exhibits = [row for row in report["findings"] if row.get("finding_kind") != "legal"]
-        pages = [row.get("pdf_page") for row in exhibits]
-        assert 1 in pages
-        requested = sum(bool(row.get("requested_page")) for row in exhibits)
-        print(f"Snapshot exhibits={len(exhibits)} mapped={sum(p is not None for p in pages)} "
-              f"requested={requested} legal_disposition={disposition}", flush=True)
+        report = initial_report((r.json() for r in reports), case, initial_brief, initial_snapshot)
+        rows = report["legal_check"]["rows"]
+        assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in rows)
+        assert not any("7.1" in row["citation"] for row in rows)
+        assert legal_section.locator("summary").filter(has_text="7.1").count() == 0
+        pages = exhibit_pages(report)
+        assert any(page == 1 for page, _ in pages)
+        print(f"Snapshot exhibits={len(pages)} mapped={sum(p is not None for p, _ in pages)} "
+              f"requested={sum(label is not None for _, label in pages)} legal_disposition={legal_result}", flush=True)
 
         exhibit_item = deep_section.locator("li").filter(has_text="Pièce 1").first
-        exhibit_item.get_by_role("button", name="Examine link to source").click()
+        with page.expect_response(lambda r: r.url.endswith("/model-advisory") and r.ok) as exhibit_decision:
+            exhibit_item.get_by_role("button", name="Examine link to source").click()
+        assert disposition(exhibit_decision.value.json()) == "possibly_unsupported"
         exhibit_item.get_by_text(
             "The source may not establish this claim", exact=False
         ).wait_for(timeout=30_000)
