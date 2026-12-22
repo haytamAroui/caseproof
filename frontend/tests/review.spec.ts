@@ -1353,3 +1353,115 @@ test('processing progress and remaining coverage render honestly with zero axe v
     .analyze();
   expect(axe.violations).toEqual([]);
 });
+
+test('cross-exhibit contradiction displays all three linked exhibits with zero axe violations', async ({
+  page,
+}) => {
+  const crossReport = {
+    ...report,
+    cross_exhibit_reconciliation: {
+      schema: 'caseproof-cross-exhibit-reconciliation-v1',
+      rules: 'cross-exhibit-reconciliation-v1',
+      sources_scanned: 3,
+      pages_scanned: 3,
+      events_extracted: 3,
+      truncated: false,
+      contradictory_clusters: 1,
+      warning_clusters: 0,
+      corroborated_clusters: 0,
+      omitted_clusters: 0,
+      excluded_sources: [],
+      clusters: [
+        {
+          cluster_id: 'xrec-abcdef0123456789',
+          family: 'payment',
+          resolution: 'contradictory_evidence',
+          human_review_required: true,
+          chronology_status: 'dated_sequence',
+          reason_codes: ['payment_reversed'],
+          matched_transaction_ids: ['F-2025-104'],
+          matched_amounts: [{ value: '25000.00', currency: 'EUR' }],
+          matched_parties: ['alpha'],
+          linked_finding_ids: ['ref-one'],
+          events: [
+            {
+              exhibit_label: 'Pièce 4',
+              source_id: 'doc-4',
+              version_id: 'ver-4',
+              source_sha256: 'a'.repeat(64),
+              pdf_page: 1,
+              start: 0,
+              end: 58,
+              excerpt:
+                'Facture F-2025-104 émise le 01/03/2025 pour 25.000,00 EUR.',
+              role: 'invoice_issued',
+              event_date: '2025-03-01',
+              amounts: [{ value: '25000.00', currency: 'EUR' }],
+              transaction_ids: ['F-2025-104'],
+              parties: ['alpha'],
+              text_origin: 'pdf_text_layer',
+            },
+            {
+              exhibit_label: 'Pièce 7',
+              source_id: 'doc-7',
+              version_id: 'ver-7',
+              source_sha256: 'b'.repeat(64),
+              pdf_page: 1,
+              start: 0,
+              end: 58,
+              excerpt:
+                'Virement reçu le 05/03/2025 de 25.000,00 EUR réf F-2025-104.',
+              role: 'payment_confirmed',
+              event_date: '2025-03-05',
+              amounts: [{ value: '25000.00', currency: 'EUR' }],
+              transaction_ids: ['F-2025-104'],
+              parties: ['alpha'],
+              text_origin: 'pdf_text_layer',
+            },
+            {
+              exhibit_label: 'Pièce 12',
+              source_id: 'doc-12',
+              version_id: 'ver-12',
+              source_sha256: 'c'.repeat(64),
+              pdf_page: 1,
+              start: 0,
+              end: 60,
+              excerpt:
+                'Virement contrepassé le 10/03/2025 de 25.000,00 EUR réf F-2025-104.',
+              role: 'payment_reversed',
+              event_date: '2025-03-10',
+              amounts: [{ value: '25000.00', currency: 'EUR' }],
+              transaction_ids: ['F-2025-104'],
+              parties: ['alpha'],
+              text_origin: 'reliable_ocr_scan',
+            },
+          ],
+        },
+      ],
+    },
+  };
+  await page.route('**/dossier?*', (route) =>
+    route.fulfill({ json: crossReport }),
+  );
+  await page.goto(scope);
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  const section = page.getByRole('region', {
+    name: 'Cross-exhibit reconciliation (advisory)',
+  });
+  await expect(section).toBeVisible();
+  await expect(section).toContainText(
+    'Contradictory evidence — human review required',
+  );
+  await expect(section).toContainText('Pièce 4');
+  await expect(section).toContainText('Pièce 7');
+  await expect(section).toContainText('Pièce 12');
+  await expect(section).toContainText('25000.00 EUR');
+  await expect(section).toContainText('F-2025-104');
+  await expect(
+    section.getByRole('button', { name: /Open linked citation/ }),
+  ).toBeVisible();
+  const axe = await new AxeBuilder({ page })
+    .include('.cross-exhibit-reconciliation')
+    .analyze();
+  expect(axe.violations).toEqual([]);
+});

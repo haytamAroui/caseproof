@@ -37,6 +37,10 @@ from application.extraction.contracts import ExtractionError
 from application.litigation.argument_review import build_argument_pairs
 from application.litigation.claim_exhibit_candidates import InvalidClaimPhrase
 from application.litigation.content_release import ContentRelease
+from application.litigation.cross_exhibit_reconciliation import (
+    AuthorizedExhibitPage,
+    build_cross_exhibit_reconciliation,
+)
 from application.litigation.dossier_contracts import add_report_contract, assess_fidelity, quotation_context
 from application.litigation.dossier_evidence_status import evidence_status
 from application.litigation.dossier_legal_check import build_dossier_legal_check
@@ -95,6 +99,7 @@ from infrastructure.parsers.docx_paragraph_review_anchor import comparable_main_
 from infrastructure.parsers.docx_reference_discovery import discover_docx_references
 from infrastructure.parsers.docx_text_regions import MAX_PARAGRAPH_ROWS, extract_docx_text_regions
 from infrastructure.parsers.dossier_docx_export import annotated_docx, corrected_docx_preview
+from infrastructure.parsers.engines import parse_pdf
 from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
 
@@ -1331,6 +1336,134 @@ class DossierStore:
         # Keep exhibit coverage denominators unchanged. The signed ledger and
         # release completeness now include both kinds of findings.
         report["findings"].extend(legal_findings)
+        exhibit_labels: dict[str, str] = {}
+        if confirmation:
+            for entry in confirmation["payload"]["entries"]:
+                lbl = f"{'Stuk' if entry['label'] == 'stuk' else 'Pièce'} {entry['number']}"
+                bound_vers: list[str] = []
+                for binding in entry.get("source_bindings") or []:
+                    if isinstance(binding, dict) and isinstance(binding.get("source_version_id"), str):
+                        bound_vers.append(binding["source_version_id"])
+                if not bound_vers and isinstance(entry.get("source_version_id"), str):
+                    bound_vers.append(entry["source_version_id"])
+                for bver in bound_vers:
+                    exhibit_labels.setdefault(bver, lbl)
+        for ver, src in source_by_version.items():
+            exhibit_labels.setdefault(ver, str(src.get("filename") or ver[:8]))
+        cross_pages: list[AuthorizedExhibitPage] = []
+        excluded_cross_sources: list[dict[str, Any]] = []
+        seen_cross_pages: set[tuple[str, int]] = set()
+        flagged_pages = {
+            (f["version_id"], f["pdf_page"])
+            for f in found["findings"]
+            if f.get("version_id") is not None
+            and f.get("pdf_page") is not None
+            and (
+                f.get("translation_review_required")
+                or f.get("fidelity") == "representation_conflict"
+            )
+        }
+        for (ver, pg), pdata in sorted(visual_pages.items()):
+            exhibit_src = source_by_version.get(ver)
+            if exhibit_src is None:
+                continue
+            label = exhibit_labels[ver]
+            seen_cross_pages.add((ver, pg))
+            if pdata.get("error"):
+                excluded_cross_sources.append({
+                    "version_id": ver, "exhibit_label": label, "pdf_page": pg,
+                    "reason": str(pdata["error"])[:80],
+                })
+                continue
+            if (ver, pg) in flagged_pages:
+                excluded_cross_sources.append({
+                    "version_id": ver, "exhibit_label": label, "pdf_page": pg,
+                    "reason": "conflict_or_translation_review_required",
+                })
+                continue
+            layer_text = pdata.get("layer_text")
+            if isinstance(layer_text, str) and layer_text.strip():
+                cross_pages.append(
+                    AuthorizedExhibitPage(
+                        exhibit_label=label,
+                        source_id=str(exhibit_src.get("document_id") or ver),
+                        version_id=ver,
+                        source_sha256=str(exhibit_src["sha256"]),
+                        pdf_page=pg,
+                        text=layer_text,
+                        text_origin="pdf_text_layer",
+                    )
+                )
+            else:
+                quality = assess_ocr_passage_quality(pdata)
+                visual_text = pdata.get("visual_text")
+                if quality["basis"] == "reliable_ocr_scan" and isinstance(visual_text, str) and visual_text.strip():
+                    cross_pages.append(
+                        AuthorizedExhibitPage(
+                            exhibit_label=label,
+                            source_id=str(exhibit_src.get("document_id") or ver),
+                            version_id=ver,
+                            source_sha256=str(exhibit_src["sha256"]),
+                            pdf_page=pg,
+                            text=visual_text,
+                            text_origin="reliable_ocr_scan",
+                        )
+                    )
+                else:
+                    excluded_cross_sources.append({
+                        "version_id": ver, "exhibit_label": label, "pdf_page": pg,
+                        "reason": "unreliable_ocr_scan",
+                    })
+        for ver in sorted(source_by_version):
+            src = source_by_version[ver]
+            label = exhibit_labels[ver]
+            raw_pdf = originals.get(ver, b"")
+            if not raw_pdf.startswith(b"%PDF-"):
+                if not any(v == ver for v, _ in seen_cross_pages):
+                    excluded_cross_sources.append({
+                        "version_id": ver, "exhibit_label": label, "pdf_page": None,
+                        "reason": "text_layer_unavailable",
+                    })
+                continue
+            try:
+                parsed_pdf = parse_pdf(raw_pdf)
+            except (ExtractionError, ValueError):
+                excluded_cross_sources.append({
+                    "version_id": ver, "exhibit_label": label, "pdf_page": None,
+                    "reason": "text_layer_unavailable",
+                })
+                continue
+            full_text = str(parsed_pdf.get("text") or "")
+            for block in parsed_pdf.get("blocks") or []:
+                if not isinstance(block, dict) or block.get("kind") != "pdf_page":
+                    continue
+                pg = int(block["page_index"]) + 1
+                if (ver, pg) in seen_cross_pages:
+                    continue
+                seen_cross_pages.add((ver, pg))
+                seg = full_text[int(block["start"]) : int(block["end"])]
+                if not seg.strip():
+                    excluded_cross_sources.append({
+                        "version_id": ver, "exhibit_label": label, "pdf_page": pg,
+                        "reason": "unprocessed_scan_requires_ocr",
+                    })
+                else:
+                    cross_pages.append(
+                        AuthorizedExhibitPage(
+                            exhibit_label=label,
+                            source_id=str(src.get("document_id") or ver),
+                            version_id=ver,
+                            source_sha256=str(src["sha256"]),
+                            pdf_page=pg,
+                            text=seg,
+                            text_origin="pdf_text_layer",
+                        )
+                    )
+        report["cross_exhibit_reconciliation"] = build_cross_exhibit_reconciliation(
+            cross_pages,
+            excluded_sources=excluded_cross_sources,
+            findings=report["findings"],
+        )
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
         if len(serialized.encode()) > 7_500_000:

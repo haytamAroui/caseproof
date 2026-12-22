@@ -294,6 +294,34 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reconciliationGroupedOmitted: 'Other groups not shown',
     reconciliationUnscanned:
       'The main Word text was not scanned. CaseProof cannot report uploads as not detected in the pleading.',
+    crossExhibitTitle: 'Cross-exhibit reconciliation (advisory)',
+    crossExhibitScope:
+      'Compares dated events, transaction IDs, Decimal amounts, and parties across authorized exhibit passages. Strictly advisory: never confirms legal truth or replaces human review.',
+    crossExhibitUnavailable:
+      'Cross-exhibit reconciliation data could not be validated.',
+    crossExhibitSourcesScanned: 'Authorized exhibits scanned',
+    crossExhibitPagesScanned: 'Pages scanned',
+    crossExhibitContradictionsCount: 'Contradictory sequences',
+    crossExhibitWarningsCount: 'Unresolved warnings',
+    crossExhibitCorroboratedCount: 'Corroborated sequences',
+    crossExhibitTruncated:
+      'Scan bounds were reached; additional pages or events were not analyzed.',
+    crossExhibitOmitted: 'Additional clusters not shown',
+    crossExhibitExcludedTitle: 'Excluded exhibit pages',
+    crossExhibitNoClusters:
+      'No cross-exhibit event sequences were linked across two or more exhibits. This is not clearance.',
+    crossExhibitClustersAria: 'Cross-exhibit event sequences',
+    crossExhibitTimelineAria: 'Chronological source passages',
+    crossExhibitContradictory: 'Contradictory evidence — human review required',
+    crossExhibitWarning: 'Unresolved evidence warning — human review required',
+    crossExhibitCorroborated:
+      'Corroborated across exhibits — human review still required',
+    crossExhibitHumanRequired: 'Human review required',
+    crossExhibitMatchedIds: 'Matched references',
+    crossExhibitMatchedAmounts: 'Amounts',
+    crossExhibitMatchedParties: 'Parties',
+    crossExhibitOcrOrigin: 'Reliable OCR scan (verify original)',
+    crossExhibitOpenFinding: 'Open linked citation',
     claimCoverageRun: 'Find passages to review',
     claimCoverageLoading: 'Scanning the preserved draft.',
     claimCoverageError:
@@ -1058,6 +1086,35 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reconciliationGroupedOmitted: 'Autres groupes non affichés',
     reconciliationUnscanned:
       'Le texte principal des conclusions n’a pas été analysé. CaseProof ne peut pas signaler de pièces non repérées dans les conclusions.',
+    crossExhibitTitle: 'Rapprochement inter-pièces (indicatif)',
+    crossExhibitScope:
+      'Compare les événements datés, identifiants de transaction, montants décimaux et parties entre pièces autorisées. Strictement indicatif : ne confirme jamais un fait juridique et ne remplace pas la revue humaine.',
+    crossExhibitUnavailable:
+      'Les données de rapprochement inter-pièces n’ont pas pu être validées.',
+    crossExhibitSourcesScanned: 'Pièces autorisées analysées',
+    crossExhibitPagesScanned: 'Pages analysées',
+    crossExhibitContradictionsCount: 'Séquences contradictoires',
+    crossExhibitWarningsCount: 'Alertes non résolues',
+    crossExhibitCorroboratedCount: 'Séquences concordantes',
+    crossExhibitTruncated:
+      'Les limites d’analyse ont été atteintes ; d’autres pages ou événements n’ont pas été examinés.',
+    crossExhibitOmitted: 'Autres séquences non affichées',
+    crossExhibitExcludedTitle: 'Pages de pièces exclues',
+    crossExhibitNoClusters:
+      'Aucune séquence inter-pièces n’a été reliée sur deux pièces ou plus. Cela ne vaut pas validation.',
+    crossExhibitClustersAria: 'Séquences d’événements inter-pièces',
+    crossExhibitTimelineAria: 'Passages sources chronologiques',
+    crossExhibitContradictory:
+      'Preuves contradictoires — revue humaine requise',
+    crossExhibitWarning: 'Alerte non résolue — revue humaine requise',
+    crossExhibitCorroborated:
+      'Concordance inter-pièces — revue humaine toujours requise',
+    crossExhibitHumanRequired: 'Revue humaine requise',
+    crossExhibitMatchedIds: 'Références rapprochées',
+    crossExhibitMatchedAmounts: 'Montants',
+    crossExhibitMatchedParties: 'Parties',
+    crossExhibitOcrOrigin: 'Scan OCR fiable (vérifier l’original)',
+    crossExhibitOpenFinding: 'Ouvrir la citation liée',
     claimCoverageRun: 'Repérer les passages à relire',
     claimCoverageLoading: 'Analyse de la version conservée.',
     claimCoverageError:
@@ -1839,6 +1896,36 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reconciliationGroupedOmitted: 'Andere groepen niet getoond',
     reconciliationUnscanned:
       'De hoofdtekst van de conclusies is niet gescand. CaseProof kan niet aangeven welke uploads niet in de conclusies zijn gedetecteerd.',
+    crossExhibitTitle: 'Afstemming tussen stukken (indicatief)',
+    crossExhibitScope:
+      'Vergelijkt gedateerde gebeurtenissen, transactiereferenties, decimale bedragen en partijen over gemachtigde stukken. Strikt indicatief: bevestigt nooit een juridisch feit en vervangt geen menselijke beoordeling.',
+    crossExhibitUnavailable:
+      'De gegevens voor afstemming tussen stukken konden niet worden gevalideerd.',
+    crossExhibitSourcesScanned: 'Gescande gemachtigde stukken',
+    crossExhibitPagesScanned: 'Gescande pagina’s',
+    crossExhibitContradictionsCount: 'Tegenstrijdige reeksen',
+    crossExhibitWarningsCount: 'Onopgeloste waarschuwingen',
+    crossExhibitCorroboratedCount: 'Overeenstemmende reeksen',
+    crossExhibitTruncated:
+      'De analysebeperkingen werden bereikt; bijkomende pagina’s of gebeurtenissen zijn niet onderzocht.',
+    crossExhibitOmitted: 'Overige reeksen niet getoond',
+    crossExhibitExcludedTitle: 'Uitgesloten stukpagina’s',
+    crossExhibitNoClusters:
+      'Er zijn geen reeksen over twee of meer stukken gekoppeld. Dit is geen goedkeuring.',
+    crossExhibitClustersAria: 'Gebeurtenisreeksen tussen stukken',
+    crossExhibitTimelineAria: 'Chronologische bronpassages',
+    crossExhibitContradictory:
+      'Tegenstrijdig bewijs — menselijke beoordeling vereist',
+    crossExhibitWarning:
+      'Onopgeloste waarschuwing — menselijke beoordeling vereist',
+    crossExhibitCorroborated:
+      'Overeenstemming tussen stukken — menselijke beoordeling blijft vereist',
+    crossExhibitHumanRequired: 'Menselijke beoordeling vereist',
+    crossExhibitMatchedIds: 'Gekoppelde referenties',
+    crossExhibitMatchedAmounts: 'Bedragen',
+    crossExhibitMatchedParties: 'Partijen',
+    crossExhibitOcrOrigin: 'Betrouwbare OCR-scan (controleer origineel)',
+    crossExhibitOpenFinding: 'Gekoppelde verwijzing openen',
     claimCoverageRun: 'Passages voor nazicht zoeken',
     claimCoverageLoading: 'De bewaarde versie wordt gescand.',
     claimCoverageError:

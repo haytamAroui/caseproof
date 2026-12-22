@@ -7,6 +7,7 @@ import capacity from '../../shared/api/capacity-policy.json';
 import { SplitHandle } from '../../shared/ui/SplitHandle';
 import { useSession } from '../../shared/session';
 import { useLocale, type ResultCategory } from '../../shared/i18n';
+import { CrossExhibitReconciliation } from './CrossExhibitReconciliation';
 import { ExhibitReconciliation } from './ExhibitReconciliation';
 import {
   IconFileDocx,
@@ -697,6 +698,7 @@ export function ReportScreen({
             scope={{ caseId, briefId, snapshot, historical }}
             sources={report.sources}
             coverage={report.coverage}
+            crossExhibitReconciliation={report.cross_exhibit_reconciliation}
             findings={exhibitFindings}
             onSelectReference={selectReference}
           />
@@ -1173,6 +1175,7 @@ function CoverageSummary({
   scope,
   sources,
   coverage,
+  crossExhibitReconciliation,
   findings,
   onSelectReference,
 }: {
@@ -1185,6 +1188,7 @@ function CoverageSummary({
   };
   sources: unknown;
   coverage: Record<string, unknown>;
+  crossExhibitReconciliation?: unknown;
   findings: FindingView[];
   onSelectReference: (reference: string) => void;
 }) {
@@ -1350,6 +1354,10 @@ function CoverageSummary({
       <ExhibitReconciliation
         value={coverage.exhibit_reconciliation}
         sources={sources}
+      />
+      <CrossExhibitReconciliation
+        value={crossExhibitReconciliation}
+        onSelectReference={onSelectReference}
       />
       {!scope.historical && draft && (
         <ClaimCoverage

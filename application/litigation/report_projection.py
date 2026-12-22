@@ -115,6 +115,9 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
     ]
     if advisories:
         text += _section("Evidence status (advisory only)", advisories)
+    cross = report.get("cross_exhibit_reconciliation")
+    if isinstance(cross, dict) and (cross.get("clusters") or cross.get("excluded_sources")):
+        text += _section("Cross-exhibit reconciliation (advisory only)", cross)
     text += _section(
         "Independent finding dimensions",
         [
