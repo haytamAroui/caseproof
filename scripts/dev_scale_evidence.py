@@ -11,6 +11,7 @@ from uuid import UUID
 _STAGES = {"DEV_SCALE_INTAKE_STARTED", "DEV_SCALE_INTAKE_COMPLETE", "DEV_SCALE_OCR_CHECKED",
            "DOSSIER_CORRECTED_WORD_INHERITED_RIGHTS_VERIFIED", "DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED",
            "M05_STORAGE_EMPTY_VERIFIED", "ZERO_RESIDUAL_VERIFIED"}
+_BOUNDED_EVENT = re.compile(r"^DEV_SCALE_(?:STAGE|ERROR) [A-Z0-9_:-]{1,80}$")
 
 
 def summary(value: str) -> str:
@@ -32,7 +33,7 @@ def emit(lines: Iterable[str]) -> int:
     signed = clean = 0
     for raw in lines:
         line = raw.rstrip()
-        if line in _STAGES:
+        if line in _STAGES or _BOUNDED_EVENT.fullmatch(line):
             clean += int(line == "ZERO_RESIDUAL_VERIFIED")
             print(line, flush=True)
         elif line.startswith("DEV_SCALE_SIGNED "):

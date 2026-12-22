@@ -66,6 +66,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
   const abort = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const verifiedCache = useRef<Map<string, string>>(new Map());
+  const preflightCache = useRef<Map<string, unknown>>(new Map());
   useEffect(() => () => abort.current?.abort(), []);
 
   const query = useQuery({
@@ -165,29 +166,36 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         );
         session.assert(epoch);
         setMessage(`Checking ${item.file.name} before registration…`);
-        try {
-          checks.push(
-            await api.uploadSourceBytes(
+        const preflightKey = `${item.role}:${item.file.name}:${sha256}:${item.file.size}`;
+        const cachedReceipt = preflightCache.current.get(preflightKey);
+        if (cachedReceipt !== undefined) {
+          checks.push(cachedReceipt);
+        } else {
+          try {
+            const receiptResult = await api.uploadSourceBytes(
               `/v2/workspace/intake/matters/${caseId}/preflight/${item.role}`,
               bytes,
               { sha256, mediaType: item.media_type },
               control.signal,
-            ),
-          );
-        } catch (error) {
-          if (!(error instanceof ApiError) || error.status !== 422) throw error;
-          throw new IntakeValidationError(
-            'File failed preflight.',
-            [
-              {
-                filename: item.file.name,
-                role: item.role,
-                code: 'CORRUPT_OR_UNREADABLE',
-                message: 'File failed content checks. Replace it and retry.',
-              },
-            ],
-            manifestItems.map((file) => file.filename),
-          );
+            );
+            preflightCache.current.set(preflightKey, receiptResult);
+            checks.push(receiptResult);
+          } catch (error) {
+            if (!(error instanceof ApiError) || error.status !== 422)
+              throw error;
+            throw new IntakeValidationError(
+              'File failed preflight.',
+              [
+                {
+                  filename: item.file.name,
+                  role: item.role,
+                  code: 'CORRUPT_OR_UNREADABLE',
+                  message: 'File failed content checks. Replace it and retry.',
+                },
+              ],
+              manifestItems.map((file) => file.filename),
+            );
+          }
         }
         session.assert(epoch);
         manifestItems.push({

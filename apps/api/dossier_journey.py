@@ -6,10 +6,11 @@ import base64
 import hashlib
 import hmac
 import http.client
+import inspect
 import io
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -935,37 +936,97 @@ class DossierStore:
     ) -> tuple[list[dict[str, Any]], dict[str, bytes]]:
         manifest = self.client.bundle_manifest(bearer, case)["sources"]
         originals = _ParsedOriginals()
-        sources = []
-        for item in manifest:
+
+        def _fetch_one(
+            item: Mapping[str, Any],
+        ) -> tuple[dict[str, Any] | None, bytes | None, tuple[Any, Any] | None, BaseException | None]:
             row = dict(item)
             try:
                 raw = self.client.library.read(
                     bearer=bearer, case_id=case, document_id=row["document_id"], version_id=row["version_id"]
                 )
             except PrivateStorageFailure:
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+                return (None, None, None, AccessRejected(AccessFailure.RESOURCE_MASKED))
             if len(raw) != row["byte_length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
-                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-            originals[row["version_id"]] = raw
+                return (None, None, None, AccessRejected(AccessFailure.SERVICE_UNAVAILABLE))
+            parsed_entry: tuple[Any, Any] | None = None
             if inspect_pdf and row["media_type"] == "application/pdf":
                 try:
-                    parsed_text, manifest = parse_verified_original(
+                    parsed_text, parsed_manifest = parse_verified_original(
                         document_id=row["document_id"],
                         version_id=row["version_id"],
                         data=raw,
                         media_type=row["media_type"],
                     )
-                    originals.pdf[row["version_id"]] = (parsed_text, manifest)
-                    row["page_count"] = len(manifest["pages"])
+                    parsed_entry = (parsed_text, parsed_manifest)
+                    row["page_count"] = len(parsed_manifest["pages"])
                     row["image_only_pages"] = [
-                        p["pdf_page"] for p in manifest["pages"] if p["status"] == "needs_ocr"
+                        p["pdf_page"] for p in parsed_manifest["pages"] if p["status"] == "needs_ocr"
                     ]
                     row["image_only"] = len(row["image_only_pages"]) == row["page_count"]
                 except ExtractionError:
                     row["page_count"] = 0
                     row["parse_error"] = "unreadable_or_unsupported_pdf"
+            return (row, raw, parsed_entry, None)
+
+        if len(manifest) > 1:
+            with ThreadPoolExecutor(max_workers=min(8, len(manifest))) as pool:
+                outcomes = list(pool.map(_fetch_one, manifest))
+        else:
+            outcomes = [_fetch_one(item) for item in manifest]
+        sources: list[dict[str, Any]] = []
+        for row, raw, parsed_entry, exc in outcomes:
+            if exc is not None:
+                raise exc
+            assert row is not None and raw is not None
+            originals[row["version_id"]] = raw
+            if parsed_entry is not None:
+                originals.pdf[row["version_id"]] = parsed_entry
             sources.append(row)
         return sources, originals
+
+    def source_original(
+        self, bearer: str, case: str, brief_id: str, version_id: str
+    ) -> tuple[dict[str, Any], bytes]:
+        """Fetch and verify a single authorized original without downloading the whole bundle."""
+        client = getattr(self, "client", None)
+        if (
+            type(self).sources is DossierStore.sources
+            and client is not None
+            and hasattr(client, "bundle_manifest")
+            and hasattr(client, "library")
+        ):
+            manifest = client.bundle_manifest(bearer, case)["sources"]
+            if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in manifest):
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            match = next((x for x in manifest if x["version_id"] == version_id), None)
+            if match is None:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            source = dict(match)
+            try:
+                raw = client.library.read(
+                    bearer=bearer,
+                    case_id=case,
+                    document_id=source["document_id"],
+                    version_id=version_id,
+                )
+            except PrivateStorageFailure:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+            if len(raw) != source["byte_length"] or hashlib.sha256(raw).hexdigest() != source["sha256"]:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            return source, raw
+        params = inspect.signature(self.sources).parameters
+        sources, files = (
+            self.sources(bearer, case, inspect_pdf=False)
+            if "inspect_pdf" in params
+            else self.sources(bearer, case)
+        )
+        if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in sources):
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        match = next((x for x in sources if x["version_id"] == version_id), None)
+        if match is None:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        return match, files[version_id]
 
     def load(
         self,
@@ -2972,14 +3033,9 @@ def create_dossier_router(
                     "X-CaseProof-Original-SHA256": source["sha256"],
                 },
             )
-        sources, files = s.sources(bearer, case_id)
-        if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in sources):
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        source = next((x for x in sources if x["version_id"] == version_id), None)
-        if source is None:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        source, raw = s.source_original(bearer, case_id, brief_id, version_id)
         return Response(
-            files[version_id],
+            raw,
             media_type="application/octet-stream",
             headers={
                 "Cache-Control": "no-store",
@@ -2998,12 +3054,7 @@ def create_dossier_router(
         authorization: str | None = Header(default=None),
     ) -> Response:
         s, bearer = active(authorization)
-        sources, files = s.sources(bearer, case_id)
-        if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in sources):
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        source = next((x for x in sources if x["version_id"] == version_id), None)
-        if not source or not 1 <= page_number <= source.get("page_count", 0):
-            raise HTTPException(404, "source page unavailable")
+        source, raw = s.source_original(bearer, case_id, brief_id, version_id)
         gate = getattr(s, "rights_gate", None)
         if gate is not None:
             gate.require(
@@ -3011,8 +3062,17 @@ def create_dossier_router(
                 document_id=source["document_id"], version_id=version_id,
                 action=Action.PROCESS,
             )
+        if source.get("media_type") not in (None, "application/pdf"):
+            raise HTTPException(404, "source page unavailable")
+        try:
+            reader = PdfReader(io.BytesIO(raw))
+            total_pages = len(reader.pages)
+        except Exception:
+            raise HTTPException(404, "source page unavailable") from None
+        if not 1 <= page_number <= total_pages:
+            raise HTTPException(404, "source page unavailable")
         writer = PdfWriter()
-        writer.add_page(PdfReader(io.BytesIO(files[version_id])).pages[page_number - 1])
+        writer.add_page(reader.pages[page_number - 1])
         out = io.BytesIO()
         writer.write(out)
         return Response(

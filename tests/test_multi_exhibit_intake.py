@@ -107,7 +107,7 @@ def _in_memory_intake(
         for role, name, raw in files
     ]
     storage: dict[str, bytes] = {}
-    calls = {"put": 0}
+    calls = {"put": 0, "read": 0}
     fail_state = {"armed": fail_once_filename}
 
     client = Mock()
@@ -137,7 +137,13 @@ def _in_memory_intake(
             raise PrivateStorageOutcomeUnknown("simulated interruption")
         storage[vid] = kw["data"]  # type: ignore[assignment]
 
+    import threading
+
+    read_lock = threading.Lock()
+
     def read(**kw: object) -> bytes:
+        with read_lock:
+            calls["read"] += 1
         vid = str(kw["version_id"])
         if vid not in storage:
             raise PrivateStorageDenied("missing")
@@ -735,3 +741,84 @@ def test_oversized_duplicate_summary_keeps_inventory_readable() -> None:
     summary = build_intake_matching(inventory_text=inventory, sources=[])
     assert len(summary.duplicate_exhibits.duplicate_inventory_entries) == 64
     assert "omitted from summary: 2" in summary.advisory_notice
+
+
+def test_fifty_exhibit_one_thousand_page_staged_upload_is_linear_and_single_source_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    draft = _make_docx(["Voir Pièce 1, PDF p. 20."])
+    inventory = "\n".join(f"Pièce {i} - Annexe {i}" for i in range(1, 51)).encode("utf-8")
+    pdf_20 = _make_pdf(20, "Scale page")
+    exhibits = [("exhibit", f"piece_{i}.pdf", pdf_20) for i in range(1, 51)]
+    files = [("draft", "draft.docx", draft), ("inventory", "inventory.txt", inventory), *exhibits]
+
+    client, rows, storage, calls = _in_memory_intake(monkeypatch, files)
+    manifest_payload = {
+        "checks": _checks(client, files),
+        "request_id": str(uuid4()),
+        "files": [_meta(role, name, raw) for role, name, raw in files],
+    }
+    res = client.post(
+        f"/v2/workspace/intake/matters/{CASE_ID}/manifests",
+        headers={"Authorization": "Bearer synthetic"},
+        json=manifest_payload,
+    )
+    assert res.status_code == 200
+    assert res.json()["readback_complete"] is False
+
+    for (role, name, raw), row in zip(files, rows, strict=True):
+        up = client.post(
+            f"/v2/workspace/intake/matters/{CASE_ID}/sources/{row['document_id']}/{row['version_id']}/bytes",
+            headers={
+                "Authorization": "Bearer synthetic",
+                "Content-Type": str(row["media_type"]),
+                "X-CaseProof-SHA256": hashlib.sha256(raw).hexdigest(),
+            },
+            content=raw,
+        )
+        assert up.status_code == 200, (name, up.text)
+        if role == "exhibit":
+            assert up.json()["source"]["page_count"] == 20
+
+    final = client.get(
+        f"/v2/workspace/intake/matters/{CASE_ID}",
+        headers={"Authorization": "Bearer synthetic"},
+    )
+    assert final.status_code == 200
+    view = final.json()
+    assert view["readback_complete"] is True
+    assert view["total_pdf_pages"] == 1000
+    assert calls["put"] == 52
+    # O(N) bound: 52 (register) + 104 (upload absent check + readback) + 52 (context) = 208.
+    assert calls["read"] <= 250, f"Expected O(N) reads, got {calls['read']}"
+
+    # DossierStore.source_original reads strictly one object, masks foreign/unknown, verifies hash.
+    store = DossierStore.__new__(DossierStore)
+    store.client = Mock()
+    store.client.bundle_manifest.return_value = {"case_id": CASE_ID, "sources": rows}
+    single_reads = {"n": 0}
+
+    def _single_read(**kw: object) -> bytes:
+        single_reads["n"] += 1
+        return storage[str(kw["version_id"])]
+
+    store.client.library.read.side_effect = _single_read
+    brief_id = str(rows[0]["version_id"])
+    target_id = str(rows[25]["version_id"])
+    src, raw_bytes = store.source_original("bearer", CASE_ID, brief_id, target_id)
+    assert single_reads["n"] == 1
+    assert src["version_id"] == target_id
+    assert raw_bytes == pdf_20
+
+    with pytest.raises(AccessRejected) as masked_brief:
+        store.source_original("bearer", CASE_ID, str(uuid4()), target_id)
+    assert masked_brief.value.code == AccessFailure.RESOURCE_MASKED
+
+    with pytest.raises(AccessRejected) as masked_ver:
+        store.source_original("bearer", CASE_ID, brief_id, str(uuid4()))
+    assert masked_ver.value.code == AccessFailure.RESOURCE_MASKED
+
+    store.client.library.read.side_effect = lambda **kw: b"corrupted"
+    with pytest.raises(AccessRejected) as corrupt:
+        store.source_original("bearer", CASE_ID, brief_id, target_id)
+    assert corrupt.value.code == AccessFailure.SERVICE_UNAVAILABLE

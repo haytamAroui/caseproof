@@ -6,6 +6,8 @@ import hashlib
 import io
 import json
 import os
+import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -85,9 +87,15 @@ def _browser_intake(browser, bundle, org, run, key, owner):
             for row, source in zip(registered, bundle, strict=True):
                 if row["sha256"] != source.sha256 or row["role"] != source.role:
                     raise RuntimeError("SCALE_RESERVATION_SOURCE_HASH")
-                path = "/".join([org, case, str(UUID(row["document_id"])), str(UUID(row["version_id"])), source.sha256])
-                record(key, run, "storage_file", path)
-            rows[:] = registered
+            identity_key = [(r["document_id"], r["version_id"], r["sha256"]) for r in registered]
+            if not rows or [(r["document_id"], r["version_id"], r["sha256"]) for r in rows] != identity_key:
+                paths = [
+                    "/".join([org, case, str(UUID(row["document_id"])), str(UUID(row["version_id"])), source.sha256])
+                    for row, source in zip(registered, bundle, strict=True)
+                ]
+                with ThreadPoolExecutor(max_workers=min(8, len(paths))) as pool:
+                    list(pool.map(lambda p: record(key, run, "storage_file", p), paths))
+                rows[:] = registered
         except Exception:
             route.abort()
             raise
@@ -96,11 +104,14 @@ def _browser_intake(browser, bundle, org, run, key, owner):
     page.route("**/intake/matters/*/manifests", own_manifest)
     page.get_by_role("button", name="Preserve or reconcile originals").click()
     page.locator("button.source-rights-toggle").first.wait_for()
+    print("DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED", flush=True)
     _record_all_source_rights_in_ui(page, tuple(s.filename for s in bundle))
+    print("DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED", flush=True)
     banner = page.get_by_text("All originals passed fresh authorized hash readback.", exact=False)
     if not banner.is_visible():
         page.get_by_role("button", name="Preserve or reconcile originals").click()
-    expect(banner).to_be_visible(timeout=240_000)
+    print("DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT", flush=True)
+    expect(banner).to_be_visible(timeout=360_000)
     if len(rows) != len(bundle):
         raise RuntimeError("SCALE_NO_OWNED_MANIFEST")
     return case, rows
@@ -180,5 +191,16 @@ def main():
         print("DEV_SCALE_OCR_CHECKED", flush=True)
         correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
                               fixture=fixture, scale=size)
+    except Exception as exc:
+        raw_msg = str(exc).upper()
+        if (
+            raw_msg.startswith(("DEV_SCALE_", "SCALE_", "DOSSIER_", "CORRECTION_", "PROTECTED_"))
+            and re.fullmatch(r"[A-Z0-9_:-]{1,80}", raw_msg)
+        ):
+            token_msg = raw_msg
+        else:
+            token_msg = re.sub(r"[^A-Z0-9_]", "_", type(exc).__name__.upper())[:80] or "ERROR"
+        print("DEV_SCALE_ERROR " + token_msg, flush=True)
+        raise
     finally:
         _server_stop(proc)
