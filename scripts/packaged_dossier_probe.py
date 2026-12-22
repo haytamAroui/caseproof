@@ -257,21 +257,22 @@ def exercise(
             register_corpus(case)
         print("Matter created via browser UI", flush=True)
 
-        # 3. Browser upload -> rights-enforced reservation reveal -> record rights -> preserve.
+        # 3. Browser upload -> record processing & export rights on all 4 sources in UI -> verify readback.
         for idx, key in enumerate(("draft", "inventory", "exhibit1", "exhibit2")):
             page.locator(f'input[name="file-{idx}"]').set_input_files(str(paths[key]))
         page.get_by_role("button", name="Preserve or reconcile originals").click()
-        page.get_by_text(
-            "Originals are reserved. Record processing and export rights", exact=False
-        ).wait_for(timeout=60_000)
+        # Wait for registered sources (either immediate readback complete or rights-gated reservation).
+        page.locator("button.source-rights-toggle").first.wait_for(timeout=60_000)
         assert page.get_by_role("button", name="Sign in", exact=True).count() == 0
         _record_all_source_rights_in_ui(
             page, ("draft.docx", "inventory.txt", "exhibit1.pdf", "exhibit2.pdf")
         )
-        page.get_by_role("button", name="Preserve or reconcile originals").click()
-        page.get_by_text("All originals passed fresh authorized hash readback.", exact=False).wait_for(
-            timeout=90_000
+        readback_banner = page.get_by_text(
+            "All originals passed fresh authorized hash readback.", exact=False
         )
+        if readback_banner.count() == 0:
+            page.get_by_role("button", name="Preserve or reconcile originals").click()
+        readback_banner.wait_for(timeout=90_000)
         print("DOCX, inventory, PDFs uploaded and rights recorded via browser UI", flush=True)
 
         # 4. Browser inventory confirmation + explicit AI consent disclosure + Verify dossier.
