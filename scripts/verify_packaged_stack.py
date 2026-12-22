@@ -226,10 +226,11 @@ def verify_stack() -> dict[str, object]:
 
             # 4b. Write authorizer health, isolation, unsigned denial, allowlist, replay rejection, and audit chain
             wa_probe_script = "\n".join([
-                "import json, os, urllib.error, urllib.request",
+                "import json, os, socket, urllib.error, urllib.request",
                 "from apps.write_authorizer.signing import sign_write_request",
                 "base = os.environ['CASEPROOF_WRITE_AUTHORIZER_URL']",
                 "secret = os.environ['CASEPROOF_WRITE_AUTH_HMAC_SECRET']",
+                "assert socket.gethostbyname('write-authorizer.internal') == '172.29.30.10'",
                 "h = json.loads(urllib.request.urlopen(base + '/healthz', timeout=5).read())",
                 "assert h['status'] == 'ok' and h['ai_enabled'] is False",
                 "assert h['allowed_rpcs'] == ['caseproof_dossier_draft_activate', 'caseproof_dossier_export_release']",
@@ -255,6 +256,19 @@ def verify_stack() -> dict[str, object]:
             )
             assert wa_probe.returncode == 0 and "WRITE_AUTH_PROBE_OK" in wa_probe.stdout, (
                 wa_probe.stdout + wa_probe.stderr
+            )
+
+            # Confirm proxy cannot resolve or reach write-authorizer.internal.
+            proxy_isolation = _run(
+                [
+                    *compose_base, "exec", "-T", "proxy", "sh", "-ec",
+                    "if nc -z -w 2 write-authorizer.internal 8002 2>/dev/null; then exit 1; else echo PROXY_WA_ISOLATED; fi",
+                ],
+                env=env,
+                timeout=30,
+            )
+            assert proxy_isolation.returncode == 0 and "PROXY_WA_ISOLATED" in proxy_isolation.stdout, (
+                proxy_isolation.stdout + proxy_isolation.stderr
             )
 
             # 5. OCR worker has zero default route, outbound TCP denied, unauth 403, and real OCR works from API container

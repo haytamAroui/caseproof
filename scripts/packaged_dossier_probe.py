@@ -225,7 +225,7 @@ def exercise(
                 timeout=60000,
                 max_redirects=0,
             )
-            assert denied.status == 403, f"Expected 403 for {other_label} release, got {denied.status}"
+            assert denied.status == 404, f"Expected masked 404 for {other_label} release, got {denied.status}"
             if direct_write_probe is not None:
                 status = direct_write_probe({
                     "path": "/v1/writes/draft-activate",
@@ -250,7 +250,7 @@ def exercise(
             timeout=60000,
             max_redirects=0,
         )
-        assert revoked_res.status == 403, f"Expected 403 after export revoke, got {revoked_res.status}"
+        assert revoked_res.status == 404, f"Expected masked 404 after export revoke, got {revoked_res.status}"
         if direct_write_probe is not None:
             revoked_wa = direct_write_probe({
                 "path": "/v1/writes/export-release",

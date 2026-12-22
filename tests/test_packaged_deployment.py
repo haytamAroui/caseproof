@@ -42,7 +42,7 @@ def _valid_env(tmp_path: Path) -> dict[str, str]:
         "CASEPROOF_OCR_WORKER_URL": "http://ocr-worker:8001",
         "CASEPROOF_OCR_WORKER_TOKEN": OCR_TOKEN,
         "CASEPROOF_WRITE_AUTHORIZER_MODE": "isolated-service",
-        "CASEPROOF_WRITE_AUTHORIZER_URL": "http://write-authorizer:8002",
+        "CASEPROOF_WRITE_AUTHORIZER_URL": "http://write-authorizer.internal:8002",
         "CASEPROOF_WRITE_AUTH_HMAC_SECRET": WRITE_HMAC,
         "CASEPROOF_LUNA_DEEP_REVIEW": "off",
         "CASEPROOF_WORKSPACE_DIR": str(dist),
@@ -276,6 +276,8 @@ def test_container_and_proxy_hardening_invariants() -> None:
     assert "write-authorizer:" in compose
     wa_section = compose.split("  write-authorizer:", 1)[1].split("  api:", 1)[0]
     assert "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY" in wa_section
+    assert "write-authorizer.internal" in wa_section
+    assert "172.29.30.10" in wa_section
     assert "ocr-internal" not in wa_section
     assert "app-internal" not in wa_section
 

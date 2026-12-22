@@ -39,8 +39,11 @@ services:
       ENFORCE_DOCUMENT_RIGHTS: "true"
       CASEPROOF_LUNA_DEEP_REVIEW: "off"
     networks:
-      - write-internal
-      - supabase-egress
+      write-internal:
+        ipv4_address: 172.29.30.10
+        aliases:
+          - write-authorizer.internal
+      supabase-egress: {}
     read_only: true
     cap_drop:
       - ALL
@@ -77,7 +80,7 @@ services:
       CASEPROOF_PROXY_SHARED_SECRET: ${CASEPROOF_PROXY_SHARED_SECRET:?set CASEPROOF_PROXY_SHARED_SECRET}
       CASEPROOF_OCR_WORKER_TOKEN: ${CASEPROOF_OCR_WORKER_TOKEN:?set CASEPROOF_OCR_WORKER_TOKEN}
       CASEPROOF_WRITE_AUTHORIZER_MODE: isolated-service
-      CASEPROOF_WRITE_AUTHORIZER_URL: http://write-authorizer:8002
+      CASEPROOF_WRITE_AUTHORIZER_URL: http://write-authorizer.internal:8002
       CASEPROOF_WRITE_AUTH_HMAC_SECRET: ${CASEPROOF_WRITE_AUTH_HMAC_SECRET:?set CASEPROOF_WRITE_AUTH_HMAC_SECRET}
       CASEPROOF_TRUSTED_PROXY_CIDRS: 172.29.10.0/24
       CASEPROOF_REQUIRE_HTTPS: "YES"
