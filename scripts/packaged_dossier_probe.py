@@ -86,8 +86,6 @@ def exercise(
     org = _json_post(endpoint, "/rest/v1/rpc/caseproof_dev_journey_setup", {
         "p_run": run, "p_owner": owner, "p_guest": guest, "p_foreign": foreign,
     }, admin=True)["org_id"]
-    guest_token = _session(endpoint, "g-" + email, password, guest)
-    foreign_token = _session(endpoint, "f-" + email, password, foreign)
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch()
         page = browser.new_page(ignore_https_errors=True, locale="en-US")
@@ -214,6 +212,21 @@ def exercise(
             max_redirects=0,
         )
         assert conflict_res.status == 409, f"Expected 409 on conflicting release retry, got {conflict_res.status}"
+
+        def login_packaged(user_email: str) -> str:
+            res = page.request.post(
+                origin + "/v2/workspace/session",
+                headers={"Origin": origin, "Sec-Fetch-Site": "same-origin"},
+                data={"email": user_email, "password": password},
+                timeout=30000,
+                max_redirects=0,
+            )
+            if not res.ok:
+                raise RuntimeError(f"Packaged secondary login failed ({res.status})")
+            return str(res.json()["access_token"])
+
+        guest_token = login_packaged("g-" + email)
+        foreign_token = login_packaged("f-" + email)
 
         # Unauthorized foreign & guest users are denied on export release via HTTP and write-authorizer.
         for other_label, other_token in (("foreign", foreign_token), ("guest", guest_token)):
