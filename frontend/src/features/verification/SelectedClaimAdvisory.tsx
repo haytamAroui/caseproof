@@ -106,7 +106,10 @@ export function SelectedClaimAdvisory({
           ) : (
             <Notice>{t('modelClaimNoConsent')}</Notice>
           )}
-          <ModelAdviceResult {...{ submitted, failed, result }} />
+          <ModelAdviceResult
+            {...{ submitted, failed, result }}
+            unresolved={row.status === 'UNDETERMINED'}
+          />
         </>
       )}
     </section>
