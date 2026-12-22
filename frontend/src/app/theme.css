@@ -4629,5 +4629,6 @@ dialog {
   height: 18px;
   min-height: 0;
   flex: 0 0 18px;
+  padding: 0;
   margin: 0;
 }

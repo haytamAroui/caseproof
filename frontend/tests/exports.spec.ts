@@ -217,7 +217,11 @@ test('F6 preview, release, hash-verified download and cold reopen of history', a
   await expect(
     page.getByText(/1 of 2 detected findings reviewed/),
   ).toBeVisible();
-  await page.getByLabel(/I acknowledge this release is partial/).check();
+  const consent = page.getByLabel(/I acknowledge this release is partial/);
+  await expect(consent).toHaveCSS('width', '18px');
+  await expect(consent).toHaveCSS('height', '18px');
+  await expect(consent.locator('..')).toHaveCSS('display', 'flex');
+  await consent.check();
   await page.getByRole('button', { name: 'Review release details' }).click();
   await expect(
     page.getByRole('dialog', { name: 'Confirm this exact reviewed release' }),

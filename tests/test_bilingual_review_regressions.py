@@ -54,6 +54,8 @@ def test_contract_clause_keeps_neighboring_statute(clause: str) -> None:
     ("Stuk 2 en bijlage nr. 2", 2),
     ("Stuk 2 vermeldt bijlage nr. 3", 2),
     ("Stuk 2. Bijlage nr. 2", 2),
+    ("Stuk 2. bijlage nr. 2", 2),
+    ("Stuk 2 alsook bijlage nr. 2", 2),
     ("Stuk 2 vermeldt bijlage nr. 2, PDF p. 4", 2),
 ])
 def test_qualified_dutch_annex(text: str, count: int) -> None:
