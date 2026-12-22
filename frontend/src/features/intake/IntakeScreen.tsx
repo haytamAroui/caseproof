@@ -197,7 +197,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
                 request_id: crypto.randomUUID(),
                 files: prepared,
               };
-              parseIntake(
+              const reserved = parseIntake(
                 await api.post(
                   `/v2/workspace/intake/matters/${caseId}/reservations`,
                   command,
@@ -205,14 +205,34 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
                 ),
                 caseId,
               );
-              const result = parseIntake(
-                await api.post(
-                  `/v2/workspace/intake/matters/${caseId}/sources`,
-                  { request_id: crypto.randomUUID(), files: prepared },
-                  control.signal,
-                ),
-                caseId,
-              );
+              let result: IntakeView;
+              try {
+                result = parseIntake(
+                  await api.post(
+                    `/v2/workspace/intake/matters/${caseId}/sources`,
+                    { request_id: crypto.randomUUID(), files: prepared },
+                    control.signal,
+                  ),
+                  caseId,
+                );
+              } catch (uploadError) {
+                if (
+                  uploadError instanceof ApiError &&
+                  (uploadError.status === 403 || uploadError.status === 404) &&
+                  reserved.sources.length > 0 &&
+                  !reserved.readback_complete
+                ) {
+                  session.assert(epoch);
+                  setReceipt(reserved);
+                  setFileIssues([]);
+                  setValidCheckedFiles([]);
+                  setMessage(
+                    'Originals are reserved. Record processing and export rights for each registered source below, then submit again to preserve bytes and verify signed readback.',
+                  );
+                  return;
+                }
+                throw uploadError;
+              }
               session.assert(epoch);
               if (!result.readback_complete)
                 throw Error('No complete readback receipt');

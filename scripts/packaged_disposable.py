@@ -1,12 +1,18 @@
-"""CI only. Real local Auth, PostgREST, Storage, and isolated write-authorizer. No hosted credentials."""
+"""CI only. Real local Auth, PostgREST, Storage, isolated write-authorizer, and opt-in TLS AI stub.
+
+Zero hosted credentials. Zero paid external AI calls.
+"""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import secrets
 import subprocess
 import tempfile
 from pathlib import Path
+
+from cryptography.fernet import Fernet
 
 from apps.write_authorizer.audit import verify_audit_chain
 from scripts.fresh_supabase_cli_profile import (
@@ -23,6 +29,52 @@ from scripts.verify_packaged_stack import COMPOSE_FILE, _find_free_port, _https_
 
 REF = "abcdefghijklmnopqrst"
 HOST = REF + ".supabase.co"
+STUB_HOST = "router.eu.requesty.ai"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+STUB_SCRIPT = REPO_ROOT / "scripts" / "disposable_requesty_stub.py"
+
+_BOOK8_ARTICLE = (
+    "Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée "
+    "avec un degré raisonnable de certitude."
+)
+_BOOK8_PAGE = (
+    "Art. 8.4. Autre. Texte voisin.\n"
+    f"Art. 8.5. Règle générale - preuve certaine {_BOOK8_ARTICLE}\n"
+    "Art. 8.6. Suite."
+)
+_BOOK8_DERIVED = f"Art. 8.5. Règle générale - preuve certaine {_BOOK8_ARTICLE}"
+
+
+def _build_synthetic_corpus(corpus_dir: Path) -> None:
+    """Create a synthetic offline Belgian Book 8 art. 8.5 corpus pack."""
+    corpus_dir.mkdir(parents=True, exist_ok=True)
+    corpus_dir.chmod(0o755)
+    capture = _BOOK8_PAGE.encode("utf-8")
+    (corpus_dir / "capture.txt").write_bytes(capture)
+    (corpus_dir / "art.txt").write_bytes(_BOOK8_DERIVED.encode("utf-8"))
+    entry = {
+        "act": "be-civ",
+        "article": "8.5",
+        "language": "fr",
+        "version": "v1",
+        "source_uri": "urn:synthetic:capture",
+        "acquired_at": "2026-11-23",
+        "consolidated": True,
+        "original_file": "capture.txt",
+        "derived_file": "art.txt",
+        "original_sha256": hashlib.sha256(capture).hexdigest(),
+        "body_start": "Hormis les cas",
+        "source_artifact_kind": "official_text_capture",
+    }
+    lines = ['format = "caseproof-corpus-manifest-v1"', "[[publication]]"]
+    lines += [f"{k} = {str(v).lower() if isinstance(v, bool) else json.dumps(v)}" for k, v in entry.items()]
+    (corpus_dir / "corpus-manifest.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (corpus_dir / "act-aliases.toml").write_text(
+        '[act_aliases]\n"C.civ." = "be-civ"\n[chosen_versions]\n"be-civ" = "v1"\n',
+        encoding="utf-8",
+    )
+    for child in corpus_dir.iterdir():
+        child.chmod(0o644)
 
 
 def run() -> None:
@@ -37,8 +89,13 @@ def run() -> None:
         kong = "supabase_kong_" + project
         clone = "issuer-" + project
         proxy = "tls-" + project
+        ai_stub = "ai-stub-" + project
         cert, key = root / "tls.crt", root / "tls.key"
         overlay = root / "override.json"
+        corpus_dir = root / "corpus-book8"
+        corpus_map_dir = root / "corpus-map"
+        corpus_map_file = corpus_map_dir / "map.json"
+        stub_state_dir = root / "requesty-state"
         compose = ["docker", "compose", "-p", project, "-f", str(COMPOSE_FILE), "-f", str(overlay)]
 
         def call(*args: str, input_text: str | None = None, timeout: int = 720) -> str:
@@ -95,9 +152,20 @@ def run() -> None:
                 if name != "-e":
                     env.pop(name, None)
             call("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-                 "-subj", "/CN=localhost", "-addext", f"subjectAltName=IP:127.0.0.1,DNS:{HOST}",
+                 "-subj", "/CN=localhost",
+                 "-addext", f"subjectAltName=IP:127.0.0.1,DNS:{HOST},DNS:{STUB_HOST}",
                  "-out", str(cert), "-keyout", str(key))
+            cert.chmod(0o644)
             key.chmod(0o644)
+
+            _build_synthetic_corpus(corpus_dir)
+            corpus_map_dir.mkdir(parents=True, exist_ok=True)
+            corpus_map_dir.chmod(0o755)
+            corpus_map_file.write_text("{}", encoding="utf-8")
+            corpus_map_file.chmod(0o644)
+            stub_state_dir.mkdir(parents=True, exist_ok=True)
+            stub_state_dir.chmod(0o777)
+
             port = _find_free_port()
             http_port = _find_free_port()
             while http_port == port:
@@ -105,6 +173,8 @@ def run() -> None:
             origin = f"https://127.0.0.1:{port}"
             if not endpoint.admin.startswith("sb_secret_"):
                 raise RuntimeError("Local API secret required for isolated write-authorizer")
+            requesty_stub_key = "rq-disposable-ci-" + secrets.token_hex(16)
+            fernet_key = Fernet.generate_key().decode("ascii")
             env.update({
                 "CASEPROOF_SUPABASE_PROFILE": "disposable-test",
                 "CASEPROOF_SUPABASE_PROJECT_REF": REF,
@@ -123,13 +193,27 @@ def run() -> None:
                 "WRITE_AUTH_HMAC_SECRET",
             ):
                 env["CASEPROOF_" + setting] = secrets.token_urlsafe(40)
-            # Pure TLS bridge for the synthetic Supabase hostname. No key swapping
-            # or admin secret lives in this bridge or in the api container.
+            # Pure TLS bridge for the synthetic Supabase hostname + opt-in synthetic AI
+            # pointing at the isolated TLS stub for router.eu.requesty.ai (zero paid calls).
             overlay.write_text(json.dumps({
                 "services": {
                     "api": {
-                        "environment": {"SSL_CERT_FILE": "/fixture-ca.crt"},
-                        "volumes": [f"{cert}:/fixture-ca.crt:ro"],
+                        "environment": {
+                            "SSL_CERT_FILE": "/fixture-ca.crt",
+                            "CASEPROOF_LUNA_DEEP_REVIEW": "opt-in-pilot-v1",
+                            "CASEPROOF_AI_DATA_CLASSIFICATION": "synthetic_demo",
+                            "CASEPROOF_REQUESTY_EU_KEY": requesty_stub_key,
+                            "CASEPROOF_LUNA_LEDGER_FERNET_KEY": fernet_key,
+                            "CASEPROOF_LUNA_LEDGER_PATH": "/tmp/caseproof-luna/ledger.db",
+                            "CASEPROOF_AI_MAX_CALLS_TOTAL": "12",
+                            "CASEPROOF_LUNA_SNAPSHOT_CALL_CAP": "8",
+                            "CASEPROOF_LEGAL_CORPUS_MAP_FILE": "/corpus-map/map.json",
+                        },
+                        "volumes": [
+                            f"{cert}:/fixture-ca.crt:ro",
+                            f"{corpus_dir}:/corpus-book8:ro",
+                            f"{corpus_map_dir}:/corpus-map:ro",
+                        ],
                     },
                     "write-authorizer": {
                         "environment": {"SSL_CERT_FILE": "/fixture-ca.crt"},
@@ -160,22 +244,70 @@ http {{
 """)
             print("Building packaged containers", flush=True)
             call(*compose, "create", "--build")
+            api_container = call(*compose, "ps", "-aq", "api").strip()
+            api_image = call("docker", "inspect", "-f", "{{.Image}}", api_container).strip()
             call("docker", "run", "-d", "--name", proxy, "--network", network,
                  "-v", f"{gateway}:/etc/nginx/nginx.conf:ro", "-v", f"{cert}:/tls.crt:ro",
                  "-v", f"{key}:/tls.key:ro", "nginx:1.27-alpine",
                  "nginx", "-g", "daemon off;")
             call("docker", "network", "connect", "--alias", HOST, project + "_supabase-egress", proxy)
+            call(
+                "docker", "run", "-d", "-u", "0", "--name", ai_stub,
+                "--network", project + "_supabase-egress", "--network-alias", STUB_HOST,
+                "-v", f"{STUB_SCRIPT}:/disposable_requesty_stub.py:ro",
+                "-v", f"{cert}:/tls.crt:ro",
+                "-v", f"{key}:/tls.key:ro",
+                "-v", f"{stub_state_dir}:/stub-state:rw",
+                "-e", "CASEPROOF_STUB_STATE_DIR=/stub-state",
+                api_image, "python", "/disposable_requesty_stub.py",
+            )
             call(*compose, "up", "-d", "--wait", "--wait-timeout", "100")
             assert _https_request(port, "/healthz", ca_path=cert)[0] == 200
             if call("docker", "inspect", "-f", "{{.State.Running}}", proxy).strip() != "true":
                 raise RuntimeError("The disposable TLS bridge failed to start")
-            # Confirm API container NEVER receives service-role credentials.
+            if call("docker", "inspect", "-f", "{{.State.Running}}", ai_stub).strip() != "true":
+                raise RuntimeError("The disposable Requesty TLS stub failed to start")
+            # Confirm API container NEVER receives service-role credentials, and
+            # write-authorizer NEVER receives AI keys/flags.
             call(*compose, "exec", "-T", "api", "python", "-c",
                  "import os, urllib.request; "
                  "assert 'CASEPROOF_WRITE_SUPABASE_SERVICE_KEY' not in os.environ; "
                  "assert not any(v.startswith('sb_secret_') for v in os.environ.values()); "
                  f"assert urllib.request.urlopen('https://{HOST}/auth/v1/health', timeout=8).status == 200")
-            print("Local TLS, Auth readiness, and API credential isolation verified", flush=True)
+            call(*compose, "exec", "-T", "write-authorizer", "python", "-c",
+                 "import os; "
+                 "assert os.environ.get('CASEPROOF_LUNA_DEEP_REVIEW') == 'off'; "
+                 "for k in ('CASEPROOF_REQUESTY_EU_KEY', 'CASEPROOF_LUNA_LEDGER_FERNET_KEY', "
+                 "'CASEPROOF_LUNA_LEDGER_PATH', 'CASEPROOF_LUNA_POSTGRES_DSN'): "
+                 "    assert not os.environ.get(k)")
+            print("Local TLS, Auth readiness, API isolation, and AI-free write-authorizer verified", flush=True)
+
+            def register_corpus(case_id: str) -> None:
+                tmp_map = corpus_map_file.with_suffix(".tmp")
+                tmp_map.write_text(json.dumps({case_id: "/corpus-book8"}), encoding="utf-8")
+                tmp_map.chmod(0o644)
+                tmp_map.replace(corpus_map_file)
+
+            def stub_state() -> dict[str, object]:
+                state_path = stub_state_dir / "state.json"
+                if not state_path.is_file():
+                    return {
+                        "total_calls": 0,
+                        "luna_pass1_calls": 0,
+                        "luna_pass2_calls": 0,
+                        "decision1_calls": 0,
+                        "error_calls": 0,
+                        "calls": [],
+                    }
+                return json.loads(state_path.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
+
+            def set_stub_fail_next(count: int) -> None:
+                fail_file = stub_state_dir / "fail_next"
+                if count <= 0:
+                    fail_file.unlink(missing_ok=True)
+                else:
+                    fail_file.write_text(str(count), encoding="utf-8")
+                    fail_file.chmod(0o666)
 
             def probe_write_authorizer(payload: dict[str, object]) -> int:
                 script = (
@@ -196,7 +328,40 @@ http {{
                 return int(call(*compose, "exec", "-T", "api", "python", "-c", script,
                                 input_text=json.dumps(payload), timeout=90).strip())
 
-            exercise(endpoint, origin, REF, direct_write_probe=probe_write_authorizer)
+            try:
+                exercise(
+                    endpoint,
+                    origin,
+                    REF,
+                    direct_write_probe=probe_write_authorizer,
+                    register_corpus=register_corpus,
+                    stub_state=stub_state,
+                    set_stub_fail_next=set_stub_fail_next,
+                )
+            except Exception:
+                try:
+                    diag = call(*compose, "logs", "--no-color", "api", "write-authorizer", "proxy", timeout=30)
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    diag = "<logs unavailable>"
+                for secret_val in (
+                    endpoint.admin,
+                    endpoint.publishable,
+                    requesty_stub_key,
+                    fernet_key,
+                    *(
+                        val
+                        for name, val in env.items()
+                        if name.startswith("CASEPROOF_")
+                        and (name.endswith("_SECRET") or name.endswith("_TOKEN"))
+                        and val
+                    ),
+                ):
+                    if secret_val:
+                        diag = diag.replace(secret_val, "[redacted]")
+                print("=== REDACTED DISPOSABLE FAILURE LOGS ===", flush=True)
+                print(diag[-6000:], flush=True)
+                print("=== STUB STATE ===", json.dumps(stub_state()), flush=True)
+                raise
 
             # Verify hash-chained write-authorizer audit log covers allow + deny with zero secret leaks.
             wa_logs = call(*compose, "logs", "--no-color", "write-authorizer", timeout=30)
@@ -216,13 +381,19 @@ http {{
             ):
                 if required not in decisions:
                     raise RuntimeError(f"Missing expected audit decision {required}")
-            for secret_val in (endpoint.admin, env["CASEPROOF_WRITE_AUTH_HMAC_SECRET"]):
-                if secret_val in wa_logs:
-                    raise RuntimeError("Secret leaked into write-authorizer logs")
+            all_logs = call(*compose, "logs", "--no-color", timeout=30)
+            for secret_val in (
+                endpoint.admin,
+                env["CASEPROOF_WRITE_AUTH_HMAC_SECRET"],
+                requesty_stub_key,
+                fernet_key,
+            ):
+                if secret_val in all_logs:
+                    raise RuntimeError("Secret leaked into packaged container logs")
             print("Write-authorizer audit chain and zero-leak check verified", flush=True)
         finally:
             errors = []
-            for args in (["docker", "rm", "-f", proxy, clone], compose + ["down", "-v"],
+            for args in (["docker", "rm", "-f", ai_stub, proxy, clone], compose + ["down", "-v"],
                          ["supabase", "stop", "--no-backup"]):
                 if args == compose + ["down", "-v"] and not overlay.exists():
                     continue

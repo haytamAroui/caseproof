@@ -565,6 +565,15 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/(?:deep-review\/consent-policy|snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|consent|claims\/lclaim-[0-9a-f]{32}\/model-advisory))$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
+        // Under ENFORCE_DOCUMENT_RIGHTS=true, POST .../sources fails closed
+        // with 403/404 until processing rights are recorded on each reserved
+        // original. Keep the session alive so SourceRightsPanel can open.
+        const intakeSourcesUploadBoundary =
+          method === 'POST' &&
+          body !== undefined &&
+          /^\/v2\/workspace\/intake\/matters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/sources$/.test(
+            new URL(path, 'https://caseproof.invalid').pathname,
+          );
         if (
           response.status === 401 ||
           ((response.status === 403 || response.status === 404) &&
@@ -573,7 +582,8 @@ export class ApiClient {
             !editorBoundary &&
             !optionalModelRead &&
             !sourceRightsBoundary &&
-            !optionalDeepReviewBoundary)
+            !optionalDeepReviewBoundary &&
+            !intakeSourcesUploadBoundary)
         )
           this.session.clear();
         if (
