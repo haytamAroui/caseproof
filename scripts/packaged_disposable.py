@@ -325,9 +325,9 @@ http {{
             call(*compose, "exec", "-T", "write-authorizer", "python", "-c",
                  "import os; "
                  "assert os.environ.get('CASEPROOF_LUNA_DEEP_REVIEW') == 'off'; "
-                 "for k in ('CASEPROOF_REQUESTY_EU_KEY', 'CASEPROOF_LUNA_LEDGER_FERNET_KEY', "
-                 "'CASEPROOF_LUNA_LEDGER_PATH', 'CASEPROOF_LUNA_POSTGRES_DSN'): "
-                 "    assert not os.environ.get(k)")
+                 "assert not any(os.environ.get(k) for k in ("
+                 "'CASEPROOF_REQUESTY_EU_KEY', 'CASEPROOF_LUNA_LEDGER_FERNET_KEY', "
+                 "'CASEPROOF_LUNA_LEDGER_PATH', 'CASEPROOF_LUNA_POSTGRES_DSN'))")
             print("Local TLS, Auth readiness, API isolation, and AI-free write-authorizer verified", flush=True)
 
             def register_corpus(case_id: str) -> None:
