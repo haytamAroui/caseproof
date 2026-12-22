@@ -484,6 +484,14 @@ def test_draft_activate_happy_path_replay_and_conflicts(tmp_path: Path) -> None:
     assert conflict.status_code == 409
     assert len(gw.privileged_calls) == 2
 
+    # Once matter reviewer grant is revoked, the same conflicting retry MUST return 403 (not 409).
+    saved_reservation = gw.reservation_response
+    gw.reservation_response = (403, {"message": "unavailable"})
+    revoked_conflict = _signed_post(client, DRAFT_ACTIVATE_PATH, conflict_payload)
+    assert revoked_conflict.status_code == 403
+    assert len(gw.privileged_calls) == 2
+    gw.reservation_response = saved_reservation
+
     records = _read_audit(audit_file)
     verify_audit_chain(records)
     assert records[0]["decision"] == "allow"
@@ -491,6 +499,8 @@ def test_draft_activate_happy_path_replay_and_conflicts(tmp_path: Path) -> None:
     assert records[1]["decision"] == "allow"
     assert records[1]["idempotent_replay"] is True
     assert records[2]["decision"] == "conflict"
+    assert records[3]["decision"] == "deny"
+    assert records[3]["reason"] == "matter_permission_denied"
 
 
 def test_draft_activate_stale_parent_and_storage_and_rights_denials(tmp_path: Path) -> None:
@@ -559,9 +569,11 @@ def test_export_release_happy_path_replay_and_all_denials(tmp_path: Path) -> Non
     assert _signed_post(client, EXPORT_RELEASE_PATH, req_drift).status_code == 403
     gw.rights_policy = _allow_policy(2)
 
-    # Matter export permission revoked -> 403.
+    # Matter export permission revoked -> 403 (even on an already-released ID with conflicting payload).
     gw.authorize_response = (403, {"message": "release unavailable"})
     assert _signed_post(client, EXPORT_RELEASE_PATH, req_drift).status_code == 403
+    revoked_conflict = {**req, "human_decisions": [{"probe": 0}]}
+    assert _signed_post(client, EXPORT_RELEASE_PATH, revoked_conflict).status_code == 403
     gw.authorize_response = (200, {"authorized": True})
 
     # Forged acknowledgement actor_id -> 422.

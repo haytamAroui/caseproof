@@ -541,14 +541,6 @@ def create_write_authorizer_app(
         if id_err is not None or actor_id is None:
             return id_err  # type: ignore[return-value]
 
-        if idempotency.check(op, req.case_id, req.request_id, actor_id, body_sha) == "conflict":
-            return _audit_response(
-                audit, status_code=409, body={"error": "idempotency_conflict"},
-                operation=op, rpc_name=rpc, decision="conflict", reason="idempotency_payload_conflict",
-                case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
-                request_nonce=nonce, payload_sha256=body_sha,
-            )
-
         try:
             status_code, raw_status = active_gateway.call_user_rpc(
                 "caseproof_dossier_draft_reserve",
@@ -586,6 +578,13 @@ def create_write_authorizer_app(
             return _audit_response(
                 audit, status_code=503, body={"error": "permission_service_unavailable"},
                 operation=op, rpc_name=rpc, decision="error", reason="reservation_lookup_invalid",
+                case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
+                request_nonce=nonce, payload_sha256=body_sha,
+            )
+        if idempotency.check(op, req.case_id, req.request_id, actor_id, body_sha) == "conflict":
+            return _audit_response(
+                audit, status_code=409, body={"error": "idempotency_conflict"},
+                operation=op, rpc_name=rpc, decision="conflict", reason="idempotency_payload_conflict",
                 case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
                 request_nonce=nonce, payload_sha256=body_sha,
             )
@@ -778,14 +777,6 @@ def create_write_authorizer_app(
                 request_nonce=nonce, payload_sha256=body_sha,
             )
 
-        if idempotency.check(op, req.case_id, req.release_id, actor_id, body_sha) == "conflict":
-            return _audit_response(
-                audit, status_code=409, body={"error": "idempotency_conflict"},
-                operation=op, rpc_name=rpc, decision="conflict", reason="idempotency_payload_conflict",
-                case_id=req.case_id, operation_id=req.release_id, actor_id=actor_id,
-                request_nonce=nonce, payload_sha256=body_sha,
-            )
-
         try:
             authz_status, authz_raw = active_gateway.call_user_rpc(
                 "caseproof_dossier_export_release",
@@ -834,6 +825,14 @@ def create_write_authorizer_app(
             return _audit_response(
                 audit, status_code=409, body={"error": "source_rights_changed"},
                 operation=op, rpc_name=rpc, decision="conflict", reason="export_rights_version_drift",
+                case_id=req.case_id, operation_id=req.release_id, actor_id=actor_id,
+                request_nonce=nonce, payload_sha256=body_sha,
+            )
+
+        if idempotency.check(op, req.case_id, req.release_id, actor_id, body_sha) == "conflict":
+            return _audit_response(
+                audit, status_code=409, body={"error": "idempotency_conflict"},
+                operation=op, rpc_name=rpc, decision="conflict", reason="idempotency_payload_conflict",
                 case_id=req.case_id, operation_id=req.release_id, actor_id=actor_id,
                 request_nonce=nonce, payload_sha256=body_sha,
             )
