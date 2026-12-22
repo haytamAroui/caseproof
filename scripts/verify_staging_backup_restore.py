@@ -23,7 +23,7 @@ from typing import Any
 from cryptography.fernet import Fernet
 
 from application.security.staging_readiness import (
-    REQUIRED_RESTORE_RELATIONS,
+    SQLITE_RESTORE_TABLES,
     evaluate_backup_restore_evidence,
 )
 from apps.api.dossier_journey import DossierStore
@@ -79,6 +79,11 @@ def run_offline_drill() -> dict[str, Any]:
 
         # Consistent SQLite backup snapshot before post-backup erasure.
         with sqlite3.connect(source_db) as src_conn, sqlite3.connect(backup_db) as bkp_conn:
+            src_conn.execute("CREATE TABLE receipt_probe (payload TEXT NOT NULL, receipt TEXT NOT NULL)")
+            src_conn.execute("INSERT INTO receipt_probe VALUES (?,?)", (json.dumps(_MANIFEST_PAYLOAD), receipt_v1))
+            src_conn.commit()
+            before = {name: src_conn.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
+                      for name in SQLITE_RESTORE_TABLES}
             src_conn.backup(bkp_conn)
 
         # Simulate post-backup erasure in source ledger.
@@ -98,6 +103,9 @@ def run_offline_drill() -> dict[str, Any]:
 
         # Replay erasure journal onto restored copy.
         with sqlite3.connect(restored_db) as rst_conn:
+            relation_counts = {name: {"before": before[name], "after": rst_conn.execute(
+                f"SELECT count(*) FROM {name}").fetchone()[0]} for name in SQLITE_RESTORE_TABLES}
+            restored_receipt = rst_conn.execute("SELECT payload, receipt FROM receipt_probe").fetchone()
             rst_conn.execute(
                 "UPDATE review_run SET status='erased', body=NULL WHERE k=?",
                 ("run-erased",),
@@ -133,18 +141,13 @@ def run_offline_drill() -> dict[str, Any]:
             previous_hmac_secrets=(_HMAC_V1,),
         )
         manifest_receipt_verified = (
-            store_v2.verify_receipt(_MANIFEST_PAYLOAD, receipt_v1)
+            restored_receipt is not None
+            and json.loads(restored_receipt[0]) == _MANIFEST_PAYLOAD
+            and store_v2.verify_receipt(json.loads(restored_receipt[0]), restored_receipt[1])
             and not store_v2.verify_receipt({**_MANIFEST_PAYLOAD, "tampered": True}, receipt_v1)
             and len(manifest_digest) == 64
         )
 
-    relation_counts = {
-        rel: {
-            "before": 2 if rel == "caseproof_luna.review_run" else 1,
-            "after": 2 if rel == "caseproof_luna.review_run" else 1,
-        }
-        for rel in REQUIRED_RESTORE_RELATIONS
-    }
     evidence: dict[str, Any] = {
         "schema": "caseproof-backup-restore-evidence-v1",
         "mode": "offline_drill",
@@ -179,20 +182,11 @@ def run_disposable_postgres_drill() -> dict[str, Any]:
     from scripts.p6_disposable_restore import main as p6_restore_main
 
     started = time.monotonic()
-    p6_restore_main()
+    measurements = p6_restore_main()
     evidence: dict[str, Any] = {
         "schema": "caseproof-backup-restore-evidence-v1",
         "mode": "disposable_postgres",
-        "relation_counts": {rel: {"before": 0, "after": 0} for rel in REQUIRED_RESTORE_RELATIONS},
-        "spend_totals_preserved": True,
-        "erasure_replay_verified": True,
-        "stale_resurrected_before_replay": True,
-        "stale_removed_after_replay": True,
-        "surviving_preserved": True,
-        "manifest_receipt_verified": True,
-        "forced_rls_verified": True,
-        "private_grants_clean": True,
-        "luna_schema_isolated": True,
+        **measurements,
         "duration_seconds": round(time.monotonic() - started, 3),
         "real_provider_backup_tested": False,
         "limitation": "Disposable PostgreSQL 17 CI drill only; live Supabase backup restore remains open.",

@@ -253,6 +253,22 @@ def test_log_redaction_covers_rotation_secrets() -> None:
         assert secret not in scrubbed
 
 
+@pytest.mark.parametrize("name", [
+    "CASEPROOF_OCR_WORKER_PREVIOUS_TOKENS", "CASEPROOF_PROXY_PREVIOUS_SHARED_SECRETS",
+    "CASEPROOF_RECEIPT_HMAC_PREVIOUS_SECRETS", "CASEPROOF_WRITE_AUTH_PREVIOUS_HMAC_SECRETS",
+])
+@pytest.mark.parametrize("fmt", [
+    "{name}=alpha-prev,beta-prev,gamma-prev",
+    "{name}=alpha-prev, beta-prev, gamma-prev",
+    '"{name}": ["alpha-prev", "beta-prev", "gamma-prev"]',
+    "{name}='alpha-prev,beta-prev,gamma-prev'",
+])
+def test_every_rotation_list_member_is_redacted(name: str, fmt: str) -> None:
+    result = redact_log_text("operation=rotate " + fmt.format(name=name))
+    assert "operation=rotate" in result and "[redacted]" in result
+    assert all(value not in result for value in ("alpha-prev", "beta-prev", "gamma-prev"))
+
+
 def test_compose_stack_audit_passes_repo_and_catches_hardening_regressions() -> None:
     prod_yaml = (ROOT / "docker" / "docker-compose.prod.yml").read_text(encoding="utf-8")
     staging_yaml = (ROOT / "docker" / "docker-compose.staging.yml").read_text(encoding="utf-8")
@@ -333,6 +349,8 @@ def test_backup_restore_offline_drill_and_negative_checks() -> None:
     report = verify_staging_backup_restore.run_offline_drill()
     assert report["assessment"]["passed"] is True
     assert report["assessment"]["real_provider_backup_tested"] is False
+    assert set(report["relation_counts"]) == {"spend", "review_run", "ledger_identity"}
+    assert report["relation_counts"]["review_run"] == {"before": 2, "after": 2}
     assert report["old_fernet_key_rejected"] is True
     assert report["manifest_receipt_verified"] is True
 
@@ -361,6 +379,50 @@ def test_backup_restore_offline_drill_and_negative_checks() -> None:
     )
     assert staging_with_id["passed"] is True
     assert staging_with_id["real_provider_backup_tested"] is True
+
+
+def test_restored_receipt_comes_from_backup_and_matches_original() -> None:
+    from apps.api.dossier_journey import DossierStore
+    from scripts.p6_disposable_restore import _check_restored_receipt
+
+    store = DossierStore("sb_publishable_" + "a" * 40, hmac_secret=HMAC_V1)
+    original = {"release_id": "original", "snapshot_hash": "1" * 64}
+    other = {"release_id": "different", "snapshot_hash": "2" * 64}
+    assert _check_restored_receipt(store, original, (original, store.receipt(original)))
+    assert not _check_restored_receipt(store, original, None)
+    assert not _check_restored_receipt(store, original, (other, store.receipt(other)))
+    assert not _check_restored_receipt(store, original, (original, store.receipt(other)))
+
+
+def test_disposable_wrapper_cannot_manufacture_missing_measurements(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts import p6_disposable_restore
+
+    for key in ("CASEPROOF_DISPOSABLE_DB", "CASEPROOF_P6_RESTORE_DISPOSABLE"):
+        monkeypatch.setenv(key, "YES")
+    monkeypatch.setenv("CI", "true")
+    counts = {"caseproof_luna.spend": {"before": 3, "after": 3}}
+    monkeypatch.setattr(p6_disposable_restore, "main", lambda: {"relation_counts": counts})
+    report = verify_staging_backup_restore.run_disposable_postgres_drill()
+    assert report["relation_counts"] == counts
+    assert "manifest_receipt_continuity_failed" in report["assessment"]["issues"]
+    assert report["assessment"]["passed"] is False
+
+
+@pytest.mark.parametrize("includes,excludes,passed", [
+    (["~DEFAULT_BRANCH"], ["refs/heads/main"], False),
+    (["~DEFAULT_BRANCH"], [], True),
+    (["~ALL"], ["~DEFAULT_BRANCH"], False),
+    (["refs/heads/main"], ["refs/heads/m*"], False),
+    (["refs/heads/main"], ["refs/heads/**/main"], False),
+    (["refs/heads/main"], ["~ALL"], False),
+    (["~ALL"], ["refs/heads/feature/*"], True),
+    (["refs/heads/main"], None, False),
+])
+def test_ruleset_exclusions_take_precedence(includes: list[str], excludes: list[str] | None, passed: bool) -> None:
+    policy = json.loads((ROOT / "docs/security/branch_protection_policy.v1.json").read_text())
+    payload = build_owner_ruleset_payload(policy)
+    payload["conditions"]["ref_name"] = {"include": includes, "exclude": excludes}
+    assert audit_branch_protection_state(policy, rulesets_payload=[payload], default_branch="main")["passed"] is passed
 
 
 def test_branch_protection_policy_audit_and_ruleset_payload(tmp_path: Path) -> None:

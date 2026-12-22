@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from fnmatch import fnmatchcase
 from typing import Any
 
 REQUIRED_STAGING_ENV_KEYS: tuple[str, ...] = (
@@ -48,6 +49,8 @@ REQUIRED_RESTORE_RELATIONS: tuple[str, ...] = (
     "caseproof_luna.review_run",
     "caseproof_luna.ledger_identity",
 )
+
+SQLITE_RESTORE_TABLES = ("spend", "review_run", "ledger_identity")
 
 SEC_01_16_CONTROLS: tuple[str, ...] = tuple(f"SEC-{idx:02d}" for idx in range(1, 17))
 
@@ -547,7 +550,7 @@ def evaluate_backup_restore_evidence(evidence: Mapping[str, Any]) -> dict[str, A
     if not isinstance(relation_counts, Mapping):
         issues.append("relation_counts_missing")
     else:
-        for rel in REQUIRED_RESTORE_RELATIONS:
+        for rel in (SQLITE_RESTORE_TABLES if mode == "offline_drill" else REQUIRED_RESTORE_RELATIONS):
             row = relation_counts.get(rel)
             if (
                 not isinstance(row, Mapping)
@@ -656,7 +659,9 @@ def _audit_classic_protection(
     return issues
 
 
-def _ruleset_targets_branch(ruleset: Mapping[str, Any], branch: str) -> bool:
+def _ruleset_targets_branch(
+    ruleset: Mapping[str, Any], branch: str, default_branch: str | None,
+) -> bool:
     if ruleset.get("target") != "branch" or ruleset.get("enforcement") != "active":
         return False
     conditions = ruleset.get("conditions")
@@ -666,17 +671,38 @@ def _ruleset_targets_branch(ruleset: Mapping[str, Any], branch: str) -> bool:
     if not isinstance(ref_name, Mapping):
         return False
     includes = ref_name.get("include")
-    if not isinstance(includes, list):
+    excludes = ref_name.get("exclude")
+    ref = f"refs/heads/{branch}"
+    if not isinstance(includes, list) or not isinstance(excludes, list):
         return False
-    return f"refs/heads/{branch}" in includes or "~DEFAULT_BRANCH" in includes
+    for pattern in excludes:
+        # fnmatchcase is conservative for exclusions (* can also span /). If
+        # matching is ambiguous, don't treat this ruleset as protection.
+        if pattern == "~DEFAULT_BRANCH" and default_branch is not None and default_branch != branch:
+            continue
+        if (
+            not isinstance(pattern, str)
+            or not pattern.startswith("refs/heads/")
+            or "**" in pattern
+            or any(c in pattern for c in r"[]\{}")
+            or fnmatchcase(ref, pattern)
+        ):
+            return False
+    # A default-branch token alone doesn't identify the audited ref without
+    # repository metadata. Require an explicit ref or unconditional inclusion.
+    return ref in includes or "~ALL" in includes or (branch == default_branch and "~DEFAULT_BRANCH" in includes)
 
 
 def _audit_rulesets(
     policy: Mapping[str, Any],
     rulesets: Sequence[Mapping[str, Any]],
+    default_branch: str | None,
 ) -> list[str]:
     branch = str(policy.get("branch", "main"))
-    matching = [rs for rs in rulesets if isinstance(rs, Mapping) and _ruleset_targets_branch(rs, branch)]
+    matching = [
+        rs for rs in rulesets
+        if isinstance(rs, Mapping) and _ruleset_targets_branch(rs, branch, default_branch)
+    ]
     if not matching:
         return ["no_active_ruleset_for_branch"]
 
@@ -758,6 +784,7 @@ def audit_branch_protection_state(
     protection_payload: Mapping[str, Any] | None = None,
     rulesets_payload: Sequence[Mapping[str, Any]] | None = None,
     api_error: str | None = None,
+    default_branch: str | None = None,
 ) -> dict[str, Any]:
     """Audit live or exported GitHub branch protection / ruleset state; fail closed on gaps."""
     branch = str(policy.get("branch", "main"))
@@ -782,7 +809,7 @@ def audit_branch_protection_state(
         else ["classic_protection_absent"]
     )
     ruleset_issues = (
-        _audit_rulesets(policy, rulesets_payload)
+        _audit_rulesets(policy, rulesets_payload, default_branch)
         if rulesets_payload is not None
         else ["rulesets_absent"]
     )

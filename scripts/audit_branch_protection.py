@@ -58,10 +58,13 @@ def _audit_from_gh(policy: dict[str, Any]) -> dict[str, Any]:
             policy,
             api_error=f"classic={prot_err or 'none'};rulesets={ruleset_err or 'none'}",
         )
+    repo_metadata, _ = _gh_api_get(f"repos/{repo}") if rulesets_payload else (None, None)
+    default_branch = repo_metadata.get("default_branch") if isinstance(repo_metadata, dict) else None
     return audit_branch_protection_state(
         policy,
         protection_payload=protection_payload,
         rulesets_payload=rulesets_payload,
+        default_branch=default_branch if isinstance(default_branch, str) else None,
     )
 
 
@@ -74,6 +77,7 @@ def _audit_from_file(policy: dict[str, Any], audit_path: Path) -> dict[str, Any]
         policy,
         protection_payload=protection,
         rulesets_payload=rulesets,
+        default_branch=payload.get("default_branch") if isinstance(payload.get("default_branch"), str) else None,
         api_error=str(api_error) if api_error else None,
     )
 

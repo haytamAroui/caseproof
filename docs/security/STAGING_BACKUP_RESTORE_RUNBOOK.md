@@ -35,7 +35,7 @@ uv run --locked python -m scripts.verify_staging_backup_restore --verify-offline
 
 # Disposable CI PostgreSQL 17 dump/restore drill (CI only; never against live DBs)
 CASEPROOF_DISPOSABLE_DB=YES CASEPROOF_P6_RESTORE_DISPOSABLE=YES CI=true \
-  uv run --locked python -m scripts.p6_disposable_restore
+  uv run --locked python -m scripts.verify_staging_backup_restore --disposable-postgres
 ```
 
 ## 4. Target Live Staging Provider Drill (Owner Action)
