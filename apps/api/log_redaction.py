@@ -15,13 +15,23 @@ _PROVIDER_KEY_RE = re.compile(r"\b(?:sb_publishable_|sb_secret_|sbp_|sk-|rq-)[A-
 _KV_SECRET_RE = re.compile(
     r"(?i)\b("
     r"password|passwd|secret|token|apikey|api[_-]?key|authorization|cookie|"
-    r"set-cookie|x-caseproof-proxy-secret|x-caseproof-ocr-token"
+    r"set-cookie|x-caseproof-proxy-secret|x-caseproof-ocr-token|"
+    r"x-caseproof-user-bearer|x-caseproof-write-signature|"
+    r"caseproof_write_supabase_service_key|caseproof_write_auth_hmac_secret"
     r")\s*([=:])\s*(?:\"[^\"]*\"|'[^']*'|[^\s,;}\]]+)"
 )
 _QUERY_STRING_RE = re.compile(r"([/?][^\s?#\"']*)\?[^\s#\"']+")
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
-_TARGET_LOGGERS = ("", "uvicorn", "uvicorn.error", "uvicorn.access", "fastapi")
+_TARGET_LOGGERS = (
+    "",
+    "uvicorn",
+    "uvicorn.error",
+    "uvicorn.access",
+    "fastapi",
+    "caseproof.write_authorizer",
+    "caseproof.write_authorizer.audit",
+)
 
 
 def redact_log_text(text: str) -> str:

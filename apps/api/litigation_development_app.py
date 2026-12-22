@@ -204,12 +204,12 @@ def create_litigation_development_app(
     require_https: bool = False,
     proxy_shared_secret: str | None = None,
     expose_dev_surfaces: bool = True,
-    packaged_write_capability: str | None = None,
+    write_authorizer: Any | None = None,
 ) -> FastAPI:
-    if packaged_write_capability is not None and (
+    if write_authorizer is not None and (
         expose_dev_surfaces or trusted_ingest_key is not None or not receipt_hmac_secret or not require_https
     ):
-        raise ValueError("Write capability requires isolated packaged composition")
+        raise ValueError("Write authorizer requires isolated packaged composition")
     if trusted_ingest_key is not None:
         development_target()
     trusted_networks = tuple(ip_network(cidr, strict=False) for cidr in trusted_proxy_cidrs)
@@ -261,11 +261,12 @@ def create_litigation_development_app(
     dossier_store = (
         DossierStore(
             publishable_key,
-            packaged_write_capability if packaged_write_capability is not None else trusted_ingest_key,
+            trusted_ingest_key,
             rights_gate=rights_gate,
             hmac_secret=receipt_hmac_secret,
             previous_hmac_secrets=previous_receipt_hmac_secrets,
             legal_corpus_for=legal_corpus_for,
+            write_authorizer=write_authorizer,
         )
         if publishable_key
         else None

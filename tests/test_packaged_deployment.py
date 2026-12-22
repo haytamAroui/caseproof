@@ -20,6 +20,7 @@ HMAC_SECRET = "h" * 40
 WORKER_SECRET = "p" * 40
 PROXY_SECRET = "x" * 40
 OCR_TOKEN = "o" * 40
+WRITE_HMAC = "w" * 40
 
 
 def _valid_env(tmp_path: Path) -> dict[str, str]:
@@ -40,6 +41,9 @@ def _valid_env(tmp_path: Path) -> dict[str, str]:
         "CASEPROOF_OCR_MODE": "isolated-worker",
         "CASEPROOF_OCR_WORKER_URL": "http://ocr-worker:8001",
         "CASEPROOF_OCR_WORKER_TOKEN": OCR_TOKEN,
+        "CASEPROOF_WRITE_AUTHORIZER_MODE": "isolated-service",
+        "CASEPROOF_WRITE_AUTHORIZER_URL": "http://write-authorizer:8002",
+        "CASEPROOF_WRITE_AUTH_HMAC_SECRET": WRITE_HMAC,
         "CASEPROOF_LUNA_DEEP_REVIEW": "off",
         "CASEPROOF_WORKSPACE_DIR": str(dist),
     }
@@ -60,9 +64,15 @@ def _valid_env(tmp_path: Path) -> dict[str, str]:
         ({"CASEPROOF_SUPABASE_PROJECT_REF": DEFAULT_DEV_PROJECT_REF}, "Development settings"),
         ({"CASEPROOF_ORIGINALS_BUCKET": DEFAULT_DEV_ORIGINALS_BUCKET}, "Development settings"),
         ({"CASEPROOF_SUPABASE_PUBLISHABLE_KEY": "sb_secret_nope"}, "publishable key"),
-        ({"CASEPROOF_WRITE_CAPABILITY": "a" * 64}, "dedicated write capability"),
-        ({"CASEPROOF_SUPABASE_PROFILE": "disposable-test", "CASEPROOF_WRITE_CAPABILITY": "sb_secret_fake"},
-         "dedicated write capability"),
+        ({"CASEPROOF_WRITE_CAPABILITY": "a" * 64}, "CASEPROOF_WRITE_CAPABILITY"),
+        ({"CASEPROOF_WRITE_SUPABASE_SERVICE_KEY": "sb_secret_nope"}, "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY"),
+        ({"SUPABASE_SERVICE_ROLE_KEY": "sb_secret_nope"}, "SUPABASE_SERVICE_ROLE_KEY"),
+        ({"SUPABASE_SECRET_KEY": "sb_secret_nope"}, "SUPABASE_SECRET_KEY"),
+        ({"CASEPROOF_WRITE_AUTH_HMAC_SECRET": HMAC_SECRET}, "must be distinct"),
+        ({"CASEPROOF_WRITE_AUTH_HMAC_SECRET": "short"}, "CASEPROOF_WRITE_AUTH_HMAC_SECRET"),
+        ({"CASEPROOF_WRITE_AUTHORIZER_MODE": "direct"}, "isolated-service or disabled"),
+        ({"CASEPROOF_WRITE_AUTHORIZER_URL": ""}, "CASEPROOF_WRITE_AUTHORIZER_URL"),
+        ({"CASEPROOF_WRITE_AUTHORIZER_URL": "https://example.com"}, "internal host"),
         ({"CASEPROOF_DEV_AUTH_ADMIN_KEY": "sb_secret_admin"}, "CASEPROOF_DEV_AUTH_ADMIN_KEY"),
         ({"CASEPROOF_DEV_PUBLISHABLE_KEY": PUB_KEY}, "CASEPROOF_DEV_PUBLISHABLE_KEY"),
         ({"CASEPROOF_LUNA_NATIVE_CONSENT_DEV": "YES"}, "CASEPROOF_LUNA_NATIVE_CONSENT_DEV"),
@@ -254,8 +264,24 @@ def test_container_and_proxy_hardening_invariants() -> None:
 
     compose = (ROOT / "docker/docker-compose.prod.yml").read_text(encoding="utf-8")
     assert "internal: true" in compose
+    assert "write-internal" in compose
     assert "read_only: true" in compose
     assert "no-new-privileges:true" in compose
     assert "docker.sock" not in compose
     proxy_section = compose.split("  proxy:", 1)[1].split("\nnetworks:\n", 1)[0]
     assert "healthcheck:" in proxy_section
+    api_section = compose.split("  api:", 1)[1].split("  proxy:", 1)[0]
+    assert "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY" not in api_section
+    assert "SUPABASE_SERVICE_ROLE_KEY" not in api_section
+    assert "write-authorizer:" in compose
+    wa_section = compose.split("  write-authorizer:", 1)[1].split("  api:", 1)[0]
+    assert "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY" in wa_section
+    assert "ocr-internal" not in wa_section
+    assert "app-internal" not in wa_section
+
+    wa_df = (ROOT / "docker/write-authorizer.Dockerfile").read_text(encoding="utf-8")
+    assert "tesseract-ocr" not in wa_df
+    assert "poppler-utils" not in wa_df
+    assert "USER 10003:10003" in wa_df
+    assert "--no-access-log" in wa_df
+    assert "--no-server-header" in wa_df

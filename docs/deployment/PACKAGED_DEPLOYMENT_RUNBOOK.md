@@ -5,7 +5,7 @@
 
 ## Architecture
 
-Three hardened containers connected by isolated Docker bridge networks:
+Four hardened containers connected by isolated Docker bridge networks:
 
 1. **`proxy`** (`docker/proxy.Dockerfile`, `nginxinc/nginx-unprivileged:1.27-alpine`)
    - Terminates **TLS 1.2 / TLS 1.3** on `:8443` with HSTS (`max-age=63072000; includeSubDomains`), `nosniff`, and `no-referrer`.
@@ -14,15 +14,21 @@ Three hardened containers connected by isolated Docker bridge networks:
    - Networks: `edge`, `app-internal` (`internal: true`, `172.29.10.0/24`).
 2. **`api`** (`docker/api.Dockerfile`, multi-stage Node 24 → Python 3.11 non-root UID `10001`)
    - Serves the built React `frontend/dist` cockpit at `/workspace` and the signed API via `uvicorn --factory apps.api.packaged_entry:create_app --no-access-log --no-server-header`.
-   - Contains **zero** `tesseract-ocr`, **zero** `poppler-utils`, **zero** Docker CLI/socket, and **zero** legacy dev routes (`/dev/clearbrief`, `/caseproof-public-config.json`, Word dev sideload).
-   - Fails closed if `CASEPROOF_SUPABASE_PROFILE=development`, any dev-only key/flag is set, `ENFORCE_DOCUMENT_RIGHTS != "true"`, `CASEPROOF_LUNA_DEEP_REVIEW` is enabled, or a request arrives outside `CASEPROOF_TRUSTED_PROXY_CIDRS`, without `X-CaseProof-Proxy-Secret`, or without `X-Forwarded-Proto: https`.
-   - Runs `install_log_redaction()` to scrub JWTs, `sb_*` keys, passwords, query strings, proxy/OCR tokens, and emails.
-   - Networks: `app-internal`, `ocr-internal`, `supabase-egress`.
+   - Contains **zero** `tesseract-ocr`, **zero** `poppler-utils`, **zero** Docker CLI/socket, **zero** Supabase service-role credentials, and **zero** legacy dev routes (`/dev/clearbrief`, `/caseproof-public-config.json`, Word dev sideload).
+   - Fails closed if `CASEPROOF_SUPABASE_PROFILE=development`, any dev-only or service-role key/flag is set (including legacy `CASEPROOF_WRITE_CAPABILITY`), `ENFORCE_DOCUMENT_RIGHTS != "true"`, `CASEPROOF_LUNA_DEEP_REVIEW` is enabled, or a request arrives outside `CASEPROOF_TRUSTED_PROXY_CIDRS`, without `X-CaseProof-Proxy-Secret`, or without `X-Forwarded-Proto: https`.
+   - Runs `install_log_redaction()` to scrub JWTs, `sb_*` keys, passwords, query strings, proxy/OCR/write-auth tokens, and emails.
+   - Networks: `app-internal`, `ocr-internal`, `write-internal`, `supabase-egress`.
 3. **`ocr-worker`** (`docker/ocr-worker-service.Dockerfile`, Python 3.11 non-root UID `10002`)
    - Houses `poppler-utils` and `tesseract-ocr` (`nld`, `fra`, `eng`) only.
    - Connected **exclusively** to `ocr-internal` (`internal: true`, `172.29.20.0/24`) — zero default route, kernel-enforced outbound denial.
    - Fails closed at startup, `/healthz`, and before every OCR/rasterize job via `assert_no_default_route()` parsing `/proc/net/route` and `/proc/net/ipv6_route`.
    - Authenticates requests with `X-CaseProof-OCR-Token`, verifies exact SHA-256 of decoded PDFs, caps payloads at `8.5 MB`, and runs binaries under Linux `RLIMIT_AS` (`768 MiB`), `RLIMIT_CPU` (`30s`), and `RLIMIT_FSIZE` (`16 MiB`).
+4. **`write-authorizer`** (`docker/write-authorizer.Dockerfile`, Python 3.11 non-root UID `10003`, ADR 0045)
+   - Sole container holding `CASEPROOF_WRITE_SUPABASE_SERVICE_KEY` (never mounted in `api` or `proxy`).
+   - Connected only to `write-internal` (`internal: true`, `172.29.30.0/24`) and `supabase-egress`; unreachable from `proxy` and `ocr-worker`.
+   - Strictly allowlists `POST /v1/writes/draft-activate` (`caseproof_dossier_draft_activate`) and `POST /v1/writes/export-release` (`caseproof_dossier_export_release`, `p_action='release'` only).
+   - Verifies client CIDR, HMAC-SHA256 signature (`±30s` timestamp skew), bounded nonce replay cache, fresh Auth `/auth/v1/user` identity, fresh matter permissions, fresh document rights (including `policy_version` match), Storage readback / manifest integrity, and emits hash-chained `caseproof-write-auth-audit-v1` JSON records with zero secret leakage.
+   - Fails closed if AI keys/flags or dev settings are present.
 
 ## Required Environment
 
@@ -32,7 +38,8 @@ Copy [docker/.env.example](../../docker/.env.example) outside version control an
 - `CASEPROOF_SUPABASE_PROJECT_REF` (20 lowercase alphanumerics; dev ref forbidden)
 - `CASEPROOF_ORIGINALS_BUCKET` (private bucket name; dev bucket forbidden)
 - `CASEPROOF_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_*`)
-- `CASEPROOF_RECEIPT_HMAC_SECRET`, `CASEPROOF_PAGE_WORKER_SECRET`, `CASEPROOF_PROXY_SHARED_SECRET`, `CASEPROOF_OCR_WORKER_TOKEN` (distinct random secrets, >= 32 chars each)
+- `CASEPROOF_RECEIPT_HMAC_SECRET`, `CASEPROOF_PAGE_WORKER_SECRET`, `CASEPROOF_PROXY_SHARED_SECRET`, `CASEPROOF_OCR_WORKER_TOKEN`, `CASEPROOF_WRITE_AUTH_HMAC_SECRET` (distinct random secrets, >= 32 chars each)
+- `CASEPROOF_WRITE_SUPABASE_SERVICE_KEY` (injected ONLY into `write-authorizer`, never `api` or `proxy`)
 - `CASEPROOF_TLS_CERT_PATH`, `CASEPROOF_TLS_KEY_PATH` (mounted read-only)
 
 ## Launch & Automated Verification
@@ -65,4 +72,4 @@ The job creates a fresh unlinked CLI project, applies the canonical SQL and star
 
 The generated owner signs in through Chromium. The remaining operations use its authenticated HTTPS request context. The fixture reserves and records rights for one DOCX, an inventory and two PDF exhibits. It checks readback, confirms the mapping, reviews a finding, persists a correction, repeats verification and reopens the signed release. Scope is reported as partial or complete according to release policy. This is scripted workflow coverage, not an unassisted lawyer study. It does not authorize client data. Only a successful job with the final marker `PACKAGED_DISPOSABLE_DOSSIER_PASSED` counts. Cleanup runs even on failure and discards all disposable services and volumes.
 
-The disposable bridge accepts a random per-run capability only for POST to the two trusted draft activation and export release RPCs. The relay holds the ephemeral local API secret in its own container and renders its configuration in tmpfs. The browser and API never receive that admin secret. Pilot mode refuses this test capability. Actual pilot write authorization and key custody still require a separately approved deployment design. Without that authority, activation and release remain unavailable.
+The disposable bridge is a pure TLS forwarder for the synthetic project hostname inside an internal Docker network (zero key swapping and zero admin secret in the bridge or API container). The real `write-authorizer` container holds the ephemeral local API secret for the duration of the run, serves both `draft_activate` and `export_release` identically in `disposable-test` and `pilot` profiles, and emits a verified hash-chained audit trail covering positive and negative (foreign, guest, revoked-grant, idempotent replay, conflict) checks. Complete browser-UI clickthrough (PR #285) and external `SEC-01..16` / key-custody sign-off remain separate open gates.

@@ -125,6 +125,8 @@ def verify_stack() -> dict[str, object]:
     ocr_token = secrets.token_urlsafe(32)
     hmac_secret = secrets.token_urlsafe(32)
     worker_secret = secrets.token_urlsafe(32)
+    write_hmac = secrets.token_urlsafe(32)
+    synthetic_service_key = "sb_secret_ci_synthetic_" + secrets.token_hex(16)
 
     with tempfile.TemporaryDirectory(prefix="caseproof-step7-tls-") as tmp:
         cert_path = Path(tmp) / "tls.crt"
@@ -140,6 +142,8 @@ def verify_stack() -> dict[str, object]:
             "CASEPROOF_PAGE_WORKER_SECRET": worker_secret,
             "CASEPROOF_PROXY_SHARED_SECRET": proxy_secret,
             "CASEPROOF_OCR_WORKER_TOKEN": ocr_token,
+            "CASEPROOF_WRITE_AUTH_HMAC_SECRET": write_hmac,
+            "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY": synthetic_service_key,
             "CASEPROOF_TLS_CERT_PATH": str(cert_path),
             "CASEPROOF_TLS_KEY_PATH": str(key_path),
             "CASEPROOF_HTTPS_ORIGIN": f"https://127.0.0.1:{https_port}",
@@ -200,7 +204,7 @@ def verify_stack() -> dict[str, object]:
                 for verb in ("GET", "POST"):
                     assert _https_request(https_port, path, method=verb, ca_path=cert_path)[0] == 404
 
-            # 4. API container has zero OCR binaries and no docker socket
+            # 4. API container has zero OCR binaries, no docker socket, and zero service-role credentials
             api_check = _run(
                 [
                     *compose_base, "exec", "-T", "api", "python", "-c",
@@ -209,6 +213,9 @@ def verify_stack() -> dict[str, object]:
                         "assert shutil.which('tesseract') is None, 'tesseract present'; "
                         "assert shutil.which('pdftoppm') is None, 'pdftoppm present'; "
                         "assert not os.path.exists('/var/run/docker.sock'), 'docker.sock mounted'; "
+                        "assert 'CASEPROOF_WRITE_SUPABASE_SERVICE_KEY' not in os.environ, 'service key leaked'; "
+                        "assert 'SUPABASE_SERVICE_ROLE_KEY' not in os.environ, 'service role leaked'; "
+                        "assert not any(v.startswith('sb_secret_') for v in os.environ.values()), 'sb_secret leaked'; "
                         "print('API_SURFACE_CLEAN')"
                     ),
                 ],
@@ -216,6 +223,39 @@ def verify_stack() -> dict[str, object]:
                 timeout=30,
             )
             assert api_check.returncode == 0 and "API_SURFACE_CLEAN" in api_check.stdout, api_check.stderr
+
+            # 4b. Write authorizer health, isolation, unsigned denial, allowlist, replay rejection, and audit chain
+            wa_probe_script = "\n".join([
+                "import json, os, urllib.error, urllib.request",
+                "from apps.write_authorizer.signing import sign_write_request",
+                "base = os.environ['CASEPROOF_WRITE_AUTHORIZER_URL']",
+                "secret = os.environ['CASEPROOF_WRITE_AUTH_HMAC_SECRET']",
+                "h = json.loads(urllib.request.urlopen(base + '/healthz', timeout=5).read())",
+                "assert h['status'] == 'ok' and h['ai_enabled'] is False",
+                "assert h['allowed_rpcs'] == ['caseproof_dossier_draft_activate', 'caseproof_dossier_export_release']",
+                "def call(path, body, headers):",
+                "    req = urllib.request.Request(base + path, data=body, headers=headers, method='POST')",
+                "    try:",
+                "        return urllib.request.urlopen(req, timeout=5).status",
+                "    except urllib.error.HTTPError as e:",
+                "        return e.code",
+                "assert call('/v1/writes/draft-activate', b'{}', {'Content-Type': 'application/json'}) == 401",
+                "assert call('/v1/writes/caseproof_dev_fixture_cleanup', b'{}', {'Content-Type': 'application/json'}) == 404",
+                "payload = json.dumps({'case_id': '11111111-1111-4111-8111-111111111111', 'request_id': '22222222-2222-4222-8222-222222222222', 'command_sha256': '1'*64, 'original_sha256': '2'*64, 'byte_length': 10}).encode()",
+                "signed = sign_write_request(secret=secret, method='POST', path='/v1/writes/draft-activate', body=payload, user_bearer='invalid-bearer')",
+                "signed['Content-Type'] = 'application/json'",
+                "assert call('/v1/writes/draft-activate', payload, signed) == 401",
+                "assert call('/v1/writes/draft-activate', payload, signed) == 409",
+                "print('WRITE_AUTH_PROBE_OK')",
+            ])
+            wa_probe = _run(
+                [*compose_base, "exec", "-T", "api", "python", "-c", wa_probe_script],
+                env=env,
+                timeout=30,
+            )
+            assert wa_probe.returncode == 0 and "WRITE_AUTH_PROBE_OK" in wa_probe.stdout, (
+                wa_probe.stdout + wa_probe.stderr
+            )
 
             # 5. OCR worker has zero default route, outbound TCP denied, unauth 403, and real OCR works from API container
             egress_script = "\n".join([
@@ -301,12 +341,26 @@ def verify_stack() -> dict[str, object]:
                 body=json.dumps({"email": sentinel_email, "password": sentinel_password}).encode(),
                 ca_path=cert_path,
             )
-            logs_res = _run([*compose_base, "logs", "--no-color", "proxy", "api", "ocr-worker"], env=env, timeout=30)
+            logs_res = _run(
+                [*compose_base, "logs", "--no-color", "proxy", "api", "ocr-worker", "write-authorizer"],
+                env=env,
+                timeout=30,
+            )
             combined_logs = logs_res.stdout + "\n" + logs_res.stderr
             assert combined_logs.strip(), "expected non-empty container logs"
             assert "path=/v2/workspace/session" in combined_logs, (
                 "missing positive control log entry for /v2/workspace/session"
             )
+            from apps.write_authorizer.audit import verify_audit_chain
+
+            wa_logs = _run([*compose_base, "logs", "--no-color", "write-authorizer"], env=env, timeout=30)
+            audit_records = []
+            for raw_line in (wa_logs.stdout + "\n" + wa_logs.stderr).splitlines():
+                candidate = raw_line.split("| ", 1)[-1].strip()
+                if candidate.startswith("{") and "caseproof-write-auth-audit-v1" in candidate:
+                    audit_records.append(json.loads(candidate))
+            assert len(audit_records) >= 4, f"expected >=4 audit records, got {len(audit_records)}"
+            verify_audit_chain(audit_records)
             for secret_value in (
                 sentinel_jwt,
                 sentinel_cookie,
@@ -317,6 +371,8 @@ def verify_stack() -> dict[str, object]:
                 ocr_token,
                 hmac_secret,
                 worker_secret,
+                write_hmac,
+                synthetic_service_key,
             ):
                 assert secret_value not in combined_logs, "secret value leaked into container logs"
 
@@ -329,6 +385,8 @@ def verify_stack() -> dict[str, object]:
                 "legacy_route_probes_denied": True,
                 "authenticated_dossier_verified": False,
                 "api_zero_ocr_binaries": True,
+                "api_zero_service_role_credentials": True,
+                "write_authorizer_isolated_and_audited": True,
                 "ocr_worker_egress_denied": True,
                 "live_remote_ocr_roundtrip": True,
                 "remote_visual_roundtrip": True,
@@ -339,9 +397,13 @@ def verify_stack() -> dict[str, object]:
                 "receipt_sha256": hashlib.sha256(ocr_live.stdout.encode()).hexdigest(),
             }
         except Exception:
-            logs_res = _run([*compose_base, "logs", "--no-color", "proxy", "api", "ocr-worker"], env=env, timeout=30)
+            logs_res = _run(
+                [*compose_base, "logs", "--no-color", "proxy", "api", "ocr-worker", "write-authorizer"],
+                env=env,
+                timeout=30,
+            )
             diagnostic = logs_res.stdout + "\n" + logs_res.stderr
-            for generated in (proxy_secret, ocr_token, hmac_secret, worker_secret):
+            for generated in (proxy_secret, ocr_token, hmac_secret, worker_secret, write_hmac, synthetic_service_key):
                 diagnostic = diagnostic.replace(generated, "[redacted]")
             print("=== REDACTED PACKAGED STACK LOGS ===", flush=True)
             print(diagnostic[-4000:], flush=True)

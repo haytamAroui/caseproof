@@ -1,4 +1,4 @@
-"""CI only. Real local Auth, PostgREST and Storage. No hosted credentials."""
+"""CI only. Real local Auth, PostgREST, Storage, and isolated write-authorizer. No hosted credentials."""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from apps.write_authorizer.audit import verify_audit_chain
 from scripts.fresh_supabase_cli_profile import (
     APPLY,
     CLI_VERSION,
@@ -40,9 +41,17 @@ def run() -> None:
         overlay = root / "override.json"
         compose = ["docker", "compose", "-p", project, "-f", str(COMPOSE_FILE), "-f", str(overlay)]
 
-        def call(*args: str, timeout: int = 720) -> str:
-            result = subprocess.run(args, cwd=root, env=env, text=True, capture_output=True,
-                                    timeout=timeout, check=False)
+        def call(*args: str, input_text: str | None = None, timeout: int = 720) -> str:
+            result = subprocess.run(
+                args,
+                cwd=root,
+                env=env,
+                input=input_text,
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+            )
             if result.returncode:
                 raise RuntimeError(f"Local {args[0]} {args[1]} failed ({result.returncode})")
             return result.stdout + ("\n" + result.stderr if args[:3] == ("supabase", "db", "reset") else "")
@@ -94,24 +103,39 @@ def run() -> None:
             while http_port == port:
                 http_port = _find_free_port()
             origin = f"https://127.0.0.1:{port}"
+            if not endpoint.admin.startswith("sb_secret_"):
+                raise RuntimeError("Local API secret required for isolated write-authorizer")
             env.update({
                 "CASEPROOF_SUPABASE_PROFILE": "disposable-test",
                 "CASEPROOF_SUPABASE_PROJECT_REF": REF,
                 "CASEPROOF_ORIGINALS_BUCKET": "caseproof-originals-ci",
                 "CASEPROOF_SUPABASE_PUBLISHABLE_KEY": endpoint.publishable,
+                "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY": endpoint.admin,
                 "CASEPROOF_TLS_CERT_PATH": str(cert), "CASEPROOF_TLS_KEY_PATH": str(key),
                 "CASEPROOF_HTTP_BIND": f"127.0.0.1:{http_port}",
                 "CASEPROOF_HTTPS_BIND": f"127.0.0.1:{port}", "CASEPROOF_HTTPS_ORIGIN": origin,
             })
-            for setting in ("RECEIPT_HMAC_SECRET", "PAGE_WORKER_SECRET", "PROXY_SHARED_SECRET", "OCR_WORKER_TOKEN"):
+            for setting in (
+                "RECEIPT_HMAC_SECRET",
+                "PAGE_WORKER_SECRET",
+                "PROXY_SHARED_SECRET",
+                "OCR_WORKER_TOKEN",
+                "WRITE_AUTH_HMAC_SECRET",
+            ):
                 env["CASEPROOF_" + setting] = secrets.token_urlsafe(40)
-            # No external route from the packaged API. The only TLS upstream is
-            # this disposable bridge, whose certificate is trusted only here.
-            env["CASEPROOF_WRITE_CAPABILITY"] = secrets.token_hex(32)
+            # Pure TLS bridge for the synthetic Supabase hostname. No key swapping
+            # or admin secret lives in this bridge or in the api container.
             overlay.write_text(json.dumps({
-                "services": {"api": {"environment": {"SSL_CERT_FILE": "/fixture-ca.crt",
-                                      "CASEPROOF_WRITE_CAPABILITY": "${CASEPROOF_WRITE_CAPABILITY}"},
-                                     "volumes": [f"{cert}:/fixture-ca.crt:ro"]}},
+                "services": {
+                    "api": {
+                        "environment": {"SSL_CERT_FILE": "/fixture-ca.crt"},
+                        "volumes": [f"{cert}:/fixture-ca.crt:ro"],
+                    },
+                    "write-authorizer": {
+                        "environment": {"SSL_CERT_FILE": "/fixture-ca.crt"},
+                        "volumes": [f"{cert}:/fixture-ca.crt:ro"],
+                    },
+                },
                 "networks": {"supabase-egress": {"internal": True}},
             }))
             gateway = root / "nginx.conf"
@@ -119,19 +143,13 @@ def run() -> None:
 events {{}}
 http {{
  access_log off;
- map_hash_bucket_size 256;
- map "$request_method:$uri:$http_apikey" $fixture_key {{
-  default $http_apikey;
-  "POST:/rest/v1/rpc/caseproof_dossier_draft_activate:$CASEPROOF_WRITE_CAPABILITY" "$LOCAL_ADMIN";
-  "POST:/rest/v1/rpc/caseproof_dossier_export_release:$CASEPROOF_WRITE_CAPABILITY" "$LOCAL_ADMIN";
- }}
  server {{
   listen 443 ssl;
   ssl_certificate /tls.crt;
   ssl_certificate_key /tls.key;
   client_max_body_size 18m;
   location /auth/v1/ {{ proxy_pass http://{clone}:9999/; }}
-  location /rest/v1/ {{ proxy_set_header apikey $fixture_key; proxy_pass http://{kong}:8000; }}
+  location /rest/v1/ {{ proxy_pass http://{kong}:8000; }}
   location /storage/v1/ {{
    rewrite ^/storage/v1/object/(authenticated/)?caseproof-originals-ci/(.*)$ /storage/v1/object/$1{BUCKET}/$2 break;
    proxy_pass http://{kong}:8000;
@@ -142,27 +160,66 @@ http {{
 """)
             print("Building packaged containers", flush=True)
             call(*compose, "create", "--build")
-            if not endpoint.admin.startswith("sb_secret_"):
-                raise RuntimeError("Local API secret required for scoped write relay")
-            env["LOCAL_ADMIN"] = endpoint.admin
             call("docker", "run", "-d", "--name", proxy, "--network", network,
-                 "-e", "LOCAL_ADMIN", "-e", "CASEPROOF_WRITE_CAPABILITY", "--tmpfs", "/run/fixture",
-                 "-v", f"{gateway}:/template:ro", "-v", f"{cert}:/tls.crt:ro",
-                 "-v", f"{key}:/tls.key:ro", "nginx:1.27-alpine", "sh", "-ec",
-                 "envsubst '$CASEPROOF_WRITE_CAPABILITY $LOCAL_ADMIN' </template >/run/fixture/nginx.conf; "
-                 "exec nginx -c /run/fixture/nginx.conf -g 'daemon off;'")
-            env.pop("LOCAL_ADMIN")
+                 "-v", f"{gateway}:/etc/nginx/nginx.conf:ro", "-v", f"{cert}:/tls.crt:ro",
+                 "-v", f"{key}:/tls.key:ro", "nginx:1.27-alpine",
+                 "nginx", "-g", "daemon off;")
             call("docker", "network", "connect", "--alias", HOST, project + "_supabase-egress", proxy)
             call(*compose, "up", "-d", "--wait", "--wait-timeout", "100")
             assert _https_request(port, "/healthz", ca_path=cert)[0] == 200
-            running = call("docker", "inspect", "-f", "{{.State.Running}}", proxy).strip()
-            if running != "true":
-                raise RuntimeError("The disposable TLS relay failed to start")
+            if call("docker", "inspect", "-f", "{{.State.Running}}", proxy).strip() != "true":
+                raise RuntimeError("The disposable TLS bridge failed to start")
+            # Confirm API container NEVER receives service-role credentials.
             call(*compose, "exec", "-T", "api", "python", "-c",
-                 "import urllib.request; "
+                 "import os, urllib.request; "
+                 "assert 'CASEPROOF_WRITE_SUPABASE_SERVICE_KEY' not in os.environ; "
+                 "assert not any(v.startswith('sb_secret_') for v in os.environ.values()); "
                  f"assert urllib.request.urlopen('https://{HOST}/auth/v1/health', timeout=8).status == 200")
-            print("Local TLS and Auth readiness verified", flush=True)
-            exercise(endpoint, origin, REF)
+            print("Local TLS, Auth readiness, and API credential isolation verified", flush=True)
+
+            def probe_write_authorizer(payload: dict[str, object]) -> int:
+                script = (
+                    "import json, os, sys, urllib.error, urllib.request\n"
+                    "from apps.write_authorizer.signing import sign_write_request\n"
+                    "data = json.load(sys.stdin)\n"
+                    "body = json.dumps(data['body'], sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()\n"
+                    "headers = sign_write_request(secret=os.environ['CASEPROOF_WRITE_AUTH_HMAC_SECRET'], "
+                    "method='POST', path=data['path'], body=body, user_bearer=data['bearer'])\n"
+                    "headers['Content-Type'] = 'application/json'\n"
+                    "req = urllib.request.Request(os.environ['CASEPROOF_WRITE_AUTHORIZER_URL'] + data['path'], "
+                    "data=body, headers=headers, method='POST')\n"
+                    "try:\n"
+                    "    print(urllib.request.urlopen(req, timeout=60).status)\n"
+                    "except urllib.error.HTTPError as exc:\n"
+                    "    print(exc.code)\n"
+                )
+                return int(call(*compose, "exec", "-T", "api", "python", "-c", script,
+                                input_text=json.dumps(payload), timeout=90).strip())
+
+            exercise(endpoint, origin, REF, direct_write_probe=probe_write_authorizer)
+
+            # Verify hash-chained write-authorizer audit log covers allow + deny with zero secret leaks.
+            wa_logs = call(*compose, "logs", "--no-color", "write-authorizer", timeout=30)
+            audit_records = []
+            for raw_line in wa_logs.splitlines():
+                candidate = raw_line.split("| ", 1)[-1].strip()
+                if candidate.startswith("{") and "caseproof-write-auth-audit-v1" in candidate:
+                    audit_records.append(json.loads(candidate))
+            if len(audit_records) < 4:
+                raise RuntimeError(f"Expected >=4 write-authorizer audit records, got {len(audit_records)}")
+            verify_audit_chain(audit_records)
+            decisions = {(r["operation"], r["decision"]) for r in audit_records}
+            for required in (
+                ("draft_activate", "allow"),
+                ("export_release", "allow"),
+                ("export_release", "deny"),
+            ):
+                if required not in decisions:
+                    raise RuntimeError(f"Missing expected audit decision {required}")
+            for secret_val in (endpoint.admin, env["CASEPROOF_WRITE_AUTH_HMAC_SECRET"]):
+                if secret_val in wa_logs:
+                    raise RuntimeError("Secret leaked into write-authorizer logs")
+            print("Write-authorizer audit chain and zero-leak check verified", flush=True)
         finally:
             errors = []
             for args in (["docker", "rm", "-f", proxy, clone], compose + ["down", "-v"],

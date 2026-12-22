@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import http.client
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import HTTPException
 
@@ -13,6 +13,9 @@ from apps.api.supabase_auth_verifier import (
     SupabaseAuthUserVerifier,
 )
 from apps.api.supabase_config import supabase_host, supabase_project_ref
+
+if TYPE_CHECKING:
+    from apps.write_authorizer.client import WriteAuthorizerPort
 
 HOST = supabase_host()
 
@@ -30,9 +33,17 @@ def stale_snapshot_conflict(raw: bytes) -> bool:
 
 
 class DraftRevisionClient:
-    def __init__(self, key: str, trusted_key: str | None, *, project_ref: str | None = None):
+    def __init__(
+        self,
+        key: str,
+        trusted_key: str | None,
+        *,
+        project_ref: str | None = None,
+        write_authorizer: WriteAuthorizerPort | None = None,
+    ):
         self.key = key
         self.trusted_key = trusted_key
+        self.write_authorizer = write_authorizer
         self.project_ref = supabase_project_ref()
         if project_ref is not None:
             supabase_host(project_ref)
@@ -147,7 +158,31 @@ class DraftRevisionClient:
             key=key, bearer=key if key.startswith("eyJ") else None,
         )
 
-    def activate(self, bearer: str, case: str, request: str, digest: str, size: int) -> dict[str, Any]:
+    def activate(
+        self,
+        bearer: str,
+        case: str,
+        request: str,
+        digest: str,
+        size: int,
+        *,
+        command_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        if self.write_authorizer is not None:
+            if (
+                not isinstance(command_sha256, str)
+                or len(command_sha256) != 64
+                or any(ch not in "0123456789abcdef" for ch in command_sha256)
+            ):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            return self.write_authorizer.draft_activate(
+                bearer=bearer,
+                case_id=case,
+                request_id=request,
+                command_sha256=command_sha256,
+                original_sha256=digest,
+                byte_length=size,
+            )
         key = self.trusted_key
         if not key:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
