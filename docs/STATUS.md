@@ -1,5 +1,22 @@
 # CaseProof — engineering state and dated evidence
 
+## 23 December 2026 — Stacked pre-commercial scaling & readiness series (`PR #288`–`#293`, open for review)
+
+The hashes in parentheses identify PR heads. See each PR for current CI after the rebase onto `05e236da`.
+
+Six stacked PRs built sequentially from `main` (`5759e30c`, PR #287 merged) without autonomous merges, live `caseproof-dev`/production mutations, or paid AI calls:
+
+| PR | Branch / Base | Scope | Verification snapshot (before rebase) |
+|---|---|---|---|
+| **#288** | `feat/pr288-multi-exhibit-intake` → `main` (`f6ef2ed3`) | 1–50 PDF exhibits, 300 pp/PDF, 1,000 dossier pp, 50 MiB/file, 500 MB combined, migration #80 | 41 passed, 1 skipped (`disposable`), 0 failed |
+| **#289** | `feat/pr289-scalable-processing-ocr` → `#288` (`f53cb3fd`) | Batched visual processing, priority scheduler, immutable OCR cache (migration #81), quality gate & progress UI | 35 passed, 0 failed |
+| **#290** | `feat/pr290-cross-exhibit-reconciliation` → `#289` (`05e236da`) | Chronological reconciliation across authorized exhibits (FR/NL/EN, JSON/MD/DOCX export, accessible UI) | 31 passed, 0 failed |
+| **#291** | `feat/pr291-belgian-legal-corpus` → `#290` (`b840805a`) | Versioned offline Belgian legal corpus pipeline (Book 5, Book 8, Judicial Code, WER/CDE, Justel/ELI metadata, ADR 0043) | 29 passed, 0 failed |
+| **#292** | `feat/pr292-semantic-reliability` → `#291` (`bdcdb612`) | Decision-1 rubric v6 (same 2 models), bilingual deterministic safeguards across 6 failure axes, frozen 48-case dual-layer benchmark | 29 passed, 0 failed |
+| **#293** | `feat/pr293-staging-production-readiness` → `#292` (open) | Isolated `staging` profile & Compose overlay, zero-downtime key-overlap & Fernet rotation, expanded PG17/offline backup-restore drills, read-only branch-protection auditor, `SEC-01..16` preflight | Verified on PR #293 CI |
+
+All 7 external/owner gates remain **OPEN** (`owner_branch_protection_verified`, `live_credential_rotation_completed`, `independent_security_assessment_signed`, `confidentiality_and_dpa_signed`, `live_staging_provider_restore_verified`, `subprocessor_register_signed`, `practitioner_pilot_validated`). `production_client_data_authorized` remains `false`.
+
 ## Server evidence reconciliation — 21 December 2026
 
 New dossier snapshots carry advisory evidence_status on exhibit findings, before the server receipt and snapshot hash. The input is the bounded draft paragraph and nonempty lines of the cited physical page's derived text. Source/version, PDF page and half-open Unicode character offsets identify the passages within source_text_context. This does not search other pages or documents. Partial, unavailable or unreliable contexts require manual inspection.

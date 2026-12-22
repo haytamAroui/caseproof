@@ -59,10 +59,33 @@ def main() -> None:
                        ("surviving-synthetic-source", "a" * 64,
                         "erased-synthetic-source", "b" * 64))
         counts = {}
-        for name in ("document_versions", "dossier_snapshots", "dossier_releases", "erasure_receipts"):
-            row = source.execute("SELECT count(*) FROM caseproof." + name).fetchone()
+        for schema, name in (
+            ("caseproof", "document_versions"),
+            ("caseproof", "dossier_snapshots"),
+            ("caseproof", "dossier_releases"),
+            ("caseproof", "erasure_receipts"),
+            ("caseproof", "source_rights_policies"),
+            ("caseproof", "ocr_page_cache"),
+            ("caseproof_luna", "spend"),
+            ("caseproof_luna", "review_run"),
+            ("caseproof_luna", "ledger_identity"),
+        ):
+            relation = f"{schema}.{name}"
+            row = source.execute(f"SELECT count(*) FROM {relation}").fetchone()
             assert row is not None
-            counts[name] = row[0]
+            counts[relation] = row[0]
+        source.execute(
+            "INSERT INTO caseproof_luna.spend (k, stage, n) VALUES (%s, %s, 1) "
+            "ON CONFLICT (k, stage) DO NOTHING",
+            ("p6-restore-probe", "attempt"),
+        )
+        counts["caseproof_luna.spend"] = int(
+            source.execute("SELECT count(*) FROM caseproof_luna.spend").fetchone()[0]  # type: ignore[index]
+        )
+        spend_before = {
+            (r[0], r[1]): int(r[2])
+            for r in source.execute("SELECT k, stage, n FROM caseproof_luna.spend").fetchall()
+        }
     with tempfile.TemporaryDirectory(prefix="caseproof-p6-backup-") as dirname:
         output = Path(dirname) / "synthetic.dump"
         started = time.monotonic()
@@ -87,10 +110,16 @@ def main() -> None:
                                        ("erased-synthetic-source",)).fetchone()
                 if stale != (1,):
                     raise AssertionError("Erasure replay test did not exercise old backup")
-                for name, count in counts.items():
-                    result = target.execute("SELECT count(*) FROM caseproof." + name).fetchone()
+                for relation, count in counts.items():
+                    result = target.execute(f"SELECT count(*) FROM {relation}").fetchone()
                     if result is None or result[0] != count:
-                        raise AssertionError("Actual CaseProof relation did not survive restore")
+                        raise AssertionError(f"Actual CaseProof relation did not survive restore: {relation}")
+                spend_after = {
+                    (r[0], r[1]): int(r[2])
+                    for r in target.execute("SELECT k, stage, n FROM caseproof_luna.spend").fetchall()
+                }
+                if spend_after != spend_before:
+                    raise AssertionError("Restore altered caseproof_luna.spend counters")
                 target.execute("DELETE FROM public.caseproof_p6_restore_probe WHERE id=%s",
                                ("erased-synthetic-source",))
                 assert target.execute("SELECT count(*) FROM public.caseproof_p6_restore_probe WHERE id=%s",
@@ -105,8 +134,28 @@ def main() -> None:
                 """).fetchone()
                 if grants != (False, False):
                     raise AssertionError("Restore widened direct release-table grants")
+                luna_exposed = target.execute("""
+                  SELECT count(*) FROM pg_roles
+                  WHERE rolname IN ('anon','authenticated','service_role')
+                    AND has_schema_privilege(oid,'caseproof_luna','USAGE')
+                """).fetchone()
+                if luna_exposed != (0,):
+                    raise AssertionError("Restore exposed caseproof_luna schema")
+                rls_rows = target.execute("""
+                  SELECT n.nspname || '.' || c.relname, c.relrowsecurity, c.relforcerowsecurity
+                  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                  WHERE n.nspname || '.' || c.relname = ANY(%s)
+                """, ([
+                    "caseproof.dossier_releases",
+                    "caseproof.source_rights_policies",
+                    "caseproof.ocr_page_cache",
+                    "caseproof_luna.spend",
+                ],)).fetchall()
+                if len(rls_rows) != 4 or any(not (row[1] and row[2]) for row in rls_rows):
+                    raise AssertionError("Restore lost forced RLS on private tables")
             print("P6_DISPOSABLE_POSTGRES_BACKUP_RESTORE_ERASURE_REPLAY_PASSED")
             print("P6_ACTUAL_CASEPROOF_RELATIONS_RESTORED", len(counts))
+            print("P6_LUNA_SPEND_PRESERVED_AND_FORCED_RLS_VERIFIED")
             print("P6_RESTORE_SECONDS_SYNTHETIC", round(time.monotonic() - started, 2))
             print("P6_REAL_SUPABASE_BACKUP_NOT_TESTED")
         finally:

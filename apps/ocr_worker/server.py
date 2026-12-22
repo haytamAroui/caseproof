@@ -17,7 +17,7 @@ import struct
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -287,12 +287,15 @@ async def _read_bounded_body(request: Request) -> bytes | None:
 def create_ocr_worker_app(
     *,
     token: str,
+    previous_tokens: Sequence[str] = (),
     egress_check: Callable[[], None] = assert_no_default_route,
     recognize_fn: Callable[..., OCRPage] | None = None,
     rasterize_fn: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
 ) -> FastAPI:
     """Construct the isolated OCR worker ASGI app, failing closed without egress denial."""
     validated_token = _validate_worker_token(token)
+    validated_previous = tuple(_validate_worker_token(prev) for prev in previous_tokens)
+    valid_tokens = (validated_token, *validated_previous)
     egress_check()
     install_log_redaction()
     app = FastAPI(title="CaseProof Isolated OCR Worker", docs_url=None, redoc_url=None, openapi_url=None)
@@ -312,7 +315,7 @@ def create_ocr_worker_app(
 
     def _authorized(request: Request) -> bool:
         supplied = request.headers.get(TOKEN_HEADER, "")
-        return bool(supplied) and hmac.compare_digest(supplied, validated_token)
+        return bool(supplied) and any(hmac.compare_digest(supplied, tok) for tok in valid_tokens)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> JSONResponse:
@@ -455,4 +458,9 @@ def create_ocr_worker_app(
 
 def create_app() -> FastAPI:
     """ASGI factory entrypoint: uvicorn --factory apps.ocr_worker.server:create_app."""
-    return create_ocr_worker_app(token=os.environ.get("CASEPROOF_OCR_WORKER_TOKEN", ""))
+    raw_previous = os.environ.get("CASEPROOF_OCR_WORKER_PREVIOUS_TOKENS", "")
+    previous_tokens = tuple(tok.strip() for tok in raw_previous.split(",") if tok.strip())
+    return create_ocr_worker_app(
+        token=os.environ.get("CASEPROOF_OCR_WORKER_TOKEN", ""),
+        previous_tokens=previous_tokens,
+    )

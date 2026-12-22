@@ -247,7 +247,7 @@ def test_no_implicit_downgrade(flag: str) -> None:
         resolve_target({REQUIRE_EXPLICIT_ENV: flag})
 
 
-@pytest.mark.parametrize("profile", ["pilot", "disposable-test"])
+@pytest.mark.parametrize("profile", ["pilot", "staging", "disposable-test"])
 def test_profile_requires_both_settings_even_with_no_flag(profile: str) -> None:
     env = {PROFILE_ENV: profile, REQUIRE_EXPLICIT_ENV: "NO"}
     for partial in ({}, {PROJECT_REF_ENV: ALT_REF}, {ORIGINALS_BUCKET_ENV: ALT_BUCKET}):

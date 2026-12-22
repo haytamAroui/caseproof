@@ -44,8 +44,7 @@ _FORBIDDEN_DEV_VARS = (
 )
 
 
-def _require_secret(env: Mapping[str, str], name: str) -> str:
-    value = env.get(name, "")
+def _validate_secret_value(value: str, name: str) -> str:
     if (
         not isinstance(value, str)
         or not 32 <= len(value) <= 256
@@ -54,6 +53,10 @@ def _require_secret(env: Mapping[str, str], name: str) -> str:
     ):
         raise ValueError(f"{name} must be a dedicated secret (>=32 chars)")
     return value
+
+
+def _require_secret(env: Mapping[str, str], name: str) -> str:
+    return _validate_secret_value(env.get(name, ""), name)
 
 
 def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
@@ -79,6 +82,12 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     receipt_hmac_secret = _require_secret(env, "CASEPROOF_RECEIPT_HMAC_SECRET")
     page_worker_secret = _require_secret(env, "CASEPROOF_PAGE_WORKER_SECRET")
     proxy_shared_secret = _require_secret(env, "CASEPROOF_PROXY_SHARED_SECRET")
+    raw_prev_proxy = env.get("CASEPROOF_PROXY_PREVIOUS_SHARED_SECRETS", "")
+    previous_proxy_secrets = tuple(
+        _validate_secret_value(item.strip(), "CASEPROOF_PROXY_PREVIOUS_SHARED_SECRETS")
+        for item in raw_prev_proxy.split(",")
+        if item.strip()
+    )
 
     raw_cidrs = env.get("CASEPROOF_TRUSTED_PROXY_CIDRS", "")
     trusted_proxy_cidrs = tuple(item.strip() for item in raw_cidrs.split(",") if item.strip())
@@ -116,6 +125,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
             receipt_hmac_secret,
             page_worker_secret,
             proxy_shared_secret,
+            *previous_proxy_secrets,
             env.get("CASEPROOF_OCR_WORKER_TOKEN"),
         }:
             raise ValueError("CASEPROOF_WRITE_AUTH_HMAC_SECRET must be distinct from other secrets")
@@ -135,6 +145,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         receipt_hmac_secret,
         page_worker_secret,
         proxy_shared_secret,
+        *previous_proxy_secrets,
         env.get("CASEPROOF_OCR_WORKER_TOKEN", ""),
         env.get("CASEPROOF_WRITE_AUTH_HMAC_SECRET", ""),
     }
@@ -177,6 +188,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         trusted_proxy_cidrs=trusted_proxy_cidrs,
         require_https=True,
         proxy_shared_secret=proxy_shared_secret,
+        previous_proxy_shared_secrets=previous_proxy_secrets,
         expose_dev_surfaces=False,
         **ai_ports,
     )
