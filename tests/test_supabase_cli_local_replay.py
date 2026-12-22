@@ -126,7 +126,7 @@ def test_run_probe_verifies_exact_natural_order_and_fails_closed_on_apply_mismat
     monkeypatch.setattr(probe, "execute", make_execute(expected_names))
     ok = probe.run_probe()
     assert ok["status"] == PASS_STATUS
-    assert ok["applied_count"] == len(expected_names) == 80
+    assert ok["applied_count"] == len(expected_names) == 81
     assert ok["fresh_install_verified"] is True
     assert ok["live_database_modified"] is False
 

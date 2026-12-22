@@ -101,6 +101,8 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
                     "literal_assessment",
                     "source_text_context",
                     "source_text_context_partial",
+                    "source_text_origin",
+                    "ocr_quality",
                     "paraphrase_guard",
                 )
             }

@@ -547,9 +547,24 @@ def resolve_claim_tier1_context(
         fidelity == "ocr_unreliable"
         or visual_state == "ocr_unreliable"
         or visual_reason
-        in {"scan_without_independent_text_layer", "source_scan_ocr_unavailable", "ocr_unreliable"}
+        in {
+            "scan_without_independent_text_layer",
+            "source_scan_ocr_unavailable",
+            "ocr_unreliable",
+            "unreliable_ocr_scan",
+        }
     ):
         return exhibit_ctx, "blocked_unreliable_source"
+    origin = finding.get("source_text_origin")
+    if origin == "reliable_ocr_scan":
+        ocr_quality = finding.get("ocr_quality")
+        if (
+            not isinstance(ocr_quality, Mapping)
+            or ocr_quality.get("basis") != "reliable_ocr_scan"
+            or ocr_quality.get("eligible_for_decision1") is not True
+        ):
+            return exhibit_ctx, "blocked_unreliable_source"
+        exhibit_ctx["source_text_origin"] = "reliable_ocr_scan"
     if page_mapping != "mapped" or fidelity == "quote_not_found":
         return exhibit_ctx, "skipped_tier1_already_caught"
     if "representation_conflict" in (fidelity, visual_state, visual_reason):

@@ -14,7 +14,7 @@ def test_all_nineteen_unmatched_receipts_are_adjudicated() -> None:
     assert report["status"] == "BLOCKED_MIGRATION_HISTORY_DRIFT"
     assert report["remote_only_versions"] == 19
     # Compare against the pinned historical inventory, not live deployment state.
-    assert report["local_only_versions"] == 21
+    assert report["local_only_versions"] == 22
     assert report["exact_source_matches"] == 12
     assert report["divergent_sources"] == 2
     assert report["missing_sources"] == 5

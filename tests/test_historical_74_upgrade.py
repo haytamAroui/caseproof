@@ -24,7 +24,7 @@ def test_all_74_deployed_original_sql_sources_are_fingerprint_verified() -> None
         assert hashlib.sha256(source.read_bytes()).hexdigest() == expected
     record_names = {row[0] for row in records}
     assert PR204.name not in record_names
-    assert len(PENDING) == 8
+    assert len(PENDING) == 9
     assert [p.name for p in PENDING] == sorted(p.name for p in PENDING)
     latest_repo_migration = sorted(
         (Path(__file__).resolve().parents[1] / "supabase/migrations").glob("*.sql")

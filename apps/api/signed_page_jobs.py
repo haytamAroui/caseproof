@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import http.client
 import json
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -45,7 +46,7 @@ class SignedPageJobs:
                          {'apikey': self.dossier.key, 'Authorization': 'Bearer ' + bearer,
                           'Content-Type': 'application/json', 'Cache-Control': 'no-store'})
             res = conn.getresponse()
-            status, raw = res.status, res.read(400001)
+            status, raw = res.status, res.read(1_048_577)
         except (OSError, TimeoutError, http.client.HTTPException):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         finally:
@@ -54,7 +55,7 @@ class SignedPageJobs:
             raise HTTPException(409, 'page input, lease or state changed')
         if status in (400, 401, 403, 404):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        if status != 200 or len(raw) > 400000:
+        if status != 200 or len(raw) > 1_048_576:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         try:
             result = json.loads(raw)
@@ -104,6 +105,45 @@ class SignedPageJobs:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
 
+def compute_page_job_progress(row: Mapping[str, Any]) -> dict[str, Any]:
+    """Compute honest cited-vs-total progress from a page-job status record."""
+    try:
+        manifest = json.loads(str(row.get('manifest') or '{}'))
+    except (ValueError, TypeError):
+        manifest = {}
+    raw_pages = manifest.get('pages') if isinstance(manifest, dict) else None
+    pages: list[Any] = raw_pages if isinstance(raw_pages, list) else []
+    raw_results = row.get('results')
+    results: list[Any] = raw_results if isinstance(raw_results, list) else []
+    done_keys = {
+        item['page_key']
+        for item in results
+        if isinstance(item, Mapping) and isinstance(item.get('page_key'), str)
+    }
+    total_pages = len(pages)
+    completed_pages = sum(
+        1
+        for page in pages
+        if isinstance(page, Mapping)
+        and f"{page.get('version_id')}:{page.get('pdf_page')}" in done_keys
+    )
+    cited_pages = [page for page in pages if isinstance(page, Mapping) and page.get('cited') is True]
+    cited_total = len(cited_pages)
+    cited_completed = sum(
+        1 for page in cited_pages if f"{page.get('version_id')}:{page.get('pdf_page')}" in done_keys
+    )
+    percent = (completed_pages * 100 // total_pages) if total_pages > 0 else 0
+    return {
+        'total_pages': total_pages,
+        'completed_pages': completed_pages,
+        'remaining_pages': max(0, total_pages - completed_pages),
+        'cited_total': cited_total,
+        'cited_completed': cited_completed,
+        'cited_remaining': max(0, cited_total - cited_completed),
+        'percent_complete': percent,
+    }
+
+
 def create_page_job_router(jobs: SignedPageJobs | None) -> APIRouter:
     router = APIRouter()
     base = '/v2/matters/{case_id}/page-jobs'
@@ -124,7 +164,11 @@ def create_page_job_router(jobs: SignedPageJobs | None) -> APIRouter:
         service, bearer = active(authorization)
         row = service.call(bearer, case_id, request_id, 'status')
         # Status is execution progress, not a statement about evidence fidelity.
-        return {k: v for k, v in row.items() if k not in {'lease_token'}} | {'semantic_support': 'not_assessed'}
+        return {
+            **{k: v for k, v in row.items() if k not in {'lease_token'}},
+            'progress': compute_page_job_progress(row),
+            'semantic_support': 'not_assessed',
+        }
 
     @router.post(base + '/{request_id}/cancel')
     def cancel(case_id: str, request_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:

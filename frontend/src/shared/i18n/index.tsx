@@ -525,6 +525,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     ariaReadingLayout: 'Reading layout',
     ariaQuotationDerived: 'Quotation and derived source text',
     ariaVerificationCoverage: 'Verification and processing coverage',
+    processingProgressHeading: 'Processing progress and remaining coverage',
+    processingCitedLabel: 'Cited pages processed',
+    processingRemainingCitedLabel: 'Cited pages remaining',
+    processingFailedCitedLabel: 'Cited pages failed',
+    processingUncitedLabel: 'Uncited pages not processed',
+    processingCacheHitsLabel: 'OCR cache hits (unchanged versions)',
+    processingReliableOcrLabel: 'Reliable OCR scans (advisory eligible)',
+    processingUnreliableOcrLabel: 'Unreliable scans (blocked)',
+    processingHumanNote:
+      'Reliable OCR passages remain derived text requiring human verification and never qualify as exact literal matches.',
     ariaWordHandoff: 'Full Microsoft Word editing and signed import',
     ariaWordRoundtripParity: 'Word round-trip decision parity',
     bannerPaginationUnmapped:
@@ -1284,6 +1294,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     ariaReadingLayout: 'Disposition de lecture',
     ariaQuotationDerived: 'Citation et texte dérivé de la pièce',
     ariaVerificationCoverage: 'Couverture de vérification et de traitement',
+    processingProgressHeading:
+      'Progression du traitement et couverture restante',
+    processingCitedLabel: 'Pages citées traitées',
+    processingRemainingCitedLabel: 'Pages citées restantes',
+    processingFailedCitedLabel: 'Pages citées en échec',
+    processingUncitedLabel: 'Pages non citées non traitées',
+    processingCacheHitsLabel:
+      'Réutilisations du cache OCR (versions inchangées)',
+    processingReliableOcrLabel: 'Scans OCR fiables (éligibles à l’avis)',
+    processingUnreliableOcrLabel: 'Scans peu fiables (bloqués)',
+    processingHumanNote:
+      'Les passages OCR fiables restent un texte dérivé nécessitant une vérification humaine et ne valent jamais correspondance littérale exacte.',
     ariaWordHandoff: 'Édition Microsoft Word complète et réimportation signée',
     ariaWordRoundtripParity: 'Parité des décisions après aller-retour Word',
     bannerPaginationUnmapped:
@@ -2054,6 +2076,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     ariaReadingLayout: 'Leesindeling',
     ariaQuotationDerived: 'Citaat en afgeleide brontekst',
     ariaVerificationCoverage: 'Controle- en verwerkingsdekking',
+    processingProgressHeading: 'Verwerkingsvoortgang en resterende dekking',
+    processingCitedLabel: 'Verwerkte geciteerde pagina’s',
+    processingRemainingCitedLabel: 'Resterende geciteerde pagina’s',
+    processingFailedCitedLabel: 'Mislukte geciteerde pagina’s',
+    processingUncitedLabel: 'Niet-geciteerde pagina’s niet verwerkt',
+    processingCacheHitsLabel: 'OCR-cachetreffers (ongewijzigde versies)',
+    processingReliableOcrLabel: 'Betrouwbare OCR-scans (advies mogelijk)',
+    processingUnreliableOcrLabel: 'Onbetrouwbare scans (geblokkeerd)',
+    processingHumanNote:
+      'Betrouwbare OCR-passages blijven afgeleide tekst die menselijke controle vereist en gelden nooit als exacte letterlijke overeenkomst.',
     ariaWordHandoff:
       'Volledige Microsoft Word-bewerking en ondertekende import',
     ariaWordRoundtripParity: 'Beslissingspariteit na Word-rondgang',

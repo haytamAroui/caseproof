@@ -4,6 +4,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from application.litigation.ocr_quality_gate import assess_ocr_passage_quality
 from application.litigation.representation_normalization import HIGH_CONFIDENCE_SCORE, normalize_region
 
 
@@ -52,6 +53,30 @@ def select_visual_assessment(page: dict[str, Any] | None, quote: str | None) -> 
         result['reason'] = page['error']
         return result
     if not quote:
+        layer = page.get('layer_text', '')
+        if not layer:
+            quality = assess_ocr_passage_quality(page)
+            result['ocr_quality'] = quality
+            if quality['basis'] == 'reliable_ocr_scan' and quality['eligible_for_decision1']:
+                result['state'] = 'not_assessed'
+                result['reason'] = 'reliable_ocr_scan_requires_human_confirmation'
+                context = page.get('page_context')
+                if context:
+                    result['regions'] = [context]
+                result['anchor_scope'] = 'page_context_only'
+                return result
+            if (
+                page.get('visual_text') is not None
+                or page.get('page_context') is not None
+                or page.get('schema') == 'caseproof.visual-page.v2'
+            ):
+                result['state'] = 'ocr_unreliable'
+                result['reason'] = 'unreliable_ocr_scan'
+                context = page.get('page_context')
+                if context:
+                    result['regions'] = [context]
+                    result['anchor_scope'] = 'page_context_only'
+                return result
         result['reason'] = 'citation_has_no_anchored_quotation'
         # Page-wide candidates are context only, never evidence about this quote.
         result['page_candidate_count'] = sum(r['state'] != 'not_assessed' for r in page['regions'])

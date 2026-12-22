@@ -19,7 +19,11 @@ import {
   StateValue,
 } from '../../shared/ui';
 import { readReport } from './api';
-import { coveragePages, coverageRegions } from './coverageRegions';
+import {
+  coveragePages,
+  coverageRegions,
+  processingProgress,
+} from './coverageRegions';
 import { detectLexicalCue } from './lexicalCue';
 import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { quoteMatches } from './quoteComparison';
@@ -1192,6 +1196,7 @@ function CoverageSummary({
   } | null>(null);
   const ledger = coverageRegions(coverage);
   const pageLedger = coveragePages(coverage);
+  const progress = processingProgress(coverage);
   const drafts = Array.isArray(sources)
     ? sources.filter((source: unknown) => {
         if (!source || typeof source !== 'object' || Array.isArray(source))
@@ -1280,6 +1285,55 @@ function CoverageSummary({
           </div>
         ))}
       </dl>
+      {progress && (
+        <section
+          aria-label={t('processingProgressHeading')}
+          className="processing-progress"
+        >
+          <h4>{t('processingProgressHeading')}</h4>
+          <progress
+            max={Math.max(1, progress.citedPagesTotal)}
+            value={Math.min(
+              progress.citedPagesProcessed,
+              Math.max(1, progress.citedPagesTotal),
+            )}
+            aria-label={t('processingCitedLabel')}
+          />
+          <dl className="dimensions">
+            <div className="dimension">
+              <dt>{t('processingCitedLabel')}</dt>
+              <dd>
+                {progress.citedPagesProcessed} / {progress.citedPagesTotal}
+              </dd>
+            </div>
+            <div className="dimension">
+              <dt>{t('processingRemainingCitedLabel')}</dt>
+              <dd>{progress.citedPagesRemaining}</dd>
+            </div>
+            <div className="dimension">
+              <dt>{t('processingFailedCitedLabel')}</dt>
+              <dd>{progress.citedPagesFailed}</dd>
+            </div>
+            <div className="dimension">
+              <dt>{t('processingUncitedLabel')}</dt>
+              <dd>{progress.uncitedPagesNotProcessed}</dd>
+            </div>
+            <div className="dimension">
+              <dt>{t('processingCacheHitsLabel')}</dt>
+              <dd>{progress.ocrCacheHits}</dd>
+            </div>
+            <div className="dimension">
+              <dt>{t('processingReliableOcrLabel')}</dt>
+              <dd>{progress.reliableOcrPages}</dd>
+            </div>
+            <div className="dimension">
+              <dt>{t('processingUnreliableOcrLabel')}</dt>
+              <dd>{progress.unreliableOcrPages}</dd>
+            </div>
+          </dl>
+          <p className="small">{t('processingHumanNote')}</p>
+        </section>
+      )}
       {coverage.reference_recall_measured !== true && (
         <Notice>
           Reference detection recall has not been measured; an absence of

@@ -387,7 +387,15 @@ class PDFVisualFidelity:
     def __init__(self, *, run_binary: Callable[..., None] | None = None):
         self._run_binary = run_binary
 
-    def inspect(self, raw: bytes, *, original_sha256: str, page_number: int) -> dict[str, Any]:
+    def inspect(
+        self,
+        raw: bytes,
+        *,
+        original_sha256: str,
+        page_number: int,
+        original_sha256_override: str | None = None,
+        page_number_override: int | None = None,
+    ) -> dict[str, Any]:
         if digest(raw) != original_sha256:
             raise ValueError('visual_original_hash_mismatch')
         if not raw.startswith(b'%PDF-') or not 0 < len(raw) <= int(CAPACITY_POLICY["max_visual_original_bytes"]) or not 1 <= page_number <= MAX_PDF_PAGES:
@@ -451,18 +459,40 @@ class PDFVisualFidelity:
 
             # The re-read renders from the same source file, so it runs while the
             # temporary copy still exists.
-            result = self.compare(image, png, raw, page_number, layer, ocr, reread=reread)
+            result = self.compare(
+                image,
+                png,
+                raw,
+                page_number,
+                layer,
+                ocr,
+                reread=reread,
+                original_sha256_override=original_sha256_override,
+                page_number_override=page_number_override,
+            )
         result['raster_provenance'] = provenance
         for region in [*result.get('regions', []), *([result['page_context']] if result.get('page_context') else [])]:
             region['raster_provenance'] = provenance
         return result
 
-    def compare(self, image: Image.Image, png: bytes, raw: bytes, page_number: int,
-                layer: list[RasterWord], ocr: list[RasterWord],
-                reread: Callable[..., dict[str, Any] | None] | None = None) -> dict[str, Any]:
+    def compare(
+        self,
+        image: Image.Image,
+        png: bytes,
+        raw: bytes,
+        page_number: int,
+        layer: list[RasterWord],
+        ocr: list[RasterWord],
+        reread: Callable[..., dict[str, Any] | None] | None = None,
+        *,
+        original_sha256_override: str | None = None,
+        page_number_override: int | None = None,
+    ) -> dict[str, Any]:
         lines, vector_supported = _vector_lines(raw, page_number, image.width, image.height)
         regions = []
-        representation_id = digest((digest(raw) + str(page_number) + ENGINE + NORMALIZATION +
+        reported_sha = original_sha256_override or digest(raw)
+        reported_page = page_number_override if page_number_override is not None else page_number
+        representation_id = digest((reported_sha + str(reported_page) + ENGINE + NORMALIZATION +
                                     os.getenv('CASEPROOF_OCR_BUILD', 'unrecorded') +
                                     ' '.join(w.text for w in layer)).encode())
         crop_bytes = 0
@@ -533,7 +563,7 @@ class PDFVisualFidelity:
             crop_bytes += len(crop)
             if crop_bytes > MAX_PAGE_CROP_BYTES:
                 break
-            record = {'original_sha256': digest(raw), 'representation_id': representation_id, 'page_number': page_number,
+            record = {'original_sha256': reported_sha, 'representation_id': representation_id, 'page_number': reported_page,
                       'text_start': position, 'text_end': position + len(word.text),
                       'page_image_sha256': digest(png), 'bbox': list(bounds), 'word_bbox': list(word.box),
                       'coordinate_basis': 'raster_pixels_top_left_150dpi',
@@ -549,14 +579,14 @@ class PDFVisualFidelity:
                       'pypdf_version': version('pypdf'),
                       'vector_geometry_supported': vector_supported,
                       'crop_sha256': digest(crop), 'crop_base64': base64.b64encode(crop).decode()}
-            record['region_id'] = digest(str((representation_id,page_number,word.box,word.text,ENGINE)).encode())
+            record['region_id'] = digest(str((representation_id,reported_page,word.box,word.text,ENGINE)).encode())
             regions.append(record)
             position += len(word.text) + 1
         context: dict[str, Any] | None = None
         if not layer and len(png) <= MAX_PAGE_CROP_BYTES:
             context = {'region_id': digest((representation_id + ':page-context:' + digest(png)).encode()),
-                       'original_sha256': digest(raw), 'representation_id': representation_id,
-                       'page_number': page_number, 'page_image_sha256': digest(png),
+                       'original_sha256': reported_sha, 'representation_id': representation_id,
+                       'page_number': reported_page, 'page_image_sha256': digest(png),
                        'bbox': [0, 0, image.width, image.height],
                        'coordinate_basis': 'raster_pixels_top_left_150dpi',
                        'image_size': [image.width, image.height], 'dpi': RASTER_DPI,
@@ -582,7 +612,7 @@ class PDFVisualFidelity:
         return {'schema': 'caseproof.visual-page.v2', 'engine': ENGINE,
                 'runtime_image': os.getenv('CASEPROOF_OCR_BUILD', 'unrecorded'),
                 'pypdf_version': version('pypdf'), 'normalization_version': NORMALIZATION,
-                'original_sha256': digest(raw), 'page_number': page_number,
+                'original_sha256': reported_sha, 'page_number': reported_page,
                 'representation_id': representation_id,
                 'layer_text': ' '.join(w.text for w in layer),
                 'visual_text': ' '.join(w.text for w in ocr),

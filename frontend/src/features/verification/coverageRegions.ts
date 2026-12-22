@@ -122,3 +122,77 @@ export function coveragePages(coverage: Record<string, unknown>): {
     unknown: !validTotal || inconsistent,
   };
 }
+
+export type ProcessingProgress = {
+  totalDossierPages: number;
+  citedPagesTotal: number;
+  citedPagesProcessed: number;
+  citedPagesRemaining: number;
+  citedPagesFailed: number;
+  uncitedPagesNotProcessed: number;
+  ocrCacheHits: number;
+  ocrCacheMisses: number;
+  reliableOcrPages: number;
+  unreliableOcrPages: number;
+  visualBatchSize: number;
+  visualWorkers: number;
+  coverageComplete: boolean;
+};
+
+function nonNegInt(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : null;
+}
+
+export function processingProgress(
+  coverage: Record<string, unknown>,
+): ProcessingProgress | null {
+  const raw = coverage.processing_progress;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const totalDossierPages = nonNegInt(row.total_dossier_pages);
+  const citedPagesTotal = nonNegInt(row.cited_pages_total);
+  const citedPagesProcessed = nonNegInt(row.cited_pages_processed);
+  const citedPagesRemaining = nonNegInt(row.cited_pages_remaining);
+  const citedPagesFailed = nonNegInt(row.cited_pages_failed);
+  const uncitedPagesNotProcessed = nonNegInt(row.uncited_pages_not_processed);
+  const ocrCacheHits = nonNegInt(row.ocr_cache_hits);
+  const ocrCacheMisses = nonNegInt(row.ocr_cache_misses);
+  const reliableOcrPages = nonNegInt(row.reliable_ocr_pages);
+  const unreliableOcrPages = nonNegInt(row.unreliable_ocr_pages);
+  const visualBatchSize = nonNegInt(row.visual_batch_size);
+  const visualWorkers = nonNegInt(row.visual_workers);
+  if (
+    totalDossierPages === null ||
+    citedPagesTotal === null ||
+    citedPagesProcessed === null ||
+    citedPagesRemaining === null ||
+    citedPagesFailed === null ||
+    uncitedPagesNotProcessed === null ||
+    ocrCacheHits === null ||
+    ocrCacheMisses === null ||
+    reliableOcrPages === null ||
+    unreliableOcrPages === null ||
+    visualBatchSize === null ||
+    visualWorkers === null ||
+    typeof row.coverage_complete !== 'boolean'
+  ) {
+    return null;
+  }
+  return {
+    totalDossierPages,
+    citedPagesTotal,
+    citedPagesProcessed,
+    citedPagesRemaining,
+    citedPagesFailed,
+    uncitedPagesNotProcessed,
+    ocrCacheHits,
+    ocrCacheMisses,
+    reliableOcrPages,
+    unreliableOcrPages,
+    visualBatchSize,
+    visualWorkers,
+    coverageComplete: row.coverage_complete,
+  };
+}

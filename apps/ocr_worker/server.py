@@ -53,6 +53,7 @@ class RecognizeRequest(BaseModel):
     page_number: int = Field(ge=1, le=MAX_PDF_PAGES)
     languages: list[str] = Field(min_length=1, max_length=3)
     pdf_base64: str = Field(min_length=4, max_length=MAX_REQUEST_BODY_BYTES)
+    slice_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @field_validator("languages")
     @classmethod
@@ -67,6 +68,7 @@ class RasterizeRequest(BaseModel):
     original_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     page_number: int = Field(ge=1, le=MAX_PDF_PAGES)
     pdf_base64: str = Field(min_length=4, max_length=MAX_REQUEST_BODY_BYTES)
+    slice_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 def _validate_worker_token(token: str) -> str:
@@ -150,7 +152,13 @@ def _run_worker_binary(command: list[str], *, timeout: int) -> None:
         raise OCRUnavailable("ocr_external_process_failed_or_sandbox_denied")
 
 
-def _decode_and_verify_pdf(pdf_base64: str, expected_sha256: str, page_number: int) -> bytes:
+def _decode_and_verify_pdf(
+    pdf_base64: str,
+    expected_sha256: str,
+    page_number: int,
+    *,
+    slice_sha256: str | None = None,
+) -> tuple[bytes, int]:
     try:
         raw = base64.b64decode(pdf_base64, validate=True)
     except (ValueError, binascii.Error):
@@ -159,7 +167,20 @@ def _decode_and_verify_pdf(pdf_base64: str, expected_sha256: str, page_number: i
         raise OCRUnavailable("ocr_input_budget")
     if not raw.startswith(b"%PDF-"):
         raise OCRUnavailable("ocr_pdf_only")
-    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if slice_sha256 is not None:
+        if actual_sha != slice_sha256:
+            raise OCRUnavailable("ocr_slice_sha256_mismatch")
+        try:
+            reader = PdfReader(io.BytesIO(raw), strict=True)
+            if reader.is_encrypted or len(reader.pages) != 1:
+                raise OCRUnavailable("ocr_slice_must_be_single_page")
+        except OCRUnavailable:
+            raise
+        except (ValueError, OSError):
+            raise OCRUnavailable("ocr_pdf_unreadable") from None
+        return raw, 1
+    if actual_sha != expected_sha256:
         raise OCRUnavailable("ocr_sha256_mismatch")
     try:
         reader = PdfReader(io.BytesIO(raw), strict=True)
@@ -167,9 +188,11 @@ def _decode_and_verify_pdf(pdf_base64: str, expected_sha256: str, page_number: i
             raise OCRUnavailable("ocr_pdf_unsupported")
         if page_number > len(reader.pages):
             raise OCRUnavailable("ocr_missing_page")
+    except OCRUnavailable:
+        raise
     except (ValueError, OSError):
         raise OCRUnavailable("ocr_pdf_unreadable") from None
-    return raw
+    return raw, page_number
 
 
 def _rasterize_local(raw: bytes, page_number: int, root: Path) -> tuple[bytes, int, int, Path]:
@@ -209,13 +232,15 @@ def _recognize_local(
     original_sha256: str,
     page_number: int,
     languages: tuple[str, ...],
+    raster_page_number: int | None = None,
 ) -> OCRPage:
     recognizer = shutil.which("tesseract")
     if recognizer is None:
         raise OCRUnavailable("ocr_binaries_not_installed")
+    effective_page = raster_page_number if raster_page_number is not None else page_number
     with tempfile.TemporaryDirectory(prefix="caseproof-ocr-worker-") as workspace:
         root = Path(workspace)
-        png, width, height, png_path = _rasterize_local(raw, page_number, root)
+        png, width, height, png_path = _rasterize_local(raw, effective_page, root)
         output = root / "page"
         _run_worker_binary(
             [
@@ -315,18 +340,23 @@ def create_ocr_worker_app(
         except RuntimeError:
             return JSONResponse({"error": "ocr_worker_unready"}, status_code=503)
         try:
-            raw = _decode_and_verify_pdf(
-                payload.pdf_base64, payload.original_sha256, payload.page_number
+            raw, effective_page = _decode_and_verify_pdf(
+                payload.pdf_base64,
+                payload.original_sha256,
+                payload.page_number,
+                slice_sha256=payload.slice_sha256,
             )
             handler = recognize_fn or _recognize_local
-            page = handler(
-                raw,
-                document_id=payload.document_id,
-                version_id=payload.version_id,
-                original_sha256=payload.original_sha256,
-                page_number=payload.page_number,
-                languages=tuple(payload.languages),
-            )
+            kwargs: dict[str, Any] = {
+                "document_id": payload.document_id,
+                "version_id": payload.version_id,
+                "original_sha256": payload.original_sha256,
+                "page_number": payload.page_number,
+                "languages": tuple(payload.languages),
+            }
+            if handler is _recognize_local:
+                kwargs["raster_page_number"] = effective_page
+            page = handler(raw, **kwargs)
         except OCRUnavailable as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return JSONResponse(asdict(page))
@@ -347,8 +377,11 @@ def create_ocr_worker_app(
         except RuntimeError:
             return JSONResponse({"error": "ocr_worker_unready"}, status_code=503)
         try:
-            raw = _decode_and_verify_pdf(
-                payload.pdf_base64, payload.original_sha256, payload.page_number
+            raw, effective_page = _decode_and_verify_pdf(
+                payload.pdf_base64,
+                payload.original_sha256,
+                payload.page_number,
+                slice_sha256=payload.slice_sha256,
             )
             from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
 
@@ -361,8 +394,13 @@ def create_ocr_worker_app(
                     raise OCRUnavailable("ocr_worker_unready") from None
                 _run_worker_binary(command, timeout=timeout)
 
+            visual_sha = payload.slice_sha256 if payload.slice_sha256 is not None else payload.original_sha256
             page = PDFVisualFidelity(run_binary=isolated_binary).inspect(
-                raw, original_sha256=payload.original_sha256, page_number=payload.page_number
+                raw,
+                original_sha256=visual_sha,
+                page_number=effective_page,
+                original_sha256_override=payload.original_sha256 if payload.slice_sha256 is not None else None,
+                page_number_override=payload.page_number if payload.slice_sha256 is not None else None,
             )
             response = JSONResponse(page)
             if len(response.body) > 24 * 1024 * 1024:
@@ -387,15 +425,18 @@ def create_ocr_worker_app(
         except RuntimeError:
             return JSONResponse({"error": "ocr_worker_unready"}, status_code=503)
         try:
-            raw = _decode_and_verify_pdf(
-                payload.pdf_base64, payload.original_sha256, payload.page_number
+            raw, effective_page = _decode_and_verify_pdf(
+                payload.pdf_base64,
+                payload.original_sha256,
+                payload.page_number,
+                slice_sha256=payload.slice_sha256,
             )
             if rasterize_fn is not None:
-                png, width, height = rasterize_fn(raw, payload.page_number)
+                png, width, height = rasterize_fn(raw, effective_page)
             else:
                 with tempfile.TemporaryDirectory(prefix="caseproof-ocr-raster-") as workspace:
                     png, width, height, _ = _rasterize_local(
-                        raw, payload.page_number, Path(workspace)
+                        raw, effective_page, Path(workspace)
                     )
         except OCRUnavailable as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)

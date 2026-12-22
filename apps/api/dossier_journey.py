@@ -10,6 +10,7 @@ import io
 import json
 import re
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
@@ -26,7 +27,10 @@ from application.capacity_envelope import (
     CAPACITY_POLICY,
     MAX_EXHIBITS,
     MAX_PDF_PAGES,
+    MAX_SNAPSHOT_VISUAL_CROP_BYTES,
     MAX_TOTAL_DOSSIER_PAGES,
+    MAX_VISUAL_WORKERS,
+    VISUAL_BATCH_SIZE,
 )
 from application.data_rights import Action
 from application.extraction.contracts import ExtractionError
@@ -44,6 +48,8 @@ from application.litigation.legal_claim_selection import LegalClaimSelection, se
 from application.litigation.legal_model_pipeline import EVIDENCE_POLICY_VERSION, run_legal_review
 from application.litigation.legal_model_review import prepare_legal_review_input
 from application.litigation.legal_references import LegalCorpusConfig
+from application.litigation.ocr_cache import InMemoryOCRPageCache, OCRCacheKey, OCRPageCache
+from application.litigation.ocr_quality_gate import assess_ocr_passage_quality
 from application.litigation.paragraph_drift import compare_paragraphs
 from application.litigation.paraphrase_guard import guard_paraphrase
 from application.litigation.pleading_evidence import project_pleading_evidence
@@ -341,6 +347,7 @@ class DossierStore:
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
         legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
         write_authorizer: WriteAuthorizerPort | None = None,
+        ocr_cache: OCRPageCache | None = None,
     ):
         self.key = key
         self.client = JourneyClient(key, rights_gate=rights_gate)
@@ -348,6 +355,7 @@ class DossierStore:
         self.write_authorizer = write_authorizer
         self.revisions = DraftRevisionClient(key, receipt_secret, write_authorizer=write_authorizer)
         self.visual: VisualInspector | None = PDFVisualFidelity()
+        self.ocr_cache: OCRPageCache = ocr_cache if ocr_cache is not None else InMemoryOCRPageCache()
         self.legal_corpus_for = legal_corpus_for
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
@@ -1058,12 +1066,11 @@ class DossierStore:
                         }
                 source["geometry"] = geometry
         found = build_findings(discovery, regions, sources, confirmation, inventory_status=inventory_status)
-        # Both text-layer PDFs and scans take the visual path. Inputs come only
-        # from verified private originals; unavailable engines never count as pass.
-        visual_pages: dict[tuple[str, int], dict[str, Any]] = {}
-        visual_budget = int(CAPACITY_POLICY["max_visual_pages_per_snapshot"])
+        # Both text-layer PDFs and scans take the visual path in prioritized batches.
+        # Inputs come only from verified private originals; unavailable engines never count as pass.
+        source_by_version = {s["version_id"]: s for s in sources if s["role"] == "exhibit"}
         for finding in found["findings"]:
-            version, page_number = finding["version_id"], finding["pdf_page"]
+            version = finding["version_id"]
             tail = regions.get(finding["region"], "")[finding["offsets"]["end"] :]
             finding.update(
                 quotation_context(
@@ -1072,27 +1079,125 @@ class DossierStore:
                     source_language=languages.get("source_languages", {}).get(version),
                 )
             )
+        prioritized_map: dict[tuple[str, int], int] = {}
+        for finding in found["findings"]:
+            version, page_number = finding["version_id"], finding["pdf_page"]
+            if version is None or page_number is None or version not in source_by_version:
+                continue
+            source = source_by_version[version]
+            is_scan_page = page_number in source.get("image_only_pages", [])
+            priority = 0 if (finding.get("quoted_text") or is_scan_page) else 1
+            key = (version, page_number)
+            if key not in prioritized_map or priority < prioritized_map[key]:
+                prioritized_map[key] = priority
+        ordered_keys = [
+            key
+            for key, _priority in sorted(prioritized_map.items(), key=lambda item: (item[1], item[0][0], item[0][1]))
+        ]
+        visual_budget = int(CAPACITY_POLICY["max_visual_pages_per_snapshot"])
+        visual_pages: dict[tuple[str, int], dict[str, Any]] = {}
+        inspector = getattr(self, "visual", PDFVisualFidelity())
+        ocr_cache: OCRPageCache | None = getattr(self, "ocr_cache", None)
+        tenant_scope = str(context.get("org_id") or context.get("bundle_signature") or case)
+        engine_version = str(getattr(inspector, "engine", None) or "pdf-visual-fidelity-v2")[:512]
+        cache_hits = 0
+        cache_misses = 0
+        budgeted_keys = ordered_keys[:visual_budget]
+        overflow_keys = ordered_keys[visual_budget:]
+        if budgeted_keys and ocr_cache is not None and rights_gate is not None:
+            rights_gate.require_bundle(
+                bearer=bearer, case_id=case, sources=sources, action=Action.PROCESS,
+            )
+        cache_keys: dict[tuple[str, int], OCRCacheKey] = {}
+        miss_keys: list[tuple[str, int]] = []
+        for key in budgeted_keys:
+            version, page_number = key
+            source = source_by_version[version]
+            if ocr_cache is not None and source.get("document_id") and source.get("sha256"):
+                ckey = OCRCacheKey(
+                    tenant_scope=tenant_scope,
+                    case_id=case,
+                    document_id=str(source["document_id"]),
+                    source_version_id=version,
+                    original_sha256=source["sha256"],
+                    page_number=page_number,
+                    engine_version=engine_version,
+                    languages="nl+fr",
+                    cache_kind="visual_page",
+                )
+                cache_keys[key] = ckey
+                cached_page = ocr_cache.get(ckey, bearer=bearer)
+                if cached_page is not None and not cached_page.get("error"):
+                    visual_pages[key] = cached_page
+                    cache_hits += 1
+                    continue
+            miss_keys.append(key)
+
+        def _inspect_one(key: tuple[str, int]) -> tuple[tuple[str, int], dict[str, Any], bool]:
+            version, page_number = key
+            source = source_by_version[version]
+            try:
+                if inspector is None:
+                    raise OCRUnavailable("visual_disabled")
+                data = inspector.inspect(
+                    originals[version], original_sha256=source["sha256"], page_number=page_number
+                )
+                return key, data, True
+            except OCRUnavailable as error:
+                return key, {"error": str(error)}, False
+
+        for start in range(0, len(miss_keys), VISUAL_BATCH_SIZE):
+            batch = miss_keys[start : start + VISUAL_BATCH_SIZE]
+            if MAX_VISUAL_WORKERS > 1 and len(batch) > 1:
+                with ThreadPoolExecutor(max_workers=min(MAX_VISUAL_WORKERS, len(batch))) as pool:
+                    batch_results = list(pool.map(_inspect_one, batch))
+            else:
+                batch_results = [_inspect_one(item) for item in batch]
+            for key, data, succeeded in batch_results:
+                cache_misses += 1
+                if succeeded and ocr_cache is not None and key in cache_keys:
+                    ocr_cache.put(cache_keys[key], data, bearer=bearer)
+                visual_pages[key] = json.loads(canonical(data))
+
+        for key in overflow_keys:
+            visual_pages[key] = {"error": "visual_page_budget_exceeded"}
+
+        # Enforce inline snapshot crop budget while preserving text, hashes, and geometry.
+        inline_crop_bytes = 0
+        for key in ordered_keys:
+            page_data = visual_pages.get(key)
+            if not isinstance(page_data, dict) or page_data.get("error"):
+                continue
+            for region in page_data.get("regions", []):
+                if not isinstance(region, dict):
+                    continue
+                b64 = region.get("crop_base64")
+                if not isinstance(b64, str):
+                    continue
+                if inline_crop_bytes + len(b64) <= MAX_SNAPSHOT_VISUAL_CROP_BYTES:
+                    inline_crop_bytes += len(b64)
+                else:
+                    region.pop("crop_base64", None)
+                    region["crop_omitted_for_snapshot_budget"] = True
+            page_context = page_data.get("page_context")
+            if isinstance(page_context, dict) and isinstance(page_context.get("crop_base64"), str):
+                b64 = page_context["crop_base64"]
+                if inline_crop_bytes + len(b64) <= MAX_SNAPSHOT_VISUAL_CROP_BYTES:
+                    inline_crop_bytes += len(b64)
+                else:
+                    page_context.pop("crop_base64", None)
+                    page_context["crop_omitted_for_snapshot_budget"] = True
+
+        for finding in found["findings"]:
+            version, page_number = finding["version_id"], finding["pdf_page"]
             if version is None or page_number is None:
                 finding["visual_assessment"] = select_visual_assessment(None, finding["quoted_text"])
                 assess_fidelity(finding, None)
                 continue
-            key = (version, page_number)
-            if key not in visual_pages:
-                source = next(s for s in sources if s["version_id"] == version)
-                try:
-                    if len(visual_pages) >= visual_budget:
-                        raise OCRUnavailable("visual_page_budget_exceeded")
-                    inspector = getattr(self, "visual", PDFVisualFidelity())
-                    if inspector is None:
-                        raise OCRUnavailable("visual_disabled")
-                    visual_pages[key] = inspector.inspect(
-                        originals[version], original_sha256=source["sha256"], page_number=page_number
-                    )
-                except OCRUnavailable as error:
-                    visual_pages[key] = {"error": str(error)}
-            assessment = select_visual_assessment(visual_pages[key], finding["quoted_text"])
+            page_data = visual_pages.get((version, page_number))
+            assessment = select_visual_assessment(page_data, finding["quoted_text"])
             finding["visual_assessment"] = assessment
-            assess_fidelity(finding, visual_pages[key])
+            assess_fidelity(finding, page_data)
             # Identity/pinpoint remain independently checked; visual conflict
             # never changes exhibit identity or claims human semantic support.
         # P0 snapshot-bound warning layer. Derived text is NOT a verified PDF
@@ -1127,6 +1232,45 @@ class DossierStore:
         )
         found["coverage"]["visual_pages_attempted"] = len(visual_pages)
         found["coverage"]["visual_pages_completed"] = sum(not p.get("error") for p in visual_pages.values())
+        budgeted_key_set = set(budgeted_keys)
+        cited_pages_total = len(ordered_keys)
+        cited_pages_processed = sum(
+            not p.get("error") for k, p in visual_pages.items() if k in budgeted_key_set
+        )
+        cited_pages_failed = sum(
+            bool(p.get("error")) for k, p in visual_pages.items() if k in budgeted_key_set
+        )
+        cited_pages_remaining = max(0, len(overflow_keys))
+        uncited_pages_not_processed = max(0, total_pdf_pages - cited_pages_total)
+        reliable_ocr_pages = 0
+        unreliable_ocr_pages = 0
+        for pdata in visual_pages.values():
+            if pdata.get("error"):
+                continue
+            basis = assess_ocr_passage_quality(pdata)["basis"]
+            if basis == "reliable_ocr_scan":
+                reliable_ocr_pages += 1
+            elif basis == "unreliable_ocr_scan":
+                unreliable_ocr_pages += 1
+        found["coverage"]["processing_progress"] = {
+            "total_dossier_pages": total_pdf_pages,
+            "cited_pages_total": cited_pages_total,
+            "cited_pages_processed": cited_pages_processed,
+            "cited_pages_remaining": cited_pages_remaining,
+            "cited_pages_failed": cited_pages_failed,
+            "uncited_pages_not_processed": uncited_pages_not_processed,
+            "ocr_cache_hits": cache_hits,
+            "ocr_cache_misses": cache_misses,
+            "reliable_ocr_pages": reliable_ocr_pages,
+            "unreliable_ocr_pages": unreliable_ocr_pages,
+            "visual_batch_size": VISUAL_BATCH_SIZE,
+            "visual_workers": MAX_VISUAL_WORKERS,
+            "coverage_complete": (
+                cited_pages_failed == 0
+                and cited_pages_remaining == 0
+                and uncited_pages_not_processed == 0
+            ),
+        }
         found["coverage"]["inventory_confirmation_mode"] = (
             "confirmed"
             if confirmation
@@ -2544,6 +2688,8 @@ def create_dossier_router(
             if len(selected) != 1:
                 raise HTTPException(404, "visual region unavailable")
             region = selected[0]
+            if "crop_base64" not in region or region.get("crop_omitted_for_snapshot_budget") is True:
+                raise HTTPException(422, "visual crop omitted for snapshot budget; inspect original PDF")
             png = base64.b64decode(region["crop_base64"], validate=True)
             if hashlib.sha256(png).hexdigest() != region["crop_sha256"]:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
@@ -2573,6 +2719,8 @@ def create_dossier_router(
         if len(matches) != 1:
             raise HTTPException(404, "visual region unavailable")
         region = matches[0]
+        if "crop_base64" not in region or region.get("crop_omitted_for_snapshot_budget") is True:
+            raise HTTPException(422, "visual crop omitted for snapshot budget; inspect original PDF")
         try:
             png = base64.b64decode(region["crop_base64"], validate=True)
         except (ValueError, KeyError):

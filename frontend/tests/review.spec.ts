@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
@@ -1304,4 +1305,51 @@ test('P0 guarded terms are visible as warnings while human disposition remains u
   await expect(
     reviewer.getByRole('button', { name: 'Save human decision' }),
   ).toBeDisabled();
+});
+
+test('processing progress and remaining coverage render honestly with zero axe violations', async ({
+  page,
+}) => {
+  const progressReport = {
+    ...report,
+    coverage: {
+      ...report.coverage,
+      processing_progress: {
+        total_dossier_pages: 48,
+        cited_pages_total: 12,
+        cited_pages_processed: 10,
+        cited_pages_remaining: 1,
+        cited_pages_failed: 1,
+        uncited_pages_not_processed: 36,
+        ocr_cache_hits: 4,
+        ocr_cache_misses: 7,
+        reliable_ocr_pages: 3,
+        unreliable_ocr_pages: 2,
+        visual_batch_size: 16,
+        visual_workers: 4,
+        coverage_complete: false,
+      },
+    },
+  };
+  await page.route('**/dossier?*', (route) =>
+    route.fulfill({ json: progressReport }),
+  );
+  await page.goto(scope);
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  const section = page.getByRole('region', {
+    name: 'Processing progress and remaining coverage',
+  });
+  await expect(section).toBeVisible();
+  await expect(section).toContainText('10 / 12');
+  await expect(section).toContainText('36');
+  await expect(section).toContainText('4');
+  await expect(section).toContainText('3');
+  await expect(section).toContainText('2');
+  await expect(
+    section.getByRole('progressbar', { name: 'Cited pages processed' }),
+  ).toBeVisible();
+  const axe = await new AxeBuilder({ page })
+    .include('.processing-progress')
+    .analyze();
+  expect(axe.violations).toEqual([]);
 });

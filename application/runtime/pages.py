@@ -7,14 +7,14 @@ unknown protocol and MUST NOT use this local retry policy.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from time import monotonic
 from typing import Any
 
-from application.capacity_envelope import MAX_PDF_PAGES
+from application.capacity_envelope import MAX_PDF_PAGES, MAX_TOTAL_DOSSIER_PAGES
 from application.extraction.contracts import (
     ExtractionError,
     Scope,
@@ -35,14 +35,21 @@ class PageInput:
     version_id: str
     original_sha256: str
     pdf_page: int
+    cited: bool = False
 
     def __post_init__(self) -> None:
         import re
         if (type(self.version_id) is not str or not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}', self.version_id)
                 or type(self.original_sha256) is not str
                 or not re.fullmatch(r'[0-9a-f]{64}', self.original_sha256)
-                or type(self.pdf_page) is not int or not 1 <= self.pdf_page <= MAX_PDF_PAGES):
+                or type(self.pdf_page) is not int or not 1 <= self.pdf_page <= MAX_PDF_PAGES
+                or type(self.cited) is not bool):
             raise ExtractionError('invalid page identity')
+
+
+def prioritize_page_inputs(pages: Sequence[PageInput]) -> tuple[PageInput, ...]:
+    """Order cited pages ahead of uncited pages while preserving deterministic order."""
+    return tuple(sorted(pages, key=lambda page: (0 if page.cited else 1, page.version_id, page.pdf_page)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +61,10 @@ class PagePlan:
     deadline_seconds: int = 600
 
     def __post_init__(self) -> None:
-        if (type(self.pages) is not tuple or not 1 <= len(self.pages) <= MAX_PDF_PAGES
+        page_identities = {(p.version_id, p.original_sha256, p.pdf_page) for p in self.pages if isinstance(p, PageInput)}
+        if (type(self.pages) is not tuple or not 1 <= len(self.pages) <= MAX_TOTAL_DOSSIER_PAGES
                 or any(not isinstance(p, PageInput) for p in self.pages)
-                or len(set(self.pages)) != len(self.pages)
+                or len(page_identities) != len(self.pages)
                 or type(self.engine_version) is not str or not 1 <= len(self.engine_version) <= 128
                 or type(self.concurrency) is not int or not 1 <= self.concurrency <= 4
                 or type(self.attempts) is not int or not 1 <= self.attempts <= 5
@@ -131,8 +139,9 @@ class PageCoordinator:
                     return {**asdict(page), **outcome, 'attempts': attempt}
             return {**asdict(page), 'state': 'failed', 'reason': 'attempts_exhausted', 'attempts': plan.attempts}
 
+        ordered_pages = prioritize_page_inputs(plan.pages)
         with ThreadPoolExecutor(max_workers=plan.concurrency) as pool:
-            results = list(pool.map(page_work, plan.pages))
+            results = list(pool.map(page_work, ordered_pages))
         guard()
         return {'schema': 'page-processing-v1', 'manifest_hash': plan.fingerprint,
                 'engine_version': plan.engine_version, 'pages': results,

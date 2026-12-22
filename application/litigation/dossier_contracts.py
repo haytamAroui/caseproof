@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from typing import Any
 
+from application.litigation.ocr_quality_gate import assess_ocr_passage_quality
 from application.litigation.quote_matching import quote_occurrences
 
 CONTRACT = "caseproof-verification-contracts-v1"
@@ -28,8 +29,26 @@ def assess_fidelity(finding: dict[str, Any], page: dict[str, Any] | None) -> Non
     translated = finding["translation_review_required"]
     visual = finding["visual_assessment"]
     layer = page.get("layer_text", "") if page else ""
-    finding["source_text_context"] = layer[:4000]
-    finding["source_text_context_partial"] = len(layer) > 4000
+    quality = assess_ocr_passage_quality(page)
+    finding["ocr_quality"] = quality
+    if layer:
+        finding["source_text_context"] = layer[:4000]
+        finding["source_text_context_partial"] = len(layer) > 4000
+        finding["source_text_origin"] = "native_text_layer"
+    elif (
+        page is not None
+        and not page.get("error")
+        and quality["basis"] == "reliable_ocr_scan"
+        and quality["eligible_for_decision1"] is True
+    ):
+        visual_text = str(page.get("visual_text") or "")
+        finding["source_text_context"] = visual_text[:4000]
+        finding["source_text_context_partial"] = len(visual_text) > 4000
+        finding["source_text_origin"] = "reliable_ocr_scan"
+    else:
+        finding["source_text_context"] = ""
+        finding["source_text_context_partial"] = False
+        finding["source_text_origin"] = "unavailable"
     if finding.get("fidelity") == "ocr_unreliable" and (page is None or page.get("error")):
         visual["state"] = "ocr_unreliable"
         visual["reason"] = "source_scan_ocr_unavailable"
