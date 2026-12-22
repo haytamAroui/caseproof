@@ -16,7 +16,7 @@ export type EffectiveBlockReason = ("self_missing" | "parent_missing" | "parent_
 export type PolicyVersion1 = number;
 export type VersionId = string;
 /**
- * @maxItems 32
+ * @maxItems 52
  */
 export type EffectiveParentPolicyVersions = ParentPolicyVersionView[];
 export type InheritedFromVersionId = string | null;

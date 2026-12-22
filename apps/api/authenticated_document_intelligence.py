@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from application.capacity_envelope import MAX_SOURCE_COUNT
 from application.documents.catalog import StoredDocument as StoredDocument
 from application.documents.intake import (
     CapturedDocument,
@@ -56,7 +57,7 @@ class AuthenticatedDocumentIntelligence:
         context = self._authorize(bearer, case_id)
         vault = self.vault_factory(context)
         sources = self.catalog.list_sources(context)
-        if type(sources) is not tuple or not 1 <= len(sources) <= 32:
+        if type(sources) is not tuple or not 1 <= len(sources) <= MAX_SOURCE_COUNT:
             raise ExtractionError("bounded server source catalog required")
         scope = Scope(UUID(context.org_id), UUID(context.case_id))
         vault_scope = VaultScope(scope.org_id, scope.case_id)

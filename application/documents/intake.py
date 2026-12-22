@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
+from application.capacity_envelope import MAX_INTAKE_BYTES, MAX_SOURCE_COUNT
 from application.documents.contracts import DocumentParser, ParsedDocument, restore
 from application.extraction.contracts import (
     ClaimSlot,
@@ -136,7 +137,7 @@ class DocumentIntelligence:
     ) -> IntakeResult:
         config = config or ExtractionConfig()
         text(run_id, limit=100)
-        if type(documents) is not tuple or not 1 <= len(documents) <= 32:
+        if type(documents) is not tuple or not 1 <= len(documents) <= MAX_SOURCE_COUNT:
             raise ExtractionError("bounded immutable source inventory required")
         ids = {d.source_id for d in documents}
         if len(ids) != len(documents) or len(
@@ -149,7 +150,7 @@ class DocumentIntelligence:
             raise ExtractionError("entity source inventory mismatch")
         if type(slots) is not tuple or not slots or {s for slot in slots for s in slot.source_ids} != ids:
             raise ExtractionError("claim source inventory mismatch")
-        if sum(len(d.source.content) for d in documents) > 20 * 1024 * 1024:
+        if sum(len(d.source.content) for d in documents) > MAX_INTAKE_BYTES:
             raise ExtractionError("case byte budget exceeded")
         # Reserve the whole intake before any parse/call. No stale partial inputs may be reused.
         manifest: dict[str, Any] = {

@@ -14,14 +14,14 @@ from typing import Any
 from uuid import uuid4
 
 from docx import Document
-from playwright.sync_api import Page, Response, sync_playwright
+from playwright.sync_api import Page, sync_playwright
 from reportlab.pdfgen.canvas import Canvas
 
 from apps.api.access_control import InvalidBearer
 from apps.api.requesty_legal_review import DOSSIER_REQUESTY_DESTINATION
 from apps.api.review_content_grants import REVIEW_CONSENT_TERMS
 from apps.api.supabase_auth_verifier import SupabaseAuthUserVerifier
-from scripts.browser_review_metrics import disposition, exhibit_pages, initial_report, report_path
+from scripts.browser_review_metrics import disposition, exhibit_pages, initial_report
 from scripts.local_signed_original_acceptance import LocalStackEndpoint, _json_post, _session, _user
 
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -231,13 +231,6 @@ def exercise(
             accept_downloads=True,
         )
         page = context.new_page()
-        reports: list[Response] = []
-
-        def capture_report(response: Response) -> None:
-            if response.ok and response.request.method in {"GET", "POST"} and report_path(response.url):
-                reports.append(response)
-
-        page.on("response", capture_report)
 
         # 1. Browser login.
         page.goto(origin + "/workspace/")
@@ -274,8 +267,11 @@ def exercise(
         print("Matter created via browser UI", flush=True)
 
         # 3. Browser upload -> record processing & export rights on all 4 sources in UI -> verify readback.
-        for idx, key in enumerate(("draft", "inventory", "exhibit1", "exhibit2")):
-            page.locator(f'input[name="file-{idx}"]').set_input_files(str(paths[key]))
+        page.locator('input[name="file-0"]').set_input_files(str(paths["draft"]))
+        page.locator('input[name="file-1"]').set_input_files(str(paths["inventory"]))
+        page.locator('input[name="exhibits"]').set_input_files(
+            [str(paths["exhibit1"]), str(paths["exhibit2"])]
+        )
         page.get_by_role("button", name="Preserve or reconcile originals").click()
         # Wait for registered sources (either immediate readback complete or rights-gated reservation).
         page.locator("button.source-rights-toggle").first.wait_for(timeout=60_000)
@@ -335,8 +331,12 @@ def exercise(
             exact=False,
         ).wait_for(timeout=30_000)
         art_item.get_by_text("FAIL", exact=False).first.wait_for(state="visible")
-        page.remove_listener("response", capture_report)
-        report = initial_report((r.json() for r in reports), case, initial_brief, initial_snapshot)
+        snapshot_resp = context.request.get(
+            f"{origin}/v2/matters/{case}/briefs/{initial_brief}/dossier?snapshot_hash={initial_snapshot}",
+            headers={"Authorization": f"Bearer {bearer}"},
+        )
+        assert snapshot_resp.ok, f"Snapshot readback failed ({snapshot_resp.status})"
+        report = initial_report([snapshot_resp.json()], case, initial_brief, initial_snapshot)
         rows = report["legal_check"]["rows"]
         assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in rows)
         assert not any("7.1" in row["citation"] for row in rows)
@@ -504,8 +504,11 @@ def exercise(
             admin("rights_fixture_grant", p_case=conf_case, p_owner=owner)
             admin("f6_fixture_export_grant", p_owner=owner, p_case=conf_case, p_enable=True)
             # Deliberately omit conf_case from the server AI classification map (fails closed to confidential_client).
-            for idx, key in enumerate(("draft", "inventory", "exhibit1", "exhibit2")):
-                page.locator(f'input[name="file-{idx}"]').set_input_files(str(paths[key]))
+            page.locator('input[name="file-0"]').set_input_files(str(paths["draft"]))
+            page.locator('input[name="file-1"]').set_input_files(str(paths["inventory"]))
+            page.locator('input[name="exhibits"]').set_input_files(
+                [str(paths["exhibit1"]), str(paths["exhibit2"])]
+            )
             page.get_by_role("button", name="Preserve or reconcile originals").click()
             page.locator("button.source-rights-toggle").first.wait_for(timeout=60_000)
             _record_all_source_rights_in_ui(

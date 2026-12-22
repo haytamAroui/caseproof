@@ -23,6 +23,7 @@ from pypdf.generic import (
 )
 from reportlab.pdfgen import canvas
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from infrastructure.parsers.pdf_ocr import _run
 
 
@@ -123,7 +124,7 @@ def main():
         ("mixedcrop", 0, False, 2, False, False),
         ("hostile", 0, False, 1, False, True),
         ("large200", 0, False, 200, False, False),
-        ("overflow201", 0, False, 201, False, False),
+        (f"overflow{MAX_PDF_PAGES + 1}", 0, False, MAX_PDF_PAGES + 1, False, False),
     ]
     rows = []
     for name, rotation, cropped, count, scan, hostile in specs:
@@ -160,13 +161,13 @@ def main():
             "expectedBox": expected_box(crop, rotation),
             "expectedByRotation": {str(r): expected_box(crop, r) for r in (0, 90, 180, 270)},
             "pages": count,
-            "supported": count <= 200,
+            "supported": count <= MAX_PDF_PAGES,
             "scan": scan,
             "server": [],
         }
         if name == "mixedcrop":
             row["pageCropBoxes"] = [[100, 150, 500, 700], [50, 100, 750, 550]]
-        if args.server and count <= 200:
+        if args.server and count <= MAX_PDF_PAGES:
             for page in [1, 200] if count == 200 else [1, 2] if name == "mixed" else [1]:
                 start = time.perf_counter()
                 prefix = out / (name + "-server-" + str(page))

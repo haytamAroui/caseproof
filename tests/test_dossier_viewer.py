@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_viewer import create_dossier_viewer_router
 
@@ -111,7 +112,7 @@ def test_revocation_and_unauthenticated_reads_are_denied():
     assert client.get(BASE + "/original", headers={"Authorization": "Bearer owner"}).status_code == 404
 
 
-@pytest.mark.parametrize("page", [None, True, 0, 201])
+@pytest.mark.parametrize("page", [None, True, 0, MAX_PDF_PAGES + 1])
 def test_mapped_reference_never_falls_back_to_exploration_page(page):
     store, client = rig()
     store.page = page

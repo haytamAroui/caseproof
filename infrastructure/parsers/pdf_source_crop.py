@@ -19,10 +19,11 @@ if TYPE_CHECKING:
 
 from pypdf import PdfReader
 
+from application.capacity_envelope import CAPACITY_POLICY, MAX_PDF_PAGES
 from infrastructure.parsers.pdf_ocr import RASTER_DPI, OCRUnavailable, _run
 
 MAX_CROP_PIXELS = 4_000_000
-MAX_SOURCE_BYTES = 3 * 1024 * 1024
+MAX_SOURCE_BYTES = int(CAPACITY_POLICY["max_ocr_original_bytes"])
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,11 +48,11 @@ def _rasterize_page(original: bytes, *, page_number: int) -> tuple[bytes, int, i
     """Bounded 150-DPI PNG raster of one physical page of a verified original."""
     if not original.startswith(b"%PDF-") or not 0 < len(original) <= MAX_SOURCE_BYTES:
         raise OCRUnavailable("crop_pdf_input_budget")
-    if type(page_number) is not int or not 1 <= page_number <= 64:
+    if type(page_number) is not int or not 1 <= page_number <= MAX_PDF_PAGES:
         raise OCRUnavailable("crop_page_range")
     try:
         pdf = PdfReader(io.BytesIO(original), strict=True)
-        if pdf.is_encrypted or not 1 <= len(pdf.pages) <= 64 or page_number > len(pdf.pages):
+        if pdf.is_encrypted or not 1 <= len(pdf.pages) <= MAX_PDF_PAGES or page_number > len(pdf.pages):
             raise OCRUnavailable("crop_pdf_unsupported")
     except (OSError, ValueError) as exc:
         raise OCRUnavailable("crop_pdf_unreadable") from exc

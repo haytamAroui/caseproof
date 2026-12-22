@@ -10,6 +10,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, NoReturn
 
+from application.capacity_envelope import MAX_SOURCE_COUNT
 from application.data_rights import Action, Decision
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
@@ -87,7 +88,7 @@ def validate_export_rights(
     rows = attestation["sources"]
     if (
         not isinstance(rows, list) or not isinstance(sources, Sequence)
-        or not 0 < len(rows) <= 32 or len(rows) != len(sources)
+        or not 0 < len(rows) <= MAX_SOURCE_COUNT or len(rows) != len(sources)
     ):
         _error()
     expected: dict[str, str] = {}

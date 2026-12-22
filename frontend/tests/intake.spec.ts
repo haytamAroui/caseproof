@@ -1,18 +1,19 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-const caseId = '11111111-1111-4111-8111-111111111111',
-  org = '22222222-2222-4222-8222-222222222222';
-const ids = [3, 4, 5, 6].map(
-  (n) => `${n.toString().repeat(8)}-1111-4111-8111-111111111111`,
-);
+
+const caseId = '11111111-1111-4111-8111-111111111111';
+const org = '22222222-2222-4222-8222-222222222222';
+const mkId = (n: number) =>
+  `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`;
+const ids = [3, 4, 5, 6].map(mkId);
 const docx =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const sources = ['draft.docx', 'inventory.txt', 'text.pdf', 'scan.pdf'].map(
   (filename, i) => ({
     filename,
     role: i === 0 ? 'draft' : i === 1 ? 'inventory' : 'exhibit',
-    document_id: ids[i],
-    version_id: ids[i],
+    document_id: ids[i]!,
+    version_id: ids[i]!,
     sha256: 'a'.repeat(64),
     byte_length: 12,
     media_type: i === 0 ? docx : i === 1 ? 'text/plain' : 'application/pdf',
@@ -20,22 +21,33 @@ const sources = ['draft.docx', 'inventory.txt', 'text.pdf', 'scan.pdf'].map(
     processing: i === 3 ? 'partial' : 'preserved',
   }),
 );
-function intake(complete = true) {
+
+function intake(complete = true, overrideSources = sources) {
   return {
     schema: 'caseproof-workspace-intake-v1',
     case_id: caseId,
-    brief_id: complete ? ids[0] : null,
+    brief_id: complete ? overrideSources[0]!.version_id : null,
     bundle_signature: complete ? 'b'.repeat(64) : null,
-    sources: complete ? sources : [],
+    sources: complete ? overrideSources : [],
     entries: complete
       ? [{ label: 'stuk', number: '1', source_version_id: null, pages: [] }]
       : [],
     confirmation_id: null,
     inventory_complete: false,
     readback_complete: complete,
+    total_pdf_pages: complete
+      ? overrideSources
+          .filter((s) => s.role === 'exhibit')
+          .reduce((n, s) => n + (s.page_count ?? 0), 0)
+      : 0,
+    max_total_dossier_pages: 1000,
   };
 }
+
 test.beforeEach(async ({ page }) => {
+  await page.route('**/intake/matters/*/preflight/*', (route) =>
+    route.fulfill({ json: { pages: 1, proof: 'a'.repeat(64) } }),
+  );
   await page.addInitScript(() => {
     window.caseproofSession = { getBearer: async () => 'synthetic-intake' };
   });
@@ -53,16 +65,20 @@ test.beforeEach(async ({ page }) => {
     }),
   );
 });
+
 async function connect(page: import('@playwright/test').Page, path: string) {
   await page.goto(path);
   await page.getByRole('button', { name: 'Connect session' }).click();
 }
-test('create through returned organization, unknown upload recovery, inventory and readback', async ({
+
+test('create through returned organization, staged upload recovery, inventory and readback', async ({
   page,
 }) => {
-  let uploaded = false,
-    writes = 0,
-    saved: Record<string, unknown> | null = null;
+  const uploadedVersions = new Set<string>();
+  let failOnceVersion: string | null = ids[3]!;
+  let byteUploads = 0;
+  let saved: Record<string, unknown> | null = null;
+
   await page.route('**/intake/matters', async (route) => {
     const data = route.request().postDataJSON() as { request_id: string };
     await route.fulfill({
@@ -78,53 +94,67 @@ test('create through returned organization, unknown upload recovery, inventory a
       json: saved
         ? {
             ...intake(),
-            entries: (
-              saved.entries as {
-                label: string;
-                number: string;
-                source_version_id: string | null;
-                pages: {
-                  space: string;
-                  label: string;
-                  pdf_page: number;
-                  rationale: string;
-                }[];
-              }[]
-            ).map((e) => ({
-              label: e.label,
-              number: e.number,
-              source_version_id: e.source_version_id,
-              pages: e.pages.map((p) => ({
-                space: p.space,
-                label: p.label,
-                pdf_page: p.pdf_page,
-                rationale: p.rationale,
-              })),
-            })),
+            entries: saved.entries,
             confirmation_id: saved.request_id,
             inventory_complete: true,
           }
-        : intake(uploaded),
+        : intake(uploadedVersions.size === sources.length),
     }),
   );
-  await page.route(`**/intake/matters/${caseId}/reservations`, (route) =>
-    route.fulfill({ json: intake(false) }),
-  );
-  await page.route(`**/intake/matters/${caseId}/sources`, async (route) => {
-    writes++;
-    if (writes === 1) {
-      await route.abort('failed');
-      return;
-    }
-    uploaded = true;
-    await route.fulfill({ json: intake() });
+  await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
+    const req = route.request().postDataJSON() as {
+      files: { filename: string; sha256: string; byte_length: number }[];
+    };
+    return route.fulfill({
+      json: {
+        ...intake(false),
+        sources: sources.map((s) => {
+          const sent = req.files.find((f) => f.filename === s.filename);
+          return {
+            ...s,
+            sha256: sent?.sha256 ?? s.sha256,
+            byte_length: sent?.byte_length ?? s.byte_length,
+            readback: uploadedVersions.has(s.version_id)
+              ? 'verified'
+              : 'unknown',
+            processing: 'unavailable',
+          };
+        }),
+      },
+    });
   });
+  await page.route(
+    `**/intake/matters/${caseId}/sources/*/*/bytes`,
+    async (route) => {
+      byteUploads++;
+      const url = route.request().url();
+      const match = url.match(/\/sources\/([^/]+)\/([^/]+)\/bytes$/);
+      const versionId = match?.[2] ?? '';
+      if (versionId === failOnceVersion) {
+        failOnceVersion = null;
+        await route.abort('failed');
+        return;
+      }
+      uploadedVersions.add(versionId);
+      const src = sources.find((s) => s.version_id === versionId)!;
+      await route.fulfill({
+        json: {
+          schema: 'caseproof-workspace-source-upload-v1',
+          case_id: caseId,
+          source: { ...src, readback: 'verified' },
+          total_pdf_pages: 2,
+          readback_complete: uploadedVersions.size === sources.length,
+        },
+      });
+    },
+  );
   await page.route('**/dossier/confirmation', async (route) => {
     saved = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({
       json: { request_id: saved.request_id, reviewer_id: org },
     });
   });
+
   await connect(page, '/workspace/matters/new');
   await expect(
     page.getByRole('heading', { name: 'Create a private matter' }),
@@ -137,17 +167,24 @@ test('create through returned organization, unknown upload recovery, inventory a
   await expect(
     page.getByRole('heading', { name: 'Preserve the source bundle' }),
   ).toBeVisible();
-  for (const [i, label] of [
-    'DOCX draft',
-    'UTF-8 inventory',
-    'First PDF exhibit',
-    'Second PDF exhibit or scan',
-  ].entries())
-    await page.getByLabel(label, { exact: true }).setInputFiles({
-      name: sources[i]!.filename,
-      mimeType: sources[i]!.media_type,
+
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+    name: sources[0]!.filename,
+    mimeType: sources[0]!.media_type,
+    buffer: Buffer.from('synthetic original'),
+  });
+  await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+    name: sources[1]!.filename,
+    mimeType: sources[1]!.media_type,
+    buffer: Buffer.from('synthetic original'),
+  });
+  await page.locator('input[name="exhibits"]').setInputFiles(
+    sources.slice(2).map((s) => ({
+      name: s.filename,
+      mimeType: s.media_type,
       buffer: Buffer.from('synthetic original'),
-    });
+    })),
+  );
   await page
     .getByRole('button', { name: 'Preserve or reconcile originals' })
     .click();
@@ -156,7 +193,8 @@ test('create through returned organization, unknown upload recovery, inventory a
       exact: false,
     }),
   ).toBeVisible();
-  expect(writes).toBe(1);
+  expect(byteUploads).toBe(4);
+  // Retrying uploads ONLY the 1 failed file (scan.pdf), skipping the 3 already verified.
   await page
     .getByRole('button', { name: 'Preserve or reconcile originals' })
     .click();
@@ -165,6 +203,8 @@ test('create through returned organization, unknown upload recovery, inventory a
       exact: false,
     }),
   ).toBeVisible();
+  expect(byteUploads).toBe(5);
+
   await page
     .getByRole('link', { name: 'Review inventory and page mappings' })
     .click();
@@ -220,6 +260,264 @@ test('create through returned organization, unknown upload recovery, inventory a
     page.getByRole('heading', { name: 'Confirm inventory' }),
   ).toHaveCount(0);
 });
+
+test('ten-exhibit simultaneous upload shows per-file progress and passes axe', async ({
+  page,
+}) => {
+  const tenSources = [
+    sources[0]!,
+    sources[1]!,
+    ...Array.from({ length: 10 }, (_, idx) => ({
+      filename: `piece_${idx + 1}.pdf`,
+      role: 'exhibit' as const,
+      document_id: mkId(10 + idx),
+      version_id: mkId(10 + idx),
+      sha256: String(idx % 10).repeat(64),
+      byte_length: 16,
+      media_type: 'application/pdf',
+      page_count: 30,
+      processing: 'text_extracted' as const,
+    })),
+  ];
+  const uploaded = new Set<string>();
+  await page.route(`**/intake/matters/${caseId}`, (route) =>
+    route.fulfill({
+      json: intake(uploaded.size === tenSources.length, tenSources),
+    }),
+  );
+  await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
+    const req = route.request().postDataJSON() as {
+      files: { filename: string; sha256: string; byte_length: number }[];
+    };
+    return route.fulfill({
+      json: {
+        ...intake(false, tenSources),
+        sources: tenSources.map((s) => {
+          const sent = req.files.find((f) => f.filename === s.filename);
+          return {
+            ...s,
+            sha256: sent?.sha256 ?? s.sha256,
+            byte_length: sent?.byte_length ?? s.byte_length,
+            readback: 'unknown',
+            processing: 'unavailable',
+          };
+        }),
+      },
+    });
+  });
+  await page.route(
+    `**/intake/matters/${caseId}/sources/*/*/bytes`,
+    async (route) => {
+      const match = route
+        .request()
+        .url()
+        .match(/\/sources\/([^/]+)\/([^/]+)\/bytes$/);
+      const vid = match?.[2] ?? '';
+      uploaded.add(vid);
+      const src = tenSources.find((s) => s.version_id === vid)!;
+      await route.fulfill({
+        json: {
+          schema: 'caseproof-workspace-source-upload-v1',
+          case_id: caseId,
+          source: { ...src, readback: 'verified' },
+          total_pdf_pages: uploaded.size * 30,
+          readback_complete: uploaded.size === tenSources.length,
+        },
+      });
+    },
+  );
+  await connect(page, `/workspace/matters/${caseId}/sources`);
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+    name: 'draft.docx',
+    mimeType: docx,
+    buffer: Buffer.from('synthetic draft'),
+  });
+  await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+    name: 'inventory.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Piece 1'),
+  });
+  await page.locator('input[name="exhibits"]').setInputFiles(
+    tenSources.slice(2).map((s) => ({
+      name: s.filename,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(`synthetic ${s.filename}`),
+    })),
+  );
+  await expect(
+    page.getByText('Selected: 10 / 50 PDF exhibit(s)'),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Preserve or reconcile originals' })
+    .click();
+  await expect(
+    page.getByText('All originals passed fresh authorized hash readback.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('Total PDF pages: 300 / 1000')).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('inventory displays anomalies, advisory suggestion apply, and multi-PDF part mappings', async ({
+  page,
+}) => {
+  const partSources = [
+    sources[0]!,
+    sources[1]!,
+    {
+      ...sources[2]!,
+      filename: 'piece_1_part1.pdf',
+      page_count: 5,
+    },
+    {
+      ...sources[3]!,
+      filename: 'piece_1_part2.pdf',
+      page_count: 6,
+    },
+    {
+      ...sources[2]!,
+      document_id: mkId(99),
+      version_id: mkId(99),
+      filename: 'unexpected.pdf',
+      page_count: 2,
+    },
+  ];
+  let saved: Record<string, unknown> | null = null;
+  await page.route(`**/intake/matters/${caseId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...intake(true, partSources),
+        entries: saved
+          ? saved.entries
+          : [
+              {
+                label: 'piece',
+                number: '1',
+                source_version_id: null,
+                pages: [],
+              },
+              {
+                label: 'piece',
+                number: '2',
+                source_version_id: null,
+                pages: [],
+              },
+            ],
+        confirmation_id: saved ? saved.request_id : null,
+        inventory_complete: false,
+        matching: {
+          schema: 'caseproof-intake-matching-v1',
+          candidates: [
+            {
+              label: 'piece',
+              number: '1',
+              inventory_description: 'Contrat principal',
+              match_kind: 'multi_pdf_exhibit_candidate',
+              confidence: 'medium',
+              basis: 'filename_multipart_suffix',
+              suggested_bindings: [
+                { source_version_id: ids[2]!, part_order: 1 },
+                { source_version_id: ids[3]!, part_order: 2 },
+              ],
+              confirmed: false,
+            },
+            {
+              label: 'piece',
+              number: '2',
+              inventory_description: 'Facture manquante',
+              match_kind: 'unmatched',
+              confidence: 'low',
+              basis: 'no_filename_match',
+              suggested_bindings: [],
+              confirmed: false,
+            },
+          ],
+          missing_exhibits: [
+            {
+              label: 'piece',
+              number: '2',
+              inventory_description: 'Facture manquante',
+            },
+          ],
+          duplicate_exhibits: {
+            duplicate_content: [
+              {
+                sha256: 'a'.repeat(64),
+                version_ids: [ids[2]!, mkId(99)],
+                filenames: ['piece_1_part1.pdf', 'unexpected.pdf'],
+              },
+            ],
+            duplicate_inventory_entries: [
+              {
+                label: 'piece',
+                number: '1',
+                occurrences: 2,
+                descriptions: ['Contrat', 'Contrat bis'],
+              },
+            ],
+          },
+          unexpected_exhibits: [
+            {
+              version_id: mkId(99),
+              filename: 'unexpected.pdf',
+              sha256: 'a'.repeat(64),
+            },
+          ],
+          total_pdf_pages: 13,
+          max_total_dossier_pages: 1000,
+          advisory_notice: 'Advisory only.',
+        },
+      },
+    }),
+  );
+  await page.route('**/dossier/confirmation', async (route) => {
+    saved = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ json: { request_id: saved.request_id } });
+  });
+  await connect(page, `/workspace/matters/${caseId}/inventory`);
+  await expect(
+    page.getByText('Missing exhibits:', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Duplicate PDF content (same SHA-256):', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Duplicate inventory entries:', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Unexpected uploaded PDFs:', { exact: false }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Apply suggested binding' }).click();
+  await expect(
+    page.getByText('This exhibit spans 2 ordered PDF parts.'),
+  ).toBeVisible();
+  const piece1 = page.getByRole('group', { name: 'piece 1', exact: true });
+  await piece1.getByLabel('Exhibit PDF part').selectOption(ids[3]!);
+  await piece1.getByLabel('Page label', { exact: true }).fill('3');
+  await piece1.getByLabel('Physical PDF page').fill('2');
+  await piece1
+    .getByLabel('Mapping rationale')
+    .fill('Verified page 3 printed in part 2');
+  await piece1.getByRole('button', { name: 'Add inspected mapping' }).click();
+  await expect(
+    page.getByText('printed 3 → piece_1_part2.pdf PDF 2:', { exact: false }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Save inventory confirmation' })
+    .click();
+  await expect(
+    page.getByText('Inventory confirmation saved and freshly read back.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  const entries = (
+    saved as { entries: { pages: { source_version_id?: string }[] }[] } | null
+  )?.entries;
+  expect(entries?.[0]?.pages?.[0]?.source_version_id).toBe(ids[3]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 test('denied intake clears private forms and stale confirmation never shows saved', async ({
   page,
 }) => {
@@ -422,8 +720,6 @@ test('Roman printed page and detector miss remain review-needed after durable co
       exact: false,
     }),
   ).toBeVisible();
-  // Playwright route callbacks mutate this value asynchronously; do not
-  // treat the declaration-time null as an exhaustive control-flow value.
   const confirmation = saved as Record<string, unknown> | null;
   expect(confirmation?.['inventory_complete']).toBe(false);
   expect(
@@ -449,31 +745,36 @@ test('oversized inventory is refused before any browser write', async ({
   await page.route('**/intake/matters/' + caseId, (route) =>
     route.fulfill({ json: intake(false) }),
   );
-  await page.route('**/intake/matters/' + caseId + '/reservations', (route) => {
+  await page.route('**/intake/matters/' + caseId + '/manifests', (route) => {
     writes++;
     return route.fulfill({ json: intake(false) });
   });
-  await page.route('**/intake/matters/' + caseId + '/sources', (route) => {
-    writes++;
-    return route.fulfill({ json: intake() });
-  });
+  await page.route(
+    '**/intake/matters/' + caseId + '/sources/*/*/bytes',
+    (route) => {
+      writes++;
+      return route.fulfill({ status: 500 });
+    },
+  );
 
   await connect(page, '/workspace/matters/' + caseId + '/sources');
-  for (const [i, label] of [
-    'DOCX draft',
-    'UTF-8 inventory',
-    'First PDF exhibit',
-    'Second PDF exhibit or scan',
-  ].entries()) {
-    await page.getByLabel(label, { exact: true }).setInputFiles({
-      name: sources[i]!.filename,
-      mimeType: sources[i]!.media_type,
-      buffer:
-        i === 1
-          ? Buffer.alloc(1_048_577, 65)
-          : Buffer.from('synthetic original'),
-    });
-  }
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+    name: sources[0]!.filename,
+    mimeType: sources[0]!.media_type,
+    buffer: Buffer.from('synthetic original'),
+  });
+  await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+    name: sources[1]!.filename,
+    mimeType: sources[1]!.media_type,
+    buffer: Buffer.alloc(1_048_577, 65),
+  });
+  await page.locator('input[name="exhibits"]').setInputFiles(
+    sources.slice(2).map((s) => ({
+      name: s.filename,
+      mimeType: s.media_type,
+      buffer: Buffer.from('synthetic original'),
+    })),
+  );
   await page
     .getByRole('button', { name: 'Preserve or reconcile originals' })
     .click();
@@ -485,11 +786,11 @@ test('oversized inventory is refused before any browser write', async ({
   expect(writes).toBe(0);
 });
 
-test('rights-enforced upload reveals reserved source rights panels without signing out', async ({
+test('rights-enforced staged upload reveals source rights panels without signing out', async ({
   page,
 }) => {
   let rightsRecorded = false;
-  let uploadCalls = 0;
+  let byteCalls = 0;
   const reservedView = {
     ...intake(false),
     sources: sources.map((s) => ({
@@ -499,17 +800,46 @@ test('rights-enforced upload reveals reserved source rights panels without signi
     })),
   };
   await page.route('**/intake/matters/' + caseId, (route) =>
-    route.fulfill({ json: intake(false) }),
+    route.fulfill({ json: intake(rightsRecorded) }),
   );
-  await page.route('**/intake/matters/' + caseId + '/reservations', (route) =>
-    route.fulfill({ json: reservedView }),
-  );
-  await page.route('**/intake/matters/' + caseId + '/sources', (route) => {
-    uploadCalls++;
+  await page.route('**/intake/matters/' + caseId + '/manifests', (route) => {
+    const req = route.request().postDataJSON() as {
+      files: { filename: string; sha256: string; byte_length: number }[];
+    };
+    return route.fulfill({
+      json: {
+        ...reservedView,
+        sources: reservedView.sources.map((s) => {
+          const sent = req.files.find((f) => f.filename === s.filename);
+          return {
+            ...s,
+            sha256: sent?.sha256 ?? s.sha256,
+            byte_length: sent?.byte_length ?? s.byte_length,
+          };
+        }),
+      },
+    });
+  });
+  await page.route(`**/intake/matters/${caseId}/sources/*/*/bytes`, (route) => {
+    byteCalls++;
     if (!rightsRecorded) {
       return route.fulfill({ status: 404, json: { error: 'rights_missing' } });
     }
-    return route.fulfill({ json: intake(true) });
+    const match = route
+      .request()
+      .url()
+      .match(/\/sources\/([^/]+)\/([^/]+)\/bytes$/);
+    const vid = match?.[2] ?? '';
+    const src = sources.find((s) => s.version_id === vid)!;
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-workspace-source-upload-v1',
+        case_id: caseId,
+        source: { ...src, readback: 'verified' },
+        total_pdf_pages: 2,
+        readback_complete: true,
+      },
+    });
   });
   await page.route('**/rights', (route) => {
     const match = route
@@ -552,34 +882,37 @@ test('rights-enforced upload reveals reserved source rights panels without signi
   });
 
   await connect(page, '/workspace/matters/' + caseId + '/sources');
-  for (const [i, label] of [
-    'DOCX draft',
-    'UTF-8 inventory',
-    'First PDF exhibit',
-    'Second PDF exhibit or scan',
-  ].entries()) {
-    await page.getByLabel(label, { exact: true }).setInputFiles({
-      name: sources[i]!.filename,
-      mimeType: sources[i]!.media_type,
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+    name: sources[0]!.filename,
+    mimeType: sources[0]!.media_type,
+    buffer: Buffer.from('synthetic original'),
+  });
+  await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+    name: sources[1]!.filename,
+    mimeType: sources[1]!.media_type,
+    buffer: Buffer.from('synthetic original'),
+  });
+  await page.locator('input[name="exhibits"]').setInputFiles(
+    sources.slice(2).map((s) => ({
+      name: s.filename,
+      mimeType: s.media_type,
       buffer: Buffer.from('synthetic original'),
-    });
-  }
+    })),
+  );
   await page
     .getByRole('button', { name: 'Preserve or reconcile originals' })
     .click();
   await expect(
     page.getByText(
       'Originals are reserved. Record processing and export rights',
-      {
-        exact: false,
-      },
+      { exact: false },
     ),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Sign in', exact: true }),
   ).toHaveCount(0);
   await expect(page.locator('.source-rights-toggle')).toHaveCount(4);
-  expect(uploadCalls).toBe(1);
+  expect(byteCalls).toBe(1);
 
   rightsRecorded = true;
   await page
@@ -590,5 +923,5 @@ test('rights-enforced upload reveals reserved source rights panels without signi
       exact: false,
     }),
   ).toBeVisible();
-  expect(uploadCalls).toBe(2);
+  expect(byteCalls).toBe(5);
 });

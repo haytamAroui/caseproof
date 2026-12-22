@@ -16,7 +16,7 @@ from packages.evidence_kernel.domain.source_versions import DerivedRepresentatio
 PARSER_SCHEMA = "caseproof-normalization-v1"
 # Public compatibility alias for existing isolated parser imports.
 MAX_SOURCE_BYTES = CAPACITY_SOURCE_BYTES
-MAX_TEXT_CHARS = 120_000
+MAX_TEXT_CHARS = 400_000
 MAX_BLOCKS = 2048
 
 

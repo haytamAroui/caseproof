@@ -9,6 +9,7 @@ export {
   parseOrganizations,
   parseCreated,
   parseIntake,
+  parseSourceUploadReceipt,
   assertConfirmationCommand,
 } from './intake';
 export type {
@@ -17,6 +18,7 @@ export type {
   PageConfirmation,
   InventoryReviewException,
   InventoryConfirmation,
+  SourceUploadReceipt,
 } from './intake';
 export {
   sourceRightsPath,

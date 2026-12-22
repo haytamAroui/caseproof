@@ -17,8 +17,8 @@ from packages.evidence_kernel.domain.source_versions import SourceVersion
 
 
 class LimitedDocumentParser:
-    def __init__(self, *, timeout: int = 8) -> None:
-        if type(timeout) is not int or not 1 <= timeout <= 15:
+    def __init__(self, *, timeout: int = 15) -> None:
+        if type(timeout) is not int or not 1 <= timeout <= 30:
             raise ExtractionError("bounded parser timeout required")
         self.timeout = timeout
         self.identity = f"caseproof-parser-v1;pypdf={version('pypdf')};defusedxml={version('defusedxml')};python={sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
@@ -58,7 +58,7 @@ class LimitedDocumentParser:
             except subprocess.TimeoutExpired:
                 raise ExtractionError("document_parser_timeout") from None
             output.seek(0, os.SEEK_END)
-            if output.tell() > 2 * 1024 * 1024:
+            if output.tell() > 8 * 1024 * 1024:
                 raise ExtractionError("document_parser_output_limit")
             output.seek(0)
             try:

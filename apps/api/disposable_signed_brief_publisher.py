@@ -25,6 +25,7 @@ from collections.abc import Callable
 from typing import cast
 from uuid import UUID, uuid4
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from application.litigation.exhibit_confirmation import serialized_entries
 from application.litigation.matter_policy import MatterPermission, authorize_matter
 from application.litigation.unified_review import BriefRepresentation
@@ -49,7 +50,7 @@ from apps.api.signed_supabase_originals import MAX_BYTES, PrivateStorageDenied
 from domains.disputes.exhibits import ExhibitEntry, ExhibitPage
 
 _MAPPING_KEYS = {"pdf_page", "printed_page", "bundle_page"}
-_MAX_PDF_PAGES = 64
+_MAX_PDF_PAGES = MAX_PDF_PAGES
 
 
 def _page_value(value: object) -> bool:

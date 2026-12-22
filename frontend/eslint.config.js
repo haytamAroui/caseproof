@@ -11,6 +11,7 @@ export default tseslint.config(
       'src/shared/api/reports-generated*',
       'src/shared/api/viewer-generated*',
       'src/shared/api/intake-generated*',
+      'src/shared/api/source-upload-generated*',
       'src/shared/api/organizations-generated*',
       'src/shared/api/created-generated*',
       'src/shared/api/confirmation-generated*',

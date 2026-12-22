@@ -1,3 +1,5 @@
+import capacity from '../api/capacity-policy.json';
+
 export type Box = readonly [number, number, number, number];
 export interface PdfPageResult {
   width: number;
@@ -101,7 +103,7 @@ export function parseRasterRegions(
       region.original_sha256 !== expected.sha256 ||
       !Number.isInteger(region.page_number) ||
       region.page_number < 1 ||
-      region.page_number > 200 ||
+      region.page_number > capacity.max_pdf_pages_per_source ||
       !Array.isArray(region.bbox) ||
       region.bbox.length !== 4 ||
       !Array.isArray(region.image_size) ||

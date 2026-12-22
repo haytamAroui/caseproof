@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import ValidationError
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from application.litigation.viewer_contract import RasterOverlay, ViewerContext
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.litigation_evidence_app import _token
@@ -64,7 +65,7 @@ def create_dossier_viewer_router(store: DossierStore | None) -> APIRouter:
         page = finding.get("pdf_page") if finding.get("page_mapping") == "mapped" else None
         if finding.get("page_mapping") == "mapped" and page is None:
             raise HTTPException(422, "Mapped viewer page is missing")
-        if page is not None and (type(page) is not int or not 1 <= page <= 200):
+        if page is not None and (type(page) is not int or not 1 <= page <= MAX_PDF_PAGES):
             raise HTTPException(422, "Viewer physical page is unsupported")
         regions = finding.get("visual_assessment", {}).get("regions", [])
         view = ViewerContext.model_validate(

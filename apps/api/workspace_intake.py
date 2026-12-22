@@ -1,8 +1,8 @@
 """Loopback workspace intake over installed signed journey/dossier authorities.
 
-Four-original development contract: DOCX, UTF-8 inventory and two PDFs.
-All containers/parsers/hashes are checked before registration or Storage writes.
-Replay uses durable registration and fresh signed readback, never HTTP success alone.
+Variable multi-exhibit development contract: one DOCX brief, one UTF-8
+inventory and 1-50 PDF exhibits (3-52 sources total). Supports both legacy
+bundle upload and staged manifest + per-file raw byte upload with recovery.
 """
 
 from __future__ import annotations
@@ -12,23 +12,31 @@ import binascii
 import hashlib
 import http.client
 import json
+import re
 from typing import Any, Literal
 from uuid import UUID, uuid5
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from application.capacity_envelope import (
     MAX_BASE64_CHARS,
+    MAX_EXHIBITS,
     MAX_INTAKE_BYTES,
     MAX_INVENTORY_BYTES,
     MAX_INVENTORY_IDENTITIES,
+    MAX_PDF_PAGES,
     MAX_SOURCE_BYTES,
-    SOURCE_COUNT,
+    MAX_SOURCE_COUNT,
+    MAX_TOTAL_DOSSIER_PAGES,
+    MIN_EXHIBITS,
+    MIN_SOURCE_COUNT,
     refusal_reason,
 )
+from application.data_rights import Action
 from application.documents.file_boundary import DOCX, validate_original_container
 from application.extraction.contracts import ExtractionError
+from application.litigation.inventory_matching import IntakeMatchingSummary, build_intake_matching
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_journey import DossierStore, IdentityConfirmation, InventoryReviewException
 from apps.api.litigation_evidence_app import _token
@@ -42,12 +50,19 @@ from apps.api.signed_supabase_originals import (
 )
 from domains.disputes.reference_detection import detect_exhibit_references
 
+_EXPECTED_MEDIA = {
+    "draft": DOCX,
+    "inventory": "text/plain",
+    "exhibit": "application/pdf",
+}
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
-class IntakeFile(Contract):
+class ManifestSourceItem(Contract):
     role: Literal["draft", "inventory", "exhibit"]
     filename: str = Field(min_length=1, max_length=128)
     media_type: Literal[
@@ -57,23 +72,63 @@ class IntakeFile(Contract):
     ]
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     byte_length: int = Field(ge=1, le=MAX_SOURCE_BYTES)
+
+
+class IntakeFile(ManifestSourceItem):
     content_base64: str = Field(min_length=1, max_length=MAX_BASE64_CHARS)
+
+
+def _validate_bundle_composition(files: list[ManifestSourceItem] | list[IntakeFile]) -> None:
+    drafts = sum(1 for f in files if f.role == "draft")
+    inventories = [f for f in files if f.role == "inventory"]
+    exhibits = sum(1 for f in files if f.role == "exhibit")
+    if (
+        not MIN_SOURCE_COUNT <= len(files) <= MAX_SOURCE_COUNT
+        or drafts != 1
+        or len(inventories) != 1
+        or not MIN_EXHIBITS <= exhibits <= MAX_EXHIBITS
+        or len({f.filename for f in files}) != len(files)
+        or sum(f.byte_length for f in files) > MAX_INTAKE_BYTES
+        or inventories[0].byte_length > MAX_INVENTORY_BYTES
+        or any(f.media_type != _EXPECTED_MEDIA[f.role] for f in files)
+    ):
+        raise ValueError(
+            "one draft, one inventory (<=1 MiB) and 1 to 50 uniquely named PDFs required"
+        )
+
+
+class PreflightReceipt(Contract):
+    pages: int = Field(ge=0, le=MAX_PDF_PAGES, strict=True)
+    proof: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _binding(case: str, role: str, digest: str, size: int, pages: int) -> dict[str, Any]:
+    return {"scope": "intake-preflight-v1", "case": case, "role": role,
+            "sha256": digest, "size": size, "pages": pages}
+
+
+class ManifestReservationCommand(Contract):
+    checks: list[PreflightReceipt] = Field(default_factory=list, max_length=MAX_SOURCE_COUNT)
+    request_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    files: list[ManifestSourceItem] = Field(min_length=MIN_SOURCE_COUNT, max_length=MAX_SOURCE_COUNT)
+
+    @model_validator(mode="after")
+    def coherent(self) -> ManifestReservationCommand:
+        if str(UUID(self.request_id)) != self.request_id:
+            raise ValueError("canonical request required")
+        _validate_bundle_composition(self.files)
+        return self
 
 
 class IntakeCommand(Contract):
     request_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
-    files: list[IntakeFile] = Field(min_length=SOURCE_COUNT, max_length=SOURCE_COUNT)
+    files: list[IntakeFile] = Field(min_length=MIN_SOURCE_COUNT, max_length=MAX_SOURCE_COUNT)
 
     @model_validator(mode="after")
     def coherent(self) -> IntakeCommand:
         if str(UUID(self.request_id)) != self.request_id:
             raise ValueError("canonical request required")
-        if (
-            sorted(f.role for f in self.files) != ["draft", "exhibit", "exhibit", "inventory"]
-            or len({f.filename for f in self.files}) != 4
-            or sum(f.byte_length for f in self.files) > MAX_INTAKE_BYTES
-        ):
-            raise ValueError("one draft, one inventory and two uniquely named PDFs required")
+        _validate_bundle_composition(self.files)
         return self
 
 
@@ -99,9 +154,9 @@ class SourceView(Contract):
     document_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
     version_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    byte_length: int = Field(ge=1, le=20_971_520)
+    byte_length: int = Field(ge=1, le=MAX_SOURCE_BYTES)
     media_type: str = Field(max_length=100)
-    page_count: int | None = Field(default=None, ge=0, le=200)
+    page_count: int | None = Field(default=None, ge=0, le=MAX_PDF_PAGES)
     processing: Literal["preserved", "text_extracted", "partial", "unavailable"]
     readback: Literal["verified", "unknown", "integrity_mismatch"] = "unknown"
 
@@ -111,11 +166,22 @@ class IntakeView(Contract):
     case_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
     bundle_signature: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     brief_id: str | None = Field(default=None, pattern=r"^[0-9a-f-]{36}$")
-    sources: list[SourceView] = Field(max_length=32)
+    sources: list[SourceView] = Field(max_length=MAX_SOURCE_COUNT)
     entries: list[IdentityConfirmation] = Field(max_length=512)
     exceptions: list[InventoryReviewException] = Field(default_factory=list, max_length=64)
     confirmation_id: str | None = Field(default=None, max_length=128)
     inventory_complete: bool
+    readback_complete: bool
+    matching: IntakeMatchingSummary | None = None
+    total_pdf_pages: int = Field(default=0, ge=0)
+    max_total_dossier_pages: int = Field(default=MAX_TOTAL_DOSSIER_PAGES, ge=1)
+
+
+class SourceUploadReceipt(Contract):
+    schema_version: Literal["caseproof-workspace-source-upload-v1"] = Field(alias="schema")
+    case_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    source: SourceView
+    total_pdf_pages: int = Field(ge=0)
     readback_complete: bool
 
 
@@ -138,10 +204,25 @@ def _classify_file_error(exc: Exception, *, role: str) -> tuple[str, str]:
     return "CORRUPT_OR_UNREADABLE", "File failed container or format validation."
 
 
+def _validate_inventory_bytes(raw: bytes) -> None:
+    if len(raw) > MAX_INVENTORY_BYTES or "\x00" in raw.decode("utf-8"):
+        raise ValueError("invalid inventory")
+    candidates = detect_exhibit_references(raw.decode("utf-8"), region="inventory")
+    identities = {
+        ("stuk" if r.label.startswith("stuk") else "piece", r.number) for r in candidates
+    }
+    if len(identities) > MAX_INVENTORY_IDENTITIES:
+        raise HTTPException(
+            422,
+            f"Inventory supports at most {MAX_INVENTORY_IDENTITIES} distinct Stuk/Pièce identities; no files written.",
+        )
+
+
 def preflight(command: IntakeCommand) -> list[bytes]:
     originals: list[bytes] = []
     file_errors: list[dict[str, str]] = []
     valid_files: list[str] = []
+    pdf_page_counts: list[int] = []
     inventory = next(f.byte_length for f in command.files if f.role == "inventory")
     reason = refusal_reason(
         source_count=len(command.files),
@@ -157,26 +238,18 @@ def preflight(command: IntakeCommand) -> list[bytes]:
             raw = base64.b64decode(source.content_base64, validate=True)
             if len(raw) != source.byte_length or hashlib.sha256(raw).hexdigest() != source.sha256:
                 raise ValueError("digest/size mismatch")
-            expected = {"draft": DOCX, "inventory": "text/plain", "exhibit": "application/pdf"}[source.role]
+            expected = _EXPECTED_MEDIA[source.role]
             if source.media_type != expected:
                 raise ValueError("role/media mismatch")
             validate_original_container(raw, expected)
             if source.role == "inventory":
-                if len(raw) > MAX_INVENTORY_BYTES or "\x00" in raw.decode("utf-8"):
-                    raise ValueError("invalid inventory")
-                candidates = detect_exhibit_references(raw.decode("utf-8"), region="inventory")
-                identities = {
-                    ("stuk" if r.label.startswith("stuk") else "piece", r.number) for r in candidates
-                }
-                if len(identities) > MAX_INVENTORY_IDENTITIES:
-                    raise HTTPException(
-                        422,
-                        f"Inventory supports at most {MAX_INVENTORY_IDENTITIES} distinct Stuk/Pièce identities; no files written.",
-                    )
+                _validate_inventory_bytes(raw)
             else:
-                parse_verified_original(
+                _, manifest = parse_verified_original(
                     document_id="preflight", version_id="preflight", data=raw, media_type=expected
                 )
+                if source.role == "exhibit":
+                    pdf_page_counts.append(len(manifest["pages"]))
         except (ValueError, UnicodeError, binascii.Error, ExtractionError) as exc:
             code, msg = _classify_file_error(exc, role=source.role)
             file_errors.append(
@@ -200,6 +273,14 @@ def preflight(command: IntakeCommand) -> list[bytes]:
                 "valid_files": valid_files,
             },
         )
+    page_reason = refusal_reason(
+        source_count=len(command.files),
+        byte_lengths=[f.byte_length for f in command.files],
+        inventory_bytes=inventory,
+        pdf_page_counts=pdf_page_counts,
+    )
+    if page_reason:
+        raise HTTPException(422, page_reason + "; no originals written")
     return originals
 
 
@@ -224,7 +305,7 @@ class WorkspaceIntake:
                 },
             )
             response = con.getresponse()
-            status, raw = response.status, response.read(32769)
+            status, raw = response.status, response.read(131073)
         except (OSError, TimeoutError, http.client.HTTPException):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         finally:
@@ -233,7 +314,7 @@ class WorkspaceIntake:
             raise HTTPException(409, "Registration conflicts with the current bundle; reopen sources.")
         if status in (400, 401, 403, 404):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        if status != 200 or len(raw) > 32768:
+        if status != 200 or len(raw) > 131072:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         try:
             result = json.loads(raw)
@@ -248,7 +329,7 @@ class WorkspaceIntake:
                         raise ValueError("identity invalid")
                 docs.add(row["document_id"])
                 versions.add(row["version_id"])
-            if len(docs) != 4 or len(versions) != 4:
+            if len(docs) != len(metadata) or len(versions) != len(metadata):
                 raise ValueError("duplicate identity")
         except (ValueError, TypeError, KeyError):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
@@ -267,6 +348,267 @@ class WorkspaceIntake:
             entries=[],
             inventory_complete=False,
             readback_complete=False,
+        )
+
+    def register_manifest(
+        self, bearer: str, case: str, command: ManifestReservationCommand
+    ) -> IntakeView:
+        """Reserve 3-52 source metadata records without buffering file bytes in JSON."""
+        self.client.call(bearer, "state", case_id=case)
+        inventory = next(f.byte_length for f in command.files if f.role == "inventory")
+        reason = refusal_reason(
+            source_count=len(command.files),
+            byte_lengths=[f.byte_length for f in command.files],
+            inventory_bytes=inventory,
+            pdf_page_counts=[],
+        )
+        if reason:
+            raise HTTPException(422, reason + "; no originals written")
+        file_errors: list[dict[str, str]] = []
+        valid_files: list[str] = []
+        for source in command.files:
+            try:
+                safe_original_filename(source.filename)
+                if source.media_type != _EXPECTED_MEDIA[source.role]:
+                    raise ValueError("role/media mismatch")
+            except ValueError as exc:
+                code, msg = _classify_file_error(exc, role=source.role)
+                file_errors.append(
+                    {"filename": source.filename, "role": source.role, "code": code, "message": msg}
+                )
+            else:
+                valid_files.append(source.filename)
+        if file_errors:
+            raise HTTPException(
+                422,
+                {
+                    "message": "An original failed filename or media-type validation; no files registered.",
+                    "files_written": False,
+                    "file_errors": file_errors,
+                    "valid_files": valid_files,
+                },
+            )
+        if len(command.checks) != len(command.files):
+            raise HTTPException(422, "content_preflight_required")
+        for source, check in zip(command.files, command.checks, strict=True):
+            binding = _binding(case, source.role, source.sha256, source.byte_length, check.pages)
+            if not self.store.verify_receipt(binding, check.proof):
+                raise HTTPException(422, "content_preflight_mismatch")
+        if sum(check.pages for check in command.checks) > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
+        metadata = [f.model_dump() for f in command.files]
+        request = str(uuid5(UUID(case), json.dumps(metadata, sort_keys=True, separators=(",", ":"))))
+        rows = self.register(bearer, case, request, metadata)["sources"]
+        source_views: list[SourceView] = []
+        for row in rows:
+            readback: Literal["verified", "unknown", "integrity_mismatch"]
+            try:
+                raw = self.client.library.read(
+                    bearer=bearer,
+                    case_id=case,
+                    document_id=row["document_id"],
+                    version_id=row["version_id"],
+                )
+            except PrivateStorageFailure:
+                readback = "unknown"
+            else:
+                readback = (
+                    "verified"
+                    if len(raw) == row["byte_length"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
+                    else "integrity_mismatch"
+                )
+            source_views.append(SourceView(**row, processing="unavailable", readback=readback))
+        if source_views and all(s.readback == "verified" for s in source_views):
+            return self.context(bearer, case)
+        matching = build_intake_matching(
+            inventory_text=None,
+            sources=[s.model_dump() for s in source_views],
+        )
+        return IntakeView(
+            schema="caseproof-workspace-intake-v1",
+            case_id=case,
+            sources=source_views,
+            entries=[],
+            inventory_complete=False,
+            readback_complete=False,
+            matching=matching,
+            total_pdf_pages=matching.total_pdf_pages,
+            max_total_dossier_pages=MAX_TOTAL_DOSSIER_PAGES,
+        )
+
+    def upload_source_bytes(
+        self,
+        bearer: str,
+        case: str,
+        document_id: str,
+        version_id: str,
+        raw: bytes,
+        expected_sha256: str,
+        media_type: str | None = None,
+    ) -> SourceUploadReceipt:
+        """Validate, idempotently store, and read back one registered original file."""
+        if not _HEX64_RE.fullmatch(expected_sha256):
+            raise HTTPException(422, "invalid X-CaseProof-SHA256 header")
+        if not 1 <= len(raw) <= MAX_SOURCE_BYTES:
+            raise HTTPException(422, "CAPACITY_SOURCE_BYTES")
+        self.client.call(bearer, "state", case_id=case)
+        manifest = self.client.bundle_manifest(bearer, case)["sources"]
+        row = next(
+            (
+                item
+                for item in manifest
+                if item.get("document_id") == document_id and item.get("version_id") == version_id
+            ),
+            None,
+        )
+        if row is None:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        try:
+            ref, length = self.client.library.source(
+                bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
+            )
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        if (
+            ref.sha256_hex != row["sha256"]
+            or length != row["byte_length"]
+            or ref.content_type != row["media_type"]
+        ):
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        clean_media = media_type.split(";", 1)[0].strip().lower() if media_type else None
+        if clean_media is not None and clean_media != row["media_type"]:
+            raise HTTPException(422, "MEDIA_TYPE_MISMATCH")
+        digest = hashlib.sha256(raw).hexdigest()
+        if len(raw) != row["byte_length"] or digest != expected_sha256 or digest != row["sha256"]:
+            raise HTTPException(422, "DIGEST_MISMATCH")
+        gate = getattr(self.store, "rights_gate", None)
+        if gate is not None:
+            gate.require(
+                bearer=bearer,
+                case_id=case,
+                document_id=document_id,
+                version_id=version_id,
+                action=Action.PROCESS,
+            )
+        page_count: int | None = None
+        processing: Literal["preserved", "text_extracted", "partial", "unavailable"] = "preserved"
+        try:
+            validate_original_container(raw, row["media_type"])
+            if row["role"] == "inventory":
+                _validate_inventory_bytes(raw)
+            else:
+                _, parsed_manifest = parse_verified_original(
+                    document_id=document_id,
+                    version_id=version_id,
+                    data=raw,
+                    media_type=row["media_type"],
+                )
+                if row["role"] == "exhibit":
+                    page_count = len(parsed_manifest["pages"])
+                    image_only = [p["pdf_page"] for p in parsed_manifest["pages"] if p["status"] == "needs_ocr"]
+                    processing = "partial" if image_only else "text_extracted"
+        except (ValueError, UnicodeError, ExtractionError) as exc:
+            code, msg = _classify_file_error(exc, role=row["role"])
+            raise HTTPException(
+                422,
+                {
+                    "message": msg,
+                    "files_written": False,
+                    "file_errors": [
+                        {"filename": row["filename"], "role": row["role"], "code": code, "message": msg}
+                    ],
+                    "valid_files": [],
+                },
+            ) from None
+
+        try:
+            existing = self.client.library.read(
+                bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
+            )
+        except PrivateStorageDenied:
+            existing = None
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+
+        # Compute cumulative PDF pages across other already-preserved exhibits before writing.
+        total_pages = page_count or 0
+        all_verified = True
+        for other in manifest:
+            if other["version_id"] == version_id:
+                continue
+            try:
+                other_raw = self.client.library.read(
+                    bearer=bearer,
+                    case_id=case,
+                    document_id=other["document_id"],
+                    version_id=other["version_id"],
+                )
+            except PrivateStorageFailure:
+                all_verified = False
+                continue
+            if len(other_raw) != other["byte_length"] or hashlib.sha256(other_raw).hexdigest() != other["sha256"]:
+                all_verified = False
+                continue
+            if other["role"] == "exhibit":
+                try:
+                    _, other_manifest = parse_verified_original(
+                        document_id=other["document_id"],
+                        version_id=other["version_id"],
+                        data=other_raw,
+                        media_type=other["media_type"],
+                    )
+                    total_pages += len(other_manifest["pages"])
+                except ExtractionError:
+                    all_verified = False
+
+        if existing is not None:
+            if existing != raw:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        else:
+            if row["role"] == "exhibit" and total_pages > MAX_TOTAL_DOSSIER_PAGES:
+                raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES; no originals written")
+            try:
+                try:
+                    self.client.library.put_once(
+                        bearer=bearer,
+                        case_id=case,
+                        document_id=document_id,
+                        version_id=version_id,
+                        data=raw,
+                    )
+                except (PrivateStorageDenied, PrivateStorageExists, PrivateStorageOutcomeUnknown):
+                    pass
+                readback = self.client.library.read(
+                    bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
+                )
+                if readback != raw:
+                    raise ValueError("readback differs")
+            except (PrivateStorageFailure, ValueError):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+
+        source_view = SourceView(
+            **{
+                k: row[k]
+                for k in (
+                    "role",
+                    "filename",
+                    "document_id",
+                    "version_id",
+                    "sha256",
+                    "byte_length",
+                    "media_type",
+                )
+            },
+            page_count=page_count,
+            processing=processing,
+            readback="verified",
+        )
+        return SourceUploadReceipt(
+            schema="caseproof-workspace-source-upload-v1",
+            case_id=case,
+            source=source_view,
+            total_pdf_pages=total_pages,
+            readback_complete=all_verified,
         )
 
     def upload(self, bearer: str, case: str, command: IntakeCommand) -> IntakeView:
@@ -410,6 +752,10 @@ class WorkspaceIntake:
                         readback=readback,
                     )
                 )
+            partial_matching = build_intake_matching(
+                inventory_text=None,
+                sources=[s.model_dump() for s in partial_sources],
+            )
             return IntakeView(
                 schema="caseproof-workspace-intake-v1",
                 case_id=case,
@@ -418,15 +764,22 @@ class WorkspaceIntake:
                 entries=[],
                 inventory_complete=False,
                 readback_complete=False,
+                matching=partial_matching,
+                total_pdf_pages=partial_matching.total_pdf_pages,
+                max_total_dossier_pages=MAX_TOTAL_DOSSIER_PAGES,
             )
         inventory = next((s for s in sources if s["role"] == "inventory"), None)
         confirmation = context.get("confirmation")
         payload = confirmation["payload"] if confirmation else {}
         entries = payload.get("entries", [])
-        if not confirmation and inventory:
-            refs = detect_exhibit_references(
-                originals[inventory["version_id"]].decode("utf-8"), region="inventory"
-            )
+        inventory_text: str | None = None
+        if inventory:
+            try:
+                inventory_text = originals[inventory["version_id"]].decode("utf-8")
+            except UnicodeError:
+                inventory_text = None
+        if not confirmation and inventory_text is not None:
+            refs = detect_exhibit_references(inventory_text, region="inventory")
             entries = [
                 {
                     "label": "stuk" if r.label.startswith("stuk") else "piece",
@@ -468,6 +821,11 @@ class WorkspaceIntake:
         current = self.store.rpc(bearer, case, "context")
         if current != context:
             raise HTTPException(409, "Intake changed during readback; refresh sources.")
+        matching = build_intake_matching(
+            inventory_text=inventory_text,
+            sources=[s.model_dump() for s in projected],
+            confirmed_entries=entries if confirmation else None,
+        )
         return IntakeView(
             schema="caseproof-workspace-intake-v1",
             case_id=case,
@@ -479,6 +837,9 @@ class WorkspaceIntake:
             confirmation_id=confirmation["request_id"] if confirmation else None,
             inventory_complete=bool(payload.get("inventory_complete") and not payload.get("exceptions")),
             readback_complete=True,
+            matching=matching,
+            total_pdf_pages=matching.total_pdf_pages,
+            max_total_dossier_pages=MAX_TOTAL_DOSSIER_PAGES,
         )
 
 
@@ -518,6 +879,83 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
     def context(case_id: UUID, authorization: str | None = Header(default=None)) -> IntakeView:
         s, bearer = active(authorization)
         return s.context(bearer, str(case_id))
+
+    @router.post("/v2/workspace/intake/matters/{case_id}/preflight/{role}")
+    async def preflight_bytes(
+        case_id: UUID, role: Literal["draft", "inventory", "exhibit"], request: Request,
+        authorization: str | None = Header(default=None), x_caseproof_sha256: str = Header(default=""),
+        content_type: str | None = Header(default=None),
+    ) -> PreflightReceipt:
+        from starlette.concurrency import run_in_threadpool
+
+        s, bearer = active(authorization)
+        case = str(case_id)
+        await run_in_threadpool(s.client.call, bearer, "state", case_id=case)
+        limit = MAX_INVENTORY_BYTES if role == "inventory" else MAX_SOURCE_BYTES
+        buf = bytearray()
+        async for chunk in request.stream():
+            if len(buf) + len(chunk) > limit:
+                raise HTTPException(413, "intake_body_too_large")
+            buf.extend(chunk)
+        raw = bytes(buf)
+        media = _EXPECTED_MEDIA[role]
+        digest = hashlib.sha256(raw).hexdigest()
+        if not raw or content_type != media or digest != x_caseproof_sha256:
+            raise HTTPException(422, "invalid_preflight_binding")
+        pages = 0
+        try:
+            await run_in_threadpool(validate_original_container, raw, media)
+            if role == "inventory":
+                await run_in_threadpool(_validate_inventory_bytes, raw)
+            else:
+                _, parsed = await run_in_threadpool(
+                    parse_verified_original, document_id="preflight", version_id="preflight",
+                    data=raw, media_type=media,
+                )
+                if role == "exhibit":
+                    pages = len(parsed["pages"])
+                    if not 1 <= pages <= MAX_PDF_PAGES:
+                        raise ValueError("invalid page count")
+        except (ValueError, ExtractionError) as exc:
+            raise HTTPException(422, _classify_file_error(exc, role=role)[0]) from None
+        return PreflightReceipt(pages=pages, proof=s.store.receipt(_binding(case, role, digest, len(raw), pages)))
+
+    @router.post("/v2/workspace/intake/matters/{case_id}/manifests")
+    def reserve_manifest(
+        case_id: UUID,
+        body: ManifestReservationCommand,
+        authorization: str | None = Header(default=None),
+    ) -> IntakeView:
+        s, bearer = active(authorization)
+        return s.register_manifest(bearer, str(case_id), body)
+
+    @router.post("/v2/workspace/intake/matters/{case_id}/sources/{document_id}/{version_id}/bytes")
+    async def upload_bytes(
+        case_id: UUID,
+        document_id: UUID,
+        version_id: UUID,
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_caseproof_sha256: str = Header(default=""),
+        content_type: str | None = Header(default=None),
+    ) -> SourceUploadReceipt:
+        s, bearer = active(authorization)
+        chunks: list[bytes] = []
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_SOURCE_BYTES:
+                raise HTTPException(413, "intake_body_too_large")
+            chunks.append(chunk)
+        return s.upload_source_bytes(
+            bearer,
+            str(case_id),
+            str(document_id),
+            str(version_id),
+            b"".join(chunks),
+            x_caseproof_sha256.strip().lower(),
+            content_type,
+        )
 
     @router.post("/v2/workspace/intake/matters/{case_id}/reservations")
     def reserve(

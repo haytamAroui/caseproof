@@ -28,7 +28,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pypdf import PdfReader
 
-from application.capacity_envelope import MAX_PDF_PAGES
+from application.capacity_envelope import MAX_BASE64_CHARS, MAX_PDF_PAGES
 from apps.api.log_redaction import install_log_redaction
 from infrastructure.parsers.pdf_ocr import (
     LANGUAGES,
@@ -40,7 +40,7 @@ from infrastructure.parsers.pdf_ocr import (
     parse_tsv,
 )
 
-MAX_REQUEST_BODY_BYTES = 8_500_000
+MAX_REQUEST_BODY_BYTES = MAX_BASE64_CHARS + 16_384
 MAX_RASTER_BYTES = 12 * 1024 * 1024
 TOKEN_HEADER = "x-caseproof-ocr-token"
 

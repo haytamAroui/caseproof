@@ -18,6 +18,9 @@ interface Fixture {
     sha256: string;
   }[];
 }
+const capacity = JSON.parse(
+  await readFile('src/shared/api/capacity-policy.json', 'utf8'),
+) as { max_pdf_pages_per_source: number };
 const corpus = JSON.parse(
   await readFile(
     'tests/viewer-comparison/generated/fixtures/manifest.json',
@@ -41,7 +44,9 @@ test('same-fixture server-image versus pinned PDF.js: geometry, budgets and clea
     openMs: number;
     maxCssGeometryError: number;
   }[] = [];
-  for (const fixture of corpus.fixtures.filter((f) => f.pages <= 200)) {
+  for (const fixture of corpus.fixtures.filter(
+    (f) => f.pages <= capacity.max_pdf_pages_per_source,
+  )) {
     let maxCssGeometryError = 0;
     const opened = await page.evaluate(
       (name) => window.f2Harness.open(name),
@@ -150,7 +155,10 @@ test('same-fixture server-image versus pinned PDF.js: geometry, budgets and clea
     expect(closed.pages).toBe(0);
     expect(closed.disposalFailed).toBe(false);
   }
-  for (const name of ['corrupt', 'overflow201'])
+  for (const name of [
+    'corrupt',
+    `overflow${capacity.max_pdf_pages_per_source + 1}`,
+  ])
     await expect(
       page.evaluate((n) => window.f2Harness.open(n), name),
     ).rejects.toThrow();

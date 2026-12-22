@@ -111,7 +111,7 @@ export class ApiClient {
       !/^[0-9a-f]{64}$/.test(binding.snapshot) ||
       !Number.isInteger(binding.length) ||
       binding.length < 1 ||
-      binding.length > 20_000_000
+      binding.length > 52_428_800
     )
       throw new ApiError(502);
     return (await this.read(path, signal, binding)) as Uint8Array;
@@ -126,7 +126,7 @@ export class ApiClient {
       !/^[0-9a-f]{64}$/.test(binding.snapshot) ||
       !Number.isInteger(binding.length) ||
       binding.length < 1 ||
-      binding.length > 20_000_000
+      binding.length > 52_428_800
     )
       throw new ApiError(502);
     return (await this.read(path, signal, {
@@ -150,7 +150,7 @@ export class ApiClient {
     return (await this.read(path, signal, {
       sha256,
       snapshot: '',
-      length: 5_242_880,
+      length: 52_428_800,
       media: 'application/octet-stream',
       originalByDigest: true,
     })) as Uint8Array;
@@ -231,6 +231,131 @@ export class ApiClient {
       command,
       { snapshot: command.snapshot_hash },
     )) as Uint8Array;
+  }
+  async uploadSourceBytes(
+    path: string,
+    bytes: Uint8Array,
+    binding: { sha256: string; mediaType: string },
+    signal: AbortSignal,
+  ): Promise<unknown> {
+    if (
+      !/^\/v2\/workspace\/intake\/matters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/preflight\/(?:draft|inventory|exhibit)|\/sources\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/bytes)$/.test(
+        path,
+      ) ||
+      path.includes('://') ||
+      /[\\\r\n?#]/.test(path) ||
+      !/^[0-9a-f]{64}$/.test(binding.sha256) ||
+      bytes.byteLength < 1 ||
+      bytes.byteLength > 52_428_800
+    )
+      throw new ApiError(422);
+    const epoch = this.session.getSnapshot().epoch;
+    const { controller, release } = this.session.requestController();
+    const combined = AbortSignal.any([
+      signal,
+      controller.signal,
+      AbortSignal.timeout(180000),
+    ]);
+    try {
+      const token = await this.session.bearer(epoch);
+      this.session.assert(epoch);
+      combined.throwIfAborted();
+      const response = await this.send(path, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': binding.mediaType,
+          'X-CaseProof-SHA256': binding.sha256,
+          'Cache-Control': 'no-store',
+        },
+        body: new Uint8Array(bytes),
+        signal: combined,
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+      });
+      this.session.assert(epoch);
+      combined.throwIfAborted();
+      if (!response.ok) {
+        // Under rights enforcement, 403/404 keeps the session alive so SourceRightsPanel can open.
+        if (response.status === 401) this.session.clear();
+        if (
+          response.status === 422 &&
+          response.headers.get('content-type')?.includes('application/json')
+        ) {
+          try {
+            const text = (await response.text()).slice(0, 8192);
+            const parsed = JSON.parse(text) as {
+              detail?: { file_errors?: unknown; valid_files?: unknown };
+            };
+            const detail = parsed?.detail;
+            const fileErrors: ApiFileIssue[] = Array.isArray(
+              detail?.file_errors,
+            )
+              ? detail.file_errors
+                  .filter(
+                    (item): item is ApiFileIssue =>
+                      Boolean(item) &&
+                      typeof item === 'object' &&
+                      typeof (item as ApiFileIssue).filename === 'string' &&
+                      typeof (item as ApiFileIssue).role === 'string' &&
+                      typeof (item as ApiFileIssue).code === 'string' &&
+                      typeof (item as ApiFileIssue).message === 'string',
+                  )
+                  .slice(0, 16)
+              : [];
+            const validFiles: string[] = Array.isArray(detail?.valid_files)
+              ? detail.valid_files
+                  .filter((name): name is string => typeof name === 'string')
+                  .slice(0, 16)
+              : [];
+            if (fileErrors.length > 0) {
+              throw new ApiError(422, fileErrors, validFiles);
+            }
+          } catch (error) {
+            if (error instanceof ApiError) throw error;
+          }
+        }
+        throw new ApiError(response.status);
+      }
+      if (
+        !response.headers.get('content-type')?.includes('application/json') ||
+        !response.body
+      )
+        throw new ApiError(502);
+      const reader = response.body.getReader();
+      let size = 0;
+      const chunks: Uint8Array[] = [];
+      try {
+        while (true) {
+          const next = await reader.read();
+          this.session.assert(epoch);
+          combined.throwIfAborted();
+          if (next.done) break;
+          size += next.value.byteLength;
+          if (size > 65536) throw new ApiError(502);
+          chunks.push(next.value);
+        }
+      } catch (error) {
+        await reader.cancel();
+        throw error;
+      } finally {
+        reader.releaseLock();
+      }
+      const result = new Uint8Array(size);
+      let cursor = 0;
+      for (const chunk of chunks) {
+        result.set(chunk, cursor);
+        cursor += chunk.length;
+      }
+      this.session.assert(epoch);
+      return JSON.parse(
+        new TextDecoder('utf-8', { fatal: true }).decode(result),
+      ) as unknown;
+    } finally {
+      release();
+    }
   }
   async nativeWordUpload(
     path: string,

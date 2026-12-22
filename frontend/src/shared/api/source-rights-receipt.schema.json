@@ -133,7 +133,7 @@
           "items": {
             "$ref": "#/$defs/ParentPolicyVersionView"
           },
-          "maxItems": 32,
+          "maxItems": 52,
           "title": "Effective Parent Policy Versions",
           "type": "array"
         },

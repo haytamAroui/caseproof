@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from urllib.parse import quote
 from uuid import UUID
 
+from application.capacity_envelope import MAX_SOURCE_BYTES
 from apps.api.supabase_config import (
     originals_bucket,
     supabase_host,
@@ -24,7 +25,7 @@ from apps.api.supabase_config import (
 
 BUCKET = originals_bucket()
 PROJECT_REF = supabase_project_ref()
-MAX_BYTES = 20 * 1024 * 1024
+MAX_BYTES = MAX_SOURCE_BYTES
 MIME = frozenset({
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

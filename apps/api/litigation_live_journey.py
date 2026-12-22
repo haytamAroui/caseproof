@@ -18,6 +18,7 @@ from fastapi import APIRouter, Header
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from application.capacity_envelope import MAX_BASE64_CHARS, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
@@ -64,7 +65,7 @@ def _uuid(value: str) -> str:
 
 class SignedCropRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    page_number: int = Field(ge=1, le=64)
+    page_number: int = Field(ge=1, le=MAX_PDF_PAGES)
     left: int = Field(ge=0)
     top: int = Field(ge=0)
     width: int = Field(ge=1, le=5000)
@@ -114,7 +115,7 @@ class OriginalRegister(BaseModel):
 
 class OriginalUpload(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    content_base64: str = Field(min_length=1, max_length=6990600)
+    content_base64: str = Field(min_length=1, max_length=MAX_BASE64_CHARS)
 
 
 class AuthoredBrief(BaseModel):
@@ -295,7 +296,7 @@ class JourneyClient:
     ) -> dict[str, object]:
         try:
             encoded = content.encode("ascii")
-            if len(encoded) > 6990600:
+            if len(encoded) > MAX_BASE64_CHARS:
                 raise ValueError("oversize")
             data = base64.b64decode(encoded, validate=True)
         except (UnicodeError, ValueError, binascii.Error):

@@ -77,7 +77,11 @@ def main() -> None:
             for role, filename, media, raw in originals
         ],
     )
-    assert len(command.files) == CAPACITY_POLICY["source_count"]
+    assert (
+        int(CAPACITY_POLICY["min_source_count"])
+        <= len(command.files)
+        <= int(CAPACITY_POLICY["max_source_count"])
+    )
     preflight(command)  # Whole-bundle check; no storage write.
     intake_time = monotonic()
     ocr = LocalPDFOCR()

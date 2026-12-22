@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from threading import Event, Thread
 from typing import Any
 
+from application.capacity_envelope import MAX_PDF_PAGES
 from application.extraction.contracts import ExtractionError
 from apps.api.dossier_journey import canonical
 from apps.api.signed_document_parse import parse_verified_original
@@ -40,7 +41,7 @@ class SignedPageWorker:
                 pages.append({'document_id': source['document_id'], 'version_id': source['version_id'],
                               'original_sha256': source['sha256'], 'pdf_page': page['pdf_page'],
                               'needs_ocr': page['status'] == 'needs_ocr'})
-        if not 1 <= len(pages) <= 200:
+        if not 1 <= len(pages) <= MAX_PDF_PAGES:
             raise ExtractionError('worker_bundle_page_limit')
         return {'schema': 'caseproof-page-job-v1', 'case_id': case, 'request_id': request,
                 'bundle_signature': context['bundle_signature'], 'engine_version': self.engine, 'pages': pages}, originals
@@ -52,7 +53,7 @@ class SignedPageWorker:
                               {'manifest': serialized, 'manifest_hash': hashlib.sha256(serialized.encode()).hexdigest()})
 
     def run(self, bearer: str, case: str, request: str, *, max_pages: int = 200) -> dict[str, Any]:
-        if type(max_pages) is not int or not 1 <= max_pages <= 200:
+        if type(max_pages) is not int or not 1 <= max_pages <= MAX_PDF_PAGES:
             raise ExtractionError('bounded worker batch required')
         status = self.jobs.call(bearer, case, request, 'status')
         manifest, originals = self.inputs(bearer, case, request)

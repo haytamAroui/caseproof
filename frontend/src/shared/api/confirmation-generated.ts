@@ -13,12 +13,21 @@ export type Number = string;
 export type Label1 = string;
 export type PdfPage = number;
 export type Rationale = string;
+export type SourceVersionId = string | null;
 export type Space = "printed" | "bundle";
 /**
- * @maxItems 128
+ * @maxItems 512
  */
 export type Pages = PageConfirmation[];
-export type SourceVersionId = string | null;
+export type PartOrder = number;
+export type PdfPageEnd = number | null;
+export type PdfPageStart = number | null;
+export type SourceVersionId1 = string;
+/**
+ * @maxItems 50
+ */
+export type SourceBindings = ExhibitSourceBinding[];
+export type SourceVersionId2 = string | null;
 /**
  * @maxItems 512
  */
@@ -39,13 +48,24 @@ export interface IdentityConfirmation {
   label: Label;
   number: Number;
   pages?: Pages;
-  source_version_id?: SourceVersionId;
+  source_bindings?: SourceBindings;
+  source_version_id?: SourceVersionId2;
 }
 export interface PageConfirmation {
   label: Label1;
   pdf_page: PdfPage;
   rationale: Rationale;
+  source_version_id?: SourceVersionId;
   space: Space;
+}
+/**
+ * Explicit ordered PDF part (and optional sub-PDF page span) for an exhibit.
+ */
+export interface ExhibitSourceBinding {
+  part_order?: PartOrder;
+  pdf_page_end?: PdfPageEnd;
+  pdf_page_start?: PdfPageStart;
+  source_version_id: SourceVersionId1;
 }
 /**
  * Versioned, source-anchored human observation, not a verified identity.

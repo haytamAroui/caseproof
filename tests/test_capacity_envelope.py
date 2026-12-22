@@ -17,11 +17,15 @@ from reportlab.pdfgen import canvas
 
 from application.capacity_envelope import (
     CAPACITY_POLICY,
+    MAX_EXHIBITS,
     MAX_INTAKE_BYTES,
     MAX_INVENTORY_BYTES,
     MAX_PDF_PAGES,
     MAX_SOURCE_BYTES,
-    SOURCE_COUNT,
+    MAX_SOURCE_COUNT,
+    MAX_TOTAL_DOSSIER_PAGES,
+    MIN_EXHIBITS,
+    MIN_SOURCE_COUNT,
     refusal_reason,
 )
 from apps.api.dossier_export_release import LIMITS, _checked_artifacts
@@ -50,12 +54,17 @@ def request():
 def test_capacity_generated_frontend_contract_is_exact_and_not_pilot_approved():
     path = Path("frontend/src/shared/api/capacity-policy.json")
     assert json.loads(path.read_text()) == CAPACITY_POLICY
+    assert CAPACITY_POLICY["schema"] == "caseproof-capacity-envelope-v2"
     assert CAPACITY_POLICY["approval"] == "development_only_not_pilot_approved"
-    assert CAPACITY_POLICY["source_count"] == SOURCE_COUNT == 4
-    assert CAPACITY_POLICY["max_source_bytes"] == MAX_SOURCE_BYTES
-    assert CAPACITY_POLICY["max_intake_bytes"] == MAX_INTAKE_BYTES
-    assert CAPACITY_POLICY["max_inventory_bytes"] == MAX_INVENTORY_BYTES
-    assert CAPACITY_POLICY["max_pdf_pages_per_source"] == MAX_PDF_PAGES
+    assert CAPACITY_POLICY["min_exhibits"] == MIN_EXHIBITS == 1
+    assert CAPACITY_POLICY["max_exhibits"] == MAX_EXHIBITS == 50
+    assert CAPACITY_POLICY["min_source_count"] == MIN_SOURCE_COUNT == 3
+    assert CAPACITY_POLICY["max_source_count"] == MAX_SOURCE_COUNT == 52
+    assert CAPACITY_POLICY["max_source_bytes"] == MAX_SOURCE_BYTES == 52_428_800
+    assert CAPACITY_POLICY["max_intake_bytes"] == MAX_INTAKE_BYTES == 500_000_000
+    assert CAPACITY_POLICY["max_inventory_bytes"] == MAX_INVENTORY_BYTES == 1_048_576
+    assert CAPACITY_POLICY["max_pdf_pages_per_source"] == MAX_PDF_PAGES == 300
+    assert CAPACITY_POLICY["max_total_dossier_pages"] == MAX_TOTAL_DOSSIER_PAGES == 1_000
     from infrastructure.parsers.pdf_ocr import MAX_OUTPUT, MAX_WORDS, OCR_LIMIT
     from infrastructure.parsers.pdf_visual_fidelity import MAX_PAGE_CROP_BYTES, MAX_REGIONS
 
@@ -74,19 +83,21 @@ def test_capacity_generated_frontend_contract_is_exact_and_not_pilot_approved():
 @pytest.mark.parametrize(
     ("kwargs", "reason"),
     [
-        ({"source_count": 3}, "CAPACITY_SOURCE_COUNT"),
+        ({"source_count": 2, "byte_lengths": [1, 1]}, "CAPACITY_SOURCE_COUNT"),
+        ({"source_count": 53, "byte_lengths": [1] * 53}, "CAPACITY_SOURCE_COUNT"),
         ({"byte_lengths": [1, 1, 1, 0]}, "CAPACITY_SOURCE_BYTES"),
         ({"byte_lengths": [1, 1, 1, MAX_SOURCE_BYTES + 1]}, "CAPACITY_SOURCE_BYTES"),
-        ({"byte_lengths": [3_000_001] * 4}, "CAPACITY_INTAKE_BYTES"),
+        ({"source_count": 11, "byte_lengths": [50_000_000] * 10 + [1]}, "CAPACITY_INTAKE_BYTES"),
         ({"inventory_bytes": MAX_INVENTORY_BYTES + 1}, "CAPACITY_INVENTORY_BYTES"),
         ({"pdf_page_counts": [0]}, "CAPACITY_PDF_PAGES"),
         ({"pdf_page_counts": [MAX_PDF_PAGES + 1]}, "CAPACITY_PDF_PAGES"),
         ({"pdf_page_counts": [True]}, "CAPACITY_PDF_PAGES"),
+        ({"pdf_page_counts": [300, 300, 300, 101]}, "CAPACITY_TOTAL_DOSSIER_PAGES"),
     ],
 )
 def test_stable_refusal_reason(kwargs, reason):
     values = {
-        "source_count": SOURCE_COUNT,
+        "source_count": 4,
         "byte_lengths": [MAX_SOURCE_BYTES, 1, 1, 1],
         "inventory_bytes": MAX_INVENTORY_BYTES,
         "pdf_page_counts": [MAX_PDF_PAGES],
@@ -98,10 +109,10 @@ def test_stable_refusal_reason(kwargs, reason):
 def test_exact_capacity_boundary_is_admissible_before_format_validation():
     assert (
         refusal_reason(
-            source_count=4,
-            byte_lengths=[MAX_SOURCE_BYTES, 1, 1, 1],
+            source_count=MAX_SOURCE_COUNT,
+            byte_lengths=[1] * MAX_SOURCE_COUNT,
             inventory_bytes=MAX_INVENTORY_BYTES,
-            pdf_page_counts=[MAX_PDF_PAGES],
+            pdf_page_counts=[300, 300, 300, 100],
         )
         is None
     )

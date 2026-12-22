@@ -62,7 +62,7 @@ def temporary_aliases() -> list[tuple[Path, str]]:
         # All migrations now replay in literal filename order, preserving every
         # original version check (including 20261027160745 in schema_migrations).
         result.append((source, source.name))
-    if len(result) != 79 or len({alias for _, alias in result}) != len(result):
+    if len(result) != 80 or len({alias for _, alias in result}) != len(result):
         raise ValueError("Candidate file set changed; fresh profile needs review")
     if [name for _, name in result] != sorted(name for _, name in result):
         raise ValueError("Canonical migration order is nonmonotonic")

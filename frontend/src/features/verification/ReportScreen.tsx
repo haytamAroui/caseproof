@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import type { ApiClient, FindingView } from '../../shared/api';
+import capacity from '../../shared/api/capacity-policy.json';
 import { SplitHandle } from '../../shared/ui/SplitHandle';
 import { useSession } from '../../shared/session';
 import { useLocale, type ResultCategory } from '../../shared/i18n';
@@ -1206,7 +1207,7 @@ function CoverageSummary({
           typeof row.byte_length === 'number' &&
           Number.isSafeInteger(row.byte_length) &&
           row.byte_length > 0 &&
-          row.byte_length <= 20_000_000
+          row.byte_length <= capacity.max_source_bytes
         );
       })
     : [];
@@ -1418,7 +1419,7 @@ function CoverageSummary({
                       typeof row.byte_length === 'number' &&
                       Number.isSafeInteger(row.byte_length) &&
                       row.byte_length > 0 &&
-                      row.byte_length <= 20_000_000
+                      row.byte_length <= capacity.max_source_bytes
                     );
                   })
                 : [];
@@ -1448,23 +1449,25 @@ function CoverageSummary({
                       No mapped reference is available for this source page.
                     </p>
                   )}
-                  {typeof length === 'number' && page.page <= 200 && (
-                    <button
-                      type="button"
-                      className="button"
-                      onClick={() =>
-                        setSelectedPage({
-                          versionId: page.versionId,
-                          sha256: page.sha256,
-                          length,
-                          page: page.page,
-                        })
-                      }
-                    >
-                      Open preserved PDF page {page.page}
-                    </button>
-                  )}
-                  {(typeof length !== 'number' || page.page > 200) && (
+                  {typeof length === 'number' &&
+                    page.page <= capacity.max_pdf_pages_per_source && (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() =>
+                          setSelectedPage({
+                            versionId: page.versionId,
+                            sha256: page.sha256,
+                            length,
+                            page: page.page,
+                          })
+                        }
+                      >
+                        Open preserved PDF page {page.page}
+                      </button>
+                    )}
+                  {(typeof length !== 'number' ||
+                    page.page > capacity.max_pdf_pages_per_source) && (
                     <p>
                       Preserved PDF page access is unavailable for this entry.
                     </p>

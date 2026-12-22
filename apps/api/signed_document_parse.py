@@ -23,7 +23,7 @@ from packages.evidence_kernel.domain.source_versions import SourceVersion
 
 BINARY_MEDIA = frozenset({"application/pdf", DOCX_MIME})
 MAX_BINARY_BYTES = MAX_SOURCE_BYTES
-MAX_MANIFEST_BYTES = 300000
+MAX_MANIFEST_BYTES = 1_000_000
 
 
 def parse_verified_original(

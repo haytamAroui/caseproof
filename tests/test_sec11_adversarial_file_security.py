@@ -146,8 +146,10 @@ def test_sec11_rejects_encrypted_truncated_and_overpage_pdfs() -> None:
         parse_pdf(b"%PDF-1.4\n1 0 obj<<>>endobj\n")
     with pytest.raises(ExtractionError, match="encrypted_pdf_unsupported"):
         parse_pdf(_minimal_pdf(encrypt=True))
+    from application.capacity_envelope import MAX_PDF_PAGES
+
     with pytest.raises(ExtractionError, match="pdf_page_limit"):
-        parse_pdf(_minimal_pdf(pages=65))
+        parse_pdf(_minimal_pdf(pages=MAX_PDF_PAGES + 1))
 
 
 @pytest.mark.parametrize(

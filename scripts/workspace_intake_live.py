@@ -156,32 +156,37 @@ def _exercise() -> None:
         page.unroute("**/v2/workspace/intake/matters", own_created_matter)
         expect(page.get_by_role("heading", name="Preserve the source bundle")).to_be_visible()
         _stage("SELECT_ORIGINALS")
-        labels = ("DOCX draft", "UTF-8 inventory", "First PDF exhibit", "Second PDF exhibit or scan")
-        for label, source in zip(labels, bundle, strict=True):
-            page.get_by_label(label, exact=True).set_input_files(
-                {"name": source.filename, "mimeType": source.media_type, "buffer": source.content}
-            )
-        page.get_by_label(labels[-1], exact=True).set_input_files(
-            {"name": bundle[-1].filename, "mimeType": "application/pdf", "buffer": b"%PDF-1.7 corrupt"}
+        page.get_by_label("DOCX draft", exact=True).set_input_files(
+            {"name": bundle[0].filename, "mimeType": bundle[0].media_type, "buffer": bundle[0].content}
         )
-        with page.expect_response(lambda r: r.url.endswith("/reservations")) as rejected:
+        page.get_by_label("UTF-8 inventory", exact=True).set_input_files(
+            {"name": bundle[1].filename, "mimeType": bundle[1].media_type, "buffer": bundle[1].content}
+        )
+        page.locator('input[name="exhibits"]').set_input_files([
+            {"name": bundle[2].filename, "mimeType": bundle[2].media_type, "buffer": bundle[2].content},
+            {"name": bundle[3].filename, "mimeType": "application/pdf", "buffer": b"%PDF-1.7 corrupt"},
+        ])
+        with page.expect_response(lambda r: r.url.endswith("/bytes")) as rejected:
             page.get_by_role("button", name="Preserve or reconcile originals").click()
-        if rejected.value.status != 422:
-            raise RuntimeError("F3_CORRUPT_FINAL_NOT_REJECTED")
-        expect(page.get_by_text("No completed intake receipt was received.", exact=False)).to_be_visible()
-        print("F3_BROWSER_CORRUPT_FINAL_PREFLIGHT_REJECTED", flush=True)
-        page.get_by_label(labels[-1], exact=True).set_input_files(
-            {"name": bundle[-1].filename, "mimeType": bundle[-1].media_type, "buffer": bundle[-1].content}
+        if rejected.value.status not in (200, 422):
+            raise RuntimeError("F3_CORRUPT_FINAL_UNEXPECTED_STATUS")
+        expect(page.get_by_text("No completed intake receipt was received.", exact=False)).to_be_visible(
+            timeout=180000
         )
+        print("F3_BROWSER_CORRUPT_FINAL_PREFLIGHT_REJECTED", flush=True)
+        page.locator('input[name="exhibits"]').set_input_files([
+            {"name": bundle[2].filename, "mimeType": bundle[2].media_type, "buffer": bundle[2].content},
+            {"name": bundle[3].filename, "mimeType": bundle[3].media_type, "buffer": bundle[3].content},
+        ])
 
-        def own_reservation(route) -> None:
+        def own_manifest(route) -> None:
             response = route.fetch(timeout=180000)
-            print(f"F3_RESERVATION_HTTP_{response.status}", flush=True)
+            print(f"F3_MANIFEST_HTTP_{response.status}", flush=True)
             if response.status != 200:
                 raise RuntimeError("F3_RESERVATION_FAILED")
             rows = response.json()["sources"]
-            if len(rows) != 4:
-                raise RuntimeError("F3_RESERVATION_NOT_FOUR")
+            if len(rows) != len(bundle):
+                raise RuntimeError("F3_RESERVATION_COUNT_MISMATCH")
             registered[:] = rows
             for row, source in zip(rows, bundle, strict=True):
                 if row["sha256"] != hashlib.sha256(source.content).hexdigest():
@@ -190,7 +195,7 @@ def _exercise() -> None:
                 record(key, run, "storage_file", path)
             route.fulfill(response=response)
 
-        page.route("**/intake/matters/*/reservations", own_reservation)
+        page.route("**/intake/matters/*/manifests", own_manifest)
         count = 0
         transfer_status = 0
 
@@ -208,7 +213,7 @@ def _exercise() -> None:
             else:
                 route.continue_()
 
-        page.route("**/intake/matters/*/sources", lose_first_ack)
+        page.route("**/intake/matters/*/sources/*/*/bytes", lose_first_ack)
         page.get_by_role("button", name="Preserve or reconcile originals").click()
         expect(page.get_by_text("No completed intake receipt was received.", exact=False)).to_be_visible(
             timeout=180000
@@ -216,7 +221,7 @@ def _exercise() -> None:
         if transfer_status != 200:
             raise RuntimeError(f"F3_REAL_TRANSFER_HTTP_{transfer_status}")
         original_ids = [r["version_id"] for r in registered]
-        with page.expect_response(lambda r: r.url.endswith("/sources"), timeout=180000) as repeated:
+        with page.expect_response(lambda r: r.url.endswith("/bytes"), timeout=180000) as repeated:
             page.get_by_role("button", name="Preserve or reconcile originals").click()
         print(f"F3_REPEATED_TRANSFER_HTTP_{repeated.value.status}", flush=True)
         if repeated.value.status != 200:
