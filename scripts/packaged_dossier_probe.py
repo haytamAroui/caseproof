@@ -496,7 +496,10 @@ def exercise(
             assert page.get_by_text(
                 "By choosing Verify dossier, you allow CaseProof to send the main text", exact=False
             ).count() == 0, "Unexpected AI consent disclosure on confidential dossier"
-            page.get_by_role("button", name="Verify dossier").click()
+            assert page.get_by_role("button", name="Verify dossier").count() == 0, (
+                "Unexpected AI Verify dossier button on confidential dossier"
+            )
+            page.get_by_role("button", name="Run explicit check").click()
             page.wait_for_url(re.compile(r"/workspace/matters/.+/briefs/.+\?snapshot=[0-9a-f]{64}"), timeout=90_000)
             conf_brief = re.search(r"/briefs/([0-9a-f-]{36})", page.url).group(1)  # type: ignore[union-attr]
             conf_snap = re.search(r"snapshot=([0-9a-f]{64})", page.url).group(1)  # type: ignore[union-attr]
