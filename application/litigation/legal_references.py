@@ -422,7 +422,11 @@ class LegalCorpusConfig:
                  "derived_sha256": r.derived_sha256, "source_artifact_kind": r.source_artifact_kind,
                  "source_notes": r.source_notes, **({"body_start": r.body_start} if r.body_start else {}),
                  **({"original_text_layer_sha256": r.original_text_layer_sha256,
-                     "body_start_basis": r.body_start_basis} if r.original_text_layer_sha256 else {})}
+                     "body_start_basis": r.body_start_basis} if r.original_text_layer_sha256 else {}),
+                 **({"effective_from": r.effective_from} if r.effective_from else {}),
+                 **({"effective_to": r.effective_to} if r.effective_to else {}),
+                 **({"eli_uri": r.eli_uri} if r.eli_uri else {}),
+                 **({"amendment_history": [dict(a) for a in r.amendment_history]} if r.amendment_history else {})}
                 for r in self.records), key=lambda row: str(row["key"])),
             "act_aliases": dict(self.act_aliases),
             "chosen_versions": dict(self.chosen_versions), "failures": list(self.failures),

@@ -24,6 +24,7 @@ import re
 import tomllib
 import zlib
 from dataclasses import dataclass, field
+from datetime import date as _calendar_date
 from pathlib import Path
 from typing import Any
 
@@ -75,14 +76,32 @@ def check_derived_binding(artifact_kind: str, original_bytes: bytes, derived_tex
         tail = hay[at + len(needle):]
         if not tail.strip() or re.match(rf"\s*{_HEADING}(?=[\s\d])", tail) or (layer and _ends_article(tail)):
             return
+        # Less common structural titles (e.g. Sous-section/Onderafdeling) are
+        # boundaries only at the start of a source line, not in running prose.
+        if is_structural_title(tail):
+            next_line_start = at + len(needle) + 1
+            offset = 0
+            for line in (strip_footers(original) if layer else original).splitlines():
+                normalized = _ws(line)
+                if not normalized:
+                    continue
+                if offset == next_line_start and is_structural_title(normalized):
+                    return
+                offset += len(normalized) + 1
+                if offset > next_line_start:
+                    break
         at = hay.find(needle, at + 1)
     raise CorpusError("derived article text does not occur as that article's own span in its preserved original capture")
 
 
-_FOOT_LINE = re.compile(r"^\s*Page\s+\d+\s+de\s+\d+\s+Copyright Moniteur belge\s+\d{2}-\d{2}-\d{4}\s*$")
+_FOOT_LINE = re.compile(
+    r"^\s*(?:Page\s+\d+\s+de\s+\d+\s+Copyright\s+Moniteur\s+belge|Bladzijde\s+\d+\s+van\s+\d+\s+Copyright\s+Belgisch\s+Staatsblad)\s+\d{2}-\d{2}-\d{4}\s*$"
+)
 
 
-_FOOT_COMPACT = re.compile(r"^Page\d+de\d+CopyrightMoniteurbelge\d{2}-\d{2}-\d{4}$")
+_FOOT_COMPACT = re.compile(
+    r"^(?:Page\d+de\d+CopyrightMoniteurbelge|Bladzijde\d+van\d+CopyrightBelgischStaatsblad)\d{2}-\d{2}-\d{4}$"
+)
 
 
 def strip_footers(text: str) -> str:
@@ -90,7 +109,9 @@ def strip_footers(text: str) -> str:
     return "\n".join(ln for ln in text.splitlines() if not _FOOT_LINE.match(ln))
 
 
-_FOOTER = re.compile(r"\s*Page\s+\d+\s+de\s+\d+\s+Copyright Moniteur belge\s+\d{2}-\d{2}-\d{4}\s*")
+_FOOTER = re.compile(
+    r"\s*(?:Page\s+\d+\s+de\s+\d+\s+Copyright\s+Moniteur\s+belge|Bladzijde\s+\d+\s+van\s+\d+\s+Copyright\s+Belgisch\s+Staatsblad)\s+\d{2}-\d{2}-\d{4}\s*"
+)
 
 
 def _ends_article(tail: str) -> bool:
@@ -109,21 +130,35 @@ def _ends_article(tail: str) -> bool:
 PDF_KIND = "official_consolidated_pdf"
 # Lines that end an article's span without being part of it: a page footer or a structural title.
 # A footer INSIDE an article is never trimmed: that article then fails to load (fail closed).
-_STRUCTURAL = re.compile(r"^\s*(?:Page\s+\d+\s+de\s+\d+|(?:Livre|Titre|Sous-titre|Chapitre|Section|Sous-section)\s+\d+(?:re|er|e|ère)?[\s.:])")
+_TITLE_PATTERN = r"(?:Livre|Titre|Sous-titre|Chapitre|Section|Sous-section|Boek|Titel|Ondertitel|Hoofdstuk|Afdeling|Onderafdeling)\s+(?:\d+|[IVXLCDM]+)(?:re|er|e|ère)?(?:[\s.:]|$)"
+_STRUCTURAL_TITLE = re.compile(r"^\s*" + _TITLE_PATTERN)
+_STRUCTURAL = re.compile(
+    r"^\s*(?:(?:Page\s+\d+\s+de\s+\d+|Bladzijde\s+\d+\s+van\s+\d+)|" + _TITLE_PATTERN + ")"
+)
 BASIS_PDF = "publisher_pdf_layout"
 _NEXT_HEADING = re.compile(rf"^\s*{_HEADING}(?=[\s\d])")
 
 
+def is_structural_title(line: str) -> bool:
+    """A numbered FR/NL structural title, not a reference inside a sentence."""
+    return bool(_STRUCTURAL_TITLE.match(line))
+
+
+def is_article_span_boundary(line: str) -> bool:
+    """A heading or page boundary recognized by both splitter and PDF verifier."""
+    return bool(_NEXT_HEADING.match(line) or _STRUCTURAL.match(line))
+
+
 def _pdf_span(layer: str, derived_text: str, article: str) -> list[str]:
-    """Non-blank normalised layout lines from the article's "Art. N." line to its last line."""
+    """Non-blank normalised layout lines from the article's "Art. N." / "Artikel N." line to its last line."""
     lines = strip_footers(layer).splitlines()
     want = _ws(derived_text)
     found: list[list[str]] = []
     for i, line in enumerate(lines):
-        if not re.match(rf"\s*Art\.\s*{re.escape(article)}\.", line):
+        if not re.match(rf"\s*(?:Art\.|Artikel)\s*{re.escape(article)}\.", line):
             continue
         j = i + 1
-        while j < len(lines) and not _NEXT_HEADING.match(lines[j]) and not _STRUCTURAL.match(lines[j]):
+        while j < len(lines) and not is_article_span_boundary(lines[j]):
             j += 1
         if _ws(" ".join(lines[i:j])) == want:
             found.append([_ws(ln) for ln in lines[i:j] if ln.strip()])
@@ -152,7 +187,7 @@ def derive_pdf_body_start(layer: str, derived_text: str, article: str, pdf: byte
         except (PdfLayerError, ValueError, KeyError, zlib.error) as exc:
             raise CorpusError(f"publisher PDF text could not be re-read: {exc}") from exc
         mine = [ln.replace(" ", "") for ln in span]
-        head = re.compile(rf"Art\.\s*{re.escape(article)}\.")
+        head = re.compile(rf"(?:Art\.|Artikel)\s*{re.escape(article)}\.")
         # Bind the identified occurrence: exactly one line of the PDF's own text opens this article,
         # the layer's lines must be that occurrence, and a heading, a page footer or the end must
         # follow. Similar lines elsewhere in the PDF prove nothing.
@@ -161,7 +196,7 @@ def derive_pdf_body_start(layer: str, derived_text: str, article: str, pdf: byte
             raise CorpusError("the PDF does not open this article exactly once")
         k = starts[0]
         after = extracted[k + len(mine)] if k + len(mine) < len(extracted) else ""
-        if real[k:k + len(mine)] != mine or (after and not _NEXT_HEADING.match(after) and not _STRUCTURAL.match(after)):
+        if real[k:k + len(mine)] != mine or (after and not is_article_span_boundary(after)):
             raise CorpusError("text layer lines do not match the preserved PDF's own text")
     want, first = _ws(derived_text), span[1]
     # Shortest word-aligned prefix of that line that identifies the position: a quote that
@@ -193,6 +228,10 @@ class ArticleRecord:
     original_text_layer: str = field(default="", repr=False)
     original_text_layer_sha256: str = ""
     body_start_basis: str = "declared"
+    effective_from: str = ""
+    effective_to: str = ""
+    eli_uri: str = ""
+    amendment_history: tuple[dict[str, str], ...] = ()
 
     @property
     def key(self) -> str:
@@ -228,13 +267,73 @@ def _require_hash(value: Any, name: str) -> str:
     return value
 
 
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_AMENDMENT_KEYS = frozenset({"date", "act_ref", "moniteur_date", "summary", "source_uri"})
+
+
+def _validate_iso_date(value: Any, name: str) -> str:
+    if value == "" or value is None:
+        return ""
+    if not isinstance(value, str) or _ISO_DATE_RE.fullmatch(value) is None:
+        raise CorpusError(f"ISO YYYY-MM-DD date required for {name}")
+    try:
+        _calendar_date.fromisoformat(value)
+    except ValueError as exc:
+        raise CorpusError(f"invalid calendar date for {name}") from exc
+    return value
+
+
+def _validate_eli_uri(value: Any) -> str:
+    if value == "" or value is None:
+        return ""
+    if (
+        not isinstance(value, str)
+        or len(value) > 512
+        or not value.startswith(("https://", "http://"))
+        or any(ch.isspace() or ord(ch) < 32 for ch in value)
+    ):
+        raise CorpusError("eli_uri must be a bounded http(s) URI without whitespace")
+    return value
+
+
+def _validate_amendment_history(value: Any) -> tuple[dict[str, str], ...]:
+    if value == () or value == [] or value is None:
+        return ()
+    if not isinstance(value, (list, tuple)) or len(value) > 50:
+        raise CorpusError("amendment_history must be a bounded list of at most 50 entries")
+    out: list[dict[str, str]] = []
+    for idx, item in enumerate(value):
+        if not isinstance(item, dict) or not set(item) <= _AMENDMENT_KEYS:
+            raise CorpusError(f"amendment_history[{idx}] has invalid type or unknown keys")
+        raw_date = item.get("date")
+        if not isinstance(raw_date, str) or not raw_date:
+            raise CorpusError(f"amendment_history[{idx}].date required")
+        valid_date = _validate_iso_date(raw_date, f"amendment_history[{idx}].date")
+        act_ref = _require_str(item.get("act_ref"), f"amendment_history[{idx}].act_ref", 256)
+        cleaned: dict[str, str] = {"date": valid_date, "act_ref": act_ref}
+        moniteur_date = _validate_iso_date(item.get("moniteur_date", ""), f"amendment_history[{idx}].moniteur_date")
+        if moniteur_date:
+            cleaned["moniteur_date"] = moniteur_date
+        summary = item.get("summary", "")
+        if summary:
+            if not isinstance(summary, str) or len(summary) > 512:
+                raise CorpusError(f"amendment_history[{idx}].summary exceeds 512 chars")
+            cleaned["summary"] = summary.strip()
+        src_uri = item.get("source_uri", "")
+        if src_uri:
+            cleaned["source_uri"] = _validate_eli_uri(src_uri)
+        out.append(cleaned)
+    return tuple(out)
+
+
 def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
     if not isinstance(entry, dict):
         raise CorpusError(f"manifest entry {index} is not a table")
     allowed = {"act", "article", "language", "version", "source_uri", "acquired_at",
                "consolidated", "original_file", "original_sha256", "derived_file",
                "source_artifact_kind", "source_notes", "body_start",
-               "original_text_layer_file", "original_text_layer_sha256"}
+               "original_text_layer_file", "original_text_layer_sha256",
+               "effective_from", "effective_to", "eli_uri", "amendment_history"}
     if not set(entry) <= allowed:
         raise CorpusError(f"manifest entry {index} holds unknown keys: {sorted(set(entry) - allowed)}")
     act = _require_str(entry.get("act"), "act", 256)
@@ -312,6 +411,12 @@ def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
         raise CorpusError("bounded body_start required")
     if body_start and (_ws(derived_text).count(body_start) != 1 or _ws(derived_text).startswith(body_start)):
         raise CorpusError("body_start must occur exactly once, after the heading, in the derived text")
+    effective_from = _validate_iso_date(entry.get("effective_from", ""), "effective_from")
+    effective_to = _validate_iso_date(entry.get("effective_to", ""), "effective_to")
+    if effective_from and effective_to and effective_from > effective_to:
+        raise CorpusError("effective_from must be <= effective_to")
+    eli_uri = _validate_eli_uri(entry.get("eli_uri", ""))
+    amendment_history = _validate_amendment_history(entry.get("amendment_history", ()))
     return ArticleRecord(
         act=act,
         article=article,
@@ -326,6 +431,8 @@ def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
         original_bytes=original_bytes,
         source_artifact_kind=artifact_kind, source_notes=notes, body_start=body_start,
         original_text_layer=layer_text, original_text_layer_sha256=layer_sha, body_start_basis=basis,
+        effective_from=effective_from, effective_to=effective_to,
+        eli_uri=eli_uri, amendment_history=amendment_history,
     )
 
 
