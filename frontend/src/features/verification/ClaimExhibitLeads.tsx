@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ApiClient } from '../../shared/api';
+import capacity from '../../shared/api/capacity-policy.json';
 import { useLocale } from '../../shared/i18n';
 import type { PdfInspection } from '../../shared/pdf/engine';
 import { useSession } from '../../shared/session';
@@ -78,7 +79,7 @@ function decode(
       typeof item.pdf_page !== 'number' ||
       !Number.isInteger(item.pdf_page) ||
       item.pdf_page < 1 ||
-      item.pdf_page > 64 ||
+      item.pdf_page > capacity.max_pdf_pages_per_source ||
       typeof item.page_text_sha256 !== 'string' ||
       !SHA.test(item.page_text_sha256) ||
       typeof item.start !== 'number' ||
@@ -92,7 +93,7 @@ function decode(
       typeof item.source_byte_length !== 'number' ||
       !Number.isInteger(item.source_byte_length) ||
       item.source_byte_length < 1 ||
-      item.source_byte_length > 20_000_000 ||
+      item.source_byte_length > capacity.max_source_bytes ||
       typeof item.source_filename !== 'string' ||
       !item.source_filename.trim() ||
       Array.from(item.source_filename).length > 128 ||

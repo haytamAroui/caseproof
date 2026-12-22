@@ -13,7 +13,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from apps.ocr_worker.server import TOKEN_HEADER, assert_no_default_route, create_ocr_worker_app
+from application.capacity_envelope import MAX_BASE64_CHARS
+from apps.ocr_worker.server import (
+    MAX_REQUEST_BODY_BYTES,
+    TOKEN_HEADER,
+    assert_no_default_route,
+    create_ocr_worker_app,
+)
 from infrastructure.parsers.pdf_ocr import OCRPage, OCRUnavailable, OCRWord
 from infrastructure.parsers.pdf_source_crop import CropBox, crop_scanned_pdf, render_pdf_page
 from infrastructure.parsers.remote_ocr_client import RemotePDFOCR, validate_ocr_worker_url
@@ -168,11 +174,14 @@ def test_worker_endpoints_auth_bounds_hash_and_roundtrip(monkeypatch: pytest.Mon
     assert rast.headers["x-caseproof-image-sha256"] == hashlib.sha256(png).hexdigest()
 
     # Stream size limit check
-    oversized = client.post(
-        "/v1/ocr/rasterize",
-        content=b"x" * 8_500_001,
-        headers={TOKEN_HEADER: WORKER_TOKEN, "content-type": "application/json"},
-    )
+    assert MAX_REQUEST_BODY_BYTES == MAX_BASE64_CHARS + 16_384
+    with monkeypatch.context() as mp:
+        mp.setattr("apps.ocr_worker.server.MAX_REQUEST_BODY_BYTES", 1024)
+        oversized = client.post(
+            "/v1/ocr/rasterize",
+            content=b"x" * 1025,
+            headers={TOKEN_HEADER: WORKER_TOKEN, "content-type": "application/json"},
+        )
     assert oversized.status_code == 413
     assert oversized.json() == {"error": "ocr_payload_too_large"}
 

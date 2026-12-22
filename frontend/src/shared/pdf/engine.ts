@@ -7,6 +7,7 @@ import type {
   RenderTask,
   TextItem,
 } from 'pdfjs-dist/types/src/display/api';
+import capacity from '../api/capacity-policy.json';
 import { projectBox } from './geometry';
 import type { Box, PdfPageResult } from './geometry';
 export class PdfInspection {
@@ -21,7 +22,11 @@ export class PdfInspection {
   private generation = 0;
   pages = 0;
   async open(bytes: Uint8Array): Promise<void> {
-    if (this.closed || !bytes.length || bytes.length > 20_000_000)
+    if (
+      this.closed ||
+      !bytes.length ||
+      bytes.length > capacity.max_source_bytes
+    )
       throw new Error('PDF exceeds the inspection budget.');
     this.task = getDocument({
       data: bytes,
@@ -46,7 +51,7 @@ export class PdfInspection {
       this.closed ||
       !Number.isInteger(this.doc.numPages) ||
       this.doc.numPages < 1 ||
-      this.doc.numPages > 200
+      this.doc.numPages > capacity.max_pdf_pages_per_source
     ) {
       void this.close();
       throw new Error('PDF page count exceeds the inspection budget.');

@@ -11,7 +11,8 @@ import pytest
 from pypdf import PdfWriter
 from pypdf.generic import ArrayObject, DictionaryObject, NameObject, TextStringObject
 
-from application.documents.contracts import restore
+from application.capacity_envelope import MAX_PDF_PAGES
+from application.documents.contracts import MAX_TEXT_CHARS, restore
 from application.documents.finance import (
     compare_ubl_accounting_evidence,
     compare_ubl_evidence,
@@ -144,12 +145,12 @@ def test_active_or_encrypted_pdf_is_not_processed(active):
 
 def test_many_pages_and_long_text_are_bounded():
     writer = PdfWriter()
-    for _ in range(65):
+    for _ in range(MAX_PDF_PAGES + 1):
         writer.add_blank_page(width=100, height=100)
     with pytest.raises(ExtractionError):
         parse(captured(pdf_bytes(writer), "application/pdf"))
     with pytest.raises(ExtractionError):
-        parse(captured(b"x" * 120_001))
+        parse(captured(b"x" * (MAX_TEXT_CHARS + 1)))
 
 
 @pytest.mark.parametrize(
@@ -346,8 +347,8 @@ def test_parser_timeout_and_clean_environment(monkeypatch):
     def timeout(*args, **kwargs):
         assert "REQUESTY_API_KEY" not in kwargs["env"]
         assert "PYTHONPATH" not in kwargs["env"]
-        assert kwargs["close_fds"] and kwargs["timeout"] == 8
-        raise subprocess.TimeoutExpired(args[0], 8)
+        assert kwargs["close_fds"] and kwargs["timeout"] == 15
+        raise subprocess.TimeoutExpired(args[0], 15)
 
     monkeypatch.setattr("infrastructure.parsers.limited.subprocess.run", timeout)
     with pytest.raises(ExtractionError, match="timeout"):
