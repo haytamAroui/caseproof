@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
+from uuid import UUID
 
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.litigation_original_reader import AuthorizedOriginalReader
@@ -60,6 +61,8 @@ __all__ = [
     "assemble_live_workbench",
     "assemble_request_workbench",
     "capped_ai_transport",
+    "dossier_ai_classification_provider",
+    "dossier_ai_eligible_provider",
     "live_signed_ports",
     "packaged_opt_in_deep_review_ports",
 ]
@@ -266,6 +269,118 @@ _ALLOWED_AI_CLASSIFICATIONS = frozenset(
     {"confidential_client", "synthetic_demo", "approved_anonymized_pilot"}
 )
 _PERMITTED_AI_CLASSIFICATIONS = frozenset({"synthetic_demo", "approved_anonymized_pilot"})
+_AI_CLASSIFICATION_CEILINGS: dict[str, frozenset[str]] = {
+    "confidential_client": frozenset(),
+    "synthetic_demo": frozenset({"synthetic_demo"}),
+    "approved_anonymized_pilot": frozenset({"synthetic_demo", "approved_anonymized_pilot"}),
+}
+_MAX_CLASSIFICATION_MAP_BYTES = 1_048_576
+
+
+def _is_canonical_nonzero_uuid(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = UUID(value)
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return str(parsed) == value and parsed.int != 0
+
+
+def _validate_dossier_classification_map(decoded: object) -> dict[str, str]:
+    if not isinstance(decoded, dict):
+        raise ValueError("Per-dossier AI classification map must be a JSON object")
+    validated: dict[str, str] = {}
+    for case_id, level in decoded.items():
+        if not _is_canonical_nonzero_uuid(case_id):
+            raise ValueError("Per-dossier AI classification keys must be canonical UUIDs")
+        if not isinstance(level, str) or level not in _ALLOWED_AI_CLASSIFICATIONS:
+            raise ValueError("Per-dossier AI classification value is invalid")
+        validated[case_id] = level
+    return validated
+
+
+def _read_classification_map_file(path: Path) -> dict[str, str]:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE must be a regular non-symlink file")
+    with path.open("rb") as handle:
+        raw = handle.read(_MAX_CLASSIFICATION_MAP_BYTES + 1)
+    if len(raw) > _MAX_CLASSIFICATION_MAP_BYTES:
+        raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE exceeds 1 MiB limit")
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE must be valid UTF-8 JSON") from None
+    return _validate_dossier_classification_map(decoded)
+
+
+def dossier_ai_classification_provider(
+    environ: Mapping[str, str],
+    *,
+    deployment_ceiling: str,
+) -> Callable[[str], str]:
+    """Server-controlled per-dossier AI classification lookup; unlisted cases fail closed."""
+    if deployment_ceiling not in _AI_CLASSIFICATION_CEILINGS:
+        raise ValueError("Invalid CASEPROOF_AI_DATA_CLASSIFICATION")
+    raw_by_case = environ.get("CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE", "").strip()
+    raw_map_file = environ.get("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE", "").strip()
+    if raw_by_case and raw_map_file:
+        raise ValueError(
+            "choose either CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE or "
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE"
+        )
+    if not raw_by_case and not raw_map_file:
+        raise ValueError(
+            "Packaged opt-in AI requires per-dossier server classification via "
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE or "
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE"
+        )
+    static_map: dict[str, str] | None = None
+    map_path: Path | None = None
+    if raw_by_case:
+        try:
+            decoded = json.loads(raw_by_case)
+        except ValueError:
+            raise ValueError("CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE must be valid JSON") from None
+        static_map = _validate_dossier_classification_map(decoded)
+    else:
+        candidate = Path(raw_map_file)
+        if not candidate.is_absolute() or candidate.is_symlink():
+            raise ValueError(
+                "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE must be an absolute non-symlink path"
+            )
+        if candidate.exists():
+            _read_classification_map_file(candidate)
+        map_path = candidate
+
+    def classification_for(case_id: str) -> str:
+        if not _is_canonical_nonzero_uuid(case_id):
+            return "confidential_client"
+        if static_map is not None:
+            return static_map.get(case_id, "confidential_client")
+        assert map_path is not None
+        try:
+            current_map = _read_classification_map_file(map_path)
+        except (OSError, ValueError):
+            return "confidential_client"
+        return current_map.get(case_id, "confidential_client")
+
+    return classification_for
+
+
+def dossier_ai_eligible_provider(
+    environ: Mapping[str, str],
+    *,
+    deployment_ceiling: str,
+) -> Callable[[str], bool]:
+    """Return True iff the server-assigned dossier class is within the deployment ceiling."""
+    classify = dossier_ai_classification_provider(environ, deployment_ceiling=deployment_ceiling)
+    allowed = _AI_CLASSIFICATION_CEILINGS[deployment_ceiling]
+
+    def is_eligible(case_id: str) -> bool:
+        return classify(case_id) in allowed
+
+    return is_eligible
 
 
 def capped_ai_transport(
@@ -396,7 +511,8 @@ def packaged_opt_in_deep_review_ports(
     capped_decision_post = capped_ai_transport(
         ledger, post, budget_key=budget_key, max_calls=max_calls_total
     )
-    native_store = ReviewContentGrantStore(ledger, fixture_scope=None)
+    case_eligible = dossier_ai_eligible_provider(environ, deployment_ceiling=classification)
+    native_store = ReviewContentGrantStore(ledger, fixture_scope=None, case_eligible=case_eligible)
     read_release = native_store.lookup
     multipass = make_requesty_luna_multipass_advisor(
         max_calls_per_snapshot=effective_snapshot_cap,

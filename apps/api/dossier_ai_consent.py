@@ -25,6 +25,10 @@ class SignedConsentScope(Protocol):
 
     def require_current_model_scope(self, bearer: str, report: dict[str, Any]) -> None: ...
 
+    def require_active_bundle_processing_rights(
+        self, bearer: str, case_id: str, brief_id: str,
+    ) -> None: ...
+
     def require_deep_review_issuer(
         self, bearer: str, case_id: str, *, verify_identity: bool = True,
     ) -> datetime | None: ...
@@ -87,6 +91,7 @@ def mount_native_consent(
         dossier.require_deep_review_issuer(bearer, case_id, verify_identity=False)
         if dossier.current_draft_version(bearer, case_id) != brief_id:
             raise HTTPException(412, "draft superseded")
+        dossier.require_active_bundle_processing_rights(bearer, case_id, brief_id)
         return respond({
             "schema": "caseproof-deep-review-consent-policy-v1",
             **scope_receipt(case_id, brief_id),

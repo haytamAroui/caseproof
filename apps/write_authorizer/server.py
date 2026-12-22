@@ -83,6 +83,8 @@ _FORBIDDEN_ENV_VARS = (
     "CASEPROOF_LUNA_LEDGER_PATH",
     "CASEPROOF_LUNA_POSTGRES_DSN",
     "CASEPROOF_AI_DATA_CLASSIFICATION",
+    "CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE",
+    "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE",
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
 )
@@ -586,21 +588,11 @@ def create_write_authorizer_app(
                 case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
                 request_nonce=nonce, payload_sha256=body_sha,
             )
-        if idempotency.check(op, req.case_id, req.request_id, actor_id, body_sha) == "conflict":
-            return _audit_response(
-                audit, status_code=409, body={"error": "idempotency_conflict"},
-                operation=op, rpc_name=rpc, decision="conflict", reason="idempotency_payload_conflict",
-                case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
-                request_nonce=nonce, payload_sha256=body_sha,
-            )
         if (
             reservation.get("state") not in ("reserved", "active")
             or reservation.get("actor_id") != actor_id
             or reservation.get("case_id") != req.case_id
             or reservation.get("request_id") != req.request_id
-            or reservation.get("command_sha256") != req.command_sha256
-            or reservation.get("original_sha256") != req.original_sha256
-            or reservation.get("byte_length") != req.byte_length
         ):
             return _audit_response(
                 audit, status_code=403, body={"error": "resource_masked"},
@@ -637,6 +629,25 @@ def create_write_authorizer_app(
                 operation=op, rpc_name=rpc,
                 decision="deny" if status == 403 else "error",
                 reason="document_rights_denied" if status == 403 else "document_rights_unavailable",
+                case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
+                request_nonce=nonce, payload_sha256=body_sha,
+            )
+
+        if idempotency.check(op, req.case_id, req.request_id, actor_id, body_sha) == "conflict":
+            return _audit_response(
+                audit, status_code=409, body={"error": "idempotency_conflict"},
+                operation=op, rpc_name=rpc, decision="conflict", reason="idempotency_payload_conflict",
+                case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
+                request_nonce=nonce, payload_sha256=body_sha,
+            )
+        if (
+            reservation.get("command_sha256") != req.command_sha256
+            or reservation.get("original_sha256") != req.original_sha256
+            or reservation.get("byte_length") != req.byte_length
+        ):
+            return _audit_response(
+                audit, status_code=403, body={"error": "resource_masked"},
+                operation=op, rpc_name=rpc, decision="deny", reason="reservation_binding_mismatch",
                 case_id=req.case_id, operation_id=req.request_id, actor_id=actor_id,
                 request_nonce=nonce, payload_sha256=body_sha,
             )

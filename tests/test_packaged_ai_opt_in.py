@@ -12,12 +12,19 @@ from application.litigation.corpus import CorpusError
 from apps.api.log_redaction import redact_log_text
 from apps.api.luna_run_ledger import ReviewRunLedger
 from apps.api.packaged_entry import create_packaged_app
+from apps.api.review_content_grants import REVIEW_CONSENT_TERMS, ReviewContentGrantStore
 from apps.api.signed_live_composition import (
     capped_ai_transport,
+    dossier_ai_classification_provider,
+    dossier_ai_eligible_provider,
     legal_corpus_provider,
     packaged_opt_in_deep_review_ports,
 )
 from apps.write_authorizer.server import create_write_authorizer_app
+
+CASE_A = "11111111-1111-4111-8111-111111111111"
+CASE_B = "22222222-2222-4222-8222-222222222222"
+CASE_UNLISTED = "33333333-3333-4333-8333-333333333333"
 
 PILOT_REF = "abcdefghijklmnopqrst"
 PILOT_BUCKET = "caseproof-originals-pilot"
@@ -63,6 +70,7 @@ def _opt_in_env(tmp_path: Path, *, classification: str = "synthetic_demo") -> di
         {
             "CASEPROOF_LUNA_DEEP_REVIEW": "opt-in-pilot-v1",
             "CASEPROOF_AI_DATA_CLASSIFICATION": classification,
+            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE": json.dumps({CASE_A: "synthetic_demo"}),
             "CASEPROOF_REQUESTY_EU_KEY": REQUESTY_KEY,
             "CASEPROOF_LUNA_LEDGER_FERNET_KEY": Fernet.generate_key().decode("ascii"),
             "CASEPROOF_LUNA_LEDGER_PATH": str(tmp_path / "luna-private" / "ledger.db"),
@@ -118,6 +126,13 @@ def test_opt_in_ai_mounts_deep_review_routes_for_approved_classes(
     "override,match",
     [
         ({"CASEPROOF_AI_DATA_CLASSIFICATION": "public"}, "Invalid CASEPROOF_AI_DATA_CLASSIFICATION"),
+        ({"CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE": ""}, "requires per-dossier server classification"),
+        (
+            {"CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE": "/tmp/ai-map.json"},
+            "choose either CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE",
+        ),
+        ({"CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE": '{"not-a-uuid":"synthetic_demo"}'}, "canonical UUIDs"),
+        ({"CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE": json.dumps({CASE_A: "public"})}, "value is invalid"),
         ({"CASEPROOF_REQUESTY_EU_KEY": ""}, "CASEPROOF_REQUESTY_EU_KEY"),
         ({"CASEPROOF_REQUESTY_EU_KEY": "sb_secret_wrong_kind_123456"}, "CASEPROOF_REQUESTY_EU_KEY"),
         ({"CASEPROOF_REQUESTY_EU_KEY": HMAC_SECRET}, "must be distinct"),
@@ -222,6 +237,8 @@ def test_legal_corpus_map_file_is_explicit_and_never_default(tmp_path: Path) -> 
         ("CASEPROOF_LUNA_LEDGER_PATH", "/tmp/caseproof-luna/ledger.db"),
         ("CASEPROOF_LUNA_POSTGRES_DSN", "postgresql://u:p@db/app"),
         ("CASEPROOF_AI_DATA_CLASSIFICATION", "synthetic_demo"),
+        ("CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE", json.dumps({CASE_A: "synthetic_demo"})),
+        ("CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE", "/tmp/caseproof-ai/map.json"),
     ],
 )
 def test_write_authorizer_rejects_ai_configuration(
@@ -268,7 +285,100 @@ def test_legal_reference_decisions_migration_contract() -> None:
     sql = migration.read_text(encoding="utf-8")
     lower = sql.lower()
     assert "^(ref-[0-9]{4,5}|law-[0-9a-f]{64})$" in sql
+    assert "c.conkey = array[(" in lower
+    assert "reference_id ~ ''^ref-[0-9]{4}$''" in sql
+    assert "strpos(" in lower
+    assert "like '%reference_id%'" not in lower
     assert "not valid;" in lower
     assert "validate constraint _phase4_reference_decisions_reference_id_check;" in lower
     assert "grant " not in lower
     assert "disable row level security" not in lower
+
+
+def test_per_dossier_classification_ceilings_and_live_reload(tmp_path: Path) -> None:
+    map_file = tmp_path / "ai-map.json"
+    map_file.write_text(
+        json.dumps(
+            {
+                CASE_A: "synthetic_demo",
+                CASE_B: "approved_anonymized_pilot",
+            }
+        ),
+        encoding="utf-8",
+    )
+    synth_classify = dossier_ai_classification_provider(
+        {"CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE": str(map_file)},
+        deployment_ceiling="synthetic_demo",
+    )
+    synth_eligible = dossier_ai_eligible_provider(
+        {"CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE": str(map_file)},
+        deployment_ceiling="synthetic_demo",
+    )
+    assert synth_classify(CASE_A) == "synthetic_demo"
+    assert synth_eligible(CASE_A) is True
+    assert synth_eligible(CASE_B) is False
+    assert synth_eligible(CASE_UNLISTED) is False
+    assert synth_classify("not-a-uuid") == "confidential_client"
+    assert synth_eligible("00000000-0000-0000-0000-000000000000") is False
+
+    pilot_eligible = dossier_ai_eligible_provider(
+        {"CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE": str(map_file)},
+        deployment_ceiling="approved_anonymized_pilot",
+    )
+    assert pilot_eligible(CASE_A) is True
+    assert pilot_eligible(CASE_B) is True
+    assert pilot_eligible(CASE_UNLISTED) is False
+
+    # Live reclassification to confidential_client and malformed file both fail closed immediately.
+    map_file.write_text(json.dumps({CASE_A: "confidential_client"}), encoding="utf-8")
+    assert synth_eligible(CASE_A) is False
+    map_file.write_text("{broken-json", encoding="utf-8")
+    assert pilot_eligible(CASE_B) is False
+
+    link = tmp_path / "ai-map-link.json"
+    try:
+        link.symlink_to(map_file)
+    except OSError:
+        return
+    with pytest.raises(ValueError, match="non-symlink"):
+        dossier_ai_eligible_provider(
+            {"CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE": str(link)},
+            deployment_ceiling="synthetic_demo",
+        )
+
+
+def test_review_content_grant_store_blocks_ineligible_dossier_but_allows_revoke() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from application.litigation.content_release import ContentRelease
+    from apps.api.requesty_legal_review import DOSSIER_REQUESTY_DESTINATION
+
+    ledger = ReviewRunLedger(None, Fernet.generate_key())
+    eligible_flag = {"allowed": True}
+    store = ReviewContentGrantStore(
+        ledger,
+        fixture_scope=None,
+        case_eligible=lambda cid: cid == CASE_A and eligible_flag["allowed"],
+    )
+    bearer = "signed-test-bearer"
+    caller_digest = hashlib.sha256(bearer.encode()).hexdigest()
+    release = ContentRelease(
+        case_id=CASE_A,
+        brief_id=CASE_B,
+        snapshot_hash="a" * 64,
+        destination=DOSSIER_REQUESTY_DESTINATION,
+        caller_digest=caller_digest,
+        expires_at=datetime.now(UTC) + timedelta(seconds=60),
+    )
+    assert store.allows_native_scope(CASE_A, CASE_B) is True
+    assert store.allows_native_scope(CASE_UNLISTED, CASE_B) is False
+    store.record_grant(release, REVIEW_CONSENT_TERMS)
+    assert store.lookup(bearer, CASE_A, CASE_B, "a" * 64, None, DOSSIER_REQUESTY_DESTINATION) is not None
+
+    # Reclassify to confidential_client: lookup & new grants fail closed, revoke still works.
+    eligible_flag["allowed"] = False
+    assert store.allows_native_scope(CASE_A, CASE_B) is False
+    assert store.lookup(bearer, CASE_A, CASE_B, "a" * 64, None, DOSSIER_REQUESTY_DESTINATION) is None
+    with pytest.raises(ValueError, match="not enabled"):
+        store.record_grant(release, REVIEW_CONSENT_TERMS)
+    store.revoke_grant(CASE_A, CASE_B, "a" * 64, bearer, None, DOSSIER_REQUESTY_DESTINATION)

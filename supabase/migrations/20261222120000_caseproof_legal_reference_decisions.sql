@@ -13,7 +13,20 @@ begin
     where n.nspname = 'caseproof'
       and t.relname = '_phase4_reference_decisions'
       and c.contype = 'c'
-      and pg_catalog.pg_get_constraintdef(c.oid) like '%reference_id%'
+      and c.conkey = array[(
+        select a.attnum
+        from pg_catalog.pg_attribute a
+        where a.attrelid = t.oid
+          and a.attname = 'reference_id'
+          and not a.attisdropped
+      )]
+      and (
+        c.conname = '_phase4_reference_decisions_reference_id_check'
+        or strpos(
+          pg_catalog.pg_get_constraintdef(c.oid),
+          'reference_id ~ ''^ref-[0-9]{4}$'''
+        ) > 0
+      )
   loop
     execute format(
       'alter table caseproof._phase4_reference_decisions drop constraint %I',

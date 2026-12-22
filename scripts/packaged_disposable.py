@@ -95,6 +95,8 @@ def run() -> None:
         corpus_dir = root / "corpus-book8"
         corpus_map_dir = root / "corpus-map"
         corpus_map_file = corpus_map_dir / "map.json"
+        ai_class_map_dir = root / "ai-classification-map"
+        ai_class_map_file = ai_class_map_dir / "map.json"
         stub_state_dir = root / "requesty-state"
         compose = ["docker", "compose", "-p", project, "-f", str(COMPOSE_FILE), "-f", str(overlay)]
 
@@ -163,6 +165,10 @@ def run() -> None:
             corpus_map_dir.chmod(0o755)
             corpus_map_file.write_text("{}", encoding="utf-8")
             corpus_map_file.chmod(0o644)
+            ai_class_map_dir.mkdir(parents=True, exist_ok=True)
+            ai_class_map_dir.chmod(0o755)
+            ai_class_map_file.write_text("{}", encoding="utf-8")
+            ai_class_map_file.chmod(0o644)
             stub_state_dir.mkdir(parents=True, exist_ok=True)
             stub_state_dir.chmod(0o777)
 
@@ -202,6 +208,7 @@ def run() -> None:
                             "SSL_CERT_FILE": "/fixture-ca.crt",
                             "CASEPROOF_LUNA_DEEP_REVIEW": "opt-in-pilot-v1",
                             "CASEPROOF_AI_DATA_CLASSIFICATION": "synthetic_demo",
+                            "CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE": "/ai-classification-map/map.json",
                             "CASEPROOF_REQUESTY_EU_KEY": requesty_stub_key,
                             "CASEPROOF_LUNA_LEDGER_FERNET_KEY": fernet_key,
                             "CASEPROOF_LUNA_LEDGER_PATH": "/tmp/caseproof-luna/ledger.db",
@@ -213,6 +220,7 @@ def run() -> None:
                             f"{cert}:/fixture-ca.crt:ro",
                             f"{corpus_dir}:/corpus-book8:ro",
                             f"{corpus_map_dir}:/corpus-map:ro",
+                            f"{ai_class_map_dir}:/ai-classification-map:ro",
                         ],
                     },
                     "write-authorizer": {
@@ -327,7 +335,9 @@ http {{
                  "assert os.environ.get('CASEPROOF_LUNA_DEEP_REVIEW') == 'off'; "
                  "assert not any(os.environ.get(k) for k in ("
                  "'CASEPROOF_REQUESTY_EU_KEY', 'CASEPROOF_LUNA_LEDGER_FERNET_KEY', "
-                 "'CASEPROOF_LUNA_LEDGER_PATH', 'CASEPROOF_LUNA_POSTGRES_DSN'))")
+                 "'CASEPROOF_LUNA_LEDGER_PATH', 'CASEPROOF_LUNA_POSTGRES_DSN', "
+                 "'CASEPROOF_AI_DOSSIER_CLASSIFICATION_BY_CASE', "
+                 "'CASEPROOF_AI_DOSSIER_CLASSIFICATION_MAP_FILE'))")
             print("Local TLS, Auth readiness, API isolation, and AI-free write-authorizer verified", flush=True)
 
             def register_corpus(case_id: str) -> None:
@@ -335,6 +345,17 @@ http {{
                 tmp_map.write_text(json.dumps({case_id: "/corpus-book8"}), encoding="utf-8")
                 tmp_map.chmod(0o644)
                 tmp_map.replace(corpus_map_file)
+
+            def register_ai_classification(case_id: str, classification: str | None) -> None:
+                current = json.loads(ai_class_map_file.read_text(encoding="utf-8"))
+                if classification is None:
+                    current.pop(case_id, None)
+                else:
+                    current[case_id] = classification
+                tmp_map = ai_class_map_file.with_suffix(".tmp")
+                tmp_map.write_text(json.dumps(current), encoding="utf-8")
+                tmp_map.chmod(0o644)
+                tmp_map.replace(ai_class_map_file)
 
             def stub_state() -> dict[str, object]:
                 state_path = stub_state_dir / "state.json"
@@ -383,6 +404,7 @@ http {{
                     REF,
                     direct_write_probe=probe_write_authorizer,
                     register_corpus=register_corpus,
+                    register_ai_classification=register_ai_classification,
                     stub_state=stub_state,
                     set_stub_fail_next=set_stub_fail_next,
                 )

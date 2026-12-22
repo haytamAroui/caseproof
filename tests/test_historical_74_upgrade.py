@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from scripts.probe_historical_74_upgrade import (
+    PENDING,
     PR204,
     copy_historical_sql,
     historical_sources,
@@ -21,7 +22,17 @@ def test_all_74_deployed_original_sql_sources_are_fingerprint_verified() -> None
     for filename, source, expected in records:
         assert filename.endswith(".sql")
         assert hashlib.sha256(source.read_bytes()).hexdigest() == expected
-    assert PR204.name not in [row[0] for row in records]
+    record_names = {row[0] for row in records}
+    assert PR204.name not in record_names
+    assert len(PENDING) == 7
+    assert [p.name for p in PENDING] == sorted(p.name for p in PENDING)
+    latest_repo_migration = sorted(
+        (Path(__file__).resolve().parents[1] / "supabase/migrations").glob("*.sql")
+    )[-1].name
+    assert PENDING[-1].name == latest_repo_migration
+    for pending in PENDING:
+        assert pending.is_file()
+        assert pending.name not in record_names
 
 
 def test_divergent_source_comes_from_recovered_original() -> None:

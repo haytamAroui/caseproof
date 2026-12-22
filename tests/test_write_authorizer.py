@@ -492,6 +492,13 @@ def test_draft_activate_happy_path_replay_and_conflicts(tmp_path: Path) -> None:
     assert len(gw.privileged_calls) == 2
     gw.reservation_response = saved_reservation
 
+    # Once document processing rights are revoked, the same conflicting retry MUST return 403 (not 409).
+    gw.rights_policy = _allow_policy(1, process=False)
+    rights_revoked_conflict = _signed_post(client, DRAFT_ACTIVATE_PATH, conflict_payload)
+    assert rights_revoked_conflict.status_code == 403
+    assert len(gw.privileged_calls) == 2
+    gw.rights_policy = _allow_policy(1)
+
     records = _read_audit(audit_file)
     verify_audit_chain(records)
     assert records[0]["decision"] == "allow"
@@ -501,6 +508,8 @@ def test_draft_activate_happy_path_replay_and_conflicts(tmp_path: Path) -> None:
     assert records[2]["decision"] == "conflict"
     assert records[3]["decision"] == "deny"
     assert records[3]["reason"] == "matter_permission_denied"
+    assert records[4]["decision"] == "deny"
+    assert records[4]["reason"] == "document_rights_denied"
 
 
 def test_draft_activate_stale_parent_and_storage_and_rights_denials(tmp_path: Path) -> None:

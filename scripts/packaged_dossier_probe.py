@@ -163,6 +163,7 @@ def exercise(
     *,
     direct_write_probe: Callable[[dict[str, object]], int] | None = None,
     register_corpus: Callable[[str], None] | None = None,
+    register_ai_classification: Callable[[str, str | None], None] | None = None,
     stub_state: Callable[[], dict[str, object]] | None = None,
     set_stub_fail_next: Callable[[int], None] | None = None,
 ) -> None:
@@ -255,6 +256,8 @@ def exercise(
         admin("f6_fixture_export_grant", p_owner=owner, p_case=case, p_enable=True)
         if register_corpus is not None:
             register_corpus(case)
+        if register_ai_classification is not None:
+            register_ai_classification(case, "synthetic_demo")
         print("Matter created via browser UI", flush=True)
 
         # 3. Browser upload -> record processing & export rights on all 4 sources in UI -> verify readback.
@@ -453,6 +456,94 @@ def exercise(
         page.locator("a.report-table-row").filter(has_text=initial_snapshot).first.click()
         page.get_by_text("Historical report · read-only", exact=False).wait_for(timeout=30_000)
         print("Historical read-only report reopened via browser UI", flush=True)
+
+        # 10b. Verify per-dossier confidentiality isolation & live reclassification on the same stack.
+        if register_ai_classification is not None:
+            page.get_by_role("navigation", name="Primary workspace").get_by_role(
+                "link", name="Matter"
+            ).click()
+            page.get_by_role("link", name="Create a private matter").click()
+            conf_org = page.get_by_label("Organization")
+            conf_org.wait_for(timeout=30_000)
+            conf_org.select_option(value=first_org_value)
+            page.get_by_label("Matter title").fill("Confidential Client Dossier (AI Blocked)")
+            page.get_by_role("button", name="Create matter").click()
+            page.wait_for_url(re.compile(r"/workspace/matters/[0-9a-f-]{36}/sources"), timeout=30_000)
+            conf_match = _UUID_RE.search(page.url)
+            assert conf_match is not None, f"Could not parse confidential case_id from {page.url}"
+            conf_case = conf_match.group(0)
+            record("matter", conf_case)
+            admin("rights_fixture_grant", p_case=conf_case, p_owner=owner)
+            admin("f6_fixture_export_grant", p_owner=owner, p_case=conf_case, p_enable=True)
+            # Deliberately omit conf_case from the server AI classification map (fails closed to confidential_client).
+            for idx, key in enumerate(("draft", "inventory", "exhibit1", "exhibit2")):
+                page.locator(f'input[name="file-{idx}"]').set_input_files(str(paths[key]))
+            page.get_by_role("button", name="Preserve or reconcile originals").click()
+            page.locator("button.source-rights-toggle").first.wait_for(timeout=60_000)
+            _record_all_source_rights_in_ui(
+                page, ("draft.docx", "inventory.txt", "exhibit1.pdf", "exhibit2.pdf")
+            )
+            conf_readback = page.get_by_text(
+                "All originals passed fresh authorized hash readback.", exact=False
+            )
+            if conf_readback.count() == 0:
+                page.get_by_role("button", name="Preserve or reconcile originals").click()
+            conf_readback.wait_for(timeout=90_000)
+            page.get_by_role("link", name="Review inventory and page mappings").click()
+            page.get_by_role("heading", name="Confirm inventory").wait_for(timeout=30_000)
+            _confirm_inventory_in_ui(page)
+            page.wait_for_timeout(300)
+            assert page.get_by_text(
+                "By choosing Verify dossier, you allow CaseProof to send the main text", exact=False
+            ).count() == 0, "Unexpected AI consent disclosure on confidential dossier"
+            page.get_by_role("button", name="Verify dossier").click()
+            page.wait_for_url(re.compile(r"/workspace/matters/.+/briefs/.+\?snapshot=[0-9a-f]{64}"), timeout=90_000)
+            conf_brief = re.search(r"/briefs/([0-9a-f-]{36})", page.url).group(1)  # type: ignore[union-attr]
+            conf_snap = re.search(r"snapshot=([0-9a-f]{64})", page.url).group(1)  # type: ignore[union-attr]
+            page.locator('section[aria-labelledby="dossier-legal-heading"]').first.wait_for(timeout=30_000)
+            assert page.get_by_role("button", name="Sign in", exact=True).count() == 0
+            conf_base = f"/v2/matters/{conf_case}/briefs/{conf_brief}/dossier"
+            conf_headers = {"Authorization": "Bearer " + bearer, "Origin": origin}
+            conf_if_match = {**conf_headers, "If-Match": f"snapshot_id:{conf_snap}"}
+            assert page.request.fetch(
+                origin + conf_base + "/deep-review/consent-policy", method="GET",
+                headers=conf_headers, timeout=30000, max_redirects=0,
+            ).status == 404
+            assert page.request.fetch(
+                origin + conf_base + f"/snapshots/{conf_snap}/deep-review/consent", method="POST",
+                headers=conf_if_match,
+                data={
+                    "terms_version": "caseproof-requesty-eu-v1",
+                    "destination": "https://router.eu.requesty.ai",
+                    "queue_item_id": None,
+                },
+                timeout=30000, max_redirects=0,
+            ).status == 404
+            assert page.request.fetch(
+                origin + conf_base + f"/snapshots/{conf_snap}/deep-review/luna-queue", method="POST",
+                headers=conf_if_match, data={"enable_pass2": True},
+                timeout=30000, max_redirects=0,
+            ).status == 404
+            if stub_state is not None:
+                assert stub_state()["total_calls"] == 5, (
+                    f"Unexpected AI call on confidential dossier: {stub_state()}"
+                )
+            # Reclassify the previously approved synthetic matter to confidential_client live.
+            register_ai_classification(case, "confidential_client")
+            assert page.request.fetch(
+                origin + base + "/deep-review/consent-policy", method="GET",
+                headers=conf_headers, timeout=30000, max_redirects=0,
+            ).status == 404
+            assert page.request.fetch(
+                origin + base + f"/snapshots/{snapshot}/deep-review/luna-queue", method="POST",
+                headers={**conf_headers, "If-Match": f"snapshot_id:{snapshot}"},
+                data={"enable_pass2": True}, timeout=30000, max_redirects=0,
+            ).status == 404
+            if stub_state is not None:
+                assert stub_state()["total_calls"] == 5, (
+                    f"Unexpected AI call after reclassification: {stub_state()}"
+                )
+            print("Per-dossier AI confidentiality isolation and live reclassification verified", flush=True)
 
         # 11. Negative security, idempotency, conflict, and revocation checks.
         def api(path: str, body: dict[str, Any] | None = None, *, binary: bool = False) -> Any:
