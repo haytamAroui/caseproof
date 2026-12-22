@@ -52,6 +52,20 @@ def detect_exhibit_references(text: str, *, region: str) -> tuple[ExhibitReferen
                 end = match.end("number")
         else:
             number = base + suffix
+        # A numbered annex mentioned within the same Stuk is often an
+        # internal locator. Keep independent and explicitly paginated cites.
+        if found and re.fullmatch(r"bijlage\s+nr\.\s*\d+", text[start:end], re.I):
+            previous = found[-1]
+            gap = text[previous.end:start]
+            if (
+                previous.label == "stuk"
+                and previous.number == number
+                and len(gap) <= 180
+                and not re.search(r"[!?;\n]|\.(?=\s+[A-Z])", gap)
+                and not re.search(r"(?:\b(?:en|of|zie|volgens|ook)|[+/])\s*$", gap, re.I)
+                and not re.match(r"\s*[,:(]?\s*(?:pdf\s*)?(?:p(?:p|ag(?:ina)?)?\.?|blz\.?)\s*\d", text[end:], re.I)
+            ):
+                continue
         found.append(
             ExhibitReference(
                 label=match.group("label").lower(),

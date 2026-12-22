@@ -75,6 +75,12 @@ def engine_conditions(marker: object) -> bool:
 _WS = re.compile(r"\s+")
 _QUOTE = re.compile(r"«\s*(.+?)\s*»", re.DOTALL)
 # A mention that looks like an article citation, whatever its exact form.
+_CONTRACT_MENTION = re.compile(
+    r"art(?:icles?|ikels?)?\.?\s*\d+(?:[./]\d+)*\s+"
+    r"(?:du\s+(?:présent\s+)?contrat"
+    r"|van\s+de\s+(?:raam)?overeenkomst|van\s+het\s+(?:raam)?contract)\b",
+    re.IGNORECASE,
+)
 _MENTION = re.compile(r"(?<![\w])(?:art(?:icles?|ikels?)?\.?)\s+\d", re.IGNORECASE)
 _MENTION_STRICT = re.compile(r"(?<![\w])(?:art(?:icles?|ikels?)?\.?)\s*\d", re.IGNORECASE)
 _QUOTE_STRICT = re.compile(r"«\s*(.+?)\s*»|\u201c\s*(.+?)\s*\u201d|\u201e\s*(.+?)\s*[\u201c\u201d]|\"\s*([^\"]+?)\s*\"", re.DOTALL)
@@ -344,6 +350,8 @@ def check_legal_references(
                 status=RuleStatus.UNDETERMINED, reason="quotation_delimiter_not_recognised_text_not_checked"))
     mention_spans: list[tuple[int, int]] = []
     for m in (_MENTION_STRICT if strict else _MENTION).finditer(text):
+        if _CONTRACT_MENTION.match(text, m.start()):
+            continue
         if any(s <= m.start() < e for s, e in covered):
             continue
         mention_spans.append(m.span())
