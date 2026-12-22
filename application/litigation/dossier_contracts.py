@@ -45,6 +45,14 @@ def assess_fidelity(finding: dict[str, Any], page: dict[str, Any] | None) -> Non
         finding["source_text_context"] = visual_text[:4000]
         finding["source_text_context_partial"] = len(visual_text) > 4000
         finding["source_text_origin"] = "reliable_ocr_scan"
+        # Clear only the provisional image-only state, never a quote verdict.
+        if (
+            finding.get("fidelity") == "ocr_unreliable" and not quote and not translated
+            and visual.get("state") == "not_assessed"
+            and visual.get("reason") == "reliable_ocr_scan_requires_human_confirmation"
+            and visual_text.strip()
+        ):
+            finding["fidelity"] = "not_assessed"
     else:
         finding["source_text_context"] = ""
         finding["source_text_context_partial"] = False
