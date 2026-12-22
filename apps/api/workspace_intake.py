@@ -97,7 +97,18 @@ def _validate_bundle_composition(files: list[ManifestSourceItem] | list[IntakeFi
         )
 
 
+class PreflightReceipt(Contract):
+    pages: int = Field(ge=0, le=MAX_PDF_PAGES, strict=True)
+    proof: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _binding(case: str, role: str, digest: str, size: int, pages: int) -> dict[str, Any]:
+    return {"scope": "intake-preflight-v1", "case": case, "role": role,
+            "sha256": digest, "size": size, "pages": pages}
+
+
 class ManifestReservationCommand(Contract):
+    checks: list[PreflightReceipt] = Field(default_factory=list, max_length=MAX_SOURCE_COUNT)
     request_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
     files: list[ManifestSourceItem] = Field(min_length=MIN_SOURCE_COUNT, max_length=MAX_SOURCE_COUNT)
 
@@ -377,6 +388,14 @@ class WorkspaceIntake:
                     "valid_files": valid_files,
                 },
             )
+        if len(command.checks) != len(command.files):
+            raise HTTPException(422, "content_preflight_required")
+        for source, check in zip(command.files, command.checks, strict=True):
+            binding = _binding(case, source.role, source.sha256, source.byte_length, check.pages)
+            if not self.store.verify_receipt(binding, check.proof):
+                raise HTTPException(422, "content_preflight_mismatch")
+        if sum(check.pages for check in command.checks) > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
         metadata = [f.model_dump() for f in command.files]
         request = str(uuid5(UUID(case), json.dumps(metadata, sort_keys=True, separators=(",", ":"))))
         rows = self.register(bearer, case, request, metadata)["sources"]
@@ -399,6 +418,8 @@ class WorkspaceIntake:
                     else "integrity_mismatch"
                 )
             source_views.append(SourceView(**row, processing="unavailable", readback=readback))
+        if source_views and all(s.readback == "verified" for s in source_views):
+            return self.context(bearer, case)
         matching = build_intake_matching(
             inventory_text=None,
             sources=[s.model_dump() for s in source_views],
@@ -409,7 +430,7 @@ class WorkspaceIntake:
             sources=source_views,
             entries=[],
             inventory_complete=False,
-            readback_complete=all(s.readback == "verified" for s in source_views),
+            readback_complete=False,
             matching=matching,
             total_pdf_pages=matching.total_pdf_pages,
             max_total_dossier_pages=MAX_TOTAL_DOSSIER_PAGES,
@@ -858,6 +879,46 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
     def context(case_id: UUID, authorization: str | None = Header(default=None)) -> IntakeView:
         s, bearer = active(authorization)
         return s.context(bearer, str(case_id))
+
+    @router.post("/v2/workspace/intake/matters/{case_id}/preflight/{role}")
+    async def preflight_bytes(
+        case_id: UUID, role: Literal["draft", "inventory", "exhibit"], request: Request,
+        authorization: str | None = Header(default=None), x_caseproof_sha256: str = Header(default=""),
+        content_type: str | None = Header(default=None),
+    ) -> PreflightReceipt:
+        from starlette.concurrency import run_in_threadpool
+
+        s, bearer = active(authorization)
+        case = str(case_id)
+        await run_in_threadpool(s.client.call, bearer, "state", case_id=case)
+        limit = MAX_INVENTORY_BYTES if role == "inventory" else MAX_SOURCE_BYTES
+        buf = bytearray()
+        async for chunk in request.stream():
+            if len(buf) + len(chunk) > limit:
+                raise HTTPException(413, "intake_body_too_large")
+            buf.extend(chunk)
+        raw = bytes(buf)
+        media = _EXPECTED_MEDIA[role]
+        digest = hashlib.sha256(raw).hexdigest()
+        if not raw or content_type != media or digest != x_caseproof_sha256:
+            raise HTTPException(422, "invalid_preflight_binding")
+        pages = 0
+        try:
+            await run_in_threadpool(validate_original_container, raw, media)
+            if role == "inventory":
+                await run_in_threadpool(_validate_inventory_bytes, raw)
+            else:
+                _, parsed = await run_in_threadpool(
+                    parse_verified_original, document_id="preflight", version_id="preflight",
+                    data=raw, media_type=media,
+                )
+                if role == "exhibit":
+                    pages = len(parsed["pages"])
+                    if not 1 <= pages <= MAX_PDF_PAGES:
+                        raise ValueError("invalid page count")
+        except (ValueError, ExtractionError) as exc:
+            raise HTTPException(422, _classify_file_error(exc, role=role)[0]) from None
+        return PreflightReceipt(pages=pages, proof=s.store.receipt(_binding(case, role, digest, len(raw), pages)))
 
     @router.post("/v2/workspace/intake/matters/{case_id}/manifests")
     def reserve_manifest(

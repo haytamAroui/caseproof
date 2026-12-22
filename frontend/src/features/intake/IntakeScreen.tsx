@@ -151,6 +151,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
     );
     const epoch = session.getSnapshot().epoch;
     try {
+      const checks: unknown[] = [];
       const manifestItems: ManifestSourceMetadata[] = [];
       const filesByName = new Map<
         string,
@@ -158,7 +159,36 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       >();
       for (const item of selection) {
         updateItem(item.file.name, { status: 'hashing', detail: 'Hashing…' });
-        const { sha256 } = await hashFileSha256(item.file, control.signal);
+        const { bytes, sha256 } = await hashFileSha256(
+          item.file,
+          control.signal,
+        );
+        session.assert(epoch);
+        setMessage(`Checking ${item.file.name} before registration…`);
+        try {
+          checks.push(
+            await api.uploadSourceBytes(
+              `/v2/workspace/intake/matters/${caseId}/preflight/${item.role}`,
+              bytes,
+              { sha256, mediaType: item.media_type },
+              control.signal,
+            ),
+          );
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 422) throw error;
+          throw new IntakeValidationError(
+            'File failed preflight.',
+            [
+              {
+                filename: item.file.name,
+                role: item.role,
+                code: 'CORRUPT_OR_UNREADABLE',
+                message: 'File failed content checks. Replace it and retry.',
+              },
+            ],
+            manifestItems.map((file) => file.filename),
+          );
+        }
         session.assert(epoch);
         manifestItems.push({
           role: item.role,
@@ -190,7 +220,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       const registered = parseIntake(
         await api.post(
           `/v2/workspace/intake/matters/${caseId}/manifests`,
-          { request_id: crypto.randomUUID(), files: manifestItems },
+          { request_id: crypto.randomUUID(), files: manifestItems, checks },
           control.signal,
         ),
         caseId,

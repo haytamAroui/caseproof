@@ -45,6 +45,9 @@ function intake(complete = true, overrideSources = sources) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/intake/matters/*/preflight/*', (route) =>
+    route.fulfill({ json: { pages: 1, proof: 'a'.repeat(64) } }),
+  );
   await page.addInitScript(() => {
     window.caseproofSession = { getBearer: async () => 'synthetic-intake' };
   });

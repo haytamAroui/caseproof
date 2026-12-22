@@ -156,6 +156,7 @@ def _meaningful_tokens(text: str) -> set[str]:
 def _parse_inventory(inventory_text: str) -> tuple[
     list[tuple[Literal["stuk", "piece"], str, str]],
     list[DuplicateInventoryEntry],
+    int,
 ]:
     ordered_keys: list[tuple[Literal["stuk", "piece"], str]] = []
     descriptions_by_key: dict[tuple[Literal["stuk", "piece"], str], list[str]] = defaultdict(list)
@@ -183,9 +184,11 @@ def _parse_inventory(inventory_text: str) -> tuple[
             descriptions=descriptions_by_key[(label, number)][:16],
         )
         for label, number in ordered_keys
-        if len(descriptions_by_key[(label, number)]) > 1
+        if 2 <= len(descriptions_by_key[(label, number)]) <= 512
     ]
-    return entries, duplicates
+    shown = duplicates[:64]
+    omitted = sum(len(items) > 1 for items in descriptions_by_key.values()) - len(shown)
+    return entries, shown, omitted
 
 
 def _parse_filename_metadata(filename: str) -> dict[str, Any]:
@@ -331,7 +334,7 @@ def build_intake_matching(
             ),
         )
 
-    entries, duplicate_inventory = _parse_inventory(inventory_text)
+    entries, duplicate_inventory, omitted = _parse_inventory(inventory_text)
     parsed_exhibits = [
         (row, _parse_filename_metadata(str(row.get("filename", ""))))
         for row in exhibits
@@ -564,5 +567,6 @@ def build_intake_matching(
         advisory_notice=(
             "Suggested matches and anomalies are advisory only. "
             "Explicit human confirmation is required before identity or page bindings take effect."
+            + (f" Duplicate groups omitted from summary: {omitted}. Review the original inventory." if omitted else "")
         ),
     )
