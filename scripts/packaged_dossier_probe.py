@@ -14,6 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 from docx import Document
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, Response, sync_playwright
 from reportlab.pdfgen.canvas import Canvas
 
@@ -231,11 +232,16 @@ def exercise(
             accept_downloads=True,
         )
         page = context.new_page()
-        reports: list[Response] = []
+        reports: list[dict[str, Any]] = []
 
         def capture_report(response: Response) -> None:
             if response.ok and response.request.method in {"GET", "POST"} and report_path(response.url):
-                reports.append(response)
+                try:
+                    payload = response.json()
+                except (PlaywrightError, ValueError):
+                    return
+                if isinstance(payload, dict):
+                    reports.append(payload)
 
         page.on("response", capture_report)
 
@@ -339,7 +345,7 @@ def exercise(
         ).wait_for(timeout=30_000)
         art_item.get_by_text("FAIL", exact=False).first.wait_for(state="visible")
         page.remove_listener("response", capture_report)
-        report = initial_report((r.json() for r in reports), case, initial_brief, initial_snapshot)
+        report = initial_report(reports, case, initial_brief, initial_snapshot)
         rows = report["legal_check"]["rows"]
         assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in rows)
         assert not any("7.1" in row["citation"] for row in rows)
