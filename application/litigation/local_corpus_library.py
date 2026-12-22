@@ -21,7 +21,14 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def _toml(value: object) -> str:
-    return str(value).lower() if isinstance(value, bool) else json.dumps(value, ensure_ascii=False)
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, dict):
+        pairs = [f"{k} = {_toml(v)}" for k, v in sorted(value.items())]
+        return "{ " + ", ".join(pairs) + " }"
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_toml(item) for item in value) + "]"
+    return json.dumps(value, ensure_ascii=False)
 
 
 def encode_corpus_pack(config: LegalCorpusConfig) -> bytes:
@@ -39,6 +46,12 @@ def encode_corpus_pack(config: LegalCorpusConfig) -> bytes:
         values = {key: getattr(record, key) for key in (
             "act", "article", "language", "version", "source_uri", "acquired_at", "consolidated",
             "original_sha256", "source_artifact_kind", "source_notes", "body_start")}
+        for opt_key in ("effective_from", "effective_to", "eli_uri"):
+            opt_val = getattr(record, opt_key)
+            if opt_val:
+                values[opt_key] = opt_val
+        if record.amendment_history:
+            values["amendment_history"] = [dict(a) for a in record.amendment_history]
         if record.original_text_layer_sha256:
             layer = f"data/{i}-layer.txt"
             files[layer] = record.original_text_layer.encode()
@@ -133,6 +146,7 @@ class LocalCorpusLibrary:
         for path in sorted(self.directory.glob("*.zip")):
             config = self.select(path.stem)
             rows.append({"digest": path.stem, "articles": len(config.records),
+                         "acts": sorted({r.act for r in config.records}),
                          "versions": sorted({r.version for r in config.records}),
                          "languages": sorted({r.language for r in config.records}),
                          "requested_versions": dict(config.chosen_versions),

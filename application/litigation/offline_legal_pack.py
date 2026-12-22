@@ -102,6 +102,8 @@ def _config(data: dict[str, Any]) -> LegalCorpusConfig:
         text = values["derived_text"]
         if not isinstance(text, str) or _hash(text.encode()) != values["derived_sha256"]:
             raise CorpusError("article text changed")
+        if isinstance(values.get("amendment_history"), list):
+            values["amendment_history"] = tuple(dict(item) for item in values["amendment_history"])
         record = ArticleRecord(**values, original_bytes=raw)
         if record.source_artifact_kind == PDF_KIND:
             layer = record.original_text_layer
@@ -400,6 +402,9 @@ def build_legal_pack(*, config: LegalCorpusConfig, run: LegalRun,
         if record.original_bytes is None:
             raise CorpusError("original corpus bytes unavailable; no network fallback")
         row = asdict(record)
+        for opt_key in ("effective_from", "effective_to", "eli_uri", "amendment_history"):
+            if not row.get(opt_key):
+                row.pop(opt_key, None)
         raw = row.pop("original_bytes")
         row["original_base64"] = base64.b64encode(raw).decode()
         articles.append(row)
