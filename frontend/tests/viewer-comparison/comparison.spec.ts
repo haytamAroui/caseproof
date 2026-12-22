@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
-import capacity from '../../src/shared/api/capacity-policy.json';
 interface Fixture {
   name: string;
   pages: number;
@@ -19,6 +18,9 @@ interface Fixture {
     sha256: string;
   }[];
 }
+const capacity = JSON.parse(
+  await readFile('src/shared/api/capacity-policy.json', 'utf8'),
+) as { max_pdf_pages_per_source: number };
 const corpus = JSON.parse(
   await readFile(
     'tests/viewer-comparison/generated/fixtures/manifest.json',
