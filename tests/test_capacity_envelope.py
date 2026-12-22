@@ -21,11 +21,14 @@ from application.capacity_envelope import (
     MAX_INTAKE_BYTES,
     MAX_INVENTORY_BYTES,
     MAX_PDF_PAGES,
+    MAX_SNAPSHOT_VISUAL_CROP_BYTES,
     MAX_SOURCE_BYTES,
     MAX_SOURCE_COUNT,
     MAX_TOTAL_DOSSIER_PAGES,
+    MAX_VISUAL_WORKERS,
     MIN_EXHIBITS,
     MIN_SOURCE_COUNT,
+    VISUAL_BATCH_SIZE,
     refusal_reason,
 )
 from apps.api.dossier_export_release import LIMITS, _checked_artifacts
@@ -65,6 +68,10 @@ def test_capacity_generated_frontend_contract_is_exact_and_not_pilot_approved():
     assert CAPACITY_POLICY["max_inventory_bytes"] == MAX_INVENTORY_BYTES == 1_048_576
     assert CAPACITY_POLICY["max_pdf_pages_per_source"] == MAX_PDF_PAGES == 300
     assert CAPACITY_POLICY["max_total_dossier_pages"] == MAX_TOTAL_DOSSIER_PAGES == 1_000
+    assert CAPACITY_POLICY["max_visual_pages_per_snapshot"] == MAX_TOTAL_DOSSIER_PAGES == 1_000
+    assert CAPACITY_POLICY["visual_batch_size"] == VISUAL_BATCH_SIZE == 16
+    assert CAPACITY_POLICY["max_visual_workers"] == MAX_VISUAL_WORKERS == 4
+    assert CAPACITY_POLICY["max_snapshot_visual_crop_bytes"] == MAX_SNAPSHOT_VISUAL_CROP_BYTES == 4_500_000
     from infrastructure.parsers.pdf_ocr import MAX_OUTPUT, MAX_WORDS, OCR_LIMIT
     from infrastructure.parsers.pdf_visual_fidelity import MAX_PAGE_CROP_BYTES, MAX_REGIONS
 

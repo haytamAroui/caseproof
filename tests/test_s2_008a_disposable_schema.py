@@ -73,6 +73,7 @@ def test_no_installed_migration_or_prod_route() -> None:
         "20261220161500_caseproof_luna_private_ledger.sql",
         "20261222120000_caseproof_legal_reference_decisions.sql",
         "20261223100000_caseproof_multi_exhibit_intake_capacity.sql",
+        "20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
         "20261031112127_signed_page_worker.sql",
         "20261031234906_dossier_draft_revisions.sql",
         "20261031235117_dossier_draft_revision_fk_indexes.sql",

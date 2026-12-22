@@ -21,6 +21,9 @@ MAX_PDF_PAGES: Final[int] = 300
 MAX_TOTAL_DOSSIER_PAGES: Final[int] = 1_000
 MAX_INVENTORY_IDENTITIES: Final[int] = 512
 MAX_BASE64_CHARS: Final[int] = 4 * ((MAX_SOURCE_BYTES + 2) // 3)
+VISUAL_BATCH_SIZE: Final[int] = 16
+MAX_VISUAL_WORKERS: Final[int] = 4
+MAX_SNAPSHOT_VISUAL_CROP_BYTES: Final[int] = 4_500_000
 
 CAPACITY_POLICY: Final[dict[str, int | str]] = {
     "schema": "caseproof-capacity-envelope-v2",
@@ -39,7 +42,10 @@ CAPACITY_POLICY: Final[dict[str, int | str]] = {
     "max_ocr_words_per_page": 20_000,
     "max_ocr_tsv_bytes": 1_048_576,
     "max_visual_original_bytes": MAX_SOURCE_BYTES,
-    "max_visual_pages_per_snapshot": 4,
+    "max_visual_pages_per_snapshot": MAX_TOTAL_DOSSIER_PAGES,
+    "visual_batch_size": VISUAL_BATCH_SIZE,
+    "max_visual_workers": MAX_VISUAL_WORKERS,
+    "max_snapshot_visual_crop_bytes": MAX_SNAPSHOT_VISUAL_CROP_BYTES,
     "max_visual_regions_per_page": 96,
     "max_visual_crop_bytes": 200_000,
     "max_export_json_bytes": 2_000_000,

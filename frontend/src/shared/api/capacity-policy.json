@@ -11,14 +11,17 @@
   "max_ocr_tsv_bytes": 1048576,
   "max_ocr_words_per_page": 20000,
   "max_pdf_pages_per_source": 300,
+  "max_snapshot_visual_crop_bytes": 4500000,
   "max_source_bytes": 52428800,
   "max_source_count": 52,
   "max_total_dossier_pages": 1000,
   "max_visual_crop_bytes": 200000,
   "max_visual_original_bytes": 52428800,
-  "max_visual_pages_per_snapshot": 4,
+  "max_visual_pages_per_snapshot": 1000,
   "max_visual_regions_per_page": 96,
+  "max_visual_workers": 4,
   "min_exhibits": 1,
   "min_source_count": 3,
-  "schema": "caseproof-capacity-envelope-v2"
+  "schema": "caseproof-capacity-envelope-v2",
+  "visual_batch_size": 16
 }

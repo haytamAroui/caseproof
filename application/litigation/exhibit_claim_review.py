@@ -31,6 +31,7 @@ _HEX_SHA256 = re.compile(r"[0-9a-f]{64}")
 _UNRELIABLE_STATES: frozenset[str] = frozenset(
     {
         "ocr_unreliable",
+        "unreliable_ocr_scan",
         "representation_conflict",
         "scan_without_independent_text_layer",
     }
@@ -61,6 +62,7 @@ class ExhibitClaimReviewInput:
     exhibit_page_text_sha256: str
     destination: str
     tier1_finding: Mapping[str, Any]
+    source_text_origin: str = "native_text_layer"
 
     def to_legal_review_input(self) -> LegalReviewInput:
         """Bind exhibit page text into the shared double-anchor Decision-1 input."""
@@ -143,6 +145,18 @@ def prepare_exhibit_claim_review_input(
     ):
         raise ExhibitSourceUnavailable("unreliable_ocr_or_visual_conflict")
 
+    source_text_origin = str(finding.get("source_text_origin") or "native_text_layer")
+    if source_text_origin not in {"native_text_layer", "reliable_ocr_scan"}:
+        raise ExhibitSourceUnavailable("unreliable_ocr_or_visual_conflict")
+    if source_text_origin == "reliable_ocr_scan":
+        ocr_quality = finding.get("ocr_quality")
+        if (
+            not isinstance(ocr_quality, Mapping)
+            or ocr_quality.get("basis") != "reliable_ocr_scan"
+            or ocr_quality.get("eligible_for_decision1") is not True
+        ):
+            raise ExhibitSourceUnavailable("unreliable_ocr_or_visual_conflict")
+
     if finding.get("page_mapping") != "mapped":
         raise ExhibitSourceUnavailable("exhibit_page_unmapped")
     pdf_page = finding.get("pdf_page")
@@ -208,6 +222,7 @@ def prepare_exhibit_claim_review_input(
         exhibit_page_text_sha256=actual_page_sha,
         destination=destination,
         tier1_finding=finding,
+        source_text_origin=source_text_origin,
     )
 
 
@@ -275,6 +290,8 @@ def run_exhibit_claim_decision1(
         "pdf_page": prepared.pdf_page,
         "exhibit_source_sha256": prepared.exhibit_source_sha256,
         "exhibit_page_text_sha256": prepared.exhibit_page_text_sha256,
+        "source_text_origin": prepared.source_text_origin,
+        "ocr_requires_human_verification": prepared.source_text_origin == "reliable_ocr_scan",
         "tier1_projection": tier1_projection,
         "tier1_override_permitted": False,
         "legal_support_verified": False,

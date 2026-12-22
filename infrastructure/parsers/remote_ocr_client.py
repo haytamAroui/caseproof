@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import http.client
+import io
 import json
 import re
 import struct
@@ -15,6 +16,8 @@ from decimal import Decimal, InvalidOperation
 from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlsplit
+
+from pypdf import PdfReader, PdfWriter
 
 from application.capacity_envelope import MAX_PDF_PAGES
 from infrastructure.parsers.pdf_ocr import (
@@ -96,15 +99,52 @@ def _is_valid_png(png: bytes, width: int, height: int) -> bool:
     )
 
 
+def slice_single_pdf_page(raw: bytes, page_number: int) -> tuple[bytes, str] | None:
+    """Extract a single target page into a valid 1-page PDF to avoid sending 50 MiB originals."""
+    if not raw.startswith(b"%PDF-") or type(page_number) is not int or page_number < 1:
+        return None
+    try:
+        reader = PdfReader(io.BytesIO(raw), strict=True)
+        if reader.is_encrypted or len(reader.pages) <= 1 or page_number > len(reader.pages):
+            return None
+        writer = PdfWriter()
+        writer.add_page(reader.pages[page_number - 1])
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        sliced = buffer.getvalue()
+    except Exception:
+        return None
+    if not sliced.startswith(b"%PDF-") or len(sliced) >= len(raw):
+        return None
+    return sliced, hashlib.sha256(sliced).hexdigest()
+
+
 class RemotePDFOCR:
     """PDFOCRAdapter client talking exclusively to the isolated OCR worker container."""
 
-    def __init__(self, worker_url: str, token: str, *, timeout: float = 35.0) -> None:
+    def __init__(
+        self,
+        worker_url: str,
+        token: str,
+        *,
+        timeout: float = 35.0,
+        slice_threshold_bytes: int = 2_000_000,
+    ) -> None:
         self._scheme, self._host, self._port = validate_ocr_worker_url(worker_url)
         self._token = _validate_worker_token(token)
         if not 1.0 <= timeout <= 120.0:
             raise ValueError("OCR worker timeout out of bounds")
+        if type(slice_threshold_bytes) is not int or slice_threshold_bytes < 0:
+            raise ValueError("OCR slice threshold out of bounds")
         self._timeout = timeout
+        self._slice_threshold_bytes = slice_threshold_bytes
+
+    def _prepare_pdf_payload(self, raw: bytes, page_number: int) -> tuple[bytes, str | None]:
+        if len(raw) > self._slice_threshold_bytes:
+            sliced = slice_single_pdf_page(raw, page_number)
+            if sliced is not None:
+                return sliced
+        return raw, None
 
     def _post(self, path: str, payload: dict[str, object], max_bytes: int) -> tuple[int, dict[str, str], bytes]:
         encoded = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -148,16 +188,20 @@ class RemotePDFOCR:
             or any(language not in LANGUAGES for language in languages)
         ):
             raise OCRUnavailable("unsupported_ocr_languages")
+        pdf_bytes, slice_sha256 = self._prepare_pdf_payload(source.content, page_number)
+        req_payload: dict[str, object] = {
+            "document_id": source.document_id,
+            "version_id": source.version_id,
+            "original_sha256": source.sha256_hex,
+            "page_number": page_number,
+            "languages": list(languages),
+            "pdf_base64": base64.b64encode(pdf_bytes).decode("ascii"),
+        }
+        if slice_sha256 is not None:
+            req_payload["slice_sha256"] = slice_sha256
         status, headers, raw = self._post(
             "/v1/ocr/recognize",
-            {
-                "document_id": source.document_id,
-                "version_id": source.version_id,
-                "original_sha256": source.sha256_hex,
-                "page_number": page_number,
-                "languages": list(languages),
-                "pdf_base64": base64.b64encode(source.content).decode("ascii"),
-            },
+            req_payload,
             _MAX_JSON_RESPONSE,
         )
         if status != 200 or len(raw) > _MAX_JSON_RESPONSE:
@@ -242,13 +286,17 @@ class RemotePDFOCR:
             raise OCRUnavailable("crop_pdf_input_budget")
         if type(page_number) is not int or not 1 <= page_number <= MAX_PDF_PAGES:
             raise OCRUnavailable("crop_page_range")
+        pdf_bytes, slice_sha256 = self._prepare_pdf_payload(original, page_number)
+        req_payload: dict[str, object] = {
+            "original_sha256": hashlib.sha256(original).hexdigest(),
+            "page_number": page_number,
+            "pdf_base64": base64.b64encode(pdf_bytes).decode("ascii"),
+        }
+        if slice_sha256 is not None:
+            req_payload["slice_sha256"] = slice_sha256
         status, headers, raw = self._post(
             "/v1/ocr/rasterize",
-            {
-                "original_sha256": hashlib.sha256(original).hexdigest(),
-                "page_number": page_number,
-                "pdf_base64": base64.b64encode(original).decode("ascii"),
-            },
+            req_payload,
             _MAX_PNG_RESPONSE,
         )
         if status != 200 or len(raw) > _MAX_PNG_RESPONSE:
@@ -273,10 +321,15 @@ class RemotePDFOCR:
                 or hashlib.sha256(raw).hexdigest() != original_sha256
                 or type(page_number) is not int or not 1 <= page_number <= MAX_PDF_PAGES):
             raise OCRUnavailable("visual_input_invalid")
-        status, headers, body = self._post("/v1/ocr/visual", {
-            "pdf_base64": base64.b64encode(raw).decode("ascii"),
-            "original_sha256": original_sha256, "page_number": page_number,
-        }, _MAX_JSON_RESPONSE)
+        pdf_bytes, slice_sha256 = self._prepare_pdf_payload(raw, page_number)
+        req_payload: dict[str, object] = {
+            "pdf_base64": base64.b64encode(pdf_bytes).decode("ascii"),
+            "original_sha256": original_sha256,
+            "page_number": page_number,
+        }
+        if slice_sha256 is not None:
+            req_payload["slice_sha256"] = slice_sha256
+        status, headers, body = self._post("/v1/ocr/visual", req_payload, _MAX_JSON_RESPONSE)
         if (status != 200 or len(body) > _MAX_JSON_RESPONSE
                 or headers.get("content-type", "").split(";")[0] != "application/json"):
             raise OCRUnavailable("visual_unavailable")
