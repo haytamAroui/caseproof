@@ -162,6 +162,36 @@ def _review_exhibit_and_legal_in_ui(page: Page, *, rationale_suffix: str) -> Non
     ).wait_for(timeout=30_000)
 
 
+def _sign_in_browser(page: Page, origin: str, email: str, password: str) -> str:
+    """Return the synthetic UI session actually used for the authenticated catalog.
+
+    A response body is not guaranteed to remain readable across a document
+    transition. Wait for the app to consume its own login, and observe only
+    the authorization header of its successful same-origin catalog request.
+    Never issue a second login, persist the credential, or print headers.
+    """
+    page.goto(origin + "/workspace/")
+    page.get_by_label("Email address").fill(email)
+    page.get_by_label("Password", exact=True).fill(password)
+    with page.expect_response(
+        lambda res: res.url == origin + "/v2/workspace/matters" and res.request.method == "GET"
+    ) as catalog:
+        with page.expect_response(
+            lambda res: res.url == origin + "/v2/workspace/session" and res.request.method == "POST"
+        ) as login:
+            page.get_by_role("button", name="Sign in", exact=True).click()
+        if login.value.status != 200:
+            raise RuntimeError(f"Packaged login failed ({login.value.status})")
+    if catalog.value.status != 200:
+        raise RuntimeError(f"Packaged authenticated catalog failed ({catalog.value.status})")
+    authorization = catalog.value.request.header_value("authorization") or ""
+    scheme, _, bearer = authorization.partition(" ")
+    if scheme.casefold() != "bearer" or not bearer or any(c.isspace() for c in bearer):
+        raise RuntimeError("Packaged catalog did not use a valid bearer header")
+    page.get_by_text("Permitted matters").first.wait_for(timeout=30_000)
+    return bearer
+
+
 def exercise(
     endpoint: LocalStackEndpoint,
     origin: str,
@@ -233,15 +263,7 @@ def exercise(
         page = context.new_page()
 
         # 1. Browser login.
-        page.goto(origin + "/workspace/")
-        page.get_by_label("Email address").fill(email)
-        page.get_by_label("Password", exact=True).fill(password)
-        with page.expect_response(origin + "/v2/workspace/session") as login_resp:
-            page.get_by_role("button", name="Sign in", exact=True).click()
-        if login_resp.value.status != 200:
-            raise RuntimeError(f"Packaged login failed ({login_resp.value.status})")
-        bearer = login_resp.value.json()["access_token"]
-        page.get_by_text("Permitted matters").first.wait_for(timeout=30_000)
+        bearer = _sign_in_browser(page, origin, email, password)
         print("Packaged browser authenticated", flush=True)
 
         # 2. Browser create matter.

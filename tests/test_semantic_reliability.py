@@ -261,3 +261,65 @@ def test_cli_verify_dry_run_and_replay(tmp_path: Path) -> None:
     )
     assert replayed["raw_ai_metrics"]["overall"]["exact"] == 48
     assert replayed["raw_ai_metrics"]["overall"]["raw_ai_category_accuracy_pct"] == 100.0
+
+@pytest.mark.parametrize(
+    ("case_id", "unrelated", "conjunction", "negated"),
+    [
+        ("SR-COND-FR-01", "Le débiteur ne conteste pas le retard.", "mais",
+         "Le créancier ne peut pas résoudre le contrat."),
+        ("SR-COND-NL-01", "De schuldenaar betwist de vertraging niet.", "maar",
+         "De schuldeiser kan de overeenkomst niet ontbinden."),
+    ],
+)
+def test_independent_negation_does_not_hide_unconditional_remedy(
+    case_id: str, unrelated: str, conjunction: str, negated: str,
+) -> None:
+    data = json.loads(DEFAULT_MANIFEST_PATH.read_text(encoding="utf-8"))
+    case = next(c for c in data["cases"] if c["case_id"] == case_id)
+    claim, paragraphs = case["claim_quote"], case["source_paragraphs"]
+    expected = detect_semantic_safeguard(claim, paragraphs)
+    assert expected and expected["category"] == "missing_legal_condition"
+    for statement in (
+        f"{claim} {unrelated}", f"{unrelated} {claim}",
+        f"{unrelated[:-1]}, {conjunction} {claim}",
+        f"{claim[:-1]}, {conjunction} {unrelated}",
+    ):
+        assert detect_semantic_safeguard(statement, paragraphs) == expected
+    assert detect_semantic_safeguard(negated, paragraphs) is None
+
+
+@pytest.mark.parametrize(
+    ("swapped", "source", "decoy", "unrelated_act", "negated", "passive"),
+    [
+        ("Beta SA a payé Alpha SRL.", "Alpha SRL a payé Beta SA.",
+         "Beta SA figure parmi les parties.", "Beta SA a signé la convention.",
+         "Alpha SRL n’a pas payé Beta SA.", "La facture a été payée par Alpha SRL."),
+        ("Beta NV heeft Alpha BV betaald.", "Alpha BV heeft Beta NV betaald.",
+         "Beta NV staat op de lijst.", "Beta NV heeft het contract ondertekend.",
+         "Alpha BV heeft Beta NV niet betaald.", "De factuur werd betaald door Alpha BV."),
+    ],
+)
+def test_actor_in_the_relevant_action_not_bag_of_party_names(
+    swapped: str, source: str, decoy: str, unrelated_act: str, negated: str, passive: str,
+) -> None:
+    for evidence in (source, passive):
+        for paragraphs in (
+            {"a": decoy, "b": unrelated_act, "c": evidence},
+            {"b": unrelated_act, "a": decoy, "c": evidence},
+        ):
+            hit = detect_semantic_safeguard(swapped, paragraphs)
+            assert hit and hit["category"] == "wrong_party_attribution"
+            assert (hit["source_key"], hit["source_cue"], hit["claim_cue"]) == ("c", "alpha", "beta")
+            assert hit["human_review_required"] is True
+            assert detect_semantic_safeguard(source, paragraphs) is None
+    assert detect_semantic_safeguard(swapped, {"a": decoy, "b": unrelated_act}) is None
+    assert detect_semantic_safeguard(swapped, {"a": negated}) is None
+
+
+@pytest.mark.parametrize(
+    ("claim", "passive_without_actor"),
+    [("Beta SA a payé la facture.", "Alpha SRL est payée."),
+     ("Beta NV heeft de factuur betaald.", "Alpha BV is betaald.")],
+)
+def test_passive_without_an_identified_actor_is_not_a_payer(claim: str, passive_without_actor: str) -> None:
+    assert detect_semantic_safeguard(claim, {"p1": passive_without_actor}) is None

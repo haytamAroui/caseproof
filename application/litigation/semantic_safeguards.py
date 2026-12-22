@@ -14,7 +14,7 @@ Always preserves `human_review_required: True` and never mutates raw AI metrics.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 SEMANTIC_SAFEGUARD_RULES = "semantic-safeguard-v1"
@@ -132,12 +132,6 @@ _PARTY_STOPWORDS = frozenset({
     "sa", "srl", "sprl", "bv", "nv", "asbl", "vzw", "sc", "cv", "bvba",
     "de", "du", "des", "la", "le", "les", "van", "der", "den", "het", "en", "et", "the",
 })
-_ATTRIBUTION_VERB_RE = re.compile(
-    r"(?<!\w)(?:pay[ée]|sign[ée]|ex[ée]cut[ée]|responsable|faute|conclu|d[ûu]|doit|vers[ée]|command[ée]|"
-    r"betaald|ondertekend|uitgevoerd|aansprakelijk|fout|gesloten|verschuldigd|moet|overgeschreven|besteld)(?!\w)",
-    re.IGNORECASE,
-)
-
 # 6. Unsupported causal conclusion.
 _CAUSAL_DEFINITIVE_CLAIM_RE = re.compile(
     r"(?<!\w)(?:a\s+directement\s+caus[ée]|est\s+la\s+cause\s+exclusive|cause\s+directe\s+et\s+exclusive|"
@@ -170,6 +164,92 @@ def _canonical_entities(text: str) -> frozenset[str]:
     return frozenset(out)
 
 
+# Clause boundaries exclude decimal points, hyphenated words and lists. In
+# particular, keep conditions attached to the assertion they qualify.
+_ASSERTION_BREAK_RE = re.compile(
+    r"(?<=[.!?])\s+(?=[A-ZÀ-Þ])|[;\n]+|\s+(?i:mais|maar|tandis que|terwijl|alors que)\s+"
+)
+_COORDINATE_RE = re.compile(
+    r"\s+(?i:et|en)\s+(?=(?i:le|la|les|il|elle|de|het|hij|zij)\s+|[A-ZÀ-Þ])"
+)
+
+def _assertions(text: str) -> Iterator[str]:
+    for clause in _ASSERTION_BREAK_RE.split(text):
+        # Do not split ordinary noun lists or sever affirmative qualifications.
+        if _CLAIM_NEGATION_RE.search(clause):
+            yield from _COORDINATE_RE.split(clause)
+        else:
+            yield clause
+
+
+# Only establish an actor through an affirmative, recognisable grammatical
+# relation. An organisation in the same paragraph is not a participant by default.
+_ROLE_FORMS = {
+    "payment": r"paie|betaalt|pay[eé](?:e|es|s)?|r[eé]gl[eé](?:e|es|s)?|vers[eé](?:e|es|s)?|betaald(?:e)?|overgeschreven",
+    "signature": r"sign[eé](?:e|es|s)?|ondertekend(?:e)?",
+    "performance": r"ex[eé]cut[eé](?:e|es|s)?|uitgevoerd",
+    "liability": r"responsable|aansprakelijk",
+    "contract": r"conclu(?:e|es|s)?|gesloten",
+    "order": r"command[eé](?:e|es|s)?|besteld(?:e)?",
+    "obligation": r"doit|verschuldigd|moet",
+}
+_ROLE_VERB_RE = re.compile(r"\b(?:" + "|".join(f"(?P<{k}>{v})" for k, v in _ROLE_FORMS.items()) + r")\b", re.I)
+
+
+def _party_attributions(sentence: str) -> list[tuple[str, str]]:
+    if _CLAIM_NEGATION_RE.search(sentence):
+        return []
+    entities = list(_LEGAL_ENTITY_RE.finditer(sentence))
+    roles: list[tuple[str, str]] = []
+    for verb in _ROLE_VERB_RE.finditer(sentence):
+        # Passive: "[signé / ondertekend] [par / door] X".
+        actor = next(
+            (e for e in entities if e.start() >= verb.end() and
+             re.fullmatch(r"\s+(?:par|door)\s+", sentence[verb.end():e.start()], re.I)), None,
+        )
+        if actor is None:
+            for entity in entities:
+                if entity.end() > verb.start():
+                    break
+                between = sentence[entity.end():verb.start()]
+                # French adjacent subject or auxiliary; Dutch auxiliary may
+                # enclose an object (including another named organisation).
+                finite = verb.group().casefold() in {"paie", "betaalt", "betaalde", "ondertekende", "bestelde", "doit", "moet"}
+                copular = verb.lastgroup in {"liability", "obligation"}
+                if (
+                    (finite and not between.strip())
+                    or (copular and re.fullmatch(r"\s+(?:est|is)\s+", between, re.I))
+                    or re.fullmatch(r"\s+(?:a|avait|heeft|had)\s+", between, re.I)
+                    or re.fullmatch(r"\s+(?:heeft|had)\s+[^,;:.!?]{1,120}\s+", between, re.I)
+                ):
+                    actor = entity
+                    break
+        if actor is not None and verb.lastgroup is not None:
+            roles.extend((verb.lastgroup, name) for name in _canonical_entities(actor.group(0)))
+    # Source may explicitly assign liability to the party following a
+    # preposition, without using the adjective "responsable/aansprakelijk".
+    for entity in entities:
+        if re.search(r"\bimpute\b[^,;:.!?]{0,100}\s+à\s+$|\bschrijft\b[^,;:.!?]{0,100}\btoe\s+aan\s+$",
+                     sentence[:entity.start()], re.I):
+            roles.extend(("liability", name) for name in _canonical_entities(entity.group(0)))
+    return roles
+
+
+def _wrong_party(claim_text: str, items: list[tuple[str, str]]) -> dict[str, Any] | None:
+    for action, actor in _party_attributions(claim_text):
+        sources = [
+            (key, source_actor)
+            for key, text in items
+            for sentence in _assertions(text)
+            for source_action, source_actor in _party_attributions(sentence)
+            if source_action == action
+        ]
+        if sources and all(source_actor != actor for _, source_actor in sources):
+            key, source_actor = sources[0]
+            return _build_hit("wrong_party_attribution", key, source_actor, actor)
+    return None
+
+
 def _build_hit(category: str, source_key: str, cue: str, claim_cue: str) -> dict[str, Any]:
     return {
         "rules": SEMANTIC_SAFEGUARD_RULES,
@@ -186,16 +266,26 @@ def detect_semantic_safeguard(
     source_paragraphs: Mapping[str, str],
 ) -> dict[str, Any] | None:
     """Return the highest-priority bilingual advisory safeguard hit, or None."""
-    claim_text = claim.strip()
-    if not claim_text or not source_paragraphs:
-        return None
-    if _CLAIM_NEGATION_RE.search(claim_text):
-        return None
-
     items = [(str(k), str(v)) for k, v in sorted(source_paragraphs.items()) if str(v).strip()]
     if not items:
         return None
 
+    # Do not let an independent negated assertion silence a positive one.
+    # Preserve the established priority across assertions, not just within one.
+    priorities = (
+        "partial_vs_complete_performance", "unsupported_causal_conclusion",
+        "wrong_party_attribution", "missing_legal_condition",
+        "procedural_prerequisite_omitted", "exception_or_reservation_omitted",
+    )
+    hits = (
+        hit for assertion in _assertions(claim)
+        if assertion.strip() and not _CLAIM_NEGATION_RE.search(assertion)
+        if (hit := _check_assertion(assertion, items)) is not None
+    )
+    return min(hits, key=lambda hit: priorities.index(hit["category"]), default=None)
+
+
+def _check_assertion(claim_text: str, items: list[tuple[str, str]]) -> dict[str, Any] | None:
     # 1. Partial vs complete performance.
     complete_hit = _COMPLETE_CLAIM_RE.search(claim_text)
     if complete_hit is not None and _PARTIAL_CLAIM_RE.search(claim_text) is None:
@@ -213,24 +303,9 @@ def detect_semantic_safeguard(
                 return _build_hit("unsupported_causal_conclusion", key, uncertain_hit.group(0), causal_hit.group(0))
 
     # 3. Wrong party attribution.
-    if _ATTRIBUTION_VERB_RE.search(claim_text):
-        claim_entities = _canonical_entities(claim_text)
-        if claim_entities:
-            all_source_entities: set[str] = set()
-            first_entity_source: tuple[str, str] | None = None
-            for key, text in items:
-                ents = _canonical_entities(text)
-                if ents:
-                    all_source_entities.update(ents)
-                    if first_entity_source is None:
-                        first_entity_source = (key, sorted(ents)[0])
-            if all_source_entities and claim_entities.isdisjoint(all_source_entities) and first_entity_source:
-                return _build_hit(
-                    "wrong_party_attribution",
-                    first_entity_source[0],
-                    first_entity_source[1],
-                    sorted(claim_entities)[0],
-                )
+    party_hit = _wrong_party(claim_text, items)
+    if party_hit is not None:
+        return party_hit
 
     # 4. Missing legal condition.
     remedy_hit = _RIGHT_OR_REMEDY_CLAIM_RE.search(claim_text)
