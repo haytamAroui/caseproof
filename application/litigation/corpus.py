@@ -76,6 +76,20 @@ def check_derived_binding(artifact_kind: str, original_bytes: bytes, derived_tex
         tail = hay[at + len(needle):]
         if not tail.strip() or re.match(rf"\s*{_HEADING}(?=[\s\d])", tail) or (layer and _ends_article(tail)):
             return
+        # Less common structural titles (e.g. Sous-section/Onderafdeling) are
+        # boundaries only at the start of a source line, not in running prose.
+        if is_structural_title(tail):
+            next_line_start = at + len(needle) + 1
+            offset = 0
+            for line in (strip_footers(original) if layer else original).splitlines():
+                normalized = _ws(line)
+                if not normalized:
+                    continue
+                if offset == next_line_start and is_structural_title(normalized):
+                    return
+                offset += len(normalized) + 1
+                if offset > next_line_start:
+                    break
         at = hay.find(needle, at + 1)
     raise CorpusError("derived article text does not occur as that article's own span in its preserved original capture")
 
@@ -116,11 +130,23 @@ def _ends_article(tail: str) -> bool:
 PDF_KIND = "official_consolidated_pdf"
 # Lines that end an article's span without being part of it: a page footer or a structural title.
 # A footer INSIDE an article is never trimmed: that article then fails to load (fail closed).
+_TITLE_PATTERN = r"(?:Livre|Titre|Sous-titre|Chapitre|Section|Sous-section|Boek|Titel|Ondertitel|Hoofdstuk|Afdeling|Onderafdeling)\s+(?:\d+|[IVXLCDM]+)(?:re|er|e|ère)?(?:[\s.:]|$)"
+_STRUCTURAL_TITLE = re.compile(r"^\s*" + _TITLE_PATTERN)
 _STRUCTURAL = re.compile(
-    r"^\s*(?:(?:Page\s+\d+\s+de\s+\d+|Bladzijde\s+\d+\s+van\s+\d+)|(?:Livre|Titre|Sous-titre|Chapitre|Section|Sous-section|Boek|Titel|Ondertitel|Hoofdstuk|Afdeling|Onderafdeling)\s+\d+(?:re|er|e|ère)?[\s.:])"
+    r"^\s*(?:(?:Page\s+\d+\s+de\s+\d+|Bladzijde\s+\d+\s+van\s+\d+)|" + _TITLE_PATTERN + ")"
 )
 BASIS_PDF = "publisher_pdf_layout"
 _NEXT_HEADING = re.compile(rf"^\s*{_HEADING}(?=[\s\d])")
+
+
+def is_structural_title(line: str) -> bool:
+    """A numbered FR/NL structural title, not a reference inside a sentence."""
+    return bool(_STRUCTURAL_TITLE.match(line))
+
+
+def is_article_span_boundary(line: str) -> bool:
+    """A heading or page boundary recognized by both splitter and PDF verifier."""
+    return bool(_NEXT_HEADING.match(line) or _STRUCTURAL.match(line))
 
 
 def _pdf_span(layer: str, derived_text: str, article: str) -> list[str]:
@@ -132,7 +158,7 @@ def _pdf_span(layer: str, derived_text: str, article: str) -> list[str]:
         if not re.match(rf"\s*(?:Art\.|Artikel)\s*{re.escape(article)}\.", line):
             continue
         j = i + 1
-        while j < len(lines) and not _NEXT_HEADING.match(lines[j]) and not _STRUCTURAL.match(lines[j]):
+        while j < len(lines) and not is_article_span_boundary(lines[j]):
             j += 1
         if _ws(" ".join(lines[i:j])) == want:
             found.append([_ws(ln) for ln in lines[i:j] if ln.strip()])
@@ -170,7 +196,7 @@ def derive_pdf_body_start(layer: str, derived_text: str, article: str, pdf: byte
             raise CorpusError("the PDF does not open this article exactly once")
         k = starts[0]
         after = extracted[k + len(mine)] if k + len(mine) < len(extracted) else ""
-        if real[k:k + len(mine)] != mine or (after and not _NEXT_HEADING.match(after) and not _STRUCTURAL.match(after)):
+        if real[k:k + len(mine)] != mine or (after and not is_article_span_boundary(after)):
             raise CorpusError("text layer lines do not match the preserved PDF's own text")
     want, first = _ws(derived_text), span[1]
     # Shortest word-aligned prefix of that line that identifies the position: a quote that

@@ -6,6 +6,7 @@ import io
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile
 
@@ -163,6 +164,55 @@ def test_multiversion_edition_coherence_and_diff() -> None:
     assert diff["removed"] == []
     assert [row["base_key"] for row in diff["text_modified"]] == ["belgium:code-civil#5.90#fr"]
     assert len(diff["metadata_modified"]) == 10
+
+
+@pytest.mark.parametrize(("language", "art", "title"), [
+    ("fr", "Art.", "Chapitre 2. Section suivante"),
+    ("nl", "Artikel", "Hoofdstuk 2. Volgende afdeling"),
+    ("fr", "Art.", "Sous-section II. Suites"),
+    ("nl", "Artikel", "Onderafdeling 2. Vervolg"),
+])
+@pytest.mark.parametrize("as_pdf", [False, True])
+def test_structural_heading_is_not_article_evidence(language: str, art: str, title: str, as_pdf: bool) -> None:
+    layer = f"{art} 1. Heading\nBody text for article one.\n{title}\n{art} 2. Heading\nBody text for article two."
+    base = next(b for b in build_belgian_reference_bundles() if b.language == language)
+    bundle = replace(base, original_bytes=make_pdf(layer) if as_pdf else layer.encode(),
+                     source_artifact_kind=PDF_KIND if as_pdf else "official_text_capture",
+                     original_text_layer=layer if as_pdf else "")
+    pack = ingest_belgian_sources_to_pack([bundle])
+    assert not pack.skipped
+    assert {r.article: r.derived_text for r in pack.config.records} == {
+        "1": f"{art} 1. Heading Body text for article one.",
+        "2": f"{art} 2. Heading Body text for article two.",
+    }
+
+
+def test_plain_text_title_word_in_body_does_not_end_article() -> None:
+    text = "Art. 1. Heading\nTitre de propriete de la partie.\nChapitre 2\nArt. 2. Fin."
+    spans, skipped = split_official_capture(text)
+    assert not skipped
+    assert spans["1"] == "Art. 1. Heading Titre de propriete de la partie."
+
+
+def test_diff_uses_pinned_act_editions_not_last_row_or_per_article_fallback() -> None:
+    base = build_belgian_reference_bundles(version="2024-01-01")[0]
+    old = replace(base, original_bytes=b"Art. 1. Old text.\nArt. 2. Retired text.")
+    new = replace(base, version="2026-01-01", original_bytes=b"Art. 1. New text.\nArt. 3. Added text.")
+    combined = ingest_belgian_sources_to_pack([old, new], chosen_versions={base.act: old.version}).config
+    latest = replace(combined, chosen_versions={base.act: new.version})
+    diff = compare_corpus_editions(combined, latest)
+    assert diff["added"] == [base.act + "#3#fr"]
+    assert diff["removed"] == [base.act + "#2#fr"]
+    assert [(r["base_key"], r["old_version"], r["new_version"]) for r in diff["text_modified"]] == [
+        (base.act + "#1#fr", old.version, new.version)]
+    assert compare_corpus_editions(replace(combined, records=combined.records[::-1]),
+                                  replace(latest, records=latest.records[::-1])) == diff
+    with pytest.raises(CorpusError, match="ambiguous editions"):
+        compare_corpus_editions(replace(combined, chosen_versions={}), latest)
+    with pytest.raises(CorpusError, match="absent"):
+        compare_corpus_editions(combined, replace(latest, chosen_versions={base.act: "missing"}))
+    legacy = replace(ingest_belgian_sources_to_pack([old]).config, chosen_versions={})
+    assert compare_corpus_editions(legacy, combined)["text_modified"] == []
 
 
 def test_fail_closed_metadata_tampering_and_dutch_pdf_support(tmp_path: Path) -> None:
