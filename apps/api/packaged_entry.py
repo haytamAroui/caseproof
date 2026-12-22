@@ -27,6 +27,7 @@ from apps.api.signed_supabase_rpc import API_KEY
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_config import resolve_target
 from apps.api.supabase_headless_matter_store import SupabaseHeadlessMatterStore
+from apps.write_authorizer.client import RemoteWriteAuthorizerClient, WriteAuthorizerPort
 from infrastructure.parsers.pdf_ocr import PDFOCRAdapter
 from infrastructure.parsers.remote_ocr_client import RemotePDFOCR
 
@@ -35,6 +36,10 @@ _FORBIDDEN_DEV_VARS = (
     "CASEPROOF_DEV_PUBLISHABLE_KEY",
     "CASEPROOF_LUNA_NATIVE_CONSENT_DEV",
     "CASEPROOF_PHASE3_LIVE",
+    "CASEPROOF_WRITE_CAPABILITY",
+    "CASEPROOF_WRITE_SUPABASE_SERVICE_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_SECRET_KEY",
 )
 
 
@@ -99,15 +104,29 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     else:
         raise ValueError("CASEPROOF_OCR_MODE must be isolated-worker or disabled")
 
-    # Optional capability issued by the deployment's scoped write gateway.
-    # Never accept a raw Supabase service key or reuse a receipt/proxy key.
-    write_capability = env.get("CASEPROOF_WRITE_CAPABILITY")
-    if write_capability is not None:
-        if (target.profile != "disposable-test" or len(write_capability) != 64
-                or any(c not in "0123456789abcdef" for c in write_capability)
-                or write_capability in {receipt_hmac_secret, page_worker_secret, proxy_shared_secret,
-                                        env.get("CASEPROOF_OCR_WORKER_TOKEN")}):
-            raise ValueError("Invalid dedicated write capability")
+    # Isolated trusted write-authorizer service (PR #284).
+    # The API container NEVER receives raw Supabase service-role credentials.
+    write_auth_mode = env.get("CASEPROOF_WRITE_AUTHORIZER_MODE", "isolated-service").strip()
+    write_authorizer: WriteAuthorizerPort | None
+    if write_auth_mode == "isolated-service":
+        authorizer_url = env.get("CASEPROOF_WRITE_AUTHORIZER_URL", "").strip()
+        authorizer_secret = _require_secret(env, "CASEPROOF_WRITE_AUTH_HMAC_SECRET")
+        if not authorizer_url:
+            raise ValueError(
+                "CASEPROOF_WRITE_AUTHORIZER_URL required when CASEPROOF_WRITE_AUTHORIZER_MODE=isolated-service"
+            )
+        if authorizer_secret in {
+            receipt_hmac_secret,
+            page_worker_secret,
+            proxy_shared_secret,
+            env.get("CASEPROOF_OCR_WORKER_TOKEN"),
+        }:
+            raise ValueError("CASEPROOF_WRITE_AUTH_HMAC_SECRET must be distinct from other secrets")
+        write_authorizer = RemoteWriteAuthorizerClient(authorizer_url, authorizer_secret)
+    elif write_auth_mode == "disabled":
+        write_authorizer = None
+    else:
+        raise ValueError("CASEPROOF_WRITE_AUTHORIZER_MODE must be isolated-service or disabled")
 
     workspace_dir = Path(
         env.get("CASEPROOF_WORKSPACE_DIR") or (Path(__file__).resolve().parents[2] / "frontend" / "dist")
@@ -141,7 +160,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         page_worker_secret=page_worker_secret,
         headless=SupabaseHeadlessMatterStore(publishable_key),
         trusted_ingest_key=None,
-        packaged_write_capability=write_capability,
+        write_authorizer=write_authorizer,
         receipt_hmac_secret=receipt_hmac_secret,
         previous_receipt_hmac_secrets=previous_hmac_secrets,
         ocr=ocr,

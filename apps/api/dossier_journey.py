@@ -12,8 +12,11 @@ import re
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 from uuid import UUID, uuid4
+
+if TYPE_CHECKING:
+    from apps.write_authorizer.client import WriteAuthorizerPort
 
 from fastapi import APIRouter, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -283,11 +286,13 @@ class DossierStore:
         hmac_secret: str | None = None,
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
         legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
+        write_authorizer: WriteAuthorizerPort | None = None,
     ):
         self.key = key
         self.client = JourneyClient(key, rights_gate=rights_gate)
         self.rights_gate = rights_gate
-        self.revisions = DraftRevisionClient(key, receipt_secret)
+        self.write_authorizer = write_authorizer
+        self.revisions = DraftRevisionClient(key, receipt_secret, write_authorizer=write_authorizer)
         self.visual: VisualInspector | None = PDFVisualFidelity()
         self.legal_corpus_for = legal_corpus_for
         # Domain-separated receipt key, never the public client key. When a
@@ -407,6 +412,25 @@ class DossierStore:
             "p_data": data,
         }
         if action == "release":
+            if self.write_authorizer is not None:
+                manifest = data.get("manifest")
+                human_decisions = data.get("human_decisions")
+                contents = data.get("contents")
+                if (
+                    not isinstance(release_id, str)
+                    or not isinstance(manifest, dict)
+                    or not isinstance(human_decisions, list)
+                    or not isinstance(contents, dict)
+                ):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                return self.write_authorizer.export_release(
+                    bearer=bearer,
+                    case_id=case,
+                    release_id=release_id,
+                    manifest=manifest,
+                    human_decisions=human_decisions,
+                    contents=contents,
+                )
             # The API has already checked the signed report. A separate fresh
             # Auth /user lookup pins the actor before trusted PostgreSQL write.
             # No browser may invoke release RPC as service_role.
@@ -637,7 +661,12 @@ class DossierStore:
                 bearer=bearer, case_id=case,
                 sources=report.get("sources", []), action=Action.PROCESS,
             )
-        activated = self.revisions.activate(bearer, case, command.request_id, digest, len(readback))
+        if getattr(self, "write_authorizer", None) is not None:
+            activated = self.revisions.activate(
+                bearer, case, command.request_id, digest, len(readback), command_sha256=command_sha
+            )
+        else:
+            activated = self.revisions.activate(bearer, case, command.request_id, digest, len(readback))
         if activated.get("state") != "active" or activated.get("version_id") != reserved["version_id"]:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return {**activated, "committed": True, "requires_recheck": True}

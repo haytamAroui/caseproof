@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import secrets
+from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
@@ -43,7 +44,13 @@ def bundle() -> dict[str, Any]:
     return {"request_id": str(uuid4()), "files": files}
 
 
-def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
+def exercise(
+    endpoint: LocalStackEndpoint,
+    origin: str,
+    ref: str,
+    *,
+    direct_write_probe: Callable[[dict[str, object]], int] | None = None,
+) -> None:
     run = str(uuid4())
     password = secrets.token_urlsafe(32)
     email = f"cp-{run}@example.invalid"
@@ -74,9 +81,10 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
 
     record("run", run)
     record("auth_user", "owner:" + owner)
+    guest = _user(endpoint, "g-" + email, password)
+    foreign = _user(endpoint, "f-" + email, password)
     org = _json_post(endpoint, "/rest/v1/rpc/caseproof_dev_journey_setup", {
-        "p_run": run, "p_owner": owner, "p_guest": _user(endpoint, "g-" + email, password),
-        "p_foreign": _user(endpoint, "f-" + email, password),
+        "p_run": run, "p_owner": owner, "p_guest": guest, "p_foreign": foreign,
     }, admin=True)["org_id"]
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch()
@@ -177,10 +185,101 @@ def exercise(endpoint: LocalStackEndpoint, origin: str, ref: str) -> None:
         path = base + "/releases/" + release_id
         assert api(path)["manifest"] == receipt["manifest"]
         artifact = api(path + "/artifacts/docx", binary=True)
+        artifact_json = api(path + "/artifacts/json", binary=True)
+        artifact_md = api(path + "/artifacts/markdown", binary=True)
         Document(io.BytesIO(artifact))
         historical = api(base + "/history/" + snapshot)
         assert historical["mode"] == "historical_read_only"
         assert historical["report"]["snapshot_hash"] == snapshot
         assert api(path + "/artifacts/docx", binary=True) == artifact
         print("Rechecked and reopened", "partial" if partial else "complete", "release", flush=True)
+
+        # Idempotent retry of the same release_id succeeds; conflicting scope fails 409.
+        replay_body = {
+            "release_id": release_id, "snapshot_hash": snapshot, "release_acknowledged": True,
+            "acknowledgement_version": preview["acknowledgement_version"],
+            "release_type": "partial_review" if partial else "complete_review",
+            "partial_acknowledged": partial,
+        }
+        assert api(base + "/releases", replay_body)["manifest"] == receipt["manifest"]
+        conflict_res = page.request.fetch(
+            origin + base + "/releases",
+            method="POST",
+            headers={"Authorization": "Bearer " + bearer, "Origin": origin},
+            data={**replay_body, "release_type": "complete_review" if partial else "partial_review",
+                  "partial_acknowledged": not partial},
+            timeout=60000,
+            max_redirects=0,
+        )
+        assert conflict_res.status == 409, f"Expected 409 on conflicting release retry, got {conflict_res.status}"
+
+        def login_packaged(user_email: str) -> str:
+            res = page.request.post(
+                origin + "/v2/workspace/session",
+                headers={"Origin": origin, "Sec-Fetch-Site": "same-origin"},
+                data={"email": user_email, "password": password},
+                timeout=30000,
+                max_redirects=0,
+            )
+            if not res.ok:
+                raise RuntimeError(f"Packaged secondary login failed ({res.status})")
+            return str(res.json()["access_token"])
+
+        guest_token = login_packaged("g-" + email)
+        foreign_token = login_packaged("f-" + email)
+
+        # Unauthorized foreign & guest users are denied on export release via HTTP and write-authorizer.
+        for other_label, other_token in (("foreign", foreign_token), ("guest", guest_token)):
+            denied = page.request.fetch(
+                origin + base + "/releases",
+                method="POST",
+                headers={"Authorization": "Bearer " + other_token, "Origin": origin},
+                data={**replay_body, "release_id": str(uuid4())},
+                timeout=60000,
+                max_redirects=0,
+            )
+            assert denied.status == 404, f"Expected masked 404 for {other_label} release, got {denied.status}"
+            if direct_write_probe is not None:
+                status = direct_write_probe({
+                    "path": "/v1/writes/draft-activate",
+                    "bearer": other_token,
+                    "body": {
+                        "case_id": case,
+                        "request_id": str(uuid4()),
+                        "command_sha256": "1" * 64,
+                        "original_sha256": "2" * 64,
+                        "byte_length": 100,
+                    },
+                })
+                assert status == 403, f"Expected 403 from write-authorizer for {other_label}, got {status}"
+
+        # Revoke owner's export:request grant and prove immediate denial on the same still-valid JWT.
+        admin("f6_fixture_export_grant", p_owner=owner, p_case=case, p_enable=False)
+        revoked_res = page.request.fetch(
+            origin + base + "/releases",
+            method="POST",
+            headers={"Authorization": "Bearer " + bearer, "Origin": origin},
+            data={**replay_body, "release_id": str(uuid4())},
+            timeout=60000,
+            max_redirects=0,
+        )
+        assert revoked_res.status == 404, f"Expected masked 404 after export revoke, got {revoked_res.status}"
+        if direct_write_probe is not None:
+            revoked_wa = direct_write_probe({
+                "path": "/v1/writes/export-release",
+                "bearer": bearer,
+                "body": {
+                    "case_id": case,
+                    "release_id": release_id,
+                    "manifest": receipt["manifest"],
+                    "human_decisions": [{"probe": i} for i in range(receipt["manifest"]["review_count"])],
+                    "contents": {
+                        "docx": base64.b64encode(artifact).decode("ascii"),
+                        "json": base64.b64encode(artifact_json).decode("ascii"),
+                        "markdown": base64.b64encode(artifact_md).decode("ascii"),
+                    },
+                },
+            })
+            assert revoked_wa == 403, f"Expected 403 from write-authorizer after revoke, got {revoked_wa}"
+        print("Negative authz, idempotency, conflict, and revocation checks verified", flush=True)
         browser.close()

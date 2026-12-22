@@ -24,12 +24,51 @@ services:
       retries: 5
       start_period: 10s
 
+  write-authorizer:
+    build:
+      context: ..
+      dockerfile: docker/write-authorizer.Dockerfile
+    environment:
+      CASEPROOF_SUPABASE_PROFILE: ${CASEPROOF_SUPABASE_PROFILE:?set CASEPROOF_SUPABASE_PROFILE}
+      CASEPROOF_SUPABASE_PROJECT_REF: ${CASEPROOF_SUPABASE_PROJECT_REF:?set CASEPROOF_SUPABASE_PROJECT_REF}
+      CASEPROOF_ORIGINALS_BUCKET: ${CASEPROOF_ORIGINALS_BUCKET:?set CASEPROOF_ORIGINALS_BUCKET}
+      CASEPROOF_SUPABASE_PUBLISHABLE_KEY: ${CASEPROOF_SUPABASE_PUBLISHABLE_KEY:?set CASEPROOF_SUPABASE_PUBLISHABLE_KEY}
+      CASEPROOF_WRITE_SUPABASE_SERVICE_KEY: ${CASEPROOF_WRITE_SUPABASE_SERVICE_KEY:?set CASEPROOF_WRITE_SUPABASE_SERVICE_KEY}
+      CASEPROOF_WRITE_AUTH_HMAC_SECRET: ${CASEPROOF_WRITE_AUTH_HMAC_SECRET:?set CASEPROOF_WRITE_AUTH_HMAC_SECRET}
+      CASEPROOF_WRITE_ALLOWED_CLIENT_CIDRS: 172.29.30.0/24
+      ENFORCE_DOCUMENT_RIGHTS: "true"
+      CASEPROOF_LUNA_DEEP_REVIEW: "off"
+    networks:
+      write-internal:
+        ipv4_address: 172.29.30.10
+        aliases:
+          - write-authorizer.internal
+      supabase-egress: {}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: "0.5"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   api:
     build:
       context: ..
       dockerfile: docker/api.Dockerfile
     depends_on:
       ocr-worker:
+        condition: service_healthy
+      write-authorizer:
         condition: service_healthy
     environment:
       CASEPROOF_SUPABASE_PROFILE: ${CASEPROOF_SUPABASE_PROFILE:?set CASEPROOF_SUPABASE_PROFILE}
@@ -40,6 +79,9 @@ services:
       CASEPROOF_PAGE_WORKER_SECRET: ${CASEPROOF_PAGE_WORKER_SECRET:?set CASEPROOF_PAGE_WORKER_SECRET}
       CASEPROOF_PROXY_SHARED_SECRET: ${CASEPROOF_PROXY_SHARED_SECRET:?set CASEPROOF_PROXY_SHARED_SECRET}
       CASEPROOF_OCR_WORKER_TOKEN: ${CASEPROOF_OCR_WORKER_TOKEN:?set CASEPROOF_OCR_WORKER_TOKEN}
+      CASEPROOF_WRITE_AUTHORIZER_MODE: isolated-service
+      CASEPROOF_WRITE_AUTHORIZER_URL: http://write-authorizer.internal:8002
+      CASEPROOF_WRITE_AUTH_HMAC_SECRET: ${CASEPROOF_WRITE_AUTH_HMAC_SECRET:?set CASEPROOF_WRITE_AUTH_HMAC_SECRET}
       CASEPROOF_TRUSTED_PROXY_CIDRS: 172.29.10.0/24
       CASEPROOF_REQUIRE_HTTPS: "YES"
       ENFORCE_DOCUMENT_RIGHTS: "true"
@@ -49,6 +91,7 @@ services:
     networks:
       - app-internal
       - ocr-internal
+      - write-internal
       - supabase-egress
     read_only: true
     cap_drop:
@@ -113,5 +156,11 @@ networks:
     ipam:
       config:
         - subnet: 172.29.20.0/24
+  write-internal:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.30.0/24
   supabase-egress:
     driver: bridge
