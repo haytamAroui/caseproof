@@ -21,6 +21,9 @@ from tests.fixtures.run_lifecycle import credentials, new_run_id
 
 def main() -> int:
     started = monotonic()
+    if os.getenv("CASEPROOF_DEV_SCALE_LANG") is not None:
+        from scripts.dev_scale_live import settings
+        settings(os.environ)  # Reject an invalid dispatch before provisioning anything.
     if not is_luna_fixture_dispatch(os.environ) and (
         os.getenv("GITHUB_REPOSITORY") != "haytamAroui/caseproof" or os.getenv("GITHUB_REF") not in {
             "refs/heads/fix/m1-multisource-live-acceptance",
@@ -62,6 +65,11 @@ def main() -> int:
         raise RuntimeError("protected M0.5 branch required")
     key = os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"]
     run = new_run_id()
+    if os.getenv("CASEPROOF_DEV_SCALE_LANG") is not None:
+        from pathlib import Path
+        journal = Path(os.environ["RUNNER_TEMP"]) / ("caseproof-scale-" + os.environ["CASEPROOF_DEV_SCALE_LANG"] + ".id")
+        with journal.open("x", encoding="ascii") as output:
+            output.write(run)
     if receiver() is not None:
         RUN.write_text(run, encoding="ascii")
     record(key, run, "run", run)
@@ -98,7 +106,9 @@ def main() -> int:
         org = str(UUID(setup["org_id"]))
         os.environ["CASEPROOF_P3_ORG_ID"] = org
         os.environ["CASEPROOF_P3_RUN_ID"] = run
-        if os.getenv("CASEPROOF_F3_BROWSER_LIVE") == "YES":
+        if os.getenv("CASEPROOF_DEV_SCALE_LANG") is not None:
+            from scripts.dev_scale_live import main as phase3
+        elif os.getenv("CASEPROOF_F3_BROWSER_LIVE") == "YES":
             from scripts.workspace_intake_live import main as phase3
         elif os.getenv("CASEPROOF_VISUAL_LIVE") == "YES":
             from scripts.visual_gate_live_acceptance import main as phase3
