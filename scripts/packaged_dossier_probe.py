@@ -21,7 +21,7 @@ from apps.api.access_control import InvalidBearer
 from apps.api.requesty_legal_review import DOSSIER_REQUESTY_DESTINATION
 from apps.api.review_content_grants import REVIEW_CONSENT_TERMS
 from apps.api.supabase_auth_verifier import SupabaseAuthUserVerifier
-from scripts.browser_review_metrics import disposition, exhibit_pages, initial_report, report_path
+from scripts.browser_review_metrics import disposition, exhibit_pages, initial_report
 from scripts.local_signed_original_acceptance import LocalStackEndpoint, _json_post, _session, _user
 
 _UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -296,12 +296,7 @@ def exercise(
         page.get_by_text(
             "By choosing Verify dossier, you allow CaseProof to send the main text", exact=False
         ).wait_for(timeout=30_000)
-        with page.expect_response(
-            lambda r: r.ok and r.request.method == "POST" and report_path(r.url),
-            timeout=90_000,
-        ) as checks_resp:
-            page.get_by_role("button", name="Verify dossier").click()
-        initial_report_payload = checks_resp.value.json()
+        page.get_by_role("button", name="Verify dossier").click()
         page.wait_for_url(re.compile(r"/workspace/matters/.+/briefs/.+\?snapshot=[0-9a-f]{64}"), timeout=90_000)
         initial_url = page.url
         initial_brief = re.search(r"/briefs/([0-9a-f-]{36})", initial_url).group(1)  # type: ignore[union-attr]
@@ -336,7 +331,12 @@ def exercise(
             exact=False,
         ).wait_for(timeout=30_000)
         art_item.get_by_text("FAIL", exact=False).first.wait_for(state="visible")
-        report = initial_report([initial_report_payload], case, initial_brief, initial_snapshot)
+        snapshot_resp = context.request.get(
+            f"{origin}/v2/matters/{case}/briefs/{initial_brief}/dossier?snapshot_hash={initial_snapshot}",
+            headers={"Authorization": f"Bearer {bearer}"},
+        )
+        assert snapshot_resp.ok, f"Snapshot readback failed ({snapshot_resp.status})"
+        report = initial_report([snapshot_resp.json()], case, initial_brief, initial_snapshot)
         rows = report["legal_check"]["rows"]
         assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in rows)
         assert not any("7.1" in row["citation"] for row in rows)
