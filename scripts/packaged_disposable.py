@@ -261,7 +261,55 @@ http {{
                 "-e", "CASEPROOF_STUB_STATE_DIR=/stub-state",
                 api_image, "python", "/disposable_requesty_stub.py",
             )
-            call(*compose, "up", "-d", "--wait", "--wait-timeout", "100")
+            def _redact(text: str) -> str:
+                for secret_val in (
+                    endpoint.admin,
+                    endpoint.publishable,
+                    requesty_stub_key,
+                    fernet_key,
+                    *(
+                        val
+                        for name, val in env.items()
+                        if name.startswith("CASEPROOF_")
+                        and (name.endswith("_SECRET") or name.endswith("_TOKEN"))
+                        and val
+                    ),
+                ):
+                    if secret_val:
+                        text = text.replace(secret_val, "[redacted]")
+                return text
+
+            def _dump_diagnostics(label: str) -> None:
+                try:
+                    ps_out = call(*compose, "ps", "-a", timeout=30)
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    ps_out = "<ps unavailable>"
+                try:
+                    diag = call(
+                        *compose,
+                        "logs",
+                        "--no-color",
+                        "api",
+                        "write-authorizer",
+                        "proxy",
+                        timeout=30,
+                    )
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    diag = "<logs unavailable>"
+                try:
+                    stub_log = call("docker", "logs", ai_stub, timeout=15)
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    stub_log = "<stub logs unavailable>"
+                print(f"=== REDACTED DISPOSABLE FAILURE ({label}) ===", flush=True)
+                print(_redact(ps_out), flush=True)
+                print(_redact(diag[-6000:]), flush=True)
+                print("=== STUB LOGS ===", _redact(stub_log[-2000:]), flush=True)
+
+            try:
+                call(*compose, "up", "-d", "--wait", "--wait-timeout", "100")
+            except Exception:
+                _dump_diagnostics("compose-up")
+                raise
             assert _https_request(port, "/healthz", ca_path=cert)[0] == 200
             if call("docker", "inspect", "-f", "{{.State.Running}}", proxy).strip() != "true":
                 raise RuntimeError("The disposable TLS bridge failed to start")
@@ -339,27 +387,7 @@ http {{
                     set_stub_fail_next=set_stub_fail_next,
                 )
             except Exception:
-                try:
-                    diag = call(*compose, "logs", "--no-color", "api", "write-authorizer", "proxy", timeout=30)
-                except (RuntimeError, subprocess.TimeoutExpired):
-                    diag = "<logs unavailable>"
-                for secret_val in (
-                    endpoint.admin,
-                    endpoint.publishable,
-                    requesty_stub_key,
-                    fernet_key,
-                    *(
-                        val
-                        for name, val in env.items()
-                        if name.startswith("CASEPROOF_")
-                        and (name.endswith("_SECRET") or name.endswith("_TOKEN"))
-                        and val
-                    ),
-                ):
-                    if secret_val:
-                        diag = diag.replace(secret_val, "[redacted]")
-                print("=== REDACTED DISPOSABLE FAILURE LOGS ===", flush=True)
-                print(diag[-6000:], flush=True)
+                _dump_diagnostics("exercise")
                 print("=== STUB STATE ===", json.dumps(stub_state()), flush=True)
                 raise
 
