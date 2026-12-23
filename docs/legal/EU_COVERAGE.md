@@ -62,3 +62,29 @@ signed route, migrate existing matter selections or enable ingest of EU law.
 An operator still needs a reviewed EU corpus candidate and a signed activation
 decision before the helper can be wired. Unit tests use disposable release
 callbacks and never prove a production reviewer or network authorization.
+
+## Authenticated current-dossier route
+
+A trusted composition may pass `eu_reviewed_dossier=EUReviewedDossierService.from_reviewed_ports(...)`
+to `create_litigation_development_app`. Supply matter-scoped operator entitlement,
+the approved single-instrument catalog, a fresh trusted release resolver,
+registry URI lookup and separately trusted publication bindings. Without those
+ports and a signed store with a processing rights gate, the route is not mounted.
+The report presents a distinct user-initiated EU check, not a change to the
+Belgian statute engine or an AI action.
+
+The route accepts no query text, applicant source URL, date parameter or raw
+candidate. It reopens the existing signed snapshot and permits only explicitly
+marked, complete lines in the frozen main text. Example syntax (not an approved
+citation or actual quotation):
+
+    Article 5, paragraphe 1 [CELEX:32016R0679; fr; 2020-01-01; 32016R0679] : «Texte choisi.»
+
+For NL, use `Artikel ... , lid ...` with `nl`. An explicit date is a draft-stated
+text lookup, not applicability. Ambiguous prose, unsupported instruments, stray
+mentions, wrong languages, mixed national citations and malformed markers do not
+become verified EU findings. The exact draft bytes, location, frozen snapshot
+and approved release identity are tied to the server receipt. The response is
+signed scope metadata only; it is not embedded in an existing signed export or
+an approval decision. Operator activation and a reviewed EU pack are still
+separate release steps.

@@ -39,6 +39,7 @@ import {
 } from './triageCategory';
 import { ClaimCoverage } from './ClaimCoverage';
 import { DossierLegalCheck } from './DossierLegalCheck';
+import { ReviewedEuCheck } from './ReviewedEuCheck';
 import { LunaDeepReview } from './LunaDeepReview';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
@@ -300,6 +301,13 @@ export function ReportScreen({
         historical={historical}
         renderReview={renderReview}
       />
+      {!historical && (
+        <ReviewedEuCheck
+          key={snapshot}
+          api={api}
+          scope={{ caseId, briefId, snapshot }}
+        />
+      )}
       {exhibitFindings.length > 0 && (
         <div
           className="legal-kpi-strip report-triage-strip"

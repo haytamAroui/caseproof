@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Literal
 
 from application.litigation.edition_resolution import resolve_edition
 from application.litigation.eu_citations import EUReferenceError, Representation
@@ -58,6 +59,7 @@ def check_reviewed_eu_quote(
     scope: str, now: datetime,
     instrument_label: str, locator: str, language: str, requested: date,
     representation: Representation, quote: str, edition_celex: str | None = None,
+    date_basis: Literal["lawyer_selected_date", "draft_stated_date"] = "lawyer_selected_date",
 ) -> EUQuoteResult:
     """No applicant-supplied paths, free network URLs or automatic activation.
 
@@ -105,7 +107,7 @@ def check_reviewed_eu_quote(
             return refusal
         resolution = resolve_edition(
             config.edition_catalog, act=act, article=record.article, language=language,
-            requested_date=requested.isoformat(), date_basis="lawyer_selected_date", selected_record=record,
+            requested_date=requested.isoformat(), date_basis=date_basis, selected_record=record,
         )
         if resolution.state != "pinned_text" or not resolution.source_evidence_sha256:
             return refusal

@@ -56,7 +56,7 @@ def setup():
             "test-extractor", "1", layer_sha, 0, len(content), content,
         )
         artifact = PublicationArtifact(SHA, EvidenceRepresentation.ORIGINAL_ISSUE, issue, 4)
-        rights = PublicationRights(SHA, "staging", 1, "independent receipt", NOW, NOW + timedelta(hours=1),
+        rights = PublicationRights(SHA, "staging", 1, "independent receipt", NOW, NOW + timedelta(days=1),
                                    frozenset({Operation.DISPLAY, Operation.EXTRACT}))
         approval = ProvenanceApproval("legal-reviewer", link, f"review-{language}", frozenset(
             {"publisher", "issue", "language", "title", "page", "boundaries", "footnotes", "corrections"},
@@ -96,11 +96,11 @@ def setup():
             "quote":FR, **overrides,
         })
 
-    return call, bindings, config
+    return call, bindings, config, (cat, operator, urls)
 
 
 def test_reuses_exact_match_and_refuses_cross_scope(setup):
-    call, _, _ = setup
+    call, _, _, _ = setup
     result = call()
     assert result.status == "PASS" and result.claim_support == "not_assessed"
     assert call(quote=FR.replace("conservé", "effacé")).status == "FAIL"
@@ -113,7 +113,7 @@ def test_reuses_exact_match_and_refuses_cross_scope(setup):
 
 
 def test_release_or_fresh_rights_missing_never_yields_match(setup):
-    call, bindings, config = setup
+    call, bindings, config, _ = setup
     assert call(released_selection_for=lambda *_: None).status == "UNDETERMINED"
     assert call(released_selection_for=lambda *_: replace(config, synthetic_test_dataset=True)).status == "UNDETERMINED"
     assert call(registered_uri=lambda _: None).status == "UNDETERMINED"
@@ -121,3 +121,45 @@ def test_release_or_fresh_rights_missing_never_yields_match(setup):
     for digest, bound in tuple(bindings.items()):
         bindings[digest] = replace(bound, rights=EditionRightsRegistry(()))
     assert call().status == "UNDETERMINED"
+
+
+def test_signed_endpoint_calls_actual_reviewed_ports(setup, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from apps.api.eu_dossier_routes import EUReviewedDossierService, create_eu_dossier_router
+    from tests.test_eu_dossier_routes import ALLOWED, BRIEF, CASE, HASH, PATH, _client, _docx
+    from tests.test_eu_dossier_routes import FR as MARKED
+
+    class Clock:
+        @staticmethod
+        def now(_timezone):
+            return NOW
+
+    monkeypatch.setattr("apps.api.eu_dossier_routes.datetime", Clock)
+    _, bindings, config, (cat, operator, urls) = setup
+    _, store, _, signer = _client()
+    store.reopen.return_value = (
+        {"case_id": CASE, "brief_id": BRIEF, "snapshot_hash": HASH},
+        _docx(MARKED.replace("Texte exact.", FR)),
+    )
+    adapter = EUReviewedDossierService.from_reviewed_ports(
+        operator_for=lambda case, _: operator if case == CASE else None,
+        catalog_for=lambda _: cat,
+        released_selection_for=lambda scope, digest, _: config if (scope, digest)
+        == (operator.scope, operator.release_sha256) else None,
+        registered_uri=urls.get,
+        publication_for=bindings.__getitem__,
+    )
+    app = FastAPI()
+    app.include_router(create_eu_dossier_router(store, adapter))
+    client = TestClient(app)
+    response = client.get(PATH, headers=ALLOWED)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["rows"][0]["status"] == "PASS"
+    assert signer.verify_receipt(data, data.pop("server_receipt"))
+    for digest, bound in tuple(bindings.items()):
+        bindings[digest] = replace(bound, rights=EditionRightsRegistry(()))
+    response = client.get(PATH, headers=ALLOWED)
+    assert response.json()["rows"][0]["status"] == "UNDETERMINED"
