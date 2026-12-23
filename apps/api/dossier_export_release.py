@@ -389,6 +389,21 @@ def verify_signed_export_artifact(
     }
 
 
+def require_citation_export(store: Any, case: str, law: Any) -> None:
+    # This is a separate, revocable right. The lawyer's grant on the Word
+    # does not license a publisher's citations, excerpts or originals.
+    if not isinstance(law, dict) or "reviewed_manifest_sha256" not in law:
+        return  # Pre-governance formats keep their own signed, historical contract.
+    library = getattr(store, "reviewed_law_library", None)
+    if library is None:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+    try:
+        library.require_citation_export(case, manifest_sha256=law["reviewed_manifest_sha256"])
+    except (ValueError, KeyError) as exc:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED) from exc
+
+
+
 def create_release_router(store: Any) -> APIRouter:
     """Always authenticate via the existing signed host and scoped release RPC."""
     from apps.api.dossier_journey import canonical, read_dossier_report
@@ -401,19 +416,6 @@ def create_release_router(store: Any) -> APIRouter:
         if store is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return _token(header)
-
-    def require_citation_export(case: str, law: Any) -> None:
-        # This is a separate, revocable right. The lawyer's grant on the Word
-        # does not license a publisher's citations, excerpts or originals.
-        if not isinstance(law, dict) or "reviewed_manifest_sha256" not in law:
-            return  # Pre-governance formats keep their own signed, historical contract.
-        library = getattr(store, "reviewed_law_library", None)
-        if library is None:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        try:
-            library.require_citation_export(case, manifest_sha256=law["reviewed_manifest_sha256"])
-        except (ValueError, KeyError) as exc:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from exc
 
     def check_id(value: str) -> str:
         try:
@@ -467,7 +469,7 @@ def create_release_router(store: Any) -> APIRouter:
             or not receipt_valid
         ):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        require_citation_export(case, raw.get("statutory_evidence"))
+        require_citation_export(store, case, raw.get("statutory_evidence"))
         return raw
 
     @router.get(base + "/preview")
@@ -548,7 +550,7 @@ def create_release_router(store: Any) -> APIRouter:
             store, bearer, case_id, brief_id, body.snapshot_hash, decisions=True
         )
         _validate_frozen_report(report)
-        require_citation_export(case_id, report.get("legal_check"))
+        require_citation_export(store, case_id, report.get("legal_check"))
         policy = release_completeness(report)
         try:
             scope = select_release_scope(policy, body.release_type, body.partial_acknowledged)
@@ -607,7 +609,7 @@ def create_release_router(store: Any) -> APIRouter:
             )
             if latest != rights:
                 raise HTTPException(409, "source rights changed before release")
-        require_citation_export(case_id, manifest.get("statutory_evidence"))
+        require_citation_export(store, case_id, manifest.get("statutory_evidence"))
         result = store.export_rpc(bearer, case_id, "release", str(body.release_id), payload)
         if result.get("state") != "released" or result.get("manifest") != manifest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)

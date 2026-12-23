@@ -2920,6 +2920,9 @@ def create_dossier_router(
                 bearer=bearer, case_id=case_id,
                 sources=report.get("sources", []), action=Action.EXPORT,
             )
+        from apps.api.dossier_export_release import require_citation_export
+
+        require_citation_export(s, case_id, report.get("legal_check"))
         headers = {"X-CaseProof-Snapshot": report["snapshot_hash"], "Cache-Control": "no-store"}
         if format == "docx":
             try:
