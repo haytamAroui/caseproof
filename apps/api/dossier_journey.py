@@ -82,7 +82,12 @@ from apps.api.dossier_selected_claim import (
 )
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
-from apps.api.litigation_live_journey import HOST, GeometryReadTemporarilyUnavailable, JourneyClient
+from apps.api.litigation_live_journey import (
+    HOST,
+    MAX_GEOMETRY_BATCH_PAGES,
+    GeometryReadTemporarilyUnavailable,
+    JourneyClient,
+)
 from apps.api.luna_run_ledger import digest_key
 from apps.api.requesty_legal_review import DECISION_MODEL
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
@@ -127,10 +132,145 @@ def _dev_load_meter() -> Callable[[str], None]:
 
 
 MAX_GEOMETRY_READ_WORKERS = 8
+MAX_GEOMETRY_BATCH_WORKERS = 4
+GeometryPlan = list[tuple[str, str, int]]
+GeometryProjection = dict[tuple[str, int], dict[str, Any] | None]
+
+
+def _read_batched_geometry(
+    client: JourneyClient, bearer: str, case_id: str, plan: GeometryPlan,
+) -> dict[str, dict[str, Any]]:
+    """Complete bounded batches, retaining only the exact requested crop projection.
+
+    SQL explicitly distinguishes an authorized missing sidecar from a failed
+    batch. A split is a size-control response, never an excuse to retry writes,
+    ignore an upstream denial, or fall back to the old one-request-per-page RPC.
+    """
+    expected = {(version, page) for version, _, page in plan}
+    if len(expected) != len(plan) or len(plan) > MAX_TOTAL_DOSSIER_PAGES:
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    if not plan:
+        return {}
+    started = perf_counter()
+    meter = _dev_load_meter()
+    meter("GEOMETRY_START")
+    meter("GEOMETRY_BATCH")
+    complete: GeometryProjection = {}
+    failed: list[tuple[GeometryPlan, AccessRejected]] = []
+
+    def read(chunk: GeometryPlan) -> tuple[GeometryProjection | None, AccessRejected | None]:
+        try:
+            data = client.read_geometry_batch(bearer, case_id, chunk)
+            if data is None:
+                if len(chunk) <= 1:
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                return None, None
+            if set(data) != {(version, page) for version, _, page in chunk}:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            result: GeometryProjection = {}
+            for version, digest, page in chunk:
+                value = data[(version, page)]
+                if value is None:
+                    result[(version, page)] = None
+                    continue
+                ref, payload = value
+                if ref.original_sha256 != digest or ref.page_number != page:
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                words = payload.get("words")
+                if not isinstance(words, list):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                if not words:
+                    result[(version, page)] = None
+                    continue
+                word = words[0]
+                if not isinstance(word, dict) or any(
+                    type(word.get(k)) is not int or word[k] < minimum
+                    for k, minimum in (("left", 0), ("top", 0), ("width", 1), ("height", 1))
+                ):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                result[(version, page)] = {"crop": {
+                    "page_number": page,
+                    **{k: word[k] for k in ("left", "top", "width", "height")},
+                    "geometry_sha256": ref.geometry_sha256,
+                }}
+            return result, None
+        except AccessRejected as error:
+            return None, error
+
+    def abort(error: AccessRejected) -> None:
+        meter("GEOMETRY_UNAVAILABLE")
+        raise error
+
+    def halves(chunk: GeometryPlan) -> tuple[GeometryPlan, GeometryPlan]:
+        meter("GEOMETRY_SPLIT")
+        if len(chunk) <= 1 or perf_counter() - started >= 120.0:
+            abort(AccessRejected(AccessFailure.SERVICE_UNAVAILABLE))
+        mid = len(chunk) // 2
+        return chunk[:mid], chunk[mid:]
+
+    pending = [plan[start:start + MAX_GEOMETRY_BATCH_PAGES]
+               for start in range(0, len(plan), MAX_GEOMETRY_BATCH_PAGES)]
+    cap = 4 if len(plan) >= 16 else 1
+    split_wave = False
+
+    def read_wave(chunk: GeometryPlan) -> tuple[GeometryProjection | None, AccessRejected | None]:
+        # A queued split may start later than its parent response. Recheck at
+        # actual dispatch, not just when constructing the next wave.
+        if split_wave and perf_counter() - started >= 120.0:
+            return None, AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        return read(chunk)
+
+    while pending:
+        # Bounded concurrent first wave / explicit splits only. Never dispatch
+        # a split after the server has already established a definitive failure.
+        with ThreadPoolExecutor(max_workers=min(MAX_GEOMETRY_BATCH_WORKERS, len(pending))) as pool:
+            outcomes = list(pool.map(read_wave, pending))
+        split: list[GeometryPlan] = []
+        for chunk, (result, error) in zip(pending, outcomes, strict=True):
+            if error is not None:
+                failed.append((chunk, error))
+            elif result is None:
+                split.append(chunk)
+            else:
+                complete.update(result)
+        definitive = next((error for _, error in failed
+                           if not isinstance(error, GeometryReadTemporarilyUnavailable)), None)
+        if definitive is not None:
+            abort(definitive)
+        if len(failed) > cap:
+            abort(failed[0][1])
+        pending = [part for chunk in split for part in halves(chunk)]
+        split_wave = True
+
+    def recover(chunk: GeometryPlan) -> None:
+        if perf_counter() - started >= 120.0:
+            abort(AccessRejected(AccessFailure.SERVICE_UNAVAILABLE))
+        result, error = read(chunk)
+        if error is not None:
+            abort(error)
+        if result is None:
+            # A size split on the single recovery attempt is still explicit;
+            # no child gets an additional retry in this sequential recovery.
+            for part in halves(chunk):
+                recover(part)
+        else:
+            complete.update(result)
+
+    for chunk, _ in failed:
+        meter("GEOMETRY_RETRY")
+        recover(chunk)
+    if set(complete) != expected:
+        abort(AccessRejected(AccessFailure.SERVICE_UNAVAILABLE))
+    geometry: dict[str, dict[str, Any]] = {}
+    for version, _, page in plan:
+        projection = complete[(version, page)]
+        if projection is not None:
+            geometry.setdefault(version, {})[str(page)] = projection
+    return geometry
 
 
 def _load_signed_geometry(
-    client: JourneyClient, bearer: str, plan: list[tuple[str, str, int]],
+    client: JourneyClient, bearer: str, plan: GeometryPlan, *, case_id: str | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Read each unique mapped page under the same signed-user authorization.
 
@@ -138,6 +278,12 @@ def _load_signed_geometry(
     explicit transient failures of this read-only RPC; all remaining service
     failures abort. Build no projection until the ordered reads finish.
     """
+    # Real signed dossier generation supplies the case and uses the batch RPC.
+    # Only alternate/local source ports (or isolated read tests) retain the
+    # single-read contract; there is no fallback after any signed batch failure.
+    if case_id is not None and callable(getattr(client, "read_geometry_batch", None)):
+        return _read_batched_geometry(client, bearer, case_id, plan)
+
     def read(entry: tuple[str, str, int]) -> tuple[dict[str, Any] | None, AccessRejected | None]:
         version, original_sha256, page = entry
         try:
@@ -1425,10 +1571,18 @@ class DossierStore:
                     for f in initial["findings"]
                     if f["version_id"] == source["version_id"] and f["pdf_page"] is not None
                 )
+                # Geometry can only attest an actual physical page of a
+                # successfully parsed original. Invalid inventory mappings
+                # remain unresolved in build_findings, not network work.
+                page_count = source.get("page_count")
+                if type(page_count) is int and page_count > 0 and not source.get("parse_error"):
+                    pages = {page for page in pages if 1 <= page <= page_count}
                 geometry_plan.extend(
                     (source["version_id"], source["sha256"], page) for page in sorted(pages)
                 )
-            geometry = _load_signed_geometry(self.client, bearer, geometry_plan) if geometry_plan else {}
+            geometry = _load_signed_geometry(
+                self.client, bearer, geometry_plan, case_id=case,
+            ) if geometry_plan else {}
             for source in sources:
                 source["geometry"] = geometry.get(source["version_id"], {})
         meter("MAPPED_GEOMETRY")
