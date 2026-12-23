@@ -162,6 +162,24 @@ def _excerpt_issue(quote: str, article: str, body_start: str = "", v3: bool = Fa
     return "quotation_starts_or_ends_mid_word" if word_issue else "quotation_partial_excerpt_review_required"
 
 
+def check_bound_article_quote(
+    record: ArticleRecord, quote: str,
+) -> tuple[RuleStatus, str]:
+    """Reuse strict literal and excerpt boundaries for an independently pinned span."""
+    checked = _norm_exact(quote)
+    if not checked or len(quote) > _QUOTE_MAX:
+        return RuleStatus.UNDETERMINED, "quotation_unavailable_or_outside_bound"
+    article = _norm_exact(record.derived_text)
+    if checked not in article:
+        return RuleStatus.FAIL, "quotation_not_found_in_corpus_article"
+    problem = _excerpt_issue(
+        checked, article, _norm_exact(record.body_start), v3=True, attested=False,
+    )
+    if problem:
+        return RuleStatus.UNDETERMINED, problem
+    return RuleStatus.PASS, "quotation_found_verbatim_in_corpus_article"
+
+
 def _bound_quote_matches(text: str, cite: AnchoredStatuteCitation,
                          others: Sequence[AnchoredStatuteCitation],
                          qre: re.Pattern[str] = _QUOTE_STRICT) -> list[re.Match[str]]:

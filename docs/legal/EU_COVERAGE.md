@@ -44,3 +44,21 @@ date coverage and enable only the named scope. Fixtures are not law or evidence.
 
 Disabling an EU collection must stop new use without deleting pinned Belgian
 or EU history, unless rights/retention require restrict­ing access to evidence.
+
+## Reviewed-selection handoff
+
+The additive operator helper `check_reviewed_eu_quote` accepts a single scoped
+`EUOperatorScope` (CELEX, logical pack digest, reviewed manifest digest, dated
+catalog digest and current release digest). Bind its release resolver to the
+same authoritative operator role/source-rights store as the Belgian workflow.
+It must provide a fresh independently reviewed `LegalCorpusConfig`, not a raw
+candidate, manually declared digests or producer-generated approval. The
+adapter additionally checks canonical locator, detached page layer, issue
+provenance and current per-operation artifact rights. The common edition
+resolver and quote comparison produce only scoped textual findings.
+
+This branch does not extend the Belgian-only acquisition UI, add a production
+signed route, migrate existing matter selections or enable ingest of EU law.
+An operator still needs a reviewed EU corpus candidate and a signed activation
+decision before the helper can be wired. Unit tests use disposable release
+callbacks and never prove a production reviewer or network authorization.
