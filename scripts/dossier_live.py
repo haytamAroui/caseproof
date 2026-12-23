@@ -21,6 +21,8 @@ from tests.fixtures.run_lifecycle import credentials, new_run_id
 
 def main() -> int:
     started = monotonic()
+    if os.getenv("CASEPROOF_DEV_SCALE_STAGE") is not None and os.getenv("CASEPROOF_DEV_SCALE_LANG") is None:
+        raise RuntimeError("DEV_SCALE_LANGUAGE_REQUIRED")
     if os.getenv("CASEPROOF_DEV_EDITION_LANG") is not None:
         from scripts.dev_edition_acceptance import settings as edition_settings
         edition_settings(os.environ)  # Guard before any account, SQL or Storage write.
@@ -139,6 +141,10 @@ def main() -> int:
     if failure:
         print("M05_EXPECTED_OR_UNEXPECTED_FAILURE:" + failure, file=sys.stderr)
         return 1
+    if os.getenv("CASEPROOF_DEV_SCALE_LANG") is not None and os.getenv("CASEPROOF_DEV_SCALE_STAGE", "full") != "full":
+        # The staged workflow has not performed correction, signing or export.
+        print("DOSSIER_SYNTHETIC_STAGE_AND_TEARDOWN_PASSED")
+        return 0
     print("DOSSIER_COMPLETE_SIGNED_JOURNEY_AND_TEARDOWN_PASSED")
     if os.getenv("CASEPROOF_CAPACITY_METRICS") == "YES":
         # Total elapsed includes auth/setup, browser work and verified teardown.

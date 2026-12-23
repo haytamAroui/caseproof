@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from collections.abc import Iterable
@@ -21,6 +22,8 @@ _STAGES.update({
 UI_FAILURES = frozenset({"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"})
 # Preserve actionable failures, but do not relay arbitrary uppercase strings.
 _ERRORS = frozenset({
+    "DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH", "DEV_SCALE_STAGE_READBACK_MISMATCH",
+    "DEV_SCALE_STAGE_RIGHTS_MISMATCH", "DEV_SCALE_STAGE_INVALID",
     "SCALE_MANIFEST_FAILED", "SCALE_RESERVATION_COUNT", "SCALE_RESERVATION_SOURCE_HASH",
     "SCALE_RESERVATION_IDENTITIES_CHANGED", "SCALE_CREATE_FAILED", "SCALE_OWNER_GRANT_FAILED",
     "SCALE_NO_OWNED_MANIFEST", "SCALE_DOWNLOAD_FAILED", "SCALE_CORRECTED_TEXT_ABSENT",
@@ -126,15 +129,42 @@ def load_timing(line: str) -> str | None:
     return None
 
 
-def emit(lines: Iterable[str]) -> int:
+def emit(
+    lines: Iterable[str], *, stage: str = "full", lang: str | None = None,
+    scale: str | None = None, commit: str | None = None,
+) -> int:
+    staged = stage in ("preserve", "geometry")
+    invalid_stage = stage != "full" and (
+        not staged or lang not in ("fr", "nl") or scale != "limit"
+        or not isinstance(commit, str) or re.fullmatch("[0-9a-f]{40}", commit) is None
+    )
+    verified_stage = storage_empty = 0
+    expected_stage = f"DEV_SCALE_STAGE_VERIFIED {stage} {lang} {scale} {commit} 52 {1000 if stage == 'geometry' else 0}"
     signed = clean = 0
     invalid_receipt = False
     for raw in lines:
         line = raw.rstrip()
         if line in _STAGES or (line.startswith("DEV_SCALE_ERROR ") and
                                line == "DEV_SCALE_ERROR " + public_error(line.removeprefix("DEV_SCALE_ERROR "))):
-            clean += int(line == "ZERO_RESIDUAL_VERIFIED")
+            if staged and (line.startswith(("DEV_SCALE_ERROR ", "DOSSIER_CORRECTED_",
+                                            "DOSSIER_CORRECTION_"))
+                           or (stage == "preserve" and line in {"DEV_SCALE_OCR_CHECKED",
+                               "DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED"})):
+                invalid_stage = True
+            if staged and line == "M05_STORAGE_EMPTY_VERIFIED":
+                storage_empty += 1
+                invalid_stage |= verified_stage != 1
+            if line == "ZERO_RESIDUAL_VERIFIED":
+                if staged:
+                    invalid_stage |= storage_empty != 1 or verified_stage != 1
+                clean += 1
             print(line, flush=True)
+        elif line.startswith("DEV_SCALE_STAGE_VERIFIED "):
+            if staged and not invalid_stage and line == expected_stage and not clean and not storage_empty:
+                verified_stage += 1
+                print(line, flush=True)
+            else:
+                invalid_stage = True
         elif load_timing(line):
             print(line, flush=True)
         elif re.fullmatch(r"DEV_SCALE_UPLOAD_RESPONSES [1-5][0-9]{2} [1-9][0-9]{0,4}", line):
@@ -157,8 +187,12 @@ def emit(lines: Iterable[str]) -> int:
                 continue
             print(public, flush=True)
             signed += 1
-    return 0 if not invalid_receipt and signed == clean == 1 else 1
+    if staged:
+        return 0 if not invalid_receipt and not invalid_stage and signed == 0 and verified_stage == storage_empty == clean == 1 else 1
+    return 0 if not invalid_receipt and not invalid_stage and signed == clean == 1 else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(emit(sys.stdin))
+    raise SystemExit(emit(sys.stdin, stage=os.getenv("CASEPROOF_DEV_SCALE_STAGE", "full"),
+                          lang=os.getenv("CASEPROOF_DEV_SCALE_LANG"), scale=os.getenv("CASEPROOF_DEV_SCALE_SIZE"),
+                          commit=os.getenv("GITHUB_SHA")))

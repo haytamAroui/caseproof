@@ -1,7 +1,14 @@
 name: Protected FR then NL full-scale synthetic dossier
+run-name: Protected synthetic FR then NL - ${{ inputs.stage }} / ${{ inputs.scale }}
 on:
   workflow_dispatch:
     inputs:
+      stage:
+        type: choice
+        description: 'Full journey (default), preservation only, or confirmed OCR geometry only; staged runs require limit'
+        options: [full, preserve, geometry]
+        default: full
+        required: true
       scale:
         type: choice
         description: 'PDFs × pages per dossier in each language'
@@ -29,6 +36,7 @@ jobs:
       CASEPROOF_OCR_SANDBOX: docker
       CASEPROOF_OCR_IMAGE: caseproof-ocr-worker:ci
       CASEPROOF_DEV_SCALE_SIZE: ${{ inputs.scale }}
+      CASEPROOF_DEV_SCALE_STAGE: ${{ inputs.stage }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -46,7 +54,7 @@ jobs:
           sudo apt-get -qq update
           sudo apt-get install -y tesseract-ocr tesseract-ocr-fra tesseract-ocr-nld poppler-utils fonts-dejavu-core
       - run: uv run --locked python -m playwright install --with-deps chromium
-      - name: Register, review, correct, sign, download and independently verify cleanup before next language
+      - name: Verify the selected synthetic stage and independently verify cleanup before next language
         env:
           CASEPROOF_DEV_AUTH_ADMIN_KEY: ${{ secrets.CASEPROOF_DEV_AUTH_ADMIN_KEY }}
           CASEPROOF_DEV_PUBLISHABLE_KEY: ${{ secrets.CASEPROOF_DEV_PUBLISHABLE_KEY }}
@@ -55,7 +63,8 @@ jobs:
           set -euo pipefail
           for language in fr nl; do
             # Fail on the runner exit code; stream only bounded evidence, never driver logs.
-            CASEPROOF_DEV_SCALE_LANG="$language" uv run --locked python -m scripts.dossier_live 2>&1 |
+            export CASEPROOF_DEV_SCALE_LANG="$language"
+            uv run --locked python -m scripts.dossier_live 2>&1 |
               python -m scripts.dev_scale_evidence
           done
 
