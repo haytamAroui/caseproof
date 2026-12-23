@@ -21,6 +21,7 @@ export type Support = "not_assessed" | "supported" | "qualified" | "contradicted
 export type Findings = FindingView[];
 export type ClaimSupport = "not_assessed";
 export type CorpusPackSha256 = string | null;
+export type DatasetScope = "synthetic_fixture_not_authority" | null;
 export type OmittedRows = number;
 export type Article = string | null;
 export type ArticleExcerpt = string | null;
@@ -114,6 +115,7 @@ export interface FindingView {
 export interface DossierLegalCheckView {
   claim_support: ClaimSupport;
   corpus_pack_sha256: CorpusPackSha256;
+  dataset_scope?: DatasetScope;
   omitted_rows: OmittedRows;
   rows: Rows;
   scanned_regions: ScannedRegions;

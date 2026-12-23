@@ -496,16 +496,27 @@ def build_reviewed_candidate(
     return ReviewedCandidate(packed.pack_bytes, canonical(manifest))
 
 
-def reopen_reviewed_candidate(
-    candidate: ReviewedCandidate, *, trusted_manifest_sha256: str
-) -> dict[str, Any]:
+def read_candidate_manifest(candidate: ReviewedCandidate, *, trusted_manifest_sha256: str) -> dict[str, Any]:
+    """Read pinned metadata only; do not extract source bytes before checking current use rights."""
     if digest(candidate.manifest_bytes) != _sha(trusted_manifest_sha256):
         raise CorpusError("candidate manifest does not match external pin")
     m = _parse(candidate.manifest_bytes, 16 * 1024 * 1024)
     if (
         m.get("schema") != ALGORITHM
         or m.get("state") != "unpublished_candidate"
-        or m.get("serialized_pack_sha256") != digest(candidate.pack_bytes)
+        or not isinstance(m.get("provisions"), list)
+        or not m["provisions"]
+    ):
+        raise CorpusError("invalid candidate metadata")
+    return m
+
+
+def reopen_reviewed_candidate(
+    candidate: ReviewedCandidate, *, trusted_manifest_sha256: str
+) -> dict[str, Any]:
+    m = read_candidate_manifest(candidate, trusted_manifest_sha256=trusted_manifest_sha256)
+    if (
+        m.get("serialized_pack_sha256") != digest(candidate.pack_bytes)
         or m.get("logical_pack_sha256") != decode_corpus_pack(candidate.pack_bytes).pack_sha256
     ):
         raise CorpusError("candidate transport or logical identity mismatch")

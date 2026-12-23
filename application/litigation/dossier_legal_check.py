@@ -92,6 +92,8 @@ def build_dossier_legal_check(
     }
     if config is None:
         return result
+    if config.synthetic_test_dataset:
+        result["dataset_scope"] = "synthetic_fixture_not_authority"
     result["corpus_pack_sha256"] = config.pack_sha256
     if config.failures or not config.records or (
         config.edition_catalog is not None and config.edition_catalog.corpus_pack_sha256 != result["corpus_pack_sha256"]

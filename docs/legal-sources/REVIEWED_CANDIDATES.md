@@ -35,3 +35,33 @@ The stored ZIP format uses one original or PDF-layout blob per digest, determini
 The input, proof schemas and negative examples are executable in `tests/test_reviewed_corpus_pack.py`. Those examples describe invented classroom shapes, not Belgian law. Run that suite alongside `tests/test_belgian_corpus_pipeline.py`, `tests/test_corpus.py` and `tests/test_legal_reference_adversarial.py`. No official source, operational rights claim, commercial readiness, benchmark score or real legal validation follows from green synthetic tests.
 
 Static HTML support is deliberately narrow: one language-tagged main, UTF-8 bytes, simple semantic blocks and inline text. The importer independently derives the same layer from the unchanged original on reopening; unsupported markup, external styles, mixed language, ambiguous columns, active or hidden content are quarantined. No claim is made about support for a live publisher page until an approved capture actually passes. For plain-text imports the capture receipt must say text/plain; HTML may not masquerade as plain text.
+
+
+## Integrated checks, not publication
+For a matter-scoped review, `bind_reviewed_candidate` opens the candidate by
+its independently approved manifest digest and matches the dated catalogue to
+its logical pack. Every included provision must name an exact reviewed
+resource, and its operation rights (store, extract, display) must still hold.
+Every temporal interval must match the act, subdivision, language, edition,
+article, exact original and derived text, and a publication receipt expressly
+listed for that provision. A missing publication, future review, wrong
+subdivision, or revoked use right refuses selection. A correction cannot
+silently relabel an earlier edition. A scoped reviewed publication is evidence
+for the recorded relation, not a conclusion that this law governs this case.
+
+The release service must **separately authorize** selection before supplying
+`released_selection_for` to the ordinary signed workbench. No release adapter
+or real publisher authorization is installed by this batch. The packaged
+fixture lane requires both `CASEPROOF_SUPABASE_PROFILE=disposable-test`
+(with its explicit non-DEV target) and `CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE=synthetic-only`.
+Its allowed fixture identifiers are restricted to synthetic URNs and the
+reserved fixture.invalid test namespace; reports label it as fictitious.
+The switch is rejected for development, staging and pilot. Existing offline
+file readers remain available; they do not activate any legal source.
+
+Run locally (synthetic only): `uv run --locked pytest -q
+tests/test_source_acquisition_to_candidate.py tests/test_edition_resolution.py`.
+The bilingual handoff exercises acquisition, candidate reopening, reviewed
+publication evidence and operation rights, dated selection, and the actual
+dossier snapshot/contract with an in-memory store. It is not a live signing,
+database, real publisher, or lawyer approval test.

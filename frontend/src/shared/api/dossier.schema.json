@@ -19,6 +19,19 @@
           ],
           "title": "Corpus Pack Sha256"
         },
+        "dataset_scope": {
+          "anyOf": [
+            {
+              "const": "synthetic_fixture_not_authority",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dataset Scope"
+        },
         "omitted_rows": {
           "minimum": 0,
           "title": "Omitted Rows",

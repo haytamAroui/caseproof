@@ -33,8 +33,11 @@ provisions give reasons, not a current-edition fallback.
    `CASEPROOF_EDITION_CATALOG_PINS` to an operator-provided JSON object mapping
    the intended matter IDs to their independently approved catalogue digests.
    The preexisting per-case base corpus map remains required and separate.
-   An absent pin keeps legacy behavior; a bad pin or mismatched pack never
-   selects a different catalogue.
+   Neither a directory nor a catalogue pin approves a live release. A chosen
+   directory is refused by the ordinary signed provider without a current,
+   matter-scoped release adapter. A bad pin never selects a different catalogue.
+   Only a separately configured disposable synthetic profile accepts legacy
+   fixture directories. Its dossier is labeled as test material, not authority.
 4. An explicitly attached FR/NL dated cue such as “version au 2025-01-01” or
    “versie op 01/01/2025” selects at most the edition **already pinned** for
    this matter. The reviewer can inspect candidate IDs when the pack needs

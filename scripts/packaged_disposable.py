@@ -214,6 +214,7 @@ def run() -> None:
                             "CASEPROOF_LUNA_LEDGER_PATH": "/tmp/caseproof-luna/ledger.db",
                             "CASEPROOF_AI_MAX_CALLS_TOTAL": "12",
                             "CASEPROOF_LUNA_SNAPSHOT_CALL_CAP": "8",
+                            "CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE": "synthetic-only",
                             "CASEPROOF_LEGAL_CORPUS_MAP_FILE": "/corpus-map/map.json",
                         },
                         "volumes": [

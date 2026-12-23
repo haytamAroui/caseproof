@@ -96,6 +96,7 @@ class DossierLegalCheckView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     status: Literal["not_configured", "corpus_unavailable", "checked_scope", "partial_scope"]
     corpus_pack_sha256: str | None
+    dataset_scope: Literal["synthetic_fixture_not_authority"] | None = None
     rows: list[DossierLegalRowView] = Field(max_length=200)
     omitted_rows: int = Field(ge=0)
     scanned_regions: list[str]

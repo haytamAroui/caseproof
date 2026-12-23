@@ -156,6 +156,8 @@ def test_unpinned_sidecar_is_ignored_and_pins_are_case_scoped(tmp_path):
     for _ in range(2):
         install_reviewed_editions(d, raw, expected_sha256=digest(raw), corpus_pack_sha256=cfg.pack_sha256)
     provider = legal_corpus_provider({
+        "CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE": "synthetic-only", "CASEPROOF_SUPABASE_PROFILE": "disposable-test",
+        "CASEPROOF_SUPABASE_PROJECT_REF": "abcdefghijklmnopqrst", "CASEPROOF_ORIGINALS_BUCKET": "caseproof-originals-ci",
         "CASEPROOF_LEGAL_CORPUS_BY_CASE": json.dumps({"a": str(d), "b": str(d)}),
         "CASEPROOF_EDITION_CATALOG_PINS": json.dumps({"a": digest(raw)}),
     })
@@ -214,6 +216,8 @@ def test_backdated_correction_creates_a_new_knowledge_snapshot_without_rewriting
         # Real DEV composition input, synthetic data; snapshots alone are in-memory for this test.
         install_reviewed_editions(d, raw, expected_sha256=digest(raw), corpus_pack_sha256=cfg.pack_sha256)
         store.legal_corpus_for = legal_corpus_provider({
+        "CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE": "synthetic-only", "CASEPROOF_SUPABASE_PROFILE": "disposable-test",
+        "CASEPROOF_SUPABASE_PROJECT_REF": "abcdefghijklmnopqrst", "CASEPROOF_ORIGINALS_BUCKET": "caseproof-originals-ci",
             "CASEPROOF_LEGAL_CORPUS_BY_CASE": json.dumps({"test": str(d)}),
             "CASEPROOF_EDITION_CATALOG_PINS": json.dumps({"test": digest(raw)}),
         })
@@ -232,6 +236,8 @@ def test_backdated_correction_creates_a_new_knowledge_snapshot_without_rewriting
     assert new_row.reason == "transition_review_required"
     assert store.snapshots[old_hash]["legal_check"]["rows"][0]["edition_resolution"]["catalog_sha256"] == first_candidate
     cold = legal_corpus_provider({
+        "CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE": "synthetic-only", "CASEPROOF_SUPABASE_PROFILE": "disposable-test",
+        "CASEPROOF_SUPABASE_PROJECT_REF": "abcdefghijklmnopqrst", "CASEPROOF_ORIGINALS_BUCKET": "caseproof-originals-ci",
         "CASEPROOF_LEGAL_CORPUS_BY_CASE": json.dumps({"test": str(d)}),
         "CASEPROOF_EDITION_CATALOG_PINS": json.dumps({"test": first_candidate}),
     })

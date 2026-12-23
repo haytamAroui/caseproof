@@ -121,6 +121,7 @@ function makeReport(lang: 'fr' | 'nl', briefId: string, snapshot: string) {
       },
     ],
     legal_check: {
+      dataset_scope: 'synthetic_fixture_not_authority',
       status: 'checked_scope',
       corpus_pack_sha256: corpusPackSha,
       skipped_regions: [],
@@ -479,6 +480,13 @@ for (const lang of ['fr', 'nl'] as const) {
       page.getByRole('heading', { name: copy.engineHeading }),
     ).toBeVisible();
     await expect(page.getByText(copy.articleCite).first()).toBeVisible();
+    await expect(
+      page.getByText(
+        lang === 'fr'
+          ? 'Sources fictives de test. Il ne s’agit pas d’un corpus juridique officiel.'
+          : 'Fictieve testbronnen. Dit is geen officiële juridische collectie.',
+      ),
+    ).toBeVisible();
     // Luna automatically started in background (no "Activate Luna" button, no model selector).
     const passagesRegion = page.getByRole('region', {
       name: copy.passagesHeading,

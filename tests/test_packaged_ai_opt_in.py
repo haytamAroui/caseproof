@@ -209,7 +209,11 @@ def test_legal_corpus_map_file_is_explicit_and_never_default(tmp_path: Path) -> 
         encoding="utf-8",
     )
     map_file = tmp_path / "map.json"
-    provider = legal_corpus_provider({"CASEPROOF_LEGAL_CORPUS_MAP_FILE": str(map_file)})
+    provider = legal_corpus_provider({
+        "CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE": "synthetic-only", "CASEPROOF_SUPABASE_PROFILE": "disposable-test",
+        "CASEPROOF_SUPABASE_PROJECT_REF": "abcdefghijklmnopqrst", "CASEPROOF_ORIGINALS_BUCKET": "caseproof-originals-ci",
+        "CASEPROOF_LEGAL_CORPUS_MAP_FILE": str(map_file),
+    })
     assert provider("case-unlisted") is None
 
     map_file.write_text(json.dumps({"case-a": str(corpus_dir)}), encoding="utf-8")

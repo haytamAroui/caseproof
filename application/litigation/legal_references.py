@@ -409,6 +409,7 @@ class LegalCorpusConfig:
     suitability: Any = None  # SuitabilityConfig (lawyer rules + confirmed facts), optional
     # Bound separately to this logical pack and frozen in each dated report row.
     edition_catalog: ReviewedEditionCatalog | None = None
+    synthetic_test_dataset: bool = False  # Never confers authority; exposed on test-only signed reports.
 
     @property
     def pack_sha256(self) -> str:

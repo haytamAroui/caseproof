@@ -55,6 +55,9 @@ export function DossierLegalCheck({
     <section className="draft-context" aria-labelledby="dossier-legal-heading">
       <h2 id="dossier-legal-heading">{t('legalTitle')}</h2>
       <p>{t('dossierLegalScope')}</p>
+      {check.dataset_scope === 'synthetic_fixture_not_authority' && (
+        <Notice>{t('dossierLegalSyntheticFixture')}</Notice>
+      )}
       {check.status === 'not_configured' ? (
         <Notice>{t('legalNoCorpus')}</Notice>
       ) : check.status === 'corpus_unavailable' ? (
