@@ -151,3 +151,16 @@ def test_foreign_corpus_pack_or_semantic_engine_upgrade_refused():
         ref["result"][key] = wrong
         with pytest.raises(ValueError):
             evaluate([c], gold, [ref], origin="development_synthetic")
+
+
+def test_new_claim_reusing_normalized_source_text_is_not_blind():
+    inputs, labels = manifests()
+    cases, _ = freeze(inputs, labels)
+    old = cases[0]
+    new = deepcopy(old)
+    new["input"]["claim_quote"] = "Unseen nonidentical claim"
+    new["input"]["source_paragraphs"] = {"untrusted": "  " + next(iter(old["input"]["source_paragraphs"].values())).upper() + "\n"}
+    with pytest.raises(ValueError, match="source content"):
+        holdout_check([new], [old])
+    new["input"]["source_paragraphs"] = {"allowed": "New independent wording"}
+    holdout_check([new], [old])

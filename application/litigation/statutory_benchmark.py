@@ -128,11 +128,19 @@ def freeze(inputs: dict[str, Any], labels: dict[str, Any]) -> tuple[list[dict[st
 
 
 def holdout_check(cases: Sequence[dict[str, Any]], development: Sequence[dict[str, Any]]) -> None:
+    def norm(text: str) -> str:
+        return " ".join(text.casefold().split())
+
     def claim(c: dict[str, Any]) -> str:
-        return " ".join(c["input"]["claim_quote"].casefold().split())
+        return norm(c["input"]["claim_quote"])
+
+    def sources(rows: Sequence[dict[str, Any]]) -> set[str]:
+        return {norm(text) for c in rows for text in c["input"]["source_paragraphs"].values()}
+
     if {claim(c) for c in cases} & {claim(c) for c in development}:
         raise ValueError("held-out claim duplicates development wording")
-    # Shared authentic statutory wording alone is not leakage: cluster by provision in analysis.
+    if sources(cases) & sources(development):
+        raise ValueError("held-out evidence duplicates development source content")
 
 
 def _rate(n: int, total: int) -> dict[str, Any]:
