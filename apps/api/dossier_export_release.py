@@ -17,6 +17,8 @@ from docx import Document
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from application.capacity_envelope import CAPACITY_POLICY
 from application.extraction.contracts import ExtractionError
@@ -60,6 +62,25 @@ MEDIA = {
     "markdown": "text/markdown; charset=utf-8",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
+
+
+async def read_bound_filing_pdf(request: Request, expected_length: int, expected_sha256: str) -> bytes:
+    """Bound the received stream as well as the declared size before any parsing."""
+    if not 0 < expected_length <= MAX_FILING_PDF_BYTES:
+        raise HTTPException(422, "filing PDF exceeds supported size limit")
+    body = bytearray()
+    digest = hashlib.sha256()
+    try:
+        async for chunk in request.stream():
+            if len(chunk) > expected_length - len(body):
+                raise HTTPException(422, "filing PDF length or SHA-256 mismatch")
+            body.extend(chunk)
+            digest.update(chunk)
+    except ClientDisconnect:
+        raise HTTPException(422, "filing PDF body incomplete") from None
+    if len(body) != expected_length or not hmac.compare_digest(digest.hexdigest(), expected_sha256):
+        raise HTTPException(422, "filing PDF length or SHA-256 mismatch")
+    return bytes(body)
 
 
 class ReleaseCommand(BaseModel):
@@ -726,27 +747,39 @@ def create_release_router(store: Any) -> APIRouter:
             expected_length = int(x_caseproof_byte_length or "")
         except ValueError:
             raise HTTPException(422, "valid byte-length header required") from None
-        if not 0 < expected_length <= MAX_FILING_PDF_BYTES:
-            raise HTTPException(422, "filing PDF exceeds supported size limit")
-        pdf_bytes = await request.body()
-        if len(pdf_bytes) != expected_length or _hash(pdf_bytes) != x_caseproof_filing_pdf_sha256:
-            raise HTTPException(422, "filing PDF length or SHA-256 mismatch")
-        if store.current_draft_version(bearer, case_id) != brief_id:
-            raise HTTPException(409, "superseded draft cannot be verified as current filing PDF")
-        report, original = read_dossier_report(
-            store, bearer, case_id, brief_id, x_caseproof_snapshot_hash, decisions=True
-        )
-        _validate_frozen_report(report)
-        try:
-            result = check_filing_pdf_parity(
-                original_docx=original,
-                filing_pdf=pdf_bytes,
-                case_id=case_id,
-                brief_id=brief_id,
-                snapshot_hash=x_caseproof_snapshot_hash,
+        pdf_bytes = await read_bound_filing_pdf(request, expected_length, x_caseproof_filing_pdf_sha256)
+        snapshot = x_caseproof_snapshot_hash
+
+        def verify_bound_pdf() -> dict[str, Any]:
+            # This is new processing of the signed Word (not historical artifact retrieval).
+            # A missing rights adapter is not permission. Bind to the full frozen bundle,
+            # recheck current PROCESS before extraction and once more before disclosure.
+            if getattr(store, "rights_gate", None) is None:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            if store.current_draft_version(bearer, case_id) != brief_id:
+                raise HTTPException(409, "superseded draft cannot be verified as current filing PDF")
+            report, original = read_dossier_report(
+                store, bearer, case_id, brief_id, snapshot, decisions=True
             )
-        except ExtractionError as exc:
-            raise HTTPException(422, f"invalid_filing_pdf:{exc}") from None
+            _validate_frozen_report(report)
+            store.require_current_processing_scope(bearer, report)
+            try:
+                result = check_filing_pdf_parity(
+                    original_docx=original,
+                    filing_pdf=pdf_bytes,
+                    case_id=case_id,
+                    brief_id=brief_id,
+                    snapshot_hash=snapshot,
+                )
+            except ExtractionError as exc:
+                raise HTTPException(422, f"invalid_filing_pdf:{exc}") from None
+            # The signed read also checks active bundle, confirmation and edition
+            # head; never return newly extracted text after those become stale.
+            current = store.frozen_report(bearer, case_id, brief_id, snapshot)
+            store.require_current_processing_scope(bearer, current)
+            return result
+
+        result = await run_in_threadpool(verify_bound_pdf)
         return JSONResponse(
             content=result,
             headers={

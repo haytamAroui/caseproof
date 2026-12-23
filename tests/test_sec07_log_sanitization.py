@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
+from types import SimpleNamespace
 from uuid import uuid4
 
 from docx import Document
@@ -23,6 +24,7 @@ from apps.api.access_control import AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.data_rights_shadow import observe_authorized_read
 from apps.api.dossier_export_release import create_release_router
+from apps.api.dossier_journey import DossierStore
 from scripts.run_prefiling_partner_demo import (
     DEMO_BRIEF_ID,
     DEMO_CASE_ID,
@@ -89,6 +91,7 @@ class _SanitizationStore:
             "sources": [
                 {
                     "role": "draft",
+                    "document_id": str(uuid4()),
                     "version_id": BRIEF_ID,
                     "sha256": hashlib.sha256(self.original).hexdigest(),
                 }
@@ -101,6 +104,16 @@ class _SanitizationStore:
             },
             "findings": [{"reference_id": "ref-1", "visual_assessment": {"regions": []}}],
         }
+        self.client = SimpleNamespace(bundle_manifest=lambda *_: {"sources": self.report["sources"]})
+        self.rights_gate = SignedRightsGate(self)
+
+    require_current_processing_scope = DossierStore.require_current_processing_scope
+
+    def read(self, **_kwargs) -> RightsPolicy:
+        return RightsPolicy(1, "synthetic consent", {"process": True})
+
+    def frozen_report(self, _bearer: str, _case_id: str, _brief_id: str, _snap: str) -> dict:
+        return self.report
 
     def release_actor(self, _bearer: str) -> dict[str, str]:
         return {
