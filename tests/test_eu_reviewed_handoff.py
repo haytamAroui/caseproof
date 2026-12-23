@@ -38,8 +38,7 @@ PDF = b"%PDF-1.7 disposable OJ fixture"
 SHA = sha256(PDF).hexdigest()
 
 
-@pytest.fixture
-def setup():
+def make_synthetic_eu_ports():
     entries, bindings, records, histories = [], {}, [], {}
     for language, domain_lang, locator, content in (
         ("fr", "fra", "article 5, paragraphe 1", FR), ("nl", "nld", "artikel 5, lid 1", NL),
@@ -97,6 +96,11 @@ def setup():
         })
 
     return call, bindings, config, (cat, operator, urls)
+
+
+@pytest.fixture
+def setup():
+    return make_synthetic_eu_ports()
 
 
 def test_reuses_exact_match_and_refuses_cross_scope(setup):

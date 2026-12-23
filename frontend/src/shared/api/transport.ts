@@ -690,12 +690,13 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/references\/law-[0-9a-f]{64}\/model-advisory(?:\/selected-claim)?$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
-        // Lacking the separate rights:manage grant or masked source rights
-        // must not sign out an otherwise valid matter session.
+        // Optional per-source read permission can be narrower than dossier access.
+        const signedSnapshotPath = new URL(path, 'https://caseproof.invalid')
+          .pathname;
         const judgmentRead =
           method === 'GET' &&
-          /\/dossier\/snapshots\/[0-9a-f]{64}\/judgments(?:\/export)?$/.test(
-            path,
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/judgments(?:\/export)?$/.test(
+            signedSnapshotPath,
           );
         const sourceRightsBoundary = SOURCE_RIGHTS_PATH_RE.test(path);
         const optionalPublication =
@@ -709,11 +710,12 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/(?:deep-review\/consent-policy|snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|consent|claims\/lclaim-[0-9a-f]{32}\/model-advisory))$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
-        // A disabled or masked optional EU citation check must not end the dossier session.
-        const optionalEuCheck =
+        // Non-installed or intentionally masked read-only extensions return 404.
+        // On these routes a genuine 403 is not silently swallowed, and 401 always clears.
+        const optionalLegalRead =
           method === 'GET' &&
-          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/eu-legal-check$/.test(
-            new URL(path, 'https://caseproof.invalid').pathname,
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/(?:eu-legal-check|regional-law(?:\/vl-[0-9a-f]{64}\/(?:check|passage))?)$/.test(
+            signedSnapshotPath,
           );
         // Under ENFORCE_DOCUMENT_RIGHTS=true, POST .../sources fails closed
         // with 403/404 until processing rights are recorded on each reserved
@@ -735,7 +737,7 @@ export class ApiClient {
             !judgmentRead &&
             !sourceRightsBoundary &&
             !optionalDeepReviewBoundary &&
-            !(optionalEuCheck && response.status === 404) &&
+            !(optionalLegalRead && response.status === 404) &&
             !intakeSourcesUploadBoundary)
         )
           this.session.clear();

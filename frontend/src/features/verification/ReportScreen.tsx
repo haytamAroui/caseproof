@@ -294,7 +294,7 @@ export function ReportScreen({
       <h2>{t('engineVerifiedFindingsTitle')}</h2>
       {!historical && (
         <JudgmentEvidencePanel
-          key={`${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+          key={`be-judgment:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
           api={api}
           caseId={caseId}
           briefId={briefId}
@@ -302,7 +302,7 @@ export function ReportScreen({
         />
       )}
       <DossierLegalCheck
-        key={`${session.epoch}:${snapshot}`}
+        key={`be-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
         check={report.legal_check}
         api={api}
         scope={{ caseId, briefId, snapshot }}
@@ -314,13 +314,13 @@ export function ReportScreen({
       />
       {!historical && (
         <ReviewedEuCheck
-          key={`${session.epoch}:${snapshot}`}
+          key={`eu-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
           api={api}
           scope={{ caseId, briefId, snapshot }}
         />
       )}
       <RegionalClause
-        key={session.epoch + ':' + snapshot}
+        key={`be-region:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
         api={api}
         scope={{ caseId, briefId, snapshot }}
         binding={report.coverage.reviewed_vlaamse_codex}

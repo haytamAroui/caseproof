@@ -491,6 +491,39 @@ describe('native Word binary upload security and signed session boundary', () =>
     },
   );
 
+  it('isolates missing optional case-law and regional reads without forgiving other operations', async () => {
+    const prefix =
+      '/v2/matters/case/briefs/brief/dossier/snapshots/' + snapshot + '/';
+    for (const [suffix, status, connected] of [
+      ['regional-law', 404, true],
+      ['regional-law/vl-' + snapshot + '/passage', 404, true],
+      ['regional-law/vl-' + snapshot + '/check', 403, false],
+      ['regional-law/vl-bad/passage', 404, false],
+      ['regional-law', 401, false],
+      ['judgments', 404, true],
+      ['judgments/export', 403, true],
+      ['judgments', 401, false],
+      ['judgments/other', 404, false],
+    ] as const) {
+      const current = session();
+      const fetcher = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      await expect(
+        new ApiClient(current, fetcher).get(prefix + suffix),
+      ).rejects.toThrow();
+      expect(current.getSnapshot().connected).toBe(connected);
+    }
+    const current = session();
+    await expect(
+      new ApiClient(
+        current,
+        async () => new Response(null, { status: 404 }),
+      ).post(prefix + 'judgments', {}),
+    ).rejects.toThrow();
+    expect(current.getSnapshot().connected).toBe(false);
+  });
+
   it('does not clear session on 404/403 from optional deep-review endpoints, but still clears on 401', async () => {
     const deepPath = `/v2/matters/case/briefs/brief/dossier/snapshots/${snapshot}/deep-review/luna-queue`;
     for (const status of [404, 403]) {

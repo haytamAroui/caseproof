@@ -13,7 +13,7 @@ from application.litigation.regional_draft_lookup import regional_anchors
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_journey import DossierStore
 from apps.api.litigation_evidence_app import _token
-from apps.api.signed_supabase_originals import PrivateStorageFailure
+from apps.api.reviewed_dossier_sources import read_frozen_draft
 from infrastructure.legal_sources.regional.signed_vlaamse import RegionalService
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -47,23 +47,7 @@ def create_regional_dossier_router(store: DossierStore | None, service: Regional
         try:
             if installed.freeze(case) != binding:
                 raise ValueError("state changed")
-            draft_rows = [r for r in report["sources"] if r["role"] == "draft" and r["version_id"] == brief]
-            if len(draft_rows) != 1:
-                raise ValueError("ambiguous draft")
-            draft = draft_rows[0]
-            if type(draft["byte_length"]) is not int or not (0 < draft["byte_length"] <= 100 * 1024 * 1024):
-                raise ValueError("draft byte length unavailable or out of bounds")
-            try:
-                original = signed.client.library.read(
-                    bearer=bearer, case_id=case, document_id=draft["document_id"], version_id=brief
-                )
-            except PrivateStorageFailure:
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-            if (
-                len(original) != draft["byte_length"]
-                or hashlib.sha256(original).hexdigest() != draft["sha256"]
-            ):
-                raise ValueError("draft identity changed")
+            original = read_frozen_draft(signed, bearer, report)
             text = next(
                 r.text for r in extract_docx_text_regions(original).regions if r.part == "word/document.xml"
             )

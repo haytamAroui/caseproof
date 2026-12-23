@@ -10,10 +10,10 @@ from typing import Literal
 
 from application.litigation.edition_resolution import resolve_edition
 from application.litigation.eu_citations import EUReferenceError, Representation
+from application.litigation.eu_provision import EURLexCatalog, inspect_eurlex_provision
 from application.litigation.legal_references import LegalCorpusConfig, check_bound_article_quote
 from application.litigation.publication_evidence import EvidenceError
 from application.litigation.reviewed_selection import PublicationBinding
-from infrastructure.legal_sources.eurlex import EURLexCatalog, inspect_eurlex_provision
 
 
 @dataclass(frozen=True, slots=True)

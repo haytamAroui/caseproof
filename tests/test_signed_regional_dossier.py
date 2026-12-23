@@ -9,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
@@ -28,6 +29,7 @@ from application.litigation.publication_evidence import (
 from application.litigation.regional_draft_lookup import regional_anchors
 from application.litigation.reviewed_corpus_pack import canonical, digest
 from application.litigation.reviewed_selection import PublicationBinding
+from apps.api.access_control import AccessRejected
 from apps.api.dossier_journey import DossierStore
 from apps.api.regional_dossier_routes import create_regional_dossier_router
 from infrastructure.legal_sources.regional.signed_vlaamse import regional_from_env
@@ -290,6 +292,7 @@ def app(tmp_path, claim=CLAIM):
             {
                 "role": "draft",
                 "version_id": BRIEF,
+                "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "document_id": "doc",
                 "byte_length": len(raw),
                 "sha256": digest(raw),
@@ -307,11 +310,20 @@ def app(tmp_path, claim=CLAIM):
 
     store.client = Mock()
     store.client.library.read.return_value = raw
+    store.source_original.side_effect = lambda bearer, case, brief, version: (
+        dict(frozen["sources"][0]),
+        store.client.library.read(bearer=bearer, case_id=case, document_id="doc", version_id=version),
+    )
     store.reopen.side_effect = AssertionError("all-originals read forbidden")
     store.frozen_report.side_effect = lambda *args: reopen(*args)[0]
     store.receipt.side_effect = lambda v: digest(canonical(v))
     a = FastAPI()
     a.include_router(create_regional_dossier_router(store, svc))
+
+    @a.exception_handler(AccessRejected)
+    async def masked(req, err):
+        return JSONResponse({"error": err.code.value}, status_code=err.http_status)
+
     return TestClient(a), p, authorise, ledger, r, frozen, store
 
 
@@ -450,7 +462,7 @@ def test_denied_processing_never_reads_raw_original_and_only_draft_ever_read(tmp
         bearer="reviewer", case_id=CASE, document_id="doc", version_id=BRIEF
     )
     frozen["sources"][0]["sha256"] = "9" * 64
-    assert c.get(BASE, headers=HDR).status_code == 409
+    assert c.get(BASE, headers=HDR).status_code == 404
 
 
 def test_withdrawn_release_does_not_break_unrelated_dossier_checks(tmp_path):
