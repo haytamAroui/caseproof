@@ -10,12 +10,14 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from docx import Document
+from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import expect
 
 from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
+from scripts.dev_scale_evidence import diagnostic
 from scripts.dossier_live_acceptance import correction_acceptance, json_request
 from scripts.m05_registry import record
 from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
@@ -48,11 +50,79 @@ def settings(env):
     return env["CASEPROOF_DEV_SCALE_LANG"], env["CASEPROOF_DEV_SCALE_SIZE"]
 
 
-def _browser_intake(browser, bundle, org, run, key, owner):
+class IntakeProgress:
+    def __init__(self, total):
+        self.total = total
+        self.set("SIGN_IN")
+
+    def set(self, phase):
+        self.phase, self.count, self.status = phase, 0, 0
+        self.note("BEGIN")
+
+    def note(self, code):
+        print(diagnostic(self.phase, code, self.count, self.total, self.status), flush=True)
+
+    def advance(self):
+        self.count += 1
+        self.note("PROGRESS")
+
+    def response(self, response):
+        # Only count actual successful source uploads on the resubmission. Never
+        # put a URL, query string, response text or arbitrary HTTP header in CI.
+        if not response.url.startswith(ORIGIN + "/v2/"):
+            return
+        if response.status >= 400:
+            self.status = response.status
+        elif (self.phase == "PRESERVE" and response.request.method == "POST"
+              and response.url.endswith("/bytes") and self.count < self.total):
+            self.advance()
+
+
+def _register_unique_manifest(rows, registered, bundle, org, case, run, key):
+    if len(registered) != len(bundle):
+        raise RuntimeError("SCALE_RESERVATION_COUNT")
+    paths = []
+    for row, source in zip(registered, bundle, strict=True):
+        if (row["sha256"], row["role"], row["filename"]) != (source.sha256, source.role, source.filename):
+            raise RuntimeError("SCALE_RESERVATION_SOURCE_HASH")
+        paths.append("/".join([org, case, str(UUID(row["document_id"])), str(UUID(row["version_id"])), source.sha256]))
+    if rows:
+        # A retry with different immutable IDs is NOT safe. Do not release that
+        # response to the browser; it could upload to an unjournalled path.
+        if any((new["document_id"], new["version_id"]) != (old["document_id"], old["version_id"])
+               for old, new in zip(rows, registered, strict=True)):
+            raise RuntimeError("SCALE_RESERVATION_IDENTITIES_CHANGED")
+        return
+    for path in paths:
+        record(key, run, "storage_file", path)
+    rows[:] = registered
+
+
+def _await_transfer(page, total, *, reserve):
+    # The frontend serializes an entire batch of individual requests. A batch
+    # deadline is not a per-request timeout. Fail immediately on terminal UI
+    # errors, without exporting any message text or retrying failed writes.
+    result = page.wait_for_function(
+        """() => {
+            const status = document.getElementById('intake-status')?.textContent ?? '';
+            if (status.startsWith('No completed intake receipt')) return 'UI_REJECTED';
+            if (status.startsWith('Transfer stopped')) return 'UI_STOPPED';
+            if (status.startsWith('Originals are reserved')) return 'RIGHTS_REQUIRED';
+            if (status.startsWith('Original preservation acknowledged')) return 'READBACK';
+            return false;
+        }""", timeout=(180_000 + total * (8_000 if reserve else 25_000)),
+    ).json_value()
+    if result != ("RIGHTS_REQUIRED" if reserve else "READBACK"):
+        raise RuntimeError(result if result in {"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED"} else "TARGET_CHANGED")
+
+
+def _browser_intake(browser, bundle, org, run, key, owner, progress):
     page = browser.page
+    page.on("response", progress.response)
     page.set_default_timeout(120_000)
     page.goto(ORIGIN + "/workspace/matters/new")
     browser.login(page)
+    progress.set("MATTER")
     page.get_by_label("Organization", exact=True).select_option(org)
     page.get_by_label("Matter title").fill("Owned synthetic verification at scale")
     with page.expect_response(lambda r: r.url.endswith("/intake/matters") and r.request.method == "POST") as created:
@@ -61,6 +131,7 @@ def _browser_intake(browser, bundle, org, run, key, owner):
         raise RuntimeError("SCALE_CREATE_FAILED")
     case = str(UUID(created.value.json()["case_id"]))
     record(key, run, "matter", case, "CREATED")
+    progress.set("OWNER_GRANT")
     code, ok = rights_rpc(key, "/rest/v1/rpc/caseproof_rights_fixture_grant",
                           {"p_run": run, "p_case": case, "p_owner": owner})
     if code != 200 or ok is not True:
@@ -69,38 +140,38 @@ def _browser_intake(browser, bundle, org, run, key, owner):
     def file(src):
         return {"name": src.filename, "mimeType": src.media_type, "buffer": src.content}
 
+    progress.set("FILE_SELECT")
     page.locator('input[name="file-0"]').set_input_files(file(bundle[0]))
     page.locator('input[name="file-1"]').set_input_files(file(bundle[1]))
     page.locator('input[name="exhibits"]').set_input_files([file(s) for s in bundle[2:]])
     rows = []
 
     def own_manifest(route):
-        response = route.fetch(timeout=180_000)
         try:
+            response = route.fetch(timeout=180_000)
             if not response.ok:
-                raise RuntimeError("SCALE_MANIFEST_FAILED")
-            registered = response.json()["sources"]
-            if len(registered) != len(bundle):
-                raise RuntimeError("SCALE_RESERVATION_COUNT")
-            for row, source in zip(registered, bundle, strict=True):
-                if row["sha256"] != source.sha256 or row["role"] != source.role:
-                    raise RuntimeError("SCALE_RESERVATION_SOURCE_HASH")
-                path = "/".join([org, case, str(UUID(row["document_id"])), str(UUID(row["version_id"])), source.sha256])
-                record(key, run, "storage_file", path)
-            rows[:] = registered
+                progress.status = response.status
+                route.fulfill(response=response)
+                return
+            _register_unique_manifest(rows, response.json()["sources"], bundle, org, case, run, key)
         except Exception:
             route.abort()
             raise
         route.fulfill(response=response)
 
+    progress.set("RESERVE")
     page.route("**/intake/matters/*/manifests", own_manifest)
     page.get_by_role("button", name="Preserve or reconcile originals").click()
-    page.locator("button.source-rights-toggle").first.wait_for()
-    _record_all_source_rights_in_ui(page, tuple(s.filename for s in bundle))
-    banner = page.get_by_text("All originals passed fresh authorized hash readback.", exact=False)
-    if not banner.is_visible():
-        page.get_by_role("button", name="Preserve or reconcile originals").click()
-    expect(banner).to_be_visible(timeout=240_000)
+    _await_transfer(page, len(bundle), reserve=True)
+    progress.set("RIGHTS")
+    for source in bundle:
+        _record_all_source_rights_in_ui(page, (source.filename,))
+        progress.advance()
+    progress.set("PRESERVE")
+    page.get_by_role("button", name="Preserve or reconcile originals").click()
+    _await_transfer(page, len(bundle), reserve=False)
+    progress.set("READBACK")
+    expect(page.get_by_text("All originals passed fresh authorized hash readback.", exact=False)).to_be_visible()
     if len(rows) != len(bundle):
         raise RuntimeError("SCALE_NO_OWNED_MANIFEST")
     return case, rows
@@ -156,19 +227,22 @@ def main():
     signin = SupabasePasswordSignin(target.project_ref, publish)
     sessions = {r: signin.sign_in(c) for r, c in credentials.items()}
     owner = sessions["owner"]
+    progress = IntakeProgress(len(bundle))
     proc = _server_start()
     try:
         browser = WorkspaceBrowserAcceptance("", "")
         try:
             print("DEV_SCALE_INTAKE_STARTED", flush=True)
-            case, rows = _browser_intake(browser, bundle, org, run, key, str(owner.user_id))
+            case, rows = _browser_intake(browser, bundle, org, run, key, str(owner.user_id), progress)
         finally:
             browser.close()
         print("DEV_SCALE_INTAKE_COMPLETE", flush=True)
         token = owner.access_token
         base = f"/v2/matters/{case}/briefs/{rows[0]['version_id']}/dossier"
+        progress.set("OCR")
         scan = rows[3]
         success(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
+        progress.set("CONFIRM")
         before = json_request(token, "GET", base)
         body = confirmation(before["bundle_signature"], str(uuid4()), rows[2]["version_id"], scan["version_id"], fixture=fixture)
         json_request(token, "POST", base + "/confirmation", complete_bindings(body, rows, fixture))
@@ -178,7 +252,16 @@ def main():
                 or not report["findings"][1]["ocr_crop"]):
             raise RuntimeError("DEV_SCALE_SCAN_NOT_EXERCISED")
         print("DEV_SCALE_OCR_CHECKED", flush=True)
+        progress.set("REVIEW_EXPORT")
         correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
                               fixture=fixture, scale=size)
+    except Exception as exc:
+        fixed_ui = {"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"}
+        code = ("TIMEOUT" if isinstance(exc, (BrowserTimeout, TimeoutError)) else
+                str(exc) if type(exc) is RuntimeError and str(exc) in fixed_ui else
+                "NETWORK" if isinstance(exc, ConnectionError) else
+                "REFUSED" if progress.status >= 400 else "UNEXPECTED")
+        progress.note(code)
+        raise RuntimeError("DEV_SCALE_FAILED_SEE_BOUNDED_STAGE") from None
     finally:
         _server_stop(proc)
