@@ -437,6 +437,7 @@ test('a same-version HTTP 200 with a wrong digest is not verified; retry only th
         schema: 'caseproof-workspace-source-upload-v1',
         case_id: caseId,
         source,
+        total_pdf_pages: 2,
         readback_complete: preserved.size === rows.length,
       },
     });
@@ -800,6 +801,7 @@ test('Roman printed page and detector miss remain review-needed after durable co
             ...intake(),
             sources: sources.map((s) => ({
               ...s,
+              readback: 'verified',
               page_count: s.role === 'exhibit' ? 6 : null,
             })),
             entries: saved.entries,
@@ -811,6 +813,7 @@ test('Roman printed page and detector miss remain review-needed after durable co
             ...intake(),
             sources: sources.map((s) => ({
               ...s,
+              readback: 'verified',
               page_count: s.role === 'exhibit' ? 6 : null,
             })),
           },
