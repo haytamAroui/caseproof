@@ -193,7 +193,9 @@ def legal_corpus_provider(
                 raise CorpusError("no approved matter-scoped corpus release")
             config = released_selection_for(str(case_id), Path(directory), pin)
             if (config is None or config.failures or not config.records or config.synthetic_test_dataset
+                    or not re.fullmatch(r"[a-f0-9]{64}", config.reviewed_manifest_sha256 or "")
                     or any(r.source_artifact_kind == "synthetic" or r.source_uri.startswith("urn:synthetic:")
+                           or r.source_uri.startswith("https://fixture.invalid/")
                            or "offline verification fixture" in r.source_notes.lower() for r in config.records)
                     or (config.edition_catalog.sha256 if config.edition_catalog else None) != pin):
                 raise CorpusError("approved corpus release missing or mismatched")

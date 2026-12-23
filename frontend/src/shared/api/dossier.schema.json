@@ -37,6 +37,19 @@
           "title": "Omitted Rows",
           "type": "integer"
         },
+        "reviewed_manifest_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed Manifest Sha256"
+        },
         "rows": {
           "items": {
             "$ref": "#/$defs/DossierLegalRowView"

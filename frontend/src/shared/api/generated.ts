@@ -23,6 +23,7 @@ export type ClaimSupport = "not_assessed";
 export type CorpusPackSha256 = string | null;
 export type DatasetScope = "synthetic_fixture_not_authority" | null;
 export type OmittedRows = number;
+export type ReviewedManifestSha256 = string | null;
 export type Article = string | null;
 export type ArticleExcerpt = string | null;
 export type ArticleExcerptTruncated = boolean;
@@ -117,6 +118,7 @@ export interface DossierLegalCheckView {
   corpus_pack_sha256: CorpusPackSha256;
   dataset_scope?: DatasetScope;
   omitted_rows: OmittedRows;
+  reviewed_manifest_sha256?: ReviewedManifestSha256;
   rows: Rows;
   scanned_regions: ScannedRegions;
   skipped_regions: SkippedRegions;

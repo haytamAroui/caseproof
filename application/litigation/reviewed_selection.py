@@ -149,4 +149,4 @@ def bind_reviewed_candidate(
                     != "reviewed_publication"
                 ):
                     raise CorpusError("historical publication not independently reviewed")
-    return replace(config, edition_catalog=catalog)
+    return replace(config, edition_catalog=catalog, reviewed_manifest_sha256=manifest_pin)

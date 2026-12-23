@@ -92,6 +92,8 @@ def build_dossier_legal_check(
     }
     if config is None:
         return result
+    if config.reviewed_manifest_sha256:
+        result["reviewed_manifest_sha256"] = config.reviewed_manifest_sha256
     if config.synthetic_test_dataset:
         result["dataset_scope"] = "synthetic_fixture_not_authority"
     result["corpus_pack_sha256"] = config.pack_sha256

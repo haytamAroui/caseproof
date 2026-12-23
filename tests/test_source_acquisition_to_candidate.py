@@ -227,6 +227,7 @@ def test_actual_acquisition_receipt_registry_to_reviewed_html_candidate(tmp_path
         and row.edition_resolution
         and row.edition_resolution.selected_edition_id == c["edition_id"]
     )
+    assert view.legal_check.reviewed_manifest_sha256 == out.manifest_sha256
     assert row.edition_resolution.source_evidence_sha256 == paper
     assert row.edition_resolution.applicability == "human_review_required"
     assert (
@@ -241,6 +242,10 @@ def test_actual_acquisition_receipt_registry_to_reviewed_html_candidate(tmp_path
     }
     with pytest.raises(CorpusError, match="no approved"):
         legal_corpus_provider(mapping)(scope)
+    with pytest.raises(CorpusError, match="missing or mismatched"):
+        legal_corpus_provider(
+            mapping, released_selection_for=lambda *args: replace(checked, reviewed_manifest_sha256=None)
+        )(scope)
     with pytest.raises(ValueError, match="disposable"):
         legal_corpus_provider({**mapping, "CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE": "synthetic-only"})
     with pytest.raises(CorpusError):
