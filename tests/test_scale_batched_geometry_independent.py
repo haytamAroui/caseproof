@@ -314,3 +314,52 @@ def test_queued_split_batches_do_not_start_after_elapsed_budget(monkeypatch):
     # can reach the wire. No queued child or later wave may begin.
     assert 8 <= len(wire.groups) <= 11
     assert all(len(group) >= 2 for group in wire.groups)
+
+
+@pytest.mark.parametrize(('fault', 'category', 'recovers'), [
+    (400, 'HTTP400', False), (401, 'HTTP401', False), (403, 'HTTP403', False), (404, 'HTTP404', False),
+    (429, 'HTTP429', False), (500, 'HTTP500', False), (502, 'HTTP502', True), (503, 'HTTP503', True),
+    (504, 'HTTP504', True), (418, 'HTTP_OTHER', False), (TimeoutError, 'TYPED_IO', True),
+    (OSError, 'OTHER_IO', False), ('overflow', 'BODY_LIMIT', False),
+])
+def test_batch_failure_diagnostic_is_fixed_allowlisted_category_not_raw_upstream(monkeypatch, capsys, fault, category, recovers):
+    from scripts.dev_scale_evidence import load_timing
+
+    monkeypatch.setenv('CASEPROOF_DEV_SCALE_PHASE_TRACE', 'YES')
+    monkeypatch.setenv('CASEPROOF_SUPABASE_PROFILE', 'development')
+    wire = BatchWire(monkeypatch, n=1, faults={(0, 1): fault})
+    if recovers:
+        require_exact_projection(wire, wire.run())
+    else:
+        with pytest.raises(AccessRejected):
+            wire.run()
+    lines = capsys.readouterr().out.splitlines()
+    assert any(line.startswith(f'DEV_SCALE_LOAD GEOMETRY_BATCH_{category} ') for line in lines)
+    assert all(load_timing(line) == line for line in lines)
+    assert not any(wire.case in line or 'synthetic-actor' in line or 'private upstream details' in line for line in lines)
+    assert load_timing(f'DEV_SCALE_LOAD GEOMETRY_BATCH_{category} {wire.case}') is None
+    assert load_timing('DEV_SCALE_LOAD GEOMETRY_BATCH_HTTP599 12') is None
+
+
+@pytest.mark.parametrize('category', ['INVALID', 'INTEGRITY'])
+def test_batch_validation_diagnostic_has_no_source_or_payload(monkeypatch, capsys, category):
+    from scripts.dev_scale_evidence import load_timing
+
+    monkeypatch.setenv('CASEPROOF_DEV_SCALE_PHASE_TRACE', 'YES')
+    monkeypatch.setenv('CASEPROOF_SUPABASE_PROFILE', 'development')
+
+    def mutate(result, group, attempt):
+        if category == 'INVALID':
+            result['rows'][0]['version_id'] = str(uuid4())
+        else:
+            result['rows'][0]['geometry_sha256_hex'] = '0' * 64
+        return result
+
+    wire = BatchWire(monkeypatch, n=1, mutate=mutate)
+    with pytest.raises(AccessRejected):
+        wire.run()
+    lines = capsys.readouterr().out.splitlines()
+    assert any(line.startswith(f'DEV_SCALE_LOAD GEOMETRY_BATCH_{category} ') for line in lines)
+    assert all(load_timing(line) == line for line in lines)
+    assert all(wire.plan[0][0] not in line and wire.plan[0][1] not in line for line in lines)
+    assert wire.groups == [(0,)] and wire.legacy == 0

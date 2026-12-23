@@ -13,6 +13,7 @@ import http.client
 import json
 import re
 from collections.abc import Sequence
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -65,6 +66,42 @@ class GeometryReadTemporarilyUnavailable(AccessRejected):
 
     def __init__(self) -> None:
         super().__init__(AccessFailure.SERVICE_UNAVAILABLE)
+
+
+class GeometryBatchFailureCategory(StrEnum):
+    """Fixed, nonidentifying diagnostics; never include an upstream body."""
+
+    HTTP400 = "GEOMETRY_BATCH_HTTP400"
+    HTTP401 = "GEOMETRY_BATCH_HTTP401"
+    HTTP403 = "GEOMETRY_BATCH_HTTP403"
+    HTTP404 = "GEOMETRY_BATCH_HTTP404"
+    HTTP429 = "GEOMETRY_BATCH_HTTP429"
+    HTTP500 = "GEOMETRY_BATCH_HTTP500"
+    HTTP502 = "GEOMETRY_BATCH_HTTP502"
+    HTTP503 = "GEOMETRY_BATCH_HTTP503"
+    HTTP504 = "GEOMETRY_BATCH_HTTP504"
+    HTTP_OTHER = "GEOMETRY_BATCH_HTTP_OTHER"
+    TYPED_IO = "GEOMETRY_BATCH_TYPED_IO"
+    OTHER_IO = "GEOMETRY_BATCH_OTHER_IO"
+    BODY_LIMIT = "GEOMETRY_BATCH_BODY_LIMIT"
+    INVALID = "GEOMETRY_BATCH_INVALID"
+    INTEGRITY = "GEOMETRY_BATCH_INTEGRITY"
+
+
+class GeometryBatchFailure(AccessRejected):
+    def __init__(self, code: AccessFailure, category: GeometryBatchFailureCategory) -> None:
+        super().__init__(code)
+        self.category = category
+
+
+class GeometryBatchTemporarilyUnavailable(GeometryReadTemporarilyUnavailable):
+    def __init__(self, category: GeometryBatchFailureCategory) -> None:
+        super().__init__()
+        self.category = category
+
+
+_GEOMETRY_BATCH_STATUS = {int(category.name[4:]): category for category in GeometryBatchFailureCategory
+                          if category.name.startswith("HTTP") and category.name[4:].isdigit()}
 
 
 def _uuid(value: str) -> str:
@@ -354,16 +391,19 @@ class JourneyClient:
             raw = response.read(MAX_GEOMETRY_BATCH_RESPONSE + 1) if status == 200 else b""
         except (OSError, http.client.HTTPException) as exc:
             if isinstance(exc, RETRYABLE_READ_IO):
-                raise GeometryReadTemporarilyUnavailable() from None
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+                raise GeometryBatchTemporarilyUnavailable(GeometryBatchFailureCategory.TYPED_IO) from None
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.OTHER_IO) from None
         finally:
             con.close()
+        category = _GEOMETRY_BATCH_STATUS.get(status, GeometryBatchFailureCategory.HTTP_OTHER)
         if status in (400, 401, 403, 404):
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            raise GeometryBatchFailure(AccessFailure.RESOURCE_MASKED, category)
         if status in (502, 503, 504):
-            raise GeometryReadTemporarilyUnavailable() from None
-        if status != 200 or len(raw) > MAX_GEOMETRY_BATCH_RESPONSE:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            raise GeometryBatchTemporarilyUnavailable(category) from None
+        if status != 200:
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, category)
+        if len(raw) > MAX_GEOMETRY_BATCH_RESPONSE:
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.BODY_LIMIT)
         results: dict[tuple[str, int], GeometryPageResult] = {}
         geometry_fields = {"geometry_sha256_hex", "coordinate_basis", "word_count", "payload"}
         try:
@@ -416,10 +456,12 @@ class JourneyClient:
                             or words[0]["top"] + words[0]["height"] > height):
                         raise ValueError("geometry outside raster")
                 results[(version, page)] = (reference, payload)
+        except GeometryRejected:
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.INTEGRITY) from None
         except (ValueError, TypeError, KeyError, AttributeError):
             # A malformed or corrupted batch is not evidence that a sidecar is
             # missing. No generic retry may turn it into a successful projection.
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.INVALID) from None
         return results
 
     def upload(

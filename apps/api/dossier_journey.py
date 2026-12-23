@@ -85,6 +85,8 @@ from apps.api.litigation_headless_verification import DecisionBody
 from apps.api.litigation_live_journey import (
     HOST,
     MAX_GEOMETRY_BATCH_PAGES,
+    GeometryBatchFailure,
+    GeometryBatchTemporarilyUnavailable,
     GeometryReadTemporarilyUnavailable,
     JourneyClient,
 )
@@ -195,6 +197,8 @@ def _read_batched_geometry(
                 }}
             return result, None
         except AccessRejected as error:
+            if isinstance(error, (GeometryBatchFailure, GeometryBatchTemporarilyUnavailable)):
+                meter(error.category.value)
             return None, error
 
     def abort(error: AccessRejected) -> None:
@@ -1571,9 +1575,10 @@ class DossierStore:
                     for f in initial["findings"]
                     if f["version_id"] == source["version_id"] and f["pdf_page"] is not None
                 )
-                # Geometry can only attest an actual physical page of a
-                # successfully parsed original. Invalid inventory mappings
-                # remain unresolved in build_findings, not network work.
+                # When the current verified parser provides a reliable count,
+                # impossible physical mappings remain unresolved in findings,
+                # not network work. Keep uncertain/historical mappings rather
+                # than assume an older sidecar cannot exist.
                 page_count = source.get("page_count")
                 if type(page_count) is int and page_count > 0 and not source.get("parse_error"):
                     pages = {page for page in pages if 1 <= page <= page_count}
