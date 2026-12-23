@@ -7,7 +7,10 @@ import http.client
 import io
 import json
 import os
+from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -44,6 +47,8 @@ def approve_fixture_sources(case, sources, credentials):
 def request(token, method, path, payload=None):
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     if method == "POST" and payload and "/dossier/" in path:
+        if path.endswith("/legal-edition-choices"):
+            headers["If-Match"] = "snapshot_id:" + path.rsplit("/", 2)[-2]
         if path.endswith(("/reviews", "/corrections/preview", "/corrections/commit")):
             headers["If-Match"] = "snapshot_id:" + payload["snapshot_hash"]
         if path.endswith(("/reviews", "/corrections/commit")) and "request_id" in payload:
@@ -65,20 +70,29 @@ def json_request(token, method, path, payload=None):
     return json.loads(raw)
 
 
-def verify_protected_signed_release(token, sessions, base, report, *, label: str | None = None) -> dict:
-    """Release one explicitly partial synthetic report with the protected signer."""
+def verify_protected_signed_release(token, sessions, base, report, *, label: str | None = None,
+                                    complete_single_finding: bool = False) -> dict:
+    """Release a synthetic report. Existing callers explicitly acknowledge partial scope."""
     from apps.api.dossier_journey import canonical as canonical_json
 
     snapshot = report['snapshot_hash']
     has_decisions = 'human_decisions' in report
     decisions = report['human_decisions'] if has_decisions else []
+    scope = 'partial_review'
+    if complete_single_finding:
+        from application.litigation.release_completeness import release_completeness
+        policy = release_completeness(report)
+        if not (policy['can_release_complete'] and policy['total_findings'] == policy['reviewed_findings'] == 1
+                and not policy['can_release_partial']):
+            raise RuntimeError('PROTECTED_RELEASE_SINGLE_FINDING_SCOPE_MISMATCH')
+        scope = 'complete_review'
     expected_req_ids = [d['request_id'] for d in decisions]
     expected_review_sha = hashlib.sha256(canonical_json(decisions).encode()).hexdigest() if has_decisions else None
     release_id = str(uuid4())
     path = base + '/releases'
     command = {
-        'release_id': release_id, 'snapshot_hash': snapshot, 'release_type': 'partial_review',
-        'partial_acknowledged': True, 'release_acknowledged': True,
+        'release_id': release_id, 'snapshot_hash': snapshot, 'release_type': scope,
+        'partial_acknowledged': scope == 'partial_review', 'release_acknowledged': True,
         'acknowledgement_version': 'caseproof-release-ack-v1',
     }
     initial = json_request(token, 'POST', path, command)
@@ -95,7 +109,7 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
             or not reviews_ok
             or len(manifest.get('server_receipt', '')) != 64
-            or manifest.get('release_acknowledgement', {}).get('release_type') != 'partial_review'
+            or manifest.get('release_acknowledgement', {}).get('release_type') != scope
             or manifest.get('rights_attestation', {}).get('schema') != 'caseproof-export-rights-v1'):
         raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
     recovered = json_request(token, 'GET', path + '/' + release_id)
@@ -119,6 +133,8 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     marker = (
         'DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED'
         if label == 'CORRECTED_FINAL'
+        else 'DOSSIER_SYNTHETIC_ONE_FINDING_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED'
+        if complete_single_finding
         else 'DOSSIER_PROTECTED_SIGNED_PARTIAL_DOCX_RELEASE_AND_HASH_VERIFIED'
     )
     print(marker, flush=True)
@@ -192,18 +208,22 @@ def fixture_correction_command(anchor, first, current, original, *, fixture=None
     return command
 
 
-def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None, scale=None):
+def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None, scale=None, step=None):
     """Opt-in installed-schema acceptance; reserve cleanup ownership before upload."""
+    mark = step if step is not None else (lambda _: None)
     first = current['findings'][0]
+    mark("WORD_ANCHOR")
     anchor = json_request(
         token, 'GET', base + f"/snapshots/{current['snapshot_hash']}/references/{first['reference_id']}/correction-anchor",
     )
+    mark("WORD_REVIEW")
     command = fixture_correction_command(anchor, first, current, bundle[0], fixture=fixture)
     json_request(token, 'POST', base + '/reviews', {
         'snapshot_hash': current['snapshot_hash'], 'reference_id': first['reference_id'],
         'request_id': str(uuid4()), 'decision': 'CONFIRMED_QUALIFIED',
         'rationale': 'Synthetic reviewer requests an explicit page correction',
         'reviewed_region_ids': [r['region_id'] for r in first.get('visual_assessment', {}).get('regions', [])]})
+    mark("WORD_PREVIEW")
     preview = json_request(token, 'POST', base + '/corrections/preview',
                            {k: v for k, v in command.items() if k != 'request_id'})
     values = {k: v for k, v in command.items() if k != 'request_id'}
@@ -225,6 +245,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         'parent_version_id': brief, 'parent_sha256': command['original_sha256'],
         'reference_id': first['reference_id'], 'sha256': hashlib.sha256(derivative).hexdigest(),
         'byte_length': len(derivative)}
+    mark("WORD_RESERVE")
     status, raw = direct(token, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
         '/rest/v1/rpc/caseproof_dossier_draft_reserve', 'POST',
         {'p_case': case, 'p_request': command['request_id'], 'p_action': 'reserve', 'p_data': reservation})
@@ -238,19 +259,25 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         code, _ = request(sessions[role].access_token, 'POST', base + '/corrections/commit', command)
         if code not in (403, 404):
             raise RuntimeError('CORRECTION_UNGRANTED_COMMIT_NOT_DENIED')
+    mark("WORD_COMMIT")
     committed = json_request(token, 'POST', base + '/corrections/commit', command)
+    mark("WORD_REPLAY")
     replayed = json_request(token, 'POST', base + '/corrections/commit', command)
     if not committed['committed'] or committed['version_id'] != reserved['version_id'] or replayed['version_id'] != committed['version_id']:
         raise RuntimeError('CORRECTION_COMMIT_REPLAY_FAILED')
     new_base = base.replace(brief, committed['version_id'])
+    mark("WORD_RIGHTS")
     assert_fixture_correction_rights(case, reserved, brief, sessions, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'])
+    mark("WORD_RECHECK")
     rechecked = json_request(token, 'POST', new_base + '/recheck')
     if rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
+    mark("WORD_EXPORT")
     exported = json_request(token, 'GET', new_base + '/export')
     if exported['human_decisions']:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_DECISIONS')
     # Originals and every exhibit retain the exact bytes supplied before correction.
+    mark("EXHIBIT_VERIFY")
     for source, row in zip(bundle[1:], registered[1:], strict=True):
         code, raw = request(token, 'GET', new_base + '/sources/' + row['version_id'] + '/original')
         if code != 200 or hashlib.sha256(raw).hexdigest() != source.sha256:
@@ -259,6 +286,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     proc = _server_start()
     try:
         fresh = signin.sign_in(credentials['owner']).access_token
+        mark("COLD_REOPEN")
         reopened = json_request(fresh, 'GET', new_base + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
         if reopened != exported:
             raise RuntimeError('CORRECTION_COLD_REOPEN_CHANGED_REPORT')
@@ -279,7 +307,9 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             if scale is not None:
                 from scripts.synthetic_scale_fixture import complete_bindings
                 complete_bindings(reconfirm_body, registered, fixture)
+            mark("FINAL_CONFIRM")
             json_request(fresh, 'POST', new_base + '/confirmation', reconfirm_body)
+            mark("FINAL_REPORT")
             confirmed_final = json_request(fresh, 'GET', new_base)
             if (confirmed_final.get('brief_id') != committed['version_id']
                     or not confirmed_final.get('confirmation_id')
@@ -294,6 +324,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                     raise RuntimeError('SCALE_MISSING_REFERENCE_INCORRECTLY_RESOLVED')
                 final_first = next(f for f in reversed(confirmed_final['findings'])
                                    if f.get('technical_check') == 'checked' and f.get('version_id') is not None)
+            mark("FINAL_REVIEW")
             json_request(fresh, 'POST', new_base + '/reviews', {
                 'snapshot_hash': confirmed_final['snapshot_hash'],
                 'reference_id': final_first['reference_id'],
@@ -302,6 +333,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 'rationale': 'Synthetic reviewer verified corrected final revision prior to signed release',
                 'reviewed_region_ids': [r['region_id'] for r in final_first.get('visual_assessment', {}).get('regions', [])],
             })
+            mark("FINAL_REPORT")
             final_report = json_request(fresh, 'GET', new_base + '/export')
             if (final_report.get('brief_id') != committed['version_id']
                     or final_report.get('snapshot_hash') != confirmed_final['snapshot_hash']
@@ -313,6 +345,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             owner_id = str(sessions['owner'].user_id)
             fixture_export_grant(admin_key, run, owner_id, case, True)
             try:
+                mark("SIGN_EXPORT")
                 release = verify_protected_signed_release(
                     fresh, sessions, new_base, final_report, label='CORRECTED_FINAL'
                 )
@@ -321,14 +354,17 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                     from scripts.synthetic_scale_fixture import check_scale_report
 
                     check_scale_report(final_report, registered, scale)
+                    mark("EXPORT_READ")
                     frozen = json_request(fresh, 'GET', new_base + '/releases/' + release['release_id'])
                     signer = DossierStore(os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
                                           hmac_secret=os.environ['CASEPROOF_RECEIPT_HMAC_SECRET'])
+                    mark("WEB_DOWNLOAD")
                     browser_final_release(signer, final_report, frozen, hashlib.sha256(derivative).hexdigest())
             finally:
                 fixture_export_grant(admin_key, run, owner_id, case, False)
             if scale is None:
                 verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
+        mark("REVOKE")
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):
@@ -341,6 +377,11 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
 
 
 def main():
+    edition_lang = os.getenv("CASEPROOF_DEV_EDITION_LANG")
+    if edition_lang is not None:
+        from scripts.dev_edition_acceptance import prepare, select_and_sign, settings
+        from tests.fixtures.luna_languages import fixture_language
+        settings(os.environ)
     if not is_luna_fixture_dispatch(os.environ) and (os.getenv('GITHUB_REF') not in {'refs/heads/fix/m1-multisource-live-acceptance', 'refs/heads/feat/complete-dossier-journey', 'refs/heads/fix/dossier-ranges-mixed', 'refs/heads/main', 'refs/heads/feat/f1-live-acceptance', 'refs/heads/feat/f1-v31-session-recovery', 'refs/heads/feat/f2-live-acceptance', 'refs/heads/feat/f2-v31-evidence-inspection', 'refs/heads/feat/final-hardening-and-verification', 'refs/heads/feat/canonical-mcp-report-gate-20261031', 'refs/heads/feat/f1-f2-backend-contract-hardening', 'refs/pull/174/merge'} or os.getenv('GITHUB_REPOSITORY') != 'haytamAroui/caseproof'):
         raise RuntimeError('protected dossier branch required')
     key = os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY']
@@ -352,6 +393,7 @@ def main():
     token = sessions['owner'].access_token
     browser_acceptance = None
     proc = None
+    scratch = ExitStack()
     try:
         proc = _server_start()
         case = success(token, 'POST', '/dev/live/matters',
@@ -361,6 +403,15 @@ def main():
         handoff_key = receiver()
         fixture = selected_fixture() if handoff_key is not None else None
         bundle = list(dossier_bundle(fixture=fixture))
+        if edition_lang is not None:
+            fixture = fixture_language(edition_lang)
+            # Only the just-created, registered synthetic matter gets this two-era pin.
+            _server_stop(proc)
+            proc = None
+            temp = Path(scratch.enter_context(TemporaryDirectory(prefix="caseproof-synthetic-editions-")))
+            pins, edition_cfg, edition_record, bundle = prepare(temp, edition_lang, case)
+            scratch.enter_context(patch.dict(os.environ, pins))
+            proc = _server_start()
         unreadable = os.getenv('CASEPROOF_DOSSIER_UNREADABLE') == 'YES'
         edge_cases = os.getenv('CASEPROOF_DOSSIER_EDGE_CASES') == 'YES'
         if edge_cases:
@@ -416,6 +467,9 @@ def main():
             body['entries'][1]['pages'] = []
         json_request(token, 'POST', base + '/confirmation', body)
         report = json_request(token, 'GET', base)
+        if edition_lang is not None:
+            select_and_sign(token, sessions, base, report, edition_cfg, edition_record, bundle[0].sha256)
+            return
         expected_identities = EXPECTED_IDENTITIES + (['resolved'] if edge_cases else [])
         expected_counts = {'detected': 9, 'checked': 3, 'unresolved': 6} if edge_cases else EXPECTED_COUNTS
         if [f['identity'] for f in report['findings']] != expected_identities:
@@ -647,6 +701,7 @@ def main():
         if browser_acceptance is not None:
             browser_acceptance.close()
         _server_stop(proc)
+        scratch.close()
 
 
 if __name__ == '__main__':

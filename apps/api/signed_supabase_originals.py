@@ -53,6 +53,14 @@ class PrivateStorageOutcomeUnknown(PrivateStorageFailure):
     pass
 
 
+RETRYABLE_READ_IO = (TimeoutError, ConnectionResetError, ConnectionAbortedError, BrokenPipeError,
+                     http.client.RemoteDisconnected, http.client.IncompleteRead)
+
+
+class PrivateReadTemporarilyUnavailable(PrivateStorageOutcomeUnknown):
+    """Only transport/timeouts or 502/503/504 while reading; never a write outcome."""
+
+
 class PrivateStorageIntegrityError(PrivateStorageFailure):
     pass
 
@@ -138,8 +146,12 @@ class SignedOriginalsStorage:
             conn.request(method, path, body=payload, headers=headers)
             response = conn.getresponse()
             status = response.status
-            raw = response.read(MAX_BYTES + 1)
-        except (OSError, TimeoutError, http.client.HTTPException):
+            # A GET refusal is definitive as soon as its status arrives. Never
+            # allow a slow/truncated error body to turn it into a retryable IO.
+            raw = b"" if method == "GET" and status != 200 else response.read(MAX_BYTES + 1)
+        except (OSError, http.client.HTTPException) as exc:
+            if method == "GET" and isinstance(exc, RETRYABLE_READ_IO):
+                raise PrivateReadTemporarilyUnavailable("Private read unavailable") from None
             raise PrivateStorageOutcomeUnknown("Storage network outcome unknown") from None
         finally:
             conn.close()
@@ -165,6 +177,8 @@ class SignedOriginalsStorage:
         status, body = self._request("GET", ref, bearer, None)
         if status in (400, 401, 403, 404):
             raise PrivateStorageDenied("Original unavailable to signed user") from None
+        if status in (502, 503, 504):
+            raise PrivateReadTemporarilyUnavailable("Private read unavailable") from None
         if status != 200:
             raise PrivateStorageOutcomeUnknown("Storage read outcome unverified") from None
         if not 0 < len(body) <= MAX_BYTES:

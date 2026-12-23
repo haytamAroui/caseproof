@@ -88,6 +88,8 @@ from apps.api.requesty_legal_review import DECISION_MODEL
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
 from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_supabase_originals import (
+    PrivateReadTemporarilyUnavailable,
+    PrivateStorageDenied,
     PrivateStorageExists,
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
@@ -999,8 +1001,12 @@ class DossierStore:
         self, bearer: str, case: str, brief: str, snapshot: str
     ) -> tuple[dict[str, Any], dict[str, bytes]]:
         """Request-local verified originals; never a cross-request source cache."""
+        meter = _dev_load_meter()
+        meter("SNAP_READ")
         report = self.frozen_report(bearer, case, brief, snapshot)
+        meter("SNAP_BOUND")
         sources, originals = self.sources(bearer, case, inspect_pdf=False)
+        meter("BYTES_BOUND")
         current = {(s["version_id"], s["sha256"]) for s in sources}
         recorded = {(s["version_id"], s["sha256"]) for s in report.get("sources", [])}
         if not recorded or recorded != current:
@@ -1022,8 +1028,14 @@ class DossierStore:
                 raw = self.client.library.read(
                     bearer=bearer, case_id=case, document_id=row["document_id"], version_id=row["version_id"]
                 )
-            except PrivateStorageFailure:
+            except PrivateReadTemporarilyUnavailable as exc:
+                return (None, None, None, exc)
+            except PrivateStorageDenied:
                 return (None, None, None, AccessRejected(AccessFailure.RESOURCE_MASKED))
+            except PrivateStorageFailure:
+                # A failed integrity check or an unverified backend response is
+                # not proof that the signed actor cannot see this source.
+                return (None, None, None, AccessRejected(AccessFailure.SERVICE_UNAVAILABLE))
             if len(raw) != row["byte_length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
                 return (None, None, None, AccessRejected(AccessFailure.SERVICE_UNAVAILABLE))
             parsed_entry: tuple[Any, Any] | None = None
@@ -1051,9 +1063,27 @@ class DossierStore:
                 outcomes = list(pool.map(_fetch_one, manifest))
         else:
             outcomes = [_fetch_one(item) for item in manifest]
+        # Exactly one fresh authorized read may be recovered across this
+        # whole bundle, not one retry per worker/source. Nothing is retried
+        # if a denial, scope/metadata drift or integrity failure was observed.
+        failed = [i for i, outcome in enumerate(outcomes) if outcome[3] is not None]
+        meter = _dev_load_meter()
+        if any(isinstance(err, AccessRejected) and err.code == AccessFailure.RESOURCE_MASKED
+               for *_, err in outcomes):
+            meter("BYTES_MASKED")
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        if len(failed) == 1 and isinstance(outcomes[failed[0]][3], PrivateReadTemporarilyUnavailable):
+            i = failed[0]
+            meter("BYTES_RETRY")
+            outcomes[i] = _fetch_one(manifest[i])
         sources: list[dict[str, Any]] = []
         for row, raw, parsed_entry, exc in outcomes:
+            if isinstance(exc, PrivateReadTemporarilyUnavailable):
+                meter("BYTES_TRANSIENT")
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
             if exc is not None:
+                meter("BYTES_MASKED" if isinstance(exc, AccessRejected)
+                      and exc.code == AccessFailure.RESOURCE_MASKED else "BYTES_INVALID")
                 raise exc
             assert row is not None and raw is not None
             originals[row["version_id"]] = raw

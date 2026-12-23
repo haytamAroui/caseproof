@@ -276,7 +276,7 @@ def main():
         print("DEV_SCALE_OCR_CHECKED", flush=True)
         progress.set("REVIEW_EXPORT")
         correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
-                              fixture=fixture, scale=size)
+                              fixture=fixture, scale=size, step=progress.set)
     except Exception as exc:
         fixed_ui = {"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"}
         code = ("TIMEOUT" if isinstance(exc, (BrowserTimeout, TimeoutError)) else
