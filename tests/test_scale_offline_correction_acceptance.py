@@ -299,11 +299,20 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     store.fail_once = failures.copy()
     anchor = request('GET', path)
     assert store.source_calls == Counter({r['version_id']: 1 + (r['version_id'] in failures) for r in original_rows})
+    # A same-size altered last exhibit must fail, even though the draft was unchanged.
+    version = original_rows[-1]['version_id']
+    exact = store.originals[version]
+    store.originals[version] = exact[:-1] + bytes([exact[-1] ^ 1])
+    request('GET', path, code=503)
+    store.originals[version] = exact
     command = fixture_correction_command(anchor, first, current, bundle[0], fixture=fixture)
     bound = {'If-Match': 'snapshot_id:' + command['snapshot_hash'], 'Idempotency-Key': command['request_id']}
     request('POST', base + '/corrections/commit', command, extra=bound, code=409)
     assert not store.reservations
     review(base, current, first)
+    request('POST', base + '/corrections/commit', command, extra=bound, code=404,
+            token={'Authorization': 'Bearer foreign'})
+    assert not store.reservations
     preview = request('POST', base + '/corrections/preview', {k: v for k, v in command.items() if k != 'request_id'}, extra=bound)
     assert not preview['committed']
     reg = request('POST', base + '/corrections/commit', command, extra=bound)
@@ -315,6 +324,7 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     assert store.rows[1:] == original_rows[1:]
     revised = base.replace(original_rows[0]['version_id'], reg['version_id'])
     request('POST', base + '/recheck', code=409)
+    request('GET', base + '/export?snapshot_hash=' + current['snapshot_hash'], code=412)
     rechecked = request('POST', revised + '/recheck')
     assert rechecked['snapshot_hash'] != current['snapshot_hash'] and rechecked['coverage']['checked'] == 0
     for src in original_rows[1:]:
