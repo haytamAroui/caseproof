@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,18 +19,38 @@ from application.litigation.local_corpus_library import decode_corpus_pack
 
 
 def _load_spec_bundles(spec_path: Path) -> tuple[list[BelgianSourceBundle], dict[str, str], dict[str, str]]:
+    if spec_path.stat().st_size > 1024 * 1024:
+        raise CorpusError("bounded ingest specification required")
     payload: dict[str, Any] = json.loads(spec_path.read_text(encoding="utf-8"))
     base_dir = spec_path.parent
     bundles: list[BelgianSourceBundle] = []
     for raw in payload["bundles"]:
+        if type(raw.get("consolidated", False)) is not bool:
+            raise CorpusError("consolidated must be a JSON boolean")
+        acquired = raw.get("acquired_at")
+        try:
+            if not isinstance(acquired, str):
+                raise ValueError
+            if "T" in acquired:
+                value = acquired[:-1]+"+00:00" if acquired.endswith("Z") else acquired
+                if not value.endswith("+00:00") or datetime.fromisoformat(value).isoformat() != value:
+                    raise ValueError
+            elif date.fromisoformat(acquired).isoformat()!=acquired:
+                raise ValueError
+        except ValueError as exc:
+            raise CorpusError("acquired_at requires canonical ISO date or UTC timestamp") from exc
         orig_path = (base_dir / raw["original_file"]).resolve()
         if not orig_path.is_relative_to(base_dir.resolve()):
             raise CorpusError(f"bundle original_file escapes spec directory: {raw['original_file']}")
+        if not orig_path.is_file() or orig_path.stat().st_size > 32 * 1024 * 1024:
+            raise CorpusError("missing or oversized original")
         layer_text = ""
         if raw.get("original_text_layer_file"):
             layer_path = (base_dir / raw["original_text_layer_file"]).resolve()
             if not layer_path.is_relative_to(base_dir.resolve()):
                 raise CorpusError("bundle original_text_layer_file escapes spec directory")
+            if not layer_path.is_file() or layer_path.stat().st_size > 32 * 1024 * 1024:
+                raise CorpusError("missing or oversized text layer")
             layer_text = layer_path.read_text(encoding="utf-8")
         amendments = tuple(
             AmendmentRecord(**item) for item in (raw.get("amendment_history") or ())
@@ -43,7 +64,7 @@ def _load_spec_bundles(spec_path: Path) -> tuple[list[BelgianSourceBundle], dict
                 source_uri=raw["source_uri"],
                 eli_uri=raw.get("eli_uri", ""),
                 acquired_at=raw["acquired_at"],
-                consolidated=bool(raw.get("consolidated", False)),
+                consolidated=raw.get("consolidated", False),
                 original_bytes=orig_path.read_bytes(),
                 effective_from=raw.get("effective_from", ""),
                 effective_to=raw.get("effective_to", ""),

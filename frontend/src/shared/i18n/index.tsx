@@ -476,6 +476,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Legal coverage is partial; some passages or findings were omitted.',
     dossierLegalNoRows:
       'No supported legal references detected in the checked text.',
+    dossierLegalSyntheticFixture:
+      'Synthetic test sources. Not an official legal corpus.',
     dossierLegalVersionUnresolved:
       'The edition cited in the draft was not verified.',
     dossierLegalEditionChoiceRequired:
@@ -1271,6 +1273,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'La couverture juridique est partielle : certains passages ou constats ont été omis.',
     dossierLegalNoRows:
       'Aucune référence juridique prise en charge détectée dans le texte contrôlé.',
+    dossierLegalSyntheticFixture:
+      'Sources fictives de test. Il ne s’agit pas d’un corpus juridique officiel.',
     dossierLegalVersionUnresolved:
       'La version citée dans le document n’a pas été vérifiée.',
     dossierLegalEditionChoiceRequired:
@@ -2084,6 +2088,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'De juridische dekking is onvolledig: sommige passages of bevindingen ontbreken.',
     dossierLegalNoRows:
       'Geen ondersteunde juridische verwijzingen gevonden in de gecontroleerde tekst.',
+    dossierLegalSyntheticFixture:
+      'Fictieve testbronnen. Dit is geen officiële juridische collectie.',
     dossierLegalVersionUnresolved:
       'De in het ontwerp aangehaalde versie is niet geverifieerd.',
     dossierLegalEditionChoiceRequired:

@@ -17,10 +17,10 @@ import json
 import os
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
@@ -54,6 +54,9 @@ from apps.api.supabase_auth_verifier import (
     SupabaseAuthUserVerifier,
 )
 from apps.api.supabase_config import resolve_target, supabase_auth_issuer
+
+if TYPE_CHECKING:
+    from application.litigation.legal_references import LegalCorpusConfig
 
 __all__ = [
     "LiveWorkbenchPorts",
@@ -111,13 +114,17 @@ class RequestWorkbench:
     originals: AuthorizedOriginalReader
 
 
-def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
+def legal_corpus_provider(
+    environ: Mapping[str, str], *,
+    released_selection_for: Callable[[str, Path, str | None], LegalCorpusConfig | None] | None = None,
+) -> Callable[[str], LegalCorpusConfig | None]:
     """Per-matter corpus choice, explicit: CASEPROOF_LEGAL_CORPUS_BY_CASE is a
     JSON object mapping a case id to a corpus directory, or
     CASEPROOF_LEGAL_CORPUS_MAP_FILE points to a JSON file with that mapping.
     A matter not listed has no corpus (its articles are reported unchecked);
     there is no default."""
     from application.litigation.corpus import CorpusError
+    from application.litigation.edition_resolution import load_reviewed_editions
     from application.litigation.legal_references import load_corpus_config
 
     raw = environ.get("CASEPROOF_LEGAL_CORPUS_BY_CASE", "").strip()
@@ -142,7 +149,21 @@ def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
             raise ValueError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must be an absolute non-symlink path")
         map_path = candidate
 
-    cache: dict[str, Any] = {}
+    # Optional operator-approved catalogue hashes. No request parameter, URL or unreviewed
+    # file in a corpus directory can activate historical selection. Distinct from dataset consent.
+    try:
+        edition_pins = json.loads(environ.get("CASEPROOF_EDITION_CATALOG_PINS", "{}"))
+    except ValueError:
+        raise ValueError("invalid CASEPROOF_EDITION_CATALOG_PINS") from None
+    if not isinstance(edition_pins, dict) or not all(
+        isinstance(key, str) and key and isinstance(pin, str) and re.fullmatch(r"[a-f0-9]{64}", pin)
+        for key, pin in edition_pins.items()
+    ):
+        raise ValueError("CASEPROOF_EDITION_CATALOG_PINS must map matter IDs to SHA-256 pins")
+    fixture = environ.get("CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE", "")
+    if fixture and (fixture != "synthetic-only" or resolve_target(environ).profile != "disposable-test"):
+        raise ValueError("synthetic corpus mode requires an explicit disposable-test target")
+
 
     def _current_map() -> dict[str, str]:
         if map_path is None:
@@ -160,13 +181,36 @@ def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
             raise CorpusError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must map case id to directory")
         return decoded
 
-    def provider(case_id: str) -> Any:
+    def provider(case_id: str) -> LegalCorpusConfig | None:
         directory = _current_map().get(str(case_id))
         if directory is None:
             return None
-        if directory not in cache:
-            cache[directory] = load_corpus_config(Path(directory))
-        return cache[directory]
+        pin = edition_pins.get(str(case_id))
+        if not fixture:
+            # A directory, a matching SHA or a dated sidecar is NOT governance approval.
+            # The operator's release service must check current authority on every access.
+            if released_selection_for is None:
+                raise CorpusError("no approved matter-scoped corpus release")
+            config = released_selection_for(str(case_id), Path(directory), pin)
+            if (config is None or config.failures or not config.records or config.synthetic_test_dataset
+                    or not re.fullmatch(r"[a-f0-9]{64}", config.reviewed_manifest_sha256 or "")
+                    or any(r.source_artifact_kind == "synthetic" or r.source_uri.startswith("urn:synthetic:")
+                           or r.source_uri.startswith("https://fixture.invalid/")
+                           or "offline verification fixture" in r.source_notes.lower() for r in config.records)
+                    or (config.edition_catalog.sha256 if config.edition_catalog else None) != pin):
+                raise CorpusError("approved corpus release missing or mismatched")
+            return config
+        # The old file format remains readable only in the explicit disposable fixture lane
+        # (or in the dedicated offline tools). It never becomes a publication or pilot release.
+        config = load_corpus_config(Path(directory))
+        if (config.failures or not config.records or
+                not all(r.source_uri.startswith("urn:synthetic:") or r.source_uri.startswith("https://fixture.invalid/")
+                        for r in config.records)):
+            raise CorpusError("disposable fixture needs explicit synthetic source identities")
+        if pin:
+            catalog = load_reviewed_editions(Path(directory), expected_sha256=pin, corpus_pack_sha256=config.pack_sha256)
+            config = replace(config, edition_catalog=catalog)
+        return replace(config, synthetic_test_dataset=True)
 
     return provider
 

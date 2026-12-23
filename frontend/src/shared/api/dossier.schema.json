@@ -19,10 +19,36 @@
           ],
           "title": "Corpus Pack Sha256"
         },
+        "dataset_scope": {
+          "anyOf": [
+            {
+              "const": "synthetic_fixture_not_authority",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dataset Scope"
+        },
         "omitted_rows": {
           "minimum": 0,
           "title": "Omitted Rows",
           "type": "integer"
+        },
+        "reviewed_manifest_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed Manifest Sha256"
         },
         "rows": {
           "items": {
@@ -122,6 +148,17 @@
           "title": "Draft Context Truncated",
           "type": "boolean"
         },
+        "edition_resolution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditionResolutionView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "end": {
           "minimum": 0,
           "title": "End",
@@ -217,6 +254,173 @@
         "article_excerpt_truncated"
       ],
       "title": "DossierLegalRowView",
+      "type": "object"
+    },
+    "EditionResolutionView": {
+      "additionalProperties": false,
+      "properties": {
+        "act": {
+          "title": "Act",
+          "type": "string"
+        },
+        "applicability": {
+          "const": "human_review_required",
+          "default": "human_review_required",
+          "title": "Applicability",
+          "type": "string"
+        },
+        "article": {
+          "title": "Article",
+          "type": "string"
+        },
+        "candidate_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Candidate Ids",
+          "type": "array"
+        },
+        "catalog_reviewed_as_of": {
+          "title": "Catalog Reviewed As Of",
+          "type": "string"
+        },
+        "catalog_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Catalog Sha256",
+          "type": "string"
+        },
+        "coverage_until_exclusive": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverage Until Exclusive"
+        },
+        "date_basis": {
+          "enum": [
+            "draft_stated_date",
+            "lawyer_selected_date",
+            "unspecified"
+          ],
+          "title": "Date Basis",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "dated_text_pinned",
+            "date_required",
+            "invalid_requested_date",
+            "outside_reviewed_coverage",
+            "provision_or_language_not_reviewed",
+            "ambiguous_subdivision",
+            "edition_gap",
+            "edition_overlap",
+            "unknown_interval",
+            "transition_review_required",
+            "edition_choice_required",
+            "source_binding_mismatch"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "requested_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Requested Date"
+        },
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "selected_edition_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Edition Id"
+        },
+        "selected_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Version"
+        },
+        "source_evidence_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Evidence Sha256"
+        },
+        "state": {
+          "enum": [
+            "pinned_text",
+            "unresolved"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "subdivision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Subdivision"
+        }
+      },
+      "required": [
+        "state",
+        "reason",
+        "requested_date",
+        "date_basis",
+        "catalog_sha256",
+        "catalog_reviewed_as_of",
+        "act",
+        "article",
+        "language",
+        "subdivision",
+        "candidate_ids"
+      ],
+      "title": "EditionResolutionView",
       "type": "object"
     },
     "FindingView": {

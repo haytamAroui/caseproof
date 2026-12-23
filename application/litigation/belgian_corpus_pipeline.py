@@ -16,7 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from application.litigation.consolidation_html import static_html_layer
 from application.litigation.corpus import (
+    HTML_KIND,
     PDF_KIND,
     ArticleRecord,
     CorpusError,
@@ -41,7 +43,7 @@ DEFAULT_ACT_ALIASES: dict[str, str] = {
 }
 
 _ARTICLE_HEAD_RE = re.compile(
-    r"^\s*(?:Art\.|Artikel)\s+((?:[IVXLCDM]+(?:\.[0-9]+(?:/[0-9]+)?(?:bis|ter|quater)?)|[0-9]+(?:\.[0-9]+)?(?:/[0-9]+)?(?:bis|ter|quater)?))(?:\.|\s)"
+    r"^\s*(?:Art\.|Article|Artikel)\s+((?:[IVXLCDM]+(?:\.[0-9]+(?:/[0-9]+)?(?:bis|ter|quater)?)|[0-9]+(?:\.[0-9]+)?(?:/[0-9]+)?(?:bis|ter|quater)?))(?:\.|\s)"
 )
 
 
@@ -63,7 +65,7 @@ BELGIAN_ACT_CATALOG: tuple[BelgianActSpec, ...] = (
         parser_code="C.civ.",
         title_fr="Code civil — Livre 5 : Les obligations",
         title_nl="Burgerlijk Wetboek — Boek 5: Verbintenissen",
-        eli_path="2022/04/28/2022031987",
+        eli_path="2022/04/28/2022A32058",
         default_effective_from="2023-01-01",
     ),
     BelgianActSpec(
@@ -72,16 +74,25 @@ BELGIAN_ACT_CATALOG: tuple[BelgianActSpec, ...] = (
         parser_code="C.civ.",
         title_fr="Code civil — Livre 8 : La preuve",
         title_nl="Burgerlijk Wetboek — Boek 8: Bewijs",
-        eli_path="2019/04/13/2019041141",
+        eli_path="2019/04/13/2019A12168",
         default_effective_from="2020-11-01",
     ),
     BelgianActSpec(
         act="belgium:code-judiciaire",
-        book="judicial-code",
+        book="part-1",
         parser_code="Ger.W.",
-        title_fr="Code judiciaire",
-        title_nl="Gerechtelijk Wetboek",
-        eli_path="1967/10/10/1967101051",
+        title_fr="Code judiciaire — Première partie : Principes généraux",
+        title_nl="Gerechtelijk Wetboek — Eerste deel : Algemene beginselen",
+        eli_path="1967/10/10/1967101052",
+        default_effective_from="1970-11-01",
+    ),
+    BelgianActSpec(
+        act="belgium:code-judiciaire",
+        book="part-4",
+        parser_code="Ger.W.",
+        title_fr="Code judiciaire — Quatrième partie : De la procédure civile",
+        title_nl="Gerechtelijk Wetboek — Deel IV : Burgerlijke rechtspleging",
+        eli_path="1967/10/10/1967101055",
         default_effective_from="1970-11-01",
     ),
     BelgianActSpec(
@@ -129,13 +140,15 @@ class BelgianSourceBundle:
     effective_from: str = ""
     effective_to: str = ""
     amendment_history: tuple[AmendmentRecord, ...] = ()
-    source_artifact_kind: Literal["official_text_capture", "official_consolidated_pdf", "synthetic"] = (
+    source_artifact_kind: Literal["official_text_capture", "official_consolidated_pdf", "official_static_html", "synthetic"] = (
         "official_text_capture"
     )
     source_notes: str = ""
     original_text_layer: str = ""
     parser_aliases: Mapping[str, str] = field(default_factory=dict)
     article_overrides: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    # Optional independently enumerated subset; entire original remains byte-identical.
+    included_articles: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -243,16 +256,25 @@ def _stage_and_load(
 
         layer_rel = ""
         layer_sha = ""
-        if bundle.source_artifact_kind == PDF_KIND:
-            if not bundle.original_text_layer:
+        if bundle.source_artifact_kind in (PDF_KIND, HTML_KIND):
+            layout = bundle.original_text_layer
+            if bundle.source_artifact_kind == HTML_KIND:
+                try:
+                    generated = static_html_layer(bundle.original_bytes,bundle.language)
+                except ValueError as exc:
+                    raise CorpusError("HTML layout requires manual review") from exc
+                if layout and layout != generated:
+                    raise CorpusError("HTML layer differs from preserved original")
+                layout = generated
+            if not layout:
                 raise CorpusError("official_consolidated_pdf bundle requires original_text_layer")
-            layer_bytes = bundle.original_text_layer.encode("utf-8")
+            layer_bytes = layout.encode("utf-8")
             layer_sha = hashlib.sha256(layer_bytes).hexdigest()
             layer_rel = f"data/src-{idx}-layer.txt"
             (staging / layer_rel).write_bytes(layer_bytes)
-            capture_text = bundle.original_text_layer
+            capture_text = layout
             split_kind = "official_text_capture"
-            use_layer = True
+            use_layer = bundle.source_artifact_kind == PDF_KIND
         else:
             try:
                 capture_text = bundle.original_bytes.decode("utf-8")
@@ -271,6 +293,12 @@ def _stage_and_load(
                 "language": bundle.language,
                 **item,
             })
+
+        if bundle.included_articles is not None:
+            selection = frozenset(bundle.included_articles)
+            if (not selection or len(selection) != len(bundle.included_articles) or not selection <= articles.keys()):
+                raise CorpusError("explicit provision subset missing or duplicated")
+            articles = {k: v for k, v in articles.items() if k in selection}
 
         originals_meta.append({
             "act": bundle.act,

@@ -5,6 +5,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from application.litigation.edition_resolution import EditionResolutionView
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 
 
@@ -88,12 +89,15 @@ class DossierLegalRowView(BaseModel):
     article_excerpt: str | None
     article_excerpt_truncated: bool
     semantic_advisory: LegalSemanticAdvisoryView | None = None
+    edition_resolution: EditionResolutionView | None = None
 
 
 class DossierLegalCheckView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     status: Literal["not_configured", "corpus_unavailable", "checked_scope", "partial_scope"]
     corpus_pack_sha256: str | None
+    dataset_scope: Literal["synthetic_fixture_not_authority"] | None = None
+    reviewed_manifest_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     rows: list[DossierLegalRowView] = Field(max_length=200)
     omitted_rows: int = Field(ge=0)
     scanned_regions: list[str]

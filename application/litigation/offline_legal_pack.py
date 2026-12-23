@@ -15,6 +15,7 @@ from dataclasses import asdict
 from typing import Any, Protocol, cast
 from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
+from application.litigation.consolidation_html import static_html_layer
 from application.litigation.corpus import (
     BASIS_PDF,
     PDF_KIND,
@@ -105,7 +106,16 @@ def _config(data: dict[str, Any]) -> LegalCorpusConfig:
         if isinstance(values.get("amendment_history"), list):
             values["amendment_history"] = tuple(dict(item) for item in values["amendment_history"])
         record = ArticleRecord(**values, original_bytes=raw)
-        if record.source_artifact_kind == PDF_KIND:
+        if record.source_artifact_kind == "official_static_html":
+            try:
+                layer = static_html_layer(raw,record.language)
+            except ValueError as exc:
+                raise CorpusError("HTML layout cannot be verified") from exc
+            if (record.original_text_layer != layer or _hash(layer.encode())!=record.original_text_layer_sha256
+                    or record.body_start or record.body_start_basis != "static_html_semantic_text"):
+                raise CorpusError("HTML layer changed")
+            check_derived_binding("official_text_capture",layer.encode(),text,record.article)
+        elif record.source_artifact_kind == PDF_KIND:
             layer = record.original_text_layer
             if not raw.startswith(b"%PDF-") or _hash(layer.encode()) != record.original_text_layer_sha256:
                 raise CorpusError("PDF text layer changed")

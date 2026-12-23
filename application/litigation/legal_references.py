@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from application.litigation.corpus import ArticleRecord, load_corpus
+from application.litigation.edition_resolution import ReviewedEditionCatalog
 from application.litigation.rule_results import RuleStatus
 from application.litigation.suitability_rules import article_key
 from application.litigation.unified_review import LegalObservation
@@ -406,6 +407,10 @@ class LegalCorpusConfig:
     chosen_versions: Mapping[str, str]
     failures: tuple[str, ...] = ()
     suitability: Any = None  # SuitabilityConfig (lawyer rules + confirmed facts), optional
+    # Bound separately to this logical pack and frozen in each dated report row.
+    edition_catalog: ReviewedEditionCatalog | None = None
+    reviewed_manifest_sha256: str | None = None  # Pinned external provenance, separate from the logical pack hash.
+    synthetic_test_dataset: bool = False  # Never confers authority; exposed on test-only signed reports.
 
     @property
     def pack_sha256(self) -> str:
