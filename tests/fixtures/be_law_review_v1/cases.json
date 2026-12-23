@@ -1,0 +1,1318 @@
+{
+  "schema": "be-statutory-input-v1",
+  "origin": "development_synthetic",
+  "cases": [
+    {
+      "id": "B001-fr",
+      "language": "fr",
+      "pair": "B001",
+      "input": {
+        "claim_quote": "Article 8.4 du Code civil : «Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale.»",
+        "source_paragraphs": {
+          "passage": "Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B001-nl",
+      "language": "nl",
+      "pair": "B001",
+      "input": {
+        "claim_quote": "Artikel 8.4 BW : «Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering.»",
+        "source_paragraphs": {
+          "passage": "Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B002-fr",
+      "language": "fr",
+      "pair": "B002",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.5 du Code civil : «Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude.»",
+        "source_paragraphs": {
+          "passage": "Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B002-nl",
+      "language": "nl",
+      "pair": "B002",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.5 BW : «Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.»",
+        "source_paragraphs": {
+          "passage": "Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B003-fr",
+      "language": "fr",
+      "pair": "B003",
+      "input": {
+        "claim_quote": "Article 8.8 du Code civil : «Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve.»",
+        "source_paragraphs": {
+          "passage": "Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B003-nl",
+      "language": "nl",
+      "pair": "B003",
+      "input": {
+        "claim_quote": "Artikel 8.8 BW : «Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen.»",
+        "source_paragraphs": {
+          "passage": "Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B004-fr",
+      "language": "fr",
+      "pair": "B004",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.10 du Code civil : «Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit.»",
+        "source_paragraphs": {
+          "passage": "Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B004-nl",
+      "language": "nl",
+      "pair": "B004",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.10 BW : «Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen.»",
+        "source_paragraphs": {
+          "passage": "Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B005-fr",
+      "language": "fr",
+      "pair": "B005",
+      "input": {
+        "claim_quote": "Article 8.17 du Code civil : «Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté.»",
+        "source_paragraphs": {
+          "passage": "Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B005-nl",
+      "language": "nl",
+      "pair": "B005",
+      "input": {
+        "claim_quote": "Artikel 8.17 BW : «Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld.»",
+        "source_paragraphs": {
+          "passage": "Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B006-fr",
+      "language": "fr",
+      "pair": "B006",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.69 du Code civil : «Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise.»",
+        "source_paragraphs": {
+          "passage": "Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B006-nl",
+      "language": "nl",
+      "pair": "B006",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.69 BW : «Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald.»",
+        "source_paragraphs": {
+          "passage": "Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B007-fr",
+      "language": "fr",
+      "pair": "B007",
+      "input": {
+        "claim_quote": "Article 5.71 du Code civil : «Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles.»",
+        "source_paragraphs": {
+          "passage": "Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B007-nl",
+      "language": "nl",
+      "pair": "B007",
+      "input": {
+        "claim_quote": "Artikel 5.71 BW : «Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden.»",
+        "source_paragraphs": {
+          "passage": "Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B008-fr",
+      "language": "fr",
+      "pair": "B008",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.83 du Code civil : «Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur.»",
+        "source_paragraphs": {
+          "passage": "Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B008-nl",
+      "language": "nl",
+      "pair": "B008",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.83 BW : «Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar.»",
+        "source_paragraphs": {
+          "passage": "Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B009-fr",
+      "language": "fr",
+      "pair": "B009",
+      "input": {
+        "claim_quote": "Article 5.90 du Code civil : «Résolution pour inexécution. Le créancier peut résoudre le contrat lorsque l'inexécution du débiteur est suffisamment grave. Sauf urgence ou dispense légale, la résolution suppose une mise en demeure préalable accordant un délai raisonnable pour s'exécuter.»",
+        "source_paragraphs": {
+          "passage": "Résolution pour inexécution. Le créancier peut résoudre le contrat lorsque l'inexécution du débiteur est suffisamment grave. Sauf urgence ou dispense légale, la résolution suppose une mise en demeure préalable accordant un délai raisonnable pour s'exécuter."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B009-nl",
+      "language": "nl",
+      "pair": "B009",
+      "input": {
+        "claim_quote": "Artikel 5.90 BW : «Ontbinding wegens niet-nakoming. De schuldeiser kan de overeenkomst ontbinden wanneer de niet-nakoming van de schuldenaar voldoende ernstig is. Behoudens hoogdringendheid of wettelijke vrijstelling vereist de ontbinding een voorafgaande ingebrekestelling met een redelijke termijn om na te komen.»",
+        "source_paragraphs": {
+          "passage": "Ontbinding wegens niet-nakoming. De schuldeiser kan de overeenkomst ontbinden wanneer de niet-nakoming van de schuldenaar voldoende ernstig is. Behoudens hoogdringendheid of wettelijke vrijstelling vereist de ontbinding een voorafgaande ingebrekestelling met een redelijke termijn om na te komen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B010-fr",
+      "language": "fr",
+      "pair": "B010",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.226 du Code civil : «Exécution forcée en nature. Le créancier a droit à l'exécution en nature de l'obligation, sauf si elle est impossible ou si le coût en est manifestement déraisonnable.»\nArticle 5.226 du Code civil : «Exécution forcée en nature. Le créancier a droit à l'exécution en nature de l'obligation, sauf si elle est impossible ou si le coût en est manifestement déraisonnable.»",
+        "source_paragraphs": {
+          "passage": "Exécution forcée en nature. Le créancier a droit à l'exécution en nature de l'obligation, sauf si elle est impossible ou si le coût en est manifestement déraisonnable."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B010-nl",
+      "language": "nl",
+      "pair": "B010",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.226 BW : «Gedwongen uitvoering in natura. De schuldeiser heeft recht op uitvoering in natura van de verbintenis, tenzij die onmogelijk is of de kosten ervan kennelijk onredelijk zijn.»\nArtikel 5.226 BW : «Gedwongen uitvoering in natura. De schuldeiser heeft recht op uitvoering in natura van de verbintenis, tenzij die onmogelijk is of de kosten ervan kennelijk onredelijk zijn.»",
+        "source_paragraphs": {
+          "passage": "Gedwongen uitvoering in natura. De schuldeiser heeft recht op uitvoering in natura van de verbintenis, tenzij die onmogelijk is of de kosten ervan kennelijk onredelijk zijn."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B011-fr",
+      "language": "fr",
+      "pair": "B011",
+      "input": {
+        "claim_quote": "Article 8.4 du Code civil : «Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale seulement.»",
+        "source_paragraphs": {
+          "passage": "Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B011-nl",
+      "language": "nl",
+      "pair": "B011",
+      "input": {
+        "claim_quote": "Artikel 8.4 BW : «Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering uitsluitend.»",
+        "source_paragraphs": {
+          "passage": "Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B012-fr",
+      "language": "fr",
+      "pair": "B012",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.5 du Code civil : «Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude automatiquement.»",
+        "source_paragraphs": {
+          "passage": "Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B012-nl",
+      "language": "nl",
+      "pair": "B012",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.5 BW : «Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid automatisch.»",
+        "source_paragraphs": {
+          "passage": "Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B013-fr",
+      "language": "fr",
+      "pair": "B013",
+      "input": {
+        "claim_quote": "Article 8.8 du Code civil : «Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve sans exception.»",
+        "source_paragraphs": {
+          "passage": "Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B013-nl",
+      "language": "nl",
+      "pair": "B013",
+      "input": {
+        "claim_quote": "Artikel 8.8 BW : «Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen zonder uitzondering.»",
+        "source_paragraphs": {
+          "passage": "Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B014-fr",
+      "language": "fr",
+      "pair": "B014",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.10 du Code civil : «Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit pour 999 euros.»",
+        "source_paragraphs": {
+          "passage": "Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B014-nl",
+      "language": "nl",
+      "pair": "B014",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.10 BW : «Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen voor 999 euro.»",
+        "source_paragraphs": {
+          "passage": "Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B015-fr",
+      "language": "fr",
+      "pair": "B015",
+      "input": {
+        "claim_quote": "Article 8.17 du Code civil : «Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté avant midi.»",
+        "source_paragraphs": {
+          "passage": "Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B015-nl",
+      "language": "nl",
+      "pair": "B015",
+      "input": {
+        "claim_quote": "Artikel 8.17 BW : «Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld voor de middag.»",
+        "source_paragraphs": {
+          "passage": "Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B016-fr",
+      "language": "fr",
+      "pair": "B016",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.69 du Code civil : «Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise unilatéralement.»",
+        "source_paragraphs": {
+          "passage": "Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B016-nl",
+      "language": "nl",
+      "pair": "B016",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.69 BW : «Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald eenzijdig.»",
+        "source_paragraphs": {
+          "passage": "Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B017-fr",
+      "language": "fr",
+      "pair": "B017",
+      "input": {
+        "claim_quote": "Article 5.71 du Code civil : «Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles pour dix ans.»",
+        "source_paragraphs": {
+          "passage": "Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B017-nl",
+      "language": "nl",
+      "pair": "B017",
+      "input": {
+        "claim_quote": "Artikel 5.71 BW : «Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden voor tien jaar.»",
+        "source_paragraphs": {
+          "passage": "Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B018-fr",
+      "language": "fr",
+      "pair": "B018",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.83 du Code civil : «Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur par télécopie.»",
+        "source_paragraphs": {
+          "passage": "Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B018-nl",
+      "language": "nl",
+      "pair": "B018",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.83 BW : «Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar per fax.»",
+        "source_paragraphs": {
+          "passage": "Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B019-fr",
+      "language": "fr",
+      "pair": "B019",
+      "input": {
+        "claim_quote": "Article 5.90 du Code civil : «Résolution pour inexécution. Le créancier peut résoudre le contrat lorsque l'inexécution du débiteur est suffisamment grave. Sauf urgence ou dispense légale, la résolution suppose une mise en demeure préalable accordant un délai raisonnable pour s'exécuter dans douze heures.»",
+        "source_paragraphs": {
+          "passage": "Résolution pour inexécution. Le créancier peut résoudre le contrat lorsque l'inexécution du débiteur est suffisamment grave. Sauf urgence ou dispense légale, la résolution suppose une mise en demeure préalable accordant un délai raisonnable pour s'exécuter."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B019-nl",
+      "language": "nl",
+      "pair": "B019",
+      "input": {
+        "claim_quote": "Artikel 5.90 BW : «Ontbinding wegens niet-nakoming. De schuldeiser kan de overeenkomst ontbinden wanneer de niet-nakoming van de schuldenaar voldoende ernstig is. Behoudens hoogdringendheid of wettelijke vrijstelling vereist de ontbinding een voorafgaande ingebrekestelling met een redelijke termijn om na te komen binnen twaalf uur.»",
+        "source_paragraphs": {
+          "passage": "Ontbinding wegens niet-nakoming. De schuldeiser kan de overeenkomst ontbinden wanneer de niet-nakoming van de schuldenaar voldoende ernstig is. Behoudens hoogdringendheid of wettelijke vrijstelling vereist de ontbinding een voorafgaande ingebrekestelling met een redelijke termijn om na te komen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B020-fr",
+      "language": "fr",
+      "pair": "B020",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.226 du Code civil : «Exécution forcée en nature. Le créancier a droit à l'exécution en nature de l'obligation, sauf si elle est impossible ou si le coût en est manifestement déraisonnable sans motif.»",
+        "source_paragraphs": {
+          "passage": "Exécution forcée en nature. Le créancier a droit à l'exécution en nature de l'obligation, sauf si elle est impossible ou si le coût en est manifestement déraisonnable."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B020-nl",
+      "language": "nl",
+      "pair": "B020",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.226 BW : «Gedwongen uitvoering in natura. De schuldeiser heeft recht op uitvoering in natura van de verbintenis, tenzij die onmogelijk is of de kosten ervan kennelijk onredelijk zijn zonder reden.»",
+        "source_paragraphs": {
+          "passage": "Gedwongen uitvoering in natura. De schuldeiser heeft recht op uitvoering in natura van de verbintenis, tenzij die onmogelijk is of de kosten ervan kennelijk onredelijk zijn."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B021-fr",
+      "language": "fr",
+      "pair": "B021",
+      "input": {
+        "claim_quote": "Article 8.4 du Code civil : «Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale.» (version en vigueur au 01/01/1950).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B021-nl",
+      "language": "nl",
+      "pair": "B021",
+      "input": {
+        "claim_quote": "Artikel 8.4 BW : «Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering.» (versie van kracht op 01/01/1950).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B022-fr",
+      "language": "fr",
+      "pair": "B022",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.5 du Code civil : «Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude.» (version en vigueur au 02/01/1951).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B022-nl",
+      "language": "nl",
+      "pair": "B022",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.5 BW : «Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.» (versie van kracht op 02/01/1951).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B023-fr",
+      "language": "fr",
+      "pair": "B023",
+      "input": {
+        "claim_quote": "Article 8.8 du Code civil : «Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve.» (version en vigueur au 03/01/1952).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B023-nl",
+      "language": "nl",
+      "pair": "B023",
+      "input": {
+        "claim_quote": "Artikel 8.8 BW : «Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen.» (versie van kracht op 03/01/1952).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B024-fr",
+      "language": "fr",
+      "pair": "B024",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.10 du Code civil : «Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit.» (version en vigueur au 04/01/1953).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B024-nl",
+      "language": "nl",
+      "pair": "B024",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.10 BW : «Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen.» (versie van kracht op 04/01/1953).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B025-fr",
+      "language": "fr",
+      "pair": "B025",
+      "input": {
+        "claim_quote": "Article 8.17 du Code civil : «Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté.» (version en vigueur au 05/01/1954).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B025-nl",
+      "language": "nl",
+      "pair": "B025",
+      "input": {
+        "claim_quote": "Artikel 8.17 BW : «Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld.» (versie van kracht op 05/01/1954).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B026-fr",
+      "language": "fr",
+      "pair": "B026",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.69 du Code civil : «Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise.» (version en vigueur au 06/01/1955).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B026-nl",
+      "language": "nl",
+      "pair": "B026",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.69 BW : «Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald.» (versie van kracht op 06/01/1955).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B027-fr",
+      "language": "fr",
+      "pair": "B027",
+      "input": {
+        "claim_quote": "Article 5.71 du Code civil : «Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles.» (version en vigueur au 07/01/1956).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B027-nl",
+      "language": "nl",
+      "pair": "B027",
+      "input": {
+        "claim_quote": "Artikel 5.71 BW : «Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden.» (versie van kracht op 07/01/1956).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B028-fr",
+      "language": "fr",
+      "pair": "B028",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.83 du Code civil : «Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur.» (version en vigueur au 08/01/1957).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B028-nl",
+      "language": "nl",
+      "pair": "B028",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.83 BW : «Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar.» (versie van kracht op 08/01/1957).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B029-fr",
+      "language": "fr",
+      "pair": "B029",
+      "input": {
+        "claim_quote": "Article 8.4 du Code civil : «Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale.» La partie adverse doit donc toujours tout prouver.",
+        "source_paragraphs": {
+          "passage": "Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B029-nl",
+      "language": "nl",
+      "pair": "B029",
+      "input": {
+        "claim_quote": "Artikel 8.4 BW : «Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering.» De tegenpartij moet dus altijd alles bewijzen.",
+        "source_paragraphs": {
+          "passage": "Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B030-fr",
+      "language": "fr",
+      "pair": "B030",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.5 du Code civil : «Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude.» Il faut donc une certitude absolue dans chaque affaire.",
+        "source_paragraphs": {
+          "passage": "Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B030-nl",
+      "language": "nl",
+      "pair": "B030",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.5 BW : «Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.» Absolute zekerheid is dus in elke zaak nodig.",
+        "source_paragraphs": {
+          "passage": "Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B031-fr",
+      "language": "fr",
+      "pair": "B031",
+      "input": {
+        "claim_quote": "Article 8.8 du Code civil : «Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve.» Il n'existe donc aucune exception au choix du mode de preuve.",
+        "source_paragraphs": {
+          "passage": "Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B031-nl",
+      "language": "nl",
+      "pair": "B031",
+      "input": {
+        "claim_quote": "Artikel 8.8 BW : «Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen.» Er zijn dus geen uitzonderingen op de keuze van het bewijsmiddel.",
+        "source_paragraphs": {
+          "passage": "Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B032-fr",
+      "language": "fr",
+      "pair": "B032",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.10 du Code civil : «Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit.» Tout écrit suffit donc sans aucune condition.",
+        "source_paragraphs": {
+          "passage": "Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B032-nl",
+      "language": "nl",
+      "pair": "B032",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.10 BW : «Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen.» Elk geschrift volstaat dus zonder enige voorwaarde.",
+        "source_paragraphs": {
+          "passage": "Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B033-fr",
+      "language": "fr",
+      "pair": "B033",
+      "input": {
+        "claim_quote": "Article 8.17 du Code civil : «Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté.» Le juge doit donc accepter toutes les affirmations personnelles des parties.",
+        "source_paragraphs": {
+          "passage": "Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B033-nl",
+      "language": "nl",
+      "pair": "B033",
+      "input": {
+        "claim_quote": "Artikel 8.17 BW : «Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld.» De rechter moet dus alle persoonlijke beweringen van de partijen aanvaarden.",
+        "source_paragraphs": {
+          "passage": "Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B034-fr",
+      "language": "fr",
+      "pair": "B034",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.69 du Code civil : «Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise.» Une seule partie peut donc toujours effacer cette obligation.",
+        "source_paragraphs": {
+          "passage": "Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B034-nl",
+      "language": "nl",
+      "pair": "B034",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.69 BW : «Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald.» Eén partij kan deze verplichting dus altijd opheffen.",
+        "source_paragraphs": {
+          "passage": "Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B035-fr",
+      "language": "fr",
+      "pair": "B035",
+      "input": {
+        "claim_quote": "Article 5.71 du Code civil : «Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles.» Les parties peuvent donc exercer leurs droits sans aucune limite.",
+        "source_paragraphs": {
+          "passage": "Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B035-nl",
+      "language": "nl",
+      "pair": "B035",
+      "input": {
+        "claim_quote": "Artikel 5.71 BW : «Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden.» De partijen mogen hun rechten dus zonder enige beperking uitoefenen.",
+        "source_paragraphs": {
+          "passage": "Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B036-fr",
+      "language": "fr",
+      "pair": "B036",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.83 du Code civil : «Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur.» Aucune mise en demeure n'est donc jamais nécessaire.",
+        "source_paragraphs": {
+          "passage": "Inexécution et mise en demeure. Sauf dispense légale ou conventionnelle, les sanctions de l'inexécution imputable supposent une mise en demeure préalable du débiteur."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B036-nl",
+      "language": "nl",
+      "pair": "B036",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.83 BW : «Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar.» Een ingebrekestelling is dus nooit nodig.",
+        "source_paragraphs": {
+          "passage": "Wanprestatie en ingebrekestelling. Behoudens wettelijke of contractuele vrijstelling vereisen de sancties voor een toerekenbare niet-nakoming een voorafgaande ingebrekestelling van de schuldenaar."
+        },
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B037-fr",
+      "language": "fr",
+      "pair": "B037",
+      "input": {
+        "claim_quote": "Le contrat cite son article 7.1 sur la livraison.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B037-nl",
+      "language": "nl",
+      "pair": "B037",
+      "input": {
+        "claim_quote": "Het contract verwijst naar artikel 7.1 over de levering.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B038-fr",
+      "language": "fr",
+      "pair": "B038",
+      "input": {
+        "claim_quote": "Voir la pièce 8.5 du bordereau.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B038-nl",
+      "language": "nl",
+      "pair": "B038",
+      "input": {
+        "claim_quote": "Zie stuk 8.5 in de inventaris.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B039-fr",
+      "language": "fr",
+      "pair": "B039",
+      "input": {
+        "claim_quote": "Le montant à reporter est de 8,50 euros.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B039-nl",
+      "language": "nl",
+      "pair": "B039",
+      "input": {
+        "claim_quote": "Het over te nemen bedrag is 8,50 euro.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B040-fr",
+      "language": "fr",
+      "pair": "B040",
+      "input": {
+        "claim_quote": "Le lot 5.90 apparaît sur la facture.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B040-nl",
+      "language": "nl",
+      "pair": "B040",
+      "input": {
+        "claim_quote": "Lot 5.90 staat op de factuur.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B041-fr",
+      "language": "fr",
+      "pair": "B041",
+      "input": {
+        "claim_quote": "Le point 17 de la lettre fixe le rendez-vous.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B041-nl",
+      "language": "nl",
+      "pair": "B041",
+      "input": {
+        "claim_quote": "Punt 17 van de brief legt de afspraak vast.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B042-fr",
+      "language": "fr",
+      "pair": "B042",
+      "input": {
+        "claim_quote": "La clause 4.2 des conditions de vente traite du transport.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B042-nl",
+      "language": "nl",
+      "pair": "B042",
+      "input": {
+        "claim_quote": "Clausule 4.2 van de verkoopsvoorwaarden gaat over vervoer.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B043-fr",
+      "language": "fr",
+      "pair": "B043",
+      "input": {
+        "claim_quote": "L'article 9.2 du règlement intérieur concerne les badges.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B043-nl",
+      "language": "nl",
+      "pair": "B043",
+      "input": {
+        "claim_quote": "Artikel 9.2 van het huishoudelijk reglement betreft badges.",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B044-fr",
+      "language": "fr",
+      "pair": "B044",
+      "input": {
+        "claim_quote": "Article 8.999 du Code civil : «Règles déterminant la charge de la preuve. Celui qui veut faire valoir une prétention en justice doit prouver les actes juridiques ou faits qui la fondent. En cas de doute, celui qui a la charge de prouver succombe, sauf exception légale.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B044-nl",
+      "language": "nl",
+      "pair": "B044",
+      "input": {
+        "claim_quote": "Artikel 8.999 BW : «Regels inzake bewijslast. Hij die meent een andere in rechte te kunnen aanspreken, moet de rechtshandelingen of feiten bewijzen die daaraan ten grondslag liggen. In geval van twijfel draagt degene die de bewijslast heeft het risico, behoudens wettelijke uitzondering.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B045-fr",
+      "language": "fr",
+      "pair": "B045",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.999 du Code civil : «Règle générale du degré de conviction. Hormis les cas où la loi en dispose autrement, la preuve doit être rapportée avec un degré raisonnable de certitude.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B045-nl",
+      "language": "nl",
+      "pair": "B045",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.999 BW : «Algemene regel inzake bewijsmaatstaf. Behoudens de gevallen waarin de wet anders bepaalt, moet het bewijs worden geleverd met een redelijke mate van zekerheid.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B046-fr",
+      "language": "fr",
+      "pair": "B046",
+      "input": {
+        "claim_quote": "Article 8.8 du Code civil : «Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve.» (§ 99).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B046-nl",
+      "language": "nl",
+      "pair": "B046",
+      "input": {
+        "claim_quote": "Artikel 8.8 BW : «Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen.» (§ 99).",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B047-fr",
+      "language": "fr",
+      "pair": "B047",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 8.10 du Code civil : «Artikel 8.10. Uitzonderingen op het gereglementeerd bewijs. Het bewijs door alle bewijsmiddelen is toegelaten wanneer er een begin van bewijs door geschrift bestaat of wanneer het materieel of moreel onmogelijk was een geschrift te bekomen.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B047-nl",
+      "language": "nl",
+      "pair": "B047",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 8.10 BW : «Art. 8.10. Exceptions à la preuve réglementée. La preuve par tous modes est admise lorsqu'il existe un commencement de preuve par écrit ou une impossibilité matérielle ou morale de se procurer un écrit.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "fixture"
+      }
+    },
+    {
+      "id": "B048-fr",
+      "language": "fr",
+      "pair": "B048",
+      "input": {
+        "claim_quote": "Article 8.17 du Code civil : «Force probante des actes authentiques. L'acte authentique fait foi jusqu'à inscription de faux de ce que l'officier public déclare avoir personnellement accompli ou constaté.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "no_pack"
+      }
+    },
+    {
+      "id": "B048-nl",
+      "language": "nl",
+      "pair": "B048",
+      "input": {
+        "claim_quote": "Artikel 8.17 BW : «Bewijskracht van authentieke akten. De authentieke akte levert bewijs op tot betichting van valsheid voor wat de openbare ambtenaar verklaart persoonlijk te hebben verricht of vastgesteld.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "no_pack"
+      }
+    },
+    {
+      "id": "B049-fr",
+      "language": "fr",
+      "pair": "B049",
+      "input": {
+        "claim_quote": "Le mémoire cite : Article 5.69 du Code civil : «Force obligatoire. Le contrat valablement formé tient lieu de loi à ceux qui l'ont fait. Il ne peut être révoqué que de leur consentement mutuel ou pour les causes que la loi autorise.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "empty_pack"
+      }
+    },
+    {
+      "id": "B049-nl",
+      "language": "nl",
+      "pair": "B049",
+      "input": {
+        "claim_quote": "De conclusie vermeldt: Artikel 5.69 BW : «Verbindende kracht. Een geldig tot stand gekomen overeenkomst strekt de partijen tot wet. Zij kan slechts worden herroepen met hun wederzijdse toestemming of om redenen door de wet bepaald.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "empty_pack"
+      }
+    },
+    {
+      "id": "B050-fr",
+      "language": "fr",
+      "pair": "B050",
+      "input": {
+        "claim_quote": "Article 5.71 du Code civil : «Bonne foi. Le contrat s'exécute de bonne foi. Les parties s'abstiennent de tout abus de droit dans l'exercice des prérogatives contractuelles.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "quarantined_pack"
+      }
+    },
+    {
+      "id": "B050-nl",
+      "language": "nl",
+      "pair": "B050",
+      "input": {
+        "claim_quote": "Artikel 5.71 BW : «Goede trouw. De overeenkomst moet te goeder trouw worden uitgevoerd. De partijen onthouden zich van rechtsmisbruik bij de uitoefening van contractuele bevoegdheden.»",
+        "source_paragraphs": {},
+        "pack_sha256": "a0e84209b6230704161f215a1a926695496806ef11b657a9a1128e82ed99b2a0",
+        "region": "word/document.xml",
+        "source_mode": "quarantined_pack"
+      }
+    }
+  ]
+}
