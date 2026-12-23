@@ -28,7 +28,7 @@ from application.litigation.reviewed_corpus_pack import (
 )
 
 
-def setup_case(rows=None):
+def setup_case(rows=None, *, source_year="2024"):
     if rows is None:
         rows = [
             ("book-8", "fr", "8.5", "Fiction F: deux carrés ne sont pas rouges."),
@@ -47,7 +47,7 @@ def setup_case(rows=None):
     for book, lang, article, body in rows:
         resource = f"dummy.{book}.{lang}"
         uri = f"https://publisher.invalid/{resource}"
-        edition = f"{book}-only-2024"
+        edition = f"{book}-only-{source_year}"
         text = f"{'Article' if lang == 'fr' else 'Artikel'} {article}. {body}"
         raw = text.encode()
         loc = {
