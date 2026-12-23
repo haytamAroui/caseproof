@@ -182,7 +182,8 @@ def test_io_retry_boundary_excludes_unspecified_or_trust_failure(monkeypatch, fa
 
 
 @pytest.mark.parametrize(("status", "expected"), [
-    (400, PrivateStorageDenied), (401, PrivateStorageDenied), (403, PrivateStorageDenied),
+    (302, PrivateStorageOutcomeUnknown), (400, PrivateStorageDenied),
+    (401, PrivateStorageDenied), (403, PrivateStorageDenied),
     (404, PrivateStorageDenied), (429, PrivateStorageOutcomeUnknown), (500, PrivateStorageOutcomeUnknown),
     (502, PrivateReadTemporarilyUnavailable), (503, PrivateReadTemporarilyUnavailable),
     (504, PrivateReadTemporarilyUnavailable),

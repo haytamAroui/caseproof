@@ -181,7 +181,7 @@ class SignedOriginalsStorage:
                     raw = response.read(_MAX_STORAGE_ERROR + 1)
                 except (OSError, http.client.HTTPException):
                     raw = b""
-            elif status >= 400:
+            elif (method == "GET" and status != 200) or status >= 400:
                 raw = b""
             else:
                 raw = response.read(MAX_BYTES + 1)
