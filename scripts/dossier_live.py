@@ -21,6 +21,9 @@ from tests.fixtures.run_lifecycle import credentials, new_run_id
 
 def main() -> int:
     started = monotonic()
+    if os.getenv("CASEPROOF_DEV_EDITION_LANG") is not None:
+        from scripts.dev_edition_acceptance import settings as edition_settings
+        edition_settings(os.environ)  # Guard before any account, SQL or Storage write.
     if os.getenv("CASEPROOF_DEV_SCALE_LANG") is not None:
         from scripts.dev_scale_live import settings
         settings(os.environ)  # Reject an invalid dispatch before provisioning anything.
@@ -65,6 +68,11 @@ def main() -> int:
         raise RuntimeError("protected M0.5 branch required")
     key = os.environ["CASEPROOF_DEV_AUTH_ADMIN_KEY"]
     run = new_run_id()
+    if os.getenv("CASEPROOF_DEV_EDITION_LANG") is not None:
+        from pathlib import Path
+        journal = Path(os.environ["RUNNER_TEMP"]) / ("caseproof-edition-" + os.environ["CASEPROOF_DEV_EDITION_LANG"] + ".id")
+        with journal.open("x", encoding="ascii") as output:
+            output.write(run)
     if os.getenv("CASEPROOF_DEV_SCALE_LANG") is not None:
         from pathlib import Path
         journal = Path(os.environ["RUNNER_TEMP"]) / ("caseproof-scale-" + os.environ["CASEPROOF_DEV_SCALE_LANG"] + ".id")

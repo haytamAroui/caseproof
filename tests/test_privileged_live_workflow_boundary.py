@@ -10,6 +10,7 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 CONTAINED_LIVE_WORKFLOWS = {
     "intake-f3-live.yml",
     "dev-scale.yml",
+    "dev-edition.yml",
     "review-f4-live.yml",
     "review-f5-live.yml",
     "review-f6-live.yml",
