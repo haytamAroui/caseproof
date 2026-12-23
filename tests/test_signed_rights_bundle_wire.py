@@ -53,7 +53,7 @@ def _encoding(reply, status=200):
 
 
 class RightsWire:
-    def __init__(self, monkeypatch, *, case=None, sources=None):
+    def __init__(self, monkeypatch, *, case=None, sources=None, synthetic_originals=False):
         self.case = case or str(uuid4())
         self.rows = sources or _rows()
         self.idpairs = [{"document_id": r["document_id"], "version_id": r["version_id"]} for r in self.rows]
@@ -73,6 +73,7 @@ class RightsWire:
 
             def request(self, method, path, body=None, headers=None):
                 if path not in {RPC, LEGACY}:
+                    assert synthetic_originals, "Unexpected wire destination; this test is offline"
                     self.other = other_connection(self.host, self.timeout)
                     return self.other.request(method, path, body=body, headers=headers)
                 assert self.host.endswith(".supabase.co") and 0 < self.timeout <= 10
@@ -105,7 +106,7 @@ class RightsWire:
                 return self.other.getresponse() if self.other is not None else self
 
             def read(self, size):
-                assert type(size) is int and 0 < size <= 1024 * 1024
+                assert type(size) is int and 0 < size <= 32769
                 rights.read_limits.append(size)
                 return self.body[:size]
 
@@ -261,7 +262,7 @@ def test_cross_matter_export_stays_denied_even_with_all_export_flags(monkeypatch
 def test_actual_signed_export_get_reopens_exact_snapshot_and_never_replays_mutations(monkeypatch):
     transport = Wire(monkeypatch)
     b = transport.bundle
-    rights = RightsWire(monkeypatch, case=b.case, sources=b.rows)
+    rights = RightsWire(monkeypatch, case=b.case, sources=b.rows, synthetic_originals=True)
     b.store.rights_gate = rights.gate
     report = json.loads(b.serialized)
     report.pop("server_receipt")
