@@ -6,6 +6,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from application.litigation.edition_resolution import EditionResolutionView
+from application.litigation.statutory_provenance import StatutoryProvenance
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 
 
@@ -101,6 +102,7 @@ class DossierLegalRowView(BaseModel):
     source_uri: str | None
     source_sha256: str | None
     edition_source: StatutoryEditionSourceView | None = None
+    reviewed_provenance: StatutoryProvenance | None = None
     article_excerpt: str | None
     article_excerpt_truncated: bool
     semantic_advisory: LegalSemanticAdvisoryView | None = None

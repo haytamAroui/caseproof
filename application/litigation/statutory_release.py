@@ -1,10 +1,13 @@
 """Allowlisted edition identities in signed dossier manifests; no statutory/draft text or AI."""
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
 from application.litigation.dossier_legal_findings import legal_row_basis
+from application.litigation.edition_resolution import EditionResolutionView
+from application.litigation.statutory_provenance import StatutoryProvenance
 
 _HEX = re.compile(r"[a-f0-9]{64}\Z")
 _REF = re.compile(r"law-[a-f0-9]{64}\Z")
@@ -69,9 +72,17 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
                 raise ValueError("invalid frozen statutory edition")
         elif row.get("source_sha256") is not None or row.get("corpus_version") is not None:
             raise ValueError("bound article missing edition evidence")
+        metadata = {}
+        for field, validator in (("edition_resolution", EditionResolutionView),
+                                 ("reviewed_provenance", StatutoryProvenance)):
+            if row.get(field) is not None:
+                obj = validator.model_validate_json(json.dumps(row[field]))
+                metadata[field] = obj.model_dump(mode="json")
+        if "reviewed_provenance" in metadata and edition is None:
+            raise ValueError("reviewed provenance has no bound edition")
         result.append({"reference_id": ref, "region": row["region"], "start": a, "end": b,
                        "article": row.get("article"), "status": row["status"], "reason": row["reason"],
-                       "finding_basis_sha256": f["legal_basis_sha256"],
+                       "finding_basis_sha256": f["legal_basis_sha256"], **metadata,
                        "edition_source": dict(edition) if edition is not None else None})
     if set(findings) != seen:
         raise ValueError("frozen statutory reference set mismatch")

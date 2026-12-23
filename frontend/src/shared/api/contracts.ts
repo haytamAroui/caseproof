@@ -18,6 +18,17 @@ export function parseDossier(value: unknown): DossierView {
   if (legal) {
     for (const row of legal.rows) {
       const edition = row.edition_source;
+      const provenance = row.reviewed_provenance;
+      if (
+        provenance &&
+        (!edition ||
+          provenance.start >= provenance.end ||
+          new Set(provenance.publication_digests).size !==
+            provenance.publication_digests.length ||
+          row.article_excerpt != null ||
+          row.semantic_advisory != null)
+      )
+        throw new ContractError();
       if (
         edition &&
         (edition.edition !== row.corpus_version ||

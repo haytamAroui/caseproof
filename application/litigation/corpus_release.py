@@ -192,6 +192,7 @@ class ReleaseLedger:
         self, path: Path, *,
         authorize: Callable[[str, str], bool],
         verify_reviewed_candidate: Callable[[Candidate, str, datetime], bool],
+        read_only: bool = False,
     ) -> None:
         self.path = path
         self._authorize = authorize
@@ -199,6 +200,9 @@ class ReleaseLedger:
         # candidate, publication receipt and permissions. Never supply candidate-
         # controlled metadata or a constant allow in an operational integration.
         self._verify_reviewed_candidate = verify_reviewed_candidate
+        self._read_only = read_only
+        if read_only:
+            return  # Reader must not create or initialise a release database.
         with self._connect() as conn:
             conn.executescript(_SCHEMA)
         conn.close()
@@ -208,7 +212,10 @@ class ReleaseLedger:
             raise ReleaseRefused("release operator not authorized")
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, isolation_level=None, timeout=10)
+        conn = sqlite3.connect(
+            self.path.resolve(strict=True).as_uri() + "?mode=ro" if self._read_only else self.path,
+            uri=self._read_only, isolation_level=None, timeout=10,
+        )
         conn.execute("pragma foreign_keys=on")
         return conn
 
@@ -216,7 +223,7 @@ class ReleaseLedger:
     def _tx(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
         try:
-            conn.execute("begin immediate")
+            conn.execute("begin" if self._read_only else "begin immediate")
             yield conn
             conn.execute("commit")
         except BaseException:
@@ -317,6 +324,16 @@ class ReleaseLedger:
             raise ReleaseRefused("candidate publication receipt no longer valid")
         return str(review[0])
 
+    def require_published(self, digest: str, *, now: datetime) -> Candidate:
+        """Read a specific previously published pin, not a mutable default."""
+        with self._tx() as db:
+            if not _sha(digest) or not db.execute(
+                "select 1 from event where digest=? and action in ('published','rollback')", (digest,),
+            ).fetchone():
+                raise ReleaseRefused("release was never published")
+            self._eligible(db, digest, now)
+            return self._candidate(db, digest)
+
     def pointer(self) -> tuple[str | None, int]:
         with self._tx() as db:
             digest, generation = db.execute("select digest,generation from current_default").fetchone()
@@ -330,7 +347,7 @@ class ReleaseLedger:
                     self._eligible(db, digest, now)
                 except ReleaseRefused:
                     return None
-            return digest
+            return digest if isinstance(digest, str) else None
 
     def publish(self, digest: str, *, expected: tuple[str | None, int], publisher: str, reason: str,
                 now: datetime, rollback: bool = False) -> int:

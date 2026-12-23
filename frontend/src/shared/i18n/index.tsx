@@ -70,6 +70,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lawLocatorUnchecked:
       'The text of the article does not verify the cited subsection. Check its location.',
     lawEditionDetails: 'Inspect this edition',
+    lawReadConsolidation: 'Show or hide the reviewed consolidation',
+    lawPublication: 'Publication evidence',
+    lawCheckOriginal: 'Check access and download the original PDF',
+    lawOriginalUnavailable:
+      'The source link or permission to download is unavailable.',
+    lawPdfPage: 'Physical PDF page:',
     lawFrozenHelp:
       'This is the copy used for this review. A matching quotation does not establish that the rule applies.',
     lawArticleEdition: 'Act, article, language and edition',
@@ -881,6 +887,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lawLocatorUnchecked:
       'Le texte de cet article ne vérifie pas la subdivision citée. Contrôlez cet emplacement.',
     lawEditionDetails: 'Examiner cette édition',
+    lawReadConsolidation: 'Afficher ou masquer la consolidation relue',
+    lawPublication: "Publication d'origine",
+    lawCheckOriginal: 'Vérifier l’accès et télécharger le PDF original',
+    lawOriginalUnavailable:
+      'La source ou l’autorisation de téléchargement n’est pas disponible.',
+    lawPdfPage: 'Page physique du PDF :',
     lawFrozenHelp:
       'Cette copie est celle du contrôle. Une citation conforme ne prouve pas que la règle s’applique.',
     lawArticleEdition: 'Acte, article, langue et édition',
@@ -1713,6 +1725,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     lawLocatorUnchecked:
       'De artikeltekst bevestigt de aangehaalde onderverdeling niet. Controleer de vindplaats.',
     lawEditionDetails: 'Deze editie bekijken',
+    lawReadConsolidation: 'Toon of verberg de nagekeken consolidatie',
+    lawPublication: 'Oorspronkelijke publicatie',
+    lawCheckOriginal: 'Controleer toegang en download de originele pdf',
+    lawOriginalUnavailable:
+      'De bron of toestemming om te downloaden is niet beschikbaar.',
+    lawPdfPage: 'Fysieke pdf-pagina:',
     lawFrozenHelp:
       'Dit is de kopie waarop deze controle berust. Een juist citaat bewijst niet dat de regel van toepassing is.',
     lawArticleEdition: 'Akte, artikel, taal en editie',

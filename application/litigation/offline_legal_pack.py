@@ -403,6 +403,8 @@ def build_legal_pack(*, config: LegalCorpusConfig, run: LegalRun,
                      signed_conditions: dict[str, Any] | None = None,
                      signed_sources: dict[str, Any] | None = None,
                      reservation_cues: bool = False) -> tuple[bytes, str]:
+    if config.reviewed_provisions is not None:
+        raise CorpusError("offline distribution of this reviewed corpus is not granted")
     if config.failures or not config.records or run.corpus_pack_sha256 != config.pack_sha256:
         raise CorpusError("complete exact chosen corpus required for export")
     if _hash(brief_text.encode()) != run.representation_sha256 or review.get("snapshot_hash") != run.snapshot_hash:

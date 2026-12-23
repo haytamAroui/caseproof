@@ -94,6 +94,7 @@ from domains.disputes.dossier_verification import build_findings
 from domains.disputes.exhibit_identity import InventoryStatus
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 from domains.disputes.reference_detection import detect_exhibit_references
+from infrastructure.legal_sources.reviewed_access import ReviewedLawLibrary
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.docx_correction_anchor import bound_locator, correction_anchor
 from infrastructure.parsers.docx_paragraph_review_anchor import comparable_main_paragraphs, inspect_paragraph
@@ -387,6 +388,7 @@ class DossierStore:
         hmac_secret: str | None = None,
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
         legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
+        reviewed_law_library: ReviewedLawLibrary | None = None,
         write_authorizer: WriteAuthorizerPort | None = None,
         ocr_cache: OCRPageCache | None = None,
     ):
@@ -398,6 +400,7 @@ class DossierStore:
         self.visual: VisualInspector | None = PDFVisualFidelity()
         self.ocr_cache: OCRPageCache = ocr_cache if ocr_cache is not None else InMemoryOCRPageCache()
         self.legal_corpus_for = legal_corpus_for
+        self.reviewed_law_library = reviewed_law_library
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
         # strictly separated from the Supabase admin/service key and rejects
@@ -1424,9 +1427,10 @@ class DossierStore:
         corpus_provider = getattr(self, "legal_corpus_for", None)
         selection = corpus_provider(case) if corpus_provider is not None else None
 
-        def corpus_identity(config: LegalCorpusConfig | None) -> tuple[str | None, str | None]:
+        def corpus_identity(config: LegalCorpusConfig | None) -> tuple[str | None, ...]:
             return (config.pack_sha256 if config is not None else None,
-                    getattr(getattr(config, "edition_catalog", None), "sha256", None))
+                    getattr(getattr(config, "edition_catalog", None), "sha256", None),
+                    getattr(getattr(config, "reviewed_provisions", None), "release_sha256", None))
 
         edition_at_check = corpus_identity(selection)
         report["legal_check"] = build_dossier_legal_check(regions, selection)

@@ -9,6 +9,7 @@ from apps.api.signed_live_composition import legal_corpus_provider, signed_dev_a
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_headless_matter_store import SupabaseHeadlessMatterStore
+from infrastructure.legal_sources.reviewed_access import from_environ as reviewed_law_library
 from infrastructure.parsers.pdf_ocr import LocalPDFOCR
 
 key = os.environ.get("CASEPROOF_DEV_PUBLISHABLE_KEY")
@@ -29,6 +30,7 @@ _previous_hmac_secrets = tuple(s.strip() for s in _previous_hmac_raw.split(",") 
 app = create_litigation_development_app(
     publishable_key=key,
     legal_corpus_for=legal_corpus_provider(os.environ) if key else None,
+    reviewed_law_library=reviewed_law_library(os.environ) if key else None,
     rights_gate=SignedRightsGate(SignedRightsPolicyReader(key))
     if key and enforce_rights else None,
     signed_originals=_originals,

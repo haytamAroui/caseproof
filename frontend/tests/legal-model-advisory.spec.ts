@@ -498,3 +498,135 @@ for (const [locale, reason, label] of [
     await expect(row.locator('..')).not.toContainText(source);
   });
 }
+
+for (const [locale, inspect, download, refused] of [
+  [
+    'fr',
+    'Afficher ou masquer la consolidation relue',
+    'Vérifier l’accès et télécharger le PDF original',
+    'La source ou l’autorisation',
+  ],
+  [
+    'nl',
+    'Toon of verberg de nagekeken consolidatie',
+    'Controleer toegang en download de originele pdf',
+    'De bron of toestemming',
+  ],
+] as const) {
+  test(`reviewed original and separate consolidation permission (${locale})`, async ({
+    page,
+  }) => {
+    const receipt = '1'.repeat(64);
+    const frag =
+      locale === 'fr' ? 'Fiction: cercle bleu.' : 'Fictie: blauwe cirkel.';
+    const pdf = Buffer.from('%PDF-1.4 FUZZ-FREE-SYNTHETIC-DEMO');
+    const pdfSha = (await import('node:crypto'))
+      .createHash('sha256')
+      .update(pdf)
+      .digest('hex');
+    let extracts = 0,
+      downloads = 0,
+      allow = false;
+    await page.addInitScript(() => {
+      window.caseproofSession = { getBearer: async () => 'synthetic-owner' };
+    });
+    await page.route('**/dossier?*', (r) =>
+      r.fulfill({
+        json: {
+          ...report,
+          legal_check: {
+            ...report.legal_check,
+            rows: report.legal_check.rows.map((v) => ({
+              ...v,
+              article_excerpt: null,
+              reviewed_provenance: {
+                release_sha256: '2'.repeat(64),
+                manifest_sha256: '3'.repeat(64),
+                resource_id: 'test',
+                provision_id: 'test:8.4',
+                subdivision: 'book-8',
+                edition_id: 'test-edition',
+                span_basis: 'utf8_capture',
+                span_sha256: '4'.repeat(64),
+                start: 0,
+                end: 10,
+                review_receipt_sha256: '5'.repeat(64),
+                rights_receipt_sha256: '6'.repeat(64),
+                basis: 'consolidation_only',
+                publication_digests: [receipt],
+              },
+            })),
+          },
+        },
+      }),
+    );
+    await page.route('**/dossier/reviews?*', (r) =>
+      r.fulfill({
+        json: {
+          schema: 'caseproof-review-ledger-v1',
+          case_id: caseId,
+          brief_id: brief,
+          snapshot_hash: snapshot,
+          decisions: [],
+        },
+      }),
+    );
+    await page.route('**/consolidation', (r) => {
+      extracts++;
+      return r.fulfill({
+        json: {
+          schema: 'caseproof-reviewed-consolidation-v1',
+          ...scope,
+          edition_id: 'test-edition',
+          article_sha256: 'c'.repeat(64),
+          text: frag,
+          truncated: false,
+          basis: 'consolidation_only',
+          applicability: 'human_review_required',
+        },
+      });
+    });
+    await page.route('**/publications/**/metadata', (r) =>
+      allow
+        ? r.fulfill({
+            json: {
+              schema: 'caseproof-reviewed-original-v1',
+              ...scope,
+              receipt_sha256: receipt,
+              original_sha256: pdfSha,
+              byte_length: pdf.length,
+              physical_page: 1,
+              printed_page: 'T-1',
+            },
+          })
+        : r.fulfill({ status: 404 }),
+    );
+    await page.route('**/publications/**/original', (r) => {
+      downloads++;
+      return r.fulfill({
+        body: pdf,
+        contentType: 'application/pdf',
+        headers: {
+          'X-CaseProof-Snapshot': snapshot,
+          'X-CaseProof-Original-SHA256': pdfSha,
+        },
+      });
+    });
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await page.locator('summary').filter({ hasText: 'Article 8.4' }).click();
+    expect(extracts).toBe(0);
+    await page.getByRole('button', { name: inspect }).click();
+    await expect(page.getByText(frag, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: download }).click();
+    await expect(page.getByText(refused, { exact: false })).toBeVisible();
+    expect(downloads).toBe(0);
+    allow = true;
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: download }).click();
+    expect((await saved).suggestedFilename()).toBe('caseproof-publication.pdf');
+    expect(downloads).toBe(1);
+  });
+}

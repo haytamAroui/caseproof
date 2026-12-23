@@ -36,6 +36,7 @@ from typing import Any
 from application.litigation.corpus import ArticleRecord, load_corpus
 from application.litigation.edition_resolution import ReviewedEditionCatalog
 from application.litigation.rule_results import RuleStatus
+from application.litigation.statutory_provenance import ReviewedProvisions
 from application.litigation.suitability_rules import article_key
 from application.litigation.unified_review import LegalObservation
 from domains.disputes.statute_parser import (
@@ -48,8 +49,8 @@ ENGINE_STRICT = "caseproof-legal-reference-check-v2"
 # v3: wording that appeals to a legal authority. Cue words only: it flags for a human, it never judges.
 _AUTHORITY_WINDOW = 150
 _AUTHORITY_CUE = re.compile(
-    r"(?i)\b(?:en vertu (?:de|du|des)|conform[ée]ment (?:à|au|aux)|jurisprudence|arr[êe]t(?:s)? de la cour|"
-    r"cour de cassation|conseil d['’]\s?[ée]tat|la loi (?:dispose|impose|pr[ée]voit|exige)|"
+    r"(?i)\b(?:en vertu (?:de|du|des)|conform[Ã©e]ment (?:Ã |au|aux)|jurisprudence|arr[Ãªe]t(?:s)? de la cour|"
+    r"cour de cassation|conseil d['â€™]\s?[Ã©e]tat|la loi (?:dispose|impose|pr[Ã©e]voit|exige)|"
     r"krachtens|overeenkomstig|rechtspraak|hof van cassatie|raad van state|de wet (?:bepaalt|bepaalt|schrijft|eist))\b")
 ENGINE_STRICT3 = "caseproof-legal-reference-check-v3"
 ENGINE_STRICT4 = "caseproof-legal-reference-check-v4"  # v3 + authority cues
@@ -74,18 +75,18 @@ def engine_exhibits(marker: object) -> bool:
 def engine_conditions(marker: object) -> bool:
     return marker == ENGINE_STRICT6
 _WS = re.compile(r"\s+")
-_QUOTE = re.compile(r"«\s*(.+?)\s*»", re.DOTALL)
+_QUOTE = re.compile(r"Â«\s*(.+?)\s*Â»", re.DOTALL)
 # A mention that looks like an article citation, whatever its exact form.
 _CONTRACT_MENTION = re.compile(
     r"art(?:icles?|ikels?)?\.?\s*\d+(?:[./]\d+)*\s+"
-    r"(?:du\s+(?:présent\s+)?contrat"
+    r"(?:du\s+(?:prÃ©sent\s+)?contrat"
     r"|van\s+de\s+(?:raam)?overeenkomst|van\s+het\s+(?:raam)?contract)\b",
     re.IGNORECASE,
 )
-_CONTRACT_LINK = re.compile(r"[^\S\r\n]+(?:l['’][^\S\r\n]*)?", re.I)
+_CONTRACT_LINK = re.compile(r"[^\S\r\n]+(?:l['â€™][^\S\r\n]*)?", re.I)
 _MENTION = re.compile(r"(?<![\w])(?:art(?:icles?|ikels?)?\.?)\s+\d", re.IGNORECASE)
 _MENTION_STRICT = re.compile(r"(?<![\w])(?:art(?:icles?|ikels?)?\.?)\s*\d", re.IGNORECASE)
-_QUOTE_STRICT = re.compile(r"«\s*(.+?)\s*»|\u201c\s*(.+?)\s*\u201d|\u201e\s*(.+?)\s*[\u201c\u201d]|\"\s*([^\"]+?)\s*\"", re.DOTALL)
+_QUOTE_STRICT = re.compile(r"Â«\s*(.+?)\s*Â»|\u201c\s*(.+?)\s*\u201d|\u201e\s*(.+?)\s*[\u201c\u201d]|\"\s*([^\"]+?)\s*\"", re.DOTALL)
 # v3 also reads single curly, single low-9, angle and plain single quotes.
 _QUOTE_V3 = re.compile(
     _QUOTE_STRICT.pattern
@@ -93,7 +94,7 @@ _QUOTE_V3 = re.compile(
     r"|(?<![\w'])'\s*([^'\n]+?)\s*'(?![\w'])", re.DOTALL)
 # Opening marks that no pattern above consumed: shown as a finding, never skipped.
 _QUOTE_OPENERS = re.compile("[\u00ab\u2018\u201a\u2039\u201c\u201e\"]")
-_LOCATOR = re.compile(r"(?:\bal(?:in[ée]a|\.)\s*\d|§\s*\d|\b(?:lid|paragraaf|section|point|sous-section|littera|lit\.)\s*\d)",
+_LOCATOR = re.compile(r"(?:\bal(?:in[Ã©e]a|\.)\s*\d|Â§\s*\d|\b(?:lid|paragraaf|section|point|sous-section|littera|lit\.)\s*\d)",
                       re.IGNORECASE)
 # Only an immediately attached, post-quote locator qualifies this reference.
 # A sentence terminator, newline, or another citation ends the attachment.
@@ -184,8 +185,8 @@ def _bound_quotes(text: str, cite: AnchoredStatuteCitation,
                   others: Sequence[AnchoredStatuteCitation]) -> list[str]:
     """Quotations tied to this citation by position only (no semantics).
 
-    After: « … » starts within a short gap after the citation, before the
-    next citation, with no sentence end in the gap. Before: « … » ends right
+    After: Â« â€¦ Â» starts within a short gap after the citation, before the
+    next citation, with no sentence end in the gap. Before: Â« â€¦ Â» ends right
     before the citation, allowing only "(", ",", ":" and spaces.
     """
     found: list[str] = []
@@ -389,7 +390,7 @@ def check_legal_references(
             # Ignore a cue directly introducing a private agreement only.
             # Do not add a contract to known: that could hide nearby authority gaps.
             if am.group().casefold() in {
-                "en vertu de", "conformément à", "conformement à", "krachtens", "overeenkomstig",
+                "en vertu de", "conformÃ©ment Ã ", "conformement Ã ", "krachtens", "overeenkomstig",
             }:
                 link = _CONTRACT_LINK.match(text, am.end(), line_end)
                 if link and _CONTRACT_MENTION.match(text, link.end(), line_end):
@@ -424,6 +425,7 @@ class LegalCorpusConfig:
     edition_catalog: ReviewedEditionCatalog | None = None
     reviewed_manifest_sha256: str | None = None  # Pinned external provenance, separate from the logical pack hash.
     synthetic_test_dataset: bool = False  # Never confers authority; exposed on test-only signed reports.
+    reviewed_provisions: ReviewedProvisions | None = None
 
     @property
     def pack_sha256(self) -> str:

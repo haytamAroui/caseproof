@@ -127,7 +127,9 @@ def legal_corpus_provider(
     from application.litigation.corpus import CorpusError
     from application.litigation.edition_resolution import load_reviewed_editions
     from application.litigation.legal_references import load_corpus_config
+    from infrastructure.legal_sources.reviewed_access import from_environ
 
+    reviewed_library = from_environ(environ)
     raw = environ.get("CASEPROOF_LEGAL_CORPUS_BY_CASE", "").strip()
     raw_map_file = environ.get("CASEPROOF_LEGAL_CORPUS_MAP_FILE", "").strip()
     if raw and raw_map_file:
@@ -184,9 +186,15 @@ def legal_corpus_provider(
 
     def provider(case_id: str) -> LegalCorpusConfig | None:
         directory = _current_map().get(str(case_id))
+        pin = edition_pins.get(str(case_id))
+        if reviewed_library and case_id in reviewed_library.pins:
+            config = reviewed_library.select(case_id)
+            if (not config or not re.fullmatch(r"[a-f0-9]{64}", config.reviewed_manifest_sha256 or "")
+                    or (config.edition_catalog.sha256 if config.edition_catalog else None) != pin):
+                raise CorpusError("approved corpus release missing or mismatched")
+            return config
         if directory is None:
             return None
-        pin = edition_pins.get(str(case_id))
         if not fixture:
             # A directory, a matching SHA or a dated sidecar is NOT governance approval.
             # The operator's release service must check current authority on every access.

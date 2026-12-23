@@ -207,6 +207,8 @@ def create_signed_workbench_router(
         config = _corpus_for(wb, case_id)
         if config is None:
             raise HTTPException(status_code=409, detail="chosen_corpus_unavailable")
+        if getattr(config, "reviewed_provisions", None) is not None:
+            raise HTTPException(403, "offline distribution of this reviewed source is not granted")
         subject = wb.checker._verified(bearer)
         access = wb.checker._scope(subject, case_id)
         from apps.api.litigation_evidence_search import AuthorizedEvidenceSearch
@@ -424,7 +426,7 @@ def create_signed_workbench_router(
         lo, hi = max(0, obs.start - 160), min(len(text), obs.end + 240)
         article_text = None
         config = _corpus_for(wb, case_id)
-        if config is not None and obs.corpus_key is not None:
+        if config is not None and obs.corpus_key is not None and getattr(config, "reviewed_provisions", None) is None:
             rec = next((r for r in config.records if r.key == obs.corpus_key), None)
             if rec is not None and rec.derived_sha256 == obs.corpus_text_sha256:
                 article_text = rec.derived_text
@@ -499,6 +501,8 @@ def create_signed_workbench_router(
         bearer, wb = bench(authorization)
         run = wb.checker.check(bearer=bearer, case_id=case_id, brief_version_id=brief_version_id)
         config = _corpus_for(wb, case_id)
+        if getattr(config, "reviewed_provisions", None) is not None:
+            raise HTTPException(403, "use the rights-checked source view")
         refs = [asdict(o) for o in run.legal_observations] if config is not None else []
         return {"schema": "caseproof-reservation-cues-v1", "rules": rc.RULES, "snapshot_hash": run.snapshot_hash,
                 "brief_version_id": brief_version_id, "advisory": True,

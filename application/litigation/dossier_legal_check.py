@@ -172,6 +172,11 @@ def build_dossier_legal_check(
                     advisory = quoted_scope_advisory(
                         text, start=obs.start, end=obs.end, article_text=record.derived_text, quote=obs.quote,
                     )
+            provenance = config.reviewed_provisions.by_record[record.key] if record and config.reviewed_provisions else None
+            # A corpus release permits checking; it is not permission to serve/transfer a passage.
+            # Frozen views retain only identifiers. Recheck display rights at the time of each read.
+            if provenance:
+                advisory = None
             result["rows"].append(
                 {
                     "region": part,
@@ -204,7 +209,8 @@ def build_dossier_legal_check(
                         "acquired_at": record.acquired_at, "consolidated": record.consolidated,
                         "original_sha256": record.original_sha256, "derived_sha256": record.derived_sha256,
                     } if record else None,
-                    "article_excerpt": record.derived_text[:_ARTICLE_PREVIEW] if record else None,
+                    **({"reviewed_provenance": provenance.model_dump(mode="json")} if provenance else {}),
+                    "article_excerpt": record.derived_text[:_ARTICLE_PREVIEW] if record and not provenance else None,
                     "article_excerpt_truncated": bool(record and len(record.derived_text) > _ARTICLE_PREVIEW),
                     "semantic_advisory": advisory,
                 }

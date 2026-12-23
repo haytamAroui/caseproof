@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { FrozenStatutorySource } from './FrozenStatutorySource';
+import { OriginalPublicationSource } from './OriginalPublicationSource';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
@@ -100,6 +101,16 @@ export function DossierLegalCheck({
                   row={row}
                   pack={check.corpus_pack_sha256}
                 />
+                {row.reviewed_provenance && (
+                  <OriginalPublicationSource
+                    key={scope.snapshot + row.reference_id}
+                    api={api}
+                    scope={scope}
+                    reference={row.reference_id}
+                    provenance={row.reviewed_provenance}
+                    articleSha256={row.source_sha256}
+                  />
+                )}
               </div>
               {row.semantic_advisory && (
                 <Notice>

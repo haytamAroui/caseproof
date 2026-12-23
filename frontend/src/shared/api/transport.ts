@@ -693,6 +693,11 @@ export class ApiClient {
         // Lacking the separate rights:manage grant or masked source rights
         // must not sign out an otherwise valid matter session.
         const sourceRightsBoundary = SOURCE_RIGHTS_PATH_RE.test(path);
+        const optionalPublication =
+          body === undefined &&
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/legal\/law-[0-9a-f]{64}\/(?:publications\/[0-9a-f]{64}\/(?:metadata|original)|consolidation)$/.test(
+            path,
+          );
         // Optional deep-review endpoints may be disabled server-side (404) or
         // ungranted (403) without revoking an otherwise valid dossier session.
         const optionalDeepReviewBoundary =
@@ -715,6 +720,7 @@ export class ApiClient {
             !exportGrantBoundary &&
             !editorBoundary &&
             !optionalModelRead &&
+            !optionalPublication &&
             !sourceRightsBoundary &&
             !optionalDeepReviewBoundary &&
             !intakeSourcesUploadBoundary)

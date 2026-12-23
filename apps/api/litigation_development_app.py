@@ -52,6 +52,7 @@ from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
 from apps.api.workspace_reports import WorkspaceReports, create_workspace_reports_router
+from infrastructure.legal_sources.reviewed_access import ReviewedLawLibrary
 from infrastructure.parsers.pdf_ocr import OCRUnavailable, PDFOCRAdapter
 from infrastructure.parsers.pdf_source_crop import render_pdf_page
 
@@ -199,6 +200,7 @@ def create_litigation_development_app(
     source_rights: SourceRightsStore | None = None,
     workspace_directory: Path | None = None,
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
+    reviewed_law_library: ReviewedLawLibrary | None = None,
     legal_model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
     trusted_proxy_cidrs: tuple[str, ...] = (),
@@ -276,6 +278,7 @@ def create_litigation_development_app(
             hmac_secret=receipt_hmac_secret,
             previous_hmac_secrets=previous_receipt_hmac_secrets,
             legal_corpus_for=legal_corpus_for,
+            reviewed_law_library=reviewed_law_library,
             write_authorizer=write_authorizer,
         )
         if publishable_key
