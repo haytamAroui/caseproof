@@ -94,4 +94,3 @@ def test_one_actual_selected_post_survives_immediate_document_navigation(kind, v
             server.shutdown()
     assert seen["POST", ADVICE] == seen["POST", BASE + "/consent"] == 1
     assert seen["GET", ADVICE] == seen["POST", stale] == 1
-
