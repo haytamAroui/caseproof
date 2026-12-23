@@ -215,6 +215,8 @@ def test_mixed_pdf_physical_reference_looks_up_its_actual_scanned_page():
         assert finding['pdf_page'] == 2 and finding['fidelity'] == 'ocr_unreliable'
         assert finding['ocr_uncertainty'] == ('requires_human_confirmation' if available else 'image_only_no_usable_ocr')
         assert bool(finding['ocr_crop']) == available
+        if available:
+            assert finding['ocr_crop']['geometry_sha256'] == 'b' * 64
 
 
 
