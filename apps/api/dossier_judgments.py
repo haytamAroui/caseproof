@@ -14,7 +14,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from application.data_rights import Action
 from application.litigation.judgment_evidence_view import PinnedJudgmentRow, judgment_section
-from application.litigation.judgment_references import MAX_BYTES, Citation, Copy, Material, Operation
+from application.litigation.judgment_references import (
+    MAX_BYTES,
+    Citation,
+    Copy,
+    Material,
+    Operation,
+    draft_citation_anchored,
+)
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_journey import DossierStore
 from apps.api.litigation_evidence_app import _token
@@ -165,9 +172,7 @@ def create_judgment_router(store: DossierStore | None, root: Path | None) -> API
                 start >= len(main[0])
                 or start > 0
                 and main[0][start - 1] != "\n"
-                or not q.raw
-                or not paragraph.startswith(q.raw)
-                or (q.quotation and q.quotation not in paragraph)
+                or not draft_citation_anchored(paragraph, q)
             ):
                 raise HTTPException(412, "judgment citation does not match the reviewed draft paragraph")
 

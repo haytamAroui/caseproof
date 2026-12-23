@@ -104,6 +104,47 @@ class Citation:
     paragraph: str | None = None
 
 
+_ECLI_TOKEN = re.compile(r"(?<![A-Z0-9:])ECLI:[A-Z0-9:.]*", re.ASCII | re.I)
+
+
+def _literal_eclis(text: str, *, before: int) -> tuple[str, ...] | None:
+    """Read complete Word tokens, even if a reviewed span ends inside one."""
+    ids: list[str] = []
+    for m in _ECLI_TOKEN.finditer(text):
+        if m.start() >= before:
+            break
+        if m.end() < len(text) and (text[m.end()].isalnum() or text[m.end()] in "_/-"
+                                    or unicodedata.category(text[m.end()]).startswith("M")):
+            return None
+        raw = m[0].rstrip(".")
+        if raw.endswith(":") and (m.end() == len(text) or text[m.end()].isspace() or text[m.end()] in "«“\""):
+            raw = raw[:-1]  # punctuation introducing quoted words, not another identifier segment
+        code = ecli_candidate(raw)
+        if code is None or ids:
+            return None  # no guessing which authority owns the passage
+        ids.append(code)
+    return tuple(ids)
+
+
+def draft_citation_anchored(paragraph: str, q: Citation) -> bool:
+    """Tie an operator selection to the actual paragraph, not a prefix of another ECLI."""
+    if not q.raw or not paragraph.startswith(q.raw):
+        return False
+    before = len(q.raw)
+    if q.quotation:
+        start = paragraph.find(q.quotation)
+        if start < 0:
+            return False
+        before = max(before, start)
+        stop = start + len(q.quotation)
+        if (start > 0 and q.quotation[0].isalnum() and paragraph[start - 1].isalnum()) or (
+            stop < len(paragraph) and q.quotation[-1].isalnum() and paragraph[stop].isalnum()
+        ):
+            return False
+    expected = _literal_eclis(q.raw, before=len(q.raw))
+    return expected is not None and _literal_eclis(paragraph, before=before) == expected
+
+
 @dataclass(frozen=True)
 class JudgmentEvidence:
     identity: str = "not_checked"
@@ -282,14 +323,11 @@ def review_judgment(
         return JudgmentEvidence(identity="invalid_reference")
     # Resolve only the ECLI present in this exact displayed citation; a separately
     # supplied candidate must agree. Keep the original text/case/punctuation intact.
-    raw_codes = list(re.finditer(r"(?<![A-Z0-9:])ECLI:[A-Z0-9:.]+", q.raw, re.ASCII | re.I))
-    if raw_codes:
-        if any(
-            m.end() < len(q.raw) and (q.raw[m.end()].isalnum() or q.raw[m.end()] in "_/-") for m in raw_codes
-        ):
-            return JudgmentEvidence(identity="invalid_ecli")
-        codes = [ecli_candidate(m[0].rstrip(".")) for m in raw_codes]
-        if len(codes) != 1 or codes[0] is None or (q.ecli is not None and codes[0] != ecli_candidate(q.ecli)):
+    codes = _literal_eclis(q.raw, before=len(q.raw))
+    if codes is None:
+        return JudgmentEvidence(identity="invalid_ecli")
+    if codes:
+        if q.ecli is not None and codes[0] != ecli_candidate(q.ecli):
             return JudgmentEvidence(identity="invalid_ecli")
         q = replace(q, ecli=codes[0])
     elif q.ecli is not None:

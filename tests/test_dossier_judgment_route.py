@@ -28,7 +28,7 @@ def sha(raw: bytes) -> str:
 class Fixture(DossierStore):
     """Signed read boundary in process. No Supabase key or external calls."""
 
-    def __init__(self, base: Path, language: str) -> None:
+    def __init__(self, base: Path, language: str, *, anchor_example=None) -> None:
         self.case, self.brief, self.version, self.doc, self.word_doc = [str(uuid4()) for _ in range(5)]
         self.receipt_key = b"fixture-signing-material"
         self.previous_receipt_keys = ()
@@ -43,7 +43,10 @@ class Fixture(DossierStore):
         q = query(c, m.pages[1].splitlines()[2], physical_page=2, paragraph="3")
         b = io.BytesIO()
         d = Document()
-        d.add_paragraph(q.raw + " " + q.quotation)
+        paragraph = q.raw + " " + q.quotation
+        if anchor_example is not None:
+            q, paragraph = anchor_example(q)
+        d.add_paragraph(paragraph)
         d.save(b)
         self.data[self.brief] = b.getvalue()
         self.data[self.version] = m.original
@@ -112,8 +115,8 @@ class Fixture(DossierStore):
         self.path.write_text(self.packet.model_dump_json(), encoding="utf-8")
 
 
-def rig(tmp, lang="fr", configure=True):
-    store = Fixture(tmp, lang)
+def rig(tmp, lang="fr", configure=True, *, anchor_example=None):
+    store = Fixture(tmp, lang, anchor_example=anchor_example)
     app = FastAPI()
     app.include_router(create_judgment_router(store, tmp if configure else None))
 
@@ -129,6 +132,31 @@ def rig(tmp, lang="fr", configure=True):
 
 
 HEAD = {"Authorization": "Bearer fixture-token"}
+
+
+@pytest.mark.parametrize("language", ["fr", "nl"])
+@pytest.mark.parametrize(
+    ("separator", "want"),
+    [
+        ("9 ", 412), (".9 ", 412), ("x ", 412), ("/9 ", 412),
+        (" ; ECLI:BE:DEMO:2026:ARR.20260512.09 : ", 412),
+        (", ", 200), (". ", 200), (" : ", 200), (": ", 200),
+    ],
+)
+def test_original_word_owns_the_whole_ecli_before_the_quote(tmp_path, language, separator, want):
+    def example(q):
+        selected = replace(q, raw=q.ecli)
+        return selected, selected.raw + separator + selected.quotation
+
+    s, c, url = rig(tmp_path, language, anchor_example=example)
+    for path in (url, url + "/export"):
+        r = c.get(path, headers=HEAD)
+        assert r.status_code == want, r.text
+        if want == 200:
+            assert r.json()["rows"][0]["wording"] == "matches_court_wording_only"
+        else:
+            assert s.version not in s.calls  # refuse before reading the wrong judgment
+            assert s.packet.entries[0].citation.quotation not in r.text
 
 
 @pytest.mark.parametrize("language", ["fr", "nl"])

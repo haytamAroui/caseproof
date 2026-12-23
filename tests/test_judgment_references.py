@@ -18,6 +18,7 @@ from application.litigation.judgment_references import (
     Operation,
     Region,
     digest,
+    draft_citation_anchored,
     ecli_candidate,
     open_original_from_report,
     review_judgment,
@@ -104,6 +105,14 @@ def query(c: Copy, text: str | None = None, **kw: object) -> Citation:
     q = replace(q, **kw)
     raw = f"{q.court or ''}, {q.decision_date or ''}, {q.docket or ''}; {q.ecli or ''}; § 3."
     return replace(q, raw=raw)
+
+
+@pytest.mark.parametrize(("language", "word", "wrong"), [("fr", "payé", "impayé"), ("nl", "betaald", "onbetaald")])
+def test_original_draft_requires_whole_quoted_word_but_ignores_later_citation(language, word, wrong):
+    q = Citation(ECLI, language, ecli=ECLI, quotation=word)
+    assert not draft_citation_anchored(ECLI + ": " + wrong, q)
+    assert draft_citation_anchored(ECLI + ": " + word + ". Voir ECLI:BE:DEMO:2026:OTHER.", q)
+    assert not draft_citation_anchored(ECLI + ".999", replace(q, quotation=None))
 
 
 @pytest.mark.parametrize("language", ["fr", "nl"])
