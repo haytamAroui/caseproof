@@ -310,17 +310,17 @@ class WorkspaceIntake:
         return hashlib.sha256(bearer.encode()).hexdigest()
 
     @staticmethod
-    def _scope(rows: list) -> list:
+    def _scope(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
         fields = ("version_id", "document_id", "filename", "role", "media_type", "sha256", "byte_length")
         return sorted(tuple(r[k] for k in fields) for r in rows)
 
-    def _capacity_binding(self, bearer: str, case: str, tenant: str, rows: list,
+    def _capacity_binding(self, bearer: str, case: str, tenant: str, rows: list[dict[str, Any]],
                           counts: list[int], expires: int) -> dict[str, Any]:
         return {"scope": "intake-bundle-capacity-v1", "case": case, "tenant": tenant,
                 "session_sha256": self._session(bearer), "sources": self._scope(rows),
                 "counts": counts, "expires": expires}
 
-    def _issue_capacity(self, bearer: str, case: str, rows: list, command: ManifestReservationCommand) -> str:
+    def _issue_capacity(self, bearer: str, case: str, rows: list[dict[str, Any]], command: ManifestReservationCommand) -> str:
         # Issue only AFTER every original preflight receipt passed and the signed
         # registry returned the exact requested manifest, with immutable server identities.
         by_name = {s.filename: (s, c) for s, c in zip(command.files, command.checks, strict=True)}
@@ -342,7 +342,7 @@ class WorkspaceIntake:
         stamp = self.store.receipt(self._capacity_binding(bearer, case, str(ref.org_id), rows, counts, expires))
         return f"{expires}:" + ",".join(map(str, counts)) + ":" + stamp
 
-    def _verify_capacity(self, bearer: str, case: str, tenant: str, rows: list,
+    def _verify_capacity(self, bearer: str, case: str, tenant: str, rows: list[dict[str, Any]],
                          target: str, actual_pages: int, proof: str | None) -> bool:
         if proof is None:
             with self._state_lock:

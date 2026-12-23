@@ -316,7 +316,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               {
                 sha256,
                 mediaType: source.media_type,
-                ...(source.role === 'exhibit' && pageProofs ? { pageProofs } : {}),
+                ...(source.role === 'exhibit' && pageProofs
+                  ? { pageProofs }
+                  : {}),
               },
               control.signal,
             ),
