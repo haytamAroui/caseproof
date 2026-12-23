@@ -12,6 +12,7 @@ import pytest
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
 from apps.api.dossier_edition_choice import EditionChoice, selected_projection
+from apps.api.supabase_config import DEFAULT_DEV_ORIGINALS_BUCKET, DEFAULT_DEV_PROJECT_REF
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 from scripts.dev_edition_acceptance import MODE, WORKFLOW, prepare, select_and_sign, settings
 from scripts.dev_edition_evidence import marker
@@ -23,14 +24,15 @@ def _env():
                 CASEPROOF_PHASE3_LIVE="YES", ENFORCE_DOCUMENT_RIGHTS="true", CASEPROOF_LUNA_DEEP_REVIEW="off",
                 CASEPROOF_RECEIPT_HMAC_SECRET="s"*40, CASEPROOF_SUPABASE_PROFILE="development",
                 CASEPROOF_DEV_PUBLISHABLE_KEY="fake-publishable", CASEPROOF_DEV_AUTH_ADMIN_KEY="fake-admin",
-                CASEPROOF_SUPABASE_PROJECT_REF="ldwmocpxwskvhoojndrd",
-                CASEPROOF_ORIGINALS_BUCKET="caseproof-originals-dev", CASEPROOF_DEV_EDITION_LANG="fr")
+                CASEPROOF_SUPABASE_PROJECT_REF=DEFAULT_DEV_PROJECT_REF,
+                CASEPROOF_ORIGINALS_BUCKET=DEFAULT_DEV_ORIGINALS_BUCKET, CASEPROOF_DEV_EDITION_LANG="fr")
 
 
 @pytest.mark.parametrize("name,value", [
     ("GITHUB_REF", "refs/heads/feature"), ("GITHUB_REPOSITORY", "other/caseproof"),
     ("GITHUB_WORKFLOW_REF", "other"), ("GITHUB_EVENT_NAME", "push"), (MODE, "en"),
     ("CASEPROOF_SUPABASE_PROFILE", "pilot"), ("CASEPROOF_SUPABASE_PROJECT_REF", "other"),
+    ("CASEPROOF_SUPABASE_PROJECT_REF", "a" * 20), ("CASEPROOF_ORIGINALS_BUCKET", "another-valid-bucket"),
     ("CASEPROOF_REQUESTY_EU_KEY", "synthetic"), ("ENFORCE_DOCUMENT_RIGHTS", "false"),
     ("CASEPROOF_REVIEWED_LAW_MATTER_PINS", "external"), ("CASEPROOF_DEV_SCALE_LANG", "fr"),
     ("CASEPROOF_LUNA_DEEP_REVIEW", "on"), ("CASEPROOF_RECEIPT_HMAC_SECRET", "short"),
@@ -42,6 +44,22 @@ def test_preflight_refuses_unrelated_targets_and_modes(name, value):
     assert settings(env) == "fr"
     with pytest.raises(RuntimeError, match="PROTECTED_SYNTHETIC_CONTEXT"):
         settings({**env, name: value})
+
+
+@pytest.mark.parametrize("name", ["CASEPROOF_SUPABASE_PROJECT_REF", "CASEPROOF_ORIGINALS_BUCKET"])
+def test_missing_explicit_dev_target_is_not_filled_by_process_defaults(name):
+    dispatch = _env()
+    del dispatch[name]
+    with pytest.raises(RuntimeError, match="PROTECTED_SYNTHETIC_CONTEXT"):
+        settings(dispatch)
+
+
+def test_a_pilot_process_cannot_start_even_with_dev_dispatch(monkeypatch):
+    monkeypatch.setenv("CASEPROOF_SUPABASE_PROFILE", "pilot")
+    monkeypatch.setenv("CASEPROOF_SUPABASE_PROJECT_REF", "b"*20)
+    monkeypatch.setenv("CASEPROOF_ORIGINALS_BUCKET", "other-pilot-bucket")
+    with pytest.raises(RuntimeError, match="PROTECTED_SYNTHETIC_CONTEXT"):
+        settings(_env())
 
 
 @pytest.mark.parametrize("lang", ["fr", "nl"])

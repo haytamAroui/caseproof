@@ -17,7 +17,7 @@ from application.litigation.statutory_release import statutory_evidence
 from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import DossierStore
 from apps.api.signed_live_composition import legal_corpus_provider
-from apps.api.supabase_config import resolve_target
+from apps.api.supabase_config import development_target, resolve_target
 from tests.fixtures.dossier_journey import dossier_bundle
 from tests.fixtures.luna_languages import fixture_language
 
@@ -31,6 +31,11 @@ def require(ok, code):
 
 
 def settings(env):
+    try:
+        # Pin both the explicit dispatch and the operator process through the canonical target.
+        target_ok = resolve_target(env, require_explicit=True) == development_target()
+    except ValueError:
+        target_ok = False
     require(
         env.get("GITHUB_REPOSITORY") == "haytamAroui/caseproof"
         and env.get("GITHUB_REF") == "refs/heads/main"
@@ -54,9 +59,7 @@ def settings(env):
         and env.get("CASEPROOF_RECEIPT_HMAC_SECRET") not in
         {env.get("CASEPROOF_DEV_AUTH_ADMIN_KEY"), env.get("CASEPROOF_DEV_PUBLISHABLE_KEY")}
         and env.get("CASEPROOF_SUPABASE_PROFILE") == "development"
-        and env.get("CASEPROOF_SUPABASE_PROJECT_REF") == "ldwmocpxwskvhoojndrd"
-        and env.get("CASEPROOF_ORIGINALS_BUCKET") == "caseproof-originals-dev"
-        and resolve_target(env, require_explicit=True).profile == "development",
+        and target_ok,
         "PROTECTED_SYNTHETIC_CONTEXT_REQUIRED",
     )
     return env[MODE]
