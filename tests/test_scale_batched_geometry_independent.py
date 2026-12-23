@@ -160,7 +160,7 @@ def test_whole_batch_denial_is_not_a_valid_authorized_absence(monkeypatch, statu
 
 @pytest.mark.parametrize('kind', ['missing', 'duplicate', 'extra', 'wrong-page', 'wrong-version', 'wrong-original',
                                  'forged-digest', 'words-count', 'wrong-basis', 'payload-page', 'absent-payload',
-                                 'bad-present', 'wrong-schema', 'invalid-state', 'reordered'])
+                                 'bad-present', 'wrong-schema', 'invalid-state', 'reordered', 'negative-left', 'zero-width', 'boolean-height', 'missing-top'])
 def test_unverified_batch_response_cannot_fabricate_or_silently_drop_evidence(monkeypatch, kind):
     def mutate(result, group, attempt):
         if group[0] != 0:
@@ -187,6 +187,17 @@ def test_unverified_batch_response_cannot_fabricate_or_silently_drop_evidence(mo
         elif kind == 'payload-page':
             obj = loads(rows[0]['payload'])
             obj['page_number'] = 250
+            rows[0]['payload'] = dumps(obj)
+            rows[0]['geometry_sha256_hex'] = sha256(rows[0]['payload'].encode()).hexdigest()
+        elif kind in {'negative-left', 'zero-width', 'boolean-height', 'missing-top'}:
+            obj = loads(rows[0]['payload'])
+            word = obj['words'][0]
+            if kind == 'missing-top':
+                word.pop('top')
+            else:
+                key, value = {'negative-left': ('left', -1), 'zero-width': ('width', 0),
+                              'boolean-height': ('height', True)}[kind]
+                word[key] = value
             rows[0]['payload'] = dumps(obj)
             rows[0]['geometry_sha256_hex'] = sha256(rows[0]['payload'].encode()).hexdigest()
         elif kind == 'absent-payload':
