@@ -29,7 +29,7 @@ def attest_export_rights(
     sources: Sequence[Mapping[str, object]],
 ) -> dict[str, Any]:
     """Evaluate each server-frozen source exactly once, fail closed, no secrets."""
-    if not sources or len(sources) > 32:
+    if not sources or len(sources) > MAX_SOURCE_COUNT:
         _error()
     evaluations = gate.require_bundle(
         bearer=bearer, case_id=case_id, sources=sources, action=Action.EXPORT,

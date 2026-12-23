@@ -165,3 +165,30 @@ def test_progress_only_counts_genuine_local_source_upload_responses(capsys):
     response(ORIGIN + "/v2/workspace/intake/matters/synthetic/sources/id/id/bytes", 403)
     assert state.count == 1 and state.status == 403
     assert "synthetic" not in capsys.readouterr().out
+
+
+
+def test_evidence_stream_allows_bounded_stage_and_error_tokens_only(capsys):
+    from scripts.dev_scale_evidence import emit
+
+    row = dict(verified=True, artifact_kind="docx", artifact_sha256="b"*64, manifest_sha256="c"*64,
+               snapshot_hash="d"*64, commit="1"*40, lang="fr", scale="limit", byte_length=6000,
+               case_id=str(uuid4()), brief_id=str(uuid4()), release_id=str(uuid4()))
+    lines = [
+        "DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED",
+        "DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED",
+        "DEV_SCALE_ERROR SCALE_MANIFEST_FAILED",
+        "DEV_SCALE_ERROR lowercase_or_secret_token",
+        "DEV_SCALE_ERROR SCALE_PRIVATE_CANARY",
+        "DEV_SCALE_STAGE BAD VALUE WITH SPACES",
+        "DEV_SCALE_SIGNED " + json.dumps(row),
+    ]
+    assert emit(lines) == 1
+    assert emit([*lines, "ZERO_RESIDUAL_VERIFIED"]) == 0
+    captured = capsys.readouterr().out
+    assert "DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED" in captured
+    assert "DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED" in captured
+    assert "DEV_SCALE_ERROR SCALE_MANIFEST_FAILED" in captured
+    assert "lowercase_or_secret_token" not in captured
+    assert "BAD VALUE WITH SPACES" not in captured
+    assert "PRIVATE_CANARY" not in captured

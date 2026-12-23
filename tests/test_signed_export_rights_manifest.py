@@ -169,3 +169,34 @@ def test_post_release_tampering_of_rights_evidence_is_detected_even_if_receipt_r
         k: v for k, v in manifest.items() if k != "server_receipt"
     })
     assert api.get(base() + "/" + rid, headers=header()).status_code in (403, 404, 503)
+
+
+def test_attest_export_rights_supports_fifty_two_sources_and_rejects_fifty_three():
+    def _make_sources(count: int) -> list[dict[str, object]]:
+        return [
+            {
+                "document_id": str(uuid4()),
+                "version_id": str(uuid4()),
+                "sha256": hashlib.sha256(f"src-{i}".encode()).hexdigest(),
+                "role": "draft" if i == 0 else "inventory" if i == 1 else "exhibit",
+            }
+            for i in range(count)
+        ]
+
+    sources_52 = _make_sources(52)
+    evidence = attest_export_rights(
+        SignedRightsGate(Reader(version=2)),
+        bearer="signed",
+        case_id=CASE,
+        sources=sources_52,
+    )
+    assert len(evidence["sources"]) == 52
+    validate_export_rights(evidence, sources_52)
+
+    with pytest.raises(AccessRejected):
+        attest_export_rights(
+            SignedRightsGate(Reader(version=2)),
+            bearer="signed",
+            case_id=CASE,
+            sources=_make_sources(53),
+        )

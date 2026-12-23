@@ -11,6 +11,32 @@ from uuid import UUID
 _STAGES = {"DEV_SCALE_INTAKE_STARTED", "DEV_SCALE_INTAKE_COMPLETE", "DEV_SCALE_OCR_CHECKED",
            "DOSSIER_CORRECTED_WORD_INHERITED_RIGHTS_VERIFIED", "DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED",
            "M05_STORAGE_EMPTY_VERIFIED", "ZERO_RESIDUAL_VERIFIED"}
+_STAGES.update({
+    "DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED",
+    "DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED",
+    "DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT",
+})
+# Preserve actionable failures, but do not relay arbitrary uppercase strings.
+_ERRORS = frozenset({
+    "SCALE_MANIFEST_FAILED", "SCALE_RESERVATION_COUNT", "SCALE_RESERVATION_SOURCE_HASH",
+    "SCALE_RESERVATION_IDENTITIES_CHANGED", "SCALE_CREATE_FAILED", "SCALE_OWNER_GRANT_FAILED",
+    "SCALE_NO_OWNED_MANIFEST", "SCALE_DOWNLOAD_FAILED", "SCALE_CORRECTED_TEXT_ABSENT",
+    "SCALE_MISSING_REFERENCE_INCORRECTLY_RESOLVED", "DEV_SCALE_SCAN_NOT_EXERCISED",
+    "DEV_SCALE_SIGNED_SOURCE_SCOPE_MISMATCH", "DEV_SCALE_SOURCE_PAGE_OR_COVERAGE_SCOPE_MISMATCH",
+    "CORRECTION_RESERVATION_FAILED", "CORRECTION_COMMIT_REPLAY_FAILED", "CORRECTION_CHANGED_EVIDENCE",
+    "CORRECTION_INHERITED_RIGHTS_NOT_VERIFIED", "CORRECTION_FINAL_CONFIRMATION_NOT_BOUND",
+    "CORRECTION_FINAL_REVIEW_NOT_BOUND", "CORRECTION_COLD_REOPEN_CHANGED_REPORT",
+    "CORRECTION_PREVIEW_DIGEST_OR_LENGTH_MISMATCH", "PROTECTED_RELEASE_NOT_PERSISTED", "UNEXPECTED",
+})
+
+
+def public_error(value: str) -> str:
+    if value in _ERRORS:
+        return value
+    # The internal HTTP helper sometimes includes a dossier/brief ID as its last
+    # path segment. Retain the status and method, never that segment.
+    match = re.fullmatch(r"DOSSIER_HTTP_FAILURE:([1-5][0-9]{2}):(GET|POST)(?::[^\r\n]*)?", value)
+    return f"DOSSIER_HTTP_FAILURE:{match[1]}:{match[2]}" if match else "UNEXPECTED"
 
 
 # These values are the whole public diagnostic vocabulary. Never use exception
@@ -60,7 +86,8 @@ def emit(lines: Iterable[str]) -> int:
     signed = clean = 0
     for raw in lines:
         line = raw.rstrip()
-        if line in _STAGES:
+        if line in _STAGES or (line.startswith("DEV_SCALE_ERROR ") and
+                               line == "DEV_SCALE_ERROR " + public_error(line.removeprefix("DEV_SCALE_ERROR "))):
             clean += int(line == "ZERO_RESIDUAL_VERIFIED")
             print(line, flush=True)
         elif line.startswith("DEV_SCALE_STEP "):

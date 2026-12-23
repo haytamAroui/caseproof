@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -17,7 +18,7 @@ from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
-from scripts.dev_scale_evidence import diagnostic
+from scripts.dev_scale_evidence import diagnostic, public_error
 from scripts.dossier_live_acceptance import correction_acceptance, json_request
 from scripts.m05_registry import record
 from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
@@ -93,8 +94,8 @@ def _register_unique_manifest(rows, registered, bundle, org, case, run, key):
                for old, new in zip(rows, registered, strict=True)):
             raise RuntimeError("SCALE_RESERVATION_IDENTITIES_CHANGED")
         return
-    for path in paths:
-        record(key, run, "storage_file", path)
+    with ThreadPoolExecutor(max_workers=min(8, len(paths))) as pool:
+        list(pool.map(lambda p: record(key, run, "storage_file", p), paths))
     rows[:] = registered
 
 
@@ -163,12 +164,15 @@ def _browser_intake(browser, bundle, org, run, key, owner, progress):
     page.route("**/intake/matters/*/manifests", own_manifest)
     page.get_by_role("button", name="Preserve or reconcile originals").click()
     _await_transfer(page, len(bundle), reserve=True)
+    print("DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED", flush=True)
     progress.set("RIGHTS")
     for source in bundle:
         _record_all_source_rights_in_ui(page, (source.filename,))
         progress.advance()
+    print("DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED", flush=True)
     progress.set("PRESERVE")
     page.get_by_role("button", name="Preserve or reconcile originals").click()
+    print("DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT", flush=True)
     _await_transfer(page, len(bundle), reserve=False)
     progress.set("READBACK")
     expect(page.get_by_text("All originals passed fresh authorized hash readback.", exact=False)).to_be_visible()
@@ -262,6 +266,7 @@ def main():
                 "NETWORK" if isinstance(exc, ConnectionError) else
                 "REFUSED" if progress.status >= 400 else "UNEXPECTED")
         progress.note(code)
+        print("DEV_SCALE_ERROR " + public_error(str(exc)), flush=True)
         raise RuntimeError("DEV_SCALE_FAILED_SEE_BOUNDED_STAGE") from None
     finally:
         _server_stop(proc)

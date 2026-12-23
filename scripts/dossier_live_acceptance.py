@@ -48,7 +48,7 @@ def request(token, method, path, payload=None):
             headers["If-Match"] = "snapshot_id:" + payload["snapshot_hash"]
         if path.endswith(("/reviews", "/corrections/commit")) and "request_id" in payload:
             headers["Idempotency-Key"] = str(payload["request_id"])
-    con = http.client.HTTPConnection('127.0.0.1', 8765, timeout=120)
+    con = http.client.HTTPConnection('127.0.0.1', 8765, timeout=240)
     try:
         con.request(method, path, json.dumps(payload).encode() if payload is not None else None,
                     headers)
