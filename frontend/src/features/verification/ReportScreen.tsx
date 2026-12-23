@@ -38,6 +38,7 @@ import {
   type FilterableFailureBannerKind,
 } from './triageCategory';
 import { ClaimCoverage } from './ClaimCoverage';
+import { JudgmentEvidencePanel } from './JudgmentEvidencePanel';
 import { DossierLegalCheck } from './DossierLegalCheck';
 import { ReviewedEuCheck } from './ReviewedEuCheck';
 import { LunaDeepReview } from './LunaDeepReview';
@@ -290,6 +291,15 @@ export function ReportScreen({
           : t('snapshotCurrentNotice')}
       </Notice>
       <h2>{t('engineVerifiedFindingsTitle')}</h2>
+      {!historical && (
+        <JudgmentEvidencePanel
+          key={`${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+          api={api}
+          caseId={caseId}
+          briefId={briefId}
+          snapshot={snapshot}
+        />
+      )}
       <DossierLegalCheck
         key={`${session.epoch}:${snapshot}`}
         check={report.legal_check}

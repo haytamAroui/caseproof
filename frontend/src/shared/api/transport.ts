@@ -692,6 +692,11 @@ export class ApiClient {
           );
         // Lacking the separate rights:manage grant or masked source rights
         // must not sign out an otherwise valid matter session.
+        const judgmentRead =
+          method === 'GET' &&
+          /\/dossier\/snapshots\/[0-9a-f]{64}\/judgments(?:\/export)?$/.test(
+            path,
+          );
         const sourceRightsBoundary = SOURCE_RIGHTS_PATH_RE.test(path);
         const optionalPublication =
           body === undefined &&
@@ -727,6 +732,7 @@ export class ApiClient {
             !editorBoundary &&
             !optionalModelRead &&
             !optionalPublication &&
+            !judgmentRead &&
             !sourceRightsBoundary &&
             !optionalDeepReviewBoundary &&
             !(optionalEuCheck && response.status === 404) &&

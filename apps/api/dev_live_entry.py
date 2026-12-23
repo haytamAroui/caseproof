@@ -29,6 +29,8 @@ _previous_hmac_raw = os.environ.get("CASEPROOF_RECEIPT_HMAC_PREVIOUS_SECRETS", "
 _previous_hmac_secrets = tuple(s.strip() for s in _previous_hmac_raw.split(",") if s.strip())
 app = create_litigation_development_app(
     publishable_key=key,
+    reviewed_judgment_root=(Path(os.environ['CASEPROOF_SELECTED_JUDGMENT_ROOT'])
+                           if os.environ.get('CASEPROOF_SELECTED_JUDGMENT_ROOT') else None),
     legal_corpus_for=legal_corpus_provider(os.environ) if key else None,
     reviewed_law_library=reviewed_law_library(os.environ) if key else None,
     rights_gate=SignedRightsGate(SignedRightsPolicyReader(key))

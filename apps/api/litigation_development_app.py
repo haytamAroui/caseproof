@@ -22,6 +22,7 @@ from application.litigation.legal_references import LegalCorpusConfig
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_journey import DossierStore, create_dossier_router
+from apps.api.dossier_judgments import create_judgment_router
 from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.dossier_viewer import create_dossier_viewer_router
 from apps.api.eu_dossier_routes import EUReviewedDossierService, create_eu_dossier_router
@@ -199,6 +200,7 @@ def create_litigation_development_app(
     page_worker_secret: str | None = None,
     rights_gate: SignedRightsGate | None = None,
     source_rights: SourceRightsStore | None = None,
+    reviewed_judgment_root: Path | None = None,
     workspace_directory: Path | None = None,
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     reviewed_law_library: ReviewedLawLibrary | None = None,
@@ -318,6 +320,7 @@ def create_litigation_development_app(
     )
     app.include_router(create_dossier_viewer_router(dossier_store))
     app.include_router(create_eu_dossier_router(dossier_store, eu_reviewed_dossier))
+    app.include_router(create_judgment_router(dossier_store, reviewed_judgment_root))
     if dossier_store is not None and page_worker_secret is not None:
         from apps.api.signed_page_jobs import SignedPageJobs, create_page_job_router
 
