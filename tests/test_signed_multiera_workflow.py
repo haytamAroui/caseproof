@@ -15,8 +15,8 @@ from uuid import uuid4
 import pytest
 from docx import Document
 from fastapi import FastAPI, HTTPException
-from fastapi.testclient import TestClient
 from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
 
 from application.litigation.reviewed_corpus_pack import digest
 from application.litigation.statutory_release import statutory_evidence

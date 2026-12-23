@@ -37,6 +37,7 @@ export type OmittedLocations = number;
 export type EditionEvidenceSchema = 1 | null;
 export type OmittedRows = number;
 export type ReviewedManifestSha256 = string | null;
+export type ReviewedReleaseSha256 = string | null;
 export type Article1 = string | null;
 export type ArticleExcerpt = string | null;
 export type ArticleExcerptTruncated = boolean;
@@ -174,6 +175,7 @@ export interface DossierLegalCheckView {
   edition_evidence_schema?: EditionEvidenceSchema;
   omitted_rows: OmittedRows;
   reviewed_manifest_sha256?: ReviewedManifestSha256;
+  reviewed_release_sha256?: ReviewedReleaseSha256;
   rows: Rows;
   scanned_regions: ScannedRegions;
   skipped_regions: SkippedRegions;

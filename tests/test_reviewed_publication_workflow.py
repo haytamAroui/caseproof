@@ -55,7 +55,7 @@ def approve(root, policy):
 
 
 def install(root, lang, *, dated=False, multi_era=False, case=CASE):
-    resource, pub_id = (f"be.civil.book8.{lang}.justel", f"be.civil.book8.{lang}.enactment")
+    pub_id = f"be.civil.book8.{lang}.enactment"
     db = json.loads(DEFAULT_REGISTRY.read_text(encoding="utf-8"))
     langs = ("fr", "nl") if multi_era else (lang,)
     permitted = {f"be.civil.book8.{lng}.{rep}" for lng in langs for rep in ("justel", "enactment")}
@@ -283,7 +283,7 @@ def install(root, lang, *, dated=False, multi_era=False, case=CASE):
             permitted=["store", "extract", "export_citation"],
         )
     )
-    for item, orig, ev, pub_ref, year in entries[1:]:
+    for item, orig, ev, pub_ref, _ in entries[1:]:
         policy["approvals"][ev] = dict(policy["approvals"][receipt], publication_resource_id=pub_ref)
         policy["rights"] += [
             dict(policy["rights"][0], artifact_sha256=orig),
