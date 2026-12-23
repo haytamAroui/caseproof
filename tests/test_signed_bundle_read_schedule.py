@@ -26,7 +26,7 @@ def run(callback, n=52, *, deadline=125.0):
     )
 
 
-def test_starts_four_wide_then_all_remaining_and_recovered_reads_are_serial(clock, capsys):
+def test_starts_four_wide_and_limits_concurrency_after_a_typed_failure(clock, capsys):
     first_group = Barrier(4, timeout=5)
     lock = Lock()
     calls = Counter()
@@ -52,7 +52,7 @@ def test_starts_four_wide_then_all_remaining_and_recovered_reads_are_serial(cloc
                 active -= 1
 
     results = run(read)
-    assert (high, after) == (4, 1)
+    assert high == 4 and 1 <= after <= 2
     assert [r[0]["n"] for r in results] == list(range(52))
     assert calls == Counter({i: 1 + (i in {1, 7, 9, 15, 23}) for i in range(52)})
     assert capsys.readouterr().out.splitlines() == ["DEV_SCALE_BUNDLE RECOVERED 52 5 0 0 5"]
@@ -144,3 +144,43 @@ def test_broad_outages_and_budget_exhaustion_never_authorize_an_outer_read(
         run(read)
     assert isinstance(exc.value, scheduler.BundleReadRetryable) is eligible
     assert sum(calls.values()) == 52 + repeats
+
+
+def test_slow_initial_interruption_recovers_width_after_clean_streak_and_repeats_stay_serial(clock, monkeypatch):
+    # A virtual network takes 2.5s per wave irrespective of its width. Keeping
+    # every remaining first read serial would exhaust the 120s admission bound.
+    waves = []
+    calls = Counter()
+    parallel = [False]
+
+    def read(row):
+        index = row["n"]
+        calls[index] += 1
+        if not parallel[0]:
+            waves.append([index])
+            clock[0] += 2.5
+        failure = index in {0, 17} and calls[index] == 1
+        return dict(row), b"bytes", None, PrivateReadTemporarilyUnavailable() if failure else None
+
+    class VirtualPool:
+        def __init__(self, *, max_workers):
+            assert max_workers == 4
+        def __enter__(self):
+            return self
+        def __exit__(self, *_):
+            pass
+        def map(self, fn, rows):
+            waves.append([r["n"] for r in rows])
+            parallel[0] = True
+            try:
+                clock[0] += 2.5
+                return [fn(row) for row in rows]
+            finally:
+                parallel[0] = False
+
+    monkeypatch.setattr(scheduler, "ThreadPoolExecutor", VirtualPool)
+    assert len(run(read)) == 52 and clock[0] < 125
+    assert waves[:12] == [[0, 1, 2, 3], *[[i] for i in range(4, 12)], [12, 13], [14, 15], [16, 17]]
+    assert waves[12:21] == [*[[i] for i in range(18, 26)], [26, 27]]
+    assert waves[-2:] == [[0], [17]]
+    assert sum(calls.values()) == 54

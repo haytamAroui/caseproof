@@ -20,6 +20,7 @@ from apps.api.signed_supabase_originals import PrivateReadTemporarilyUnavailable
 SourceRead = tuple[dict[str, Any] | None, bytes | None, tuple[Any, Any] | None, BaseException | None]
 MAX_INITIAL_WORKERS = 4
 MAX_REPEAT_GETS = 12
+CLEAN_READS_TO_WIDEN = 8
 ADMISSION_SECONDS = 120.0
 BACKOFF_SECONDS = 0.25
 
@@ -63,7 +64,8 @@ def read_signed_bundle(
 
     This is an admission deadline, not a promise to interrupt a running socket
     or parser. One wave is submitted at a time; the first typed interruption
-    reduces *all subsequent waves* to one outstanding GET. Completing initial
+    reduces the next wave to one outstanding GET. Eight consecutive clean first
+    reads permit at most two workers, never the original four. Completing initial
     observations before any retry lets a missing, corrupt or uncertain sibling
     veto recovery. Only unresolved, independently authorized bytes are retried.
     """
@@ -72,6 +74,7 @@ def read_signed_bundle(
     repeats = 0
     outcomes: list[SourceRead] = []
     width = MAX_INITIAL_WORKERS
+    clean_streak = 0
     # 16 -> 4; 32 -> 8; 52 -> 12. Do not retry an outage across a whole dossier.
     limit = min(MAX_REPEAT_GETS, len(rows) // 4)
     can_trace = (os.environ.get("CASEPROOF_DEV_SCALE_PHASE_TRACE") == "YES"
@@ -90,6 +93,11 @@ def read_signed_bundle(
             outcomes.extend(group)
             if any(isinstance(item[3], PrivateReadTemporarilyUnavailable) for item in group):
                 width = 1
+                clean_streak = 0
+            elif width == 1:
+                clean_streak = clean_streak + 1 if group[0][3] is None else 0
+                if clean_streak >= CLEAN_READS_TO_WIDEN:
+                    width = 2
 
     failed = [i for i, item in enumerate(outcomes) if item[3] is not None]
     typed = sum(isinstance(outcomes[i][3], PrivateReadTemporarilyUnavailable) for i in failed)
