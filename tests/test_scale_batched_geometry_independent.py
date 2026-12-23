@@ -257,3 +257,22 @@ def test_invalid_batch_call_rejected_before_signed_network(monkeypatch, bad):
     with pytest.raises((AccessRejected, ValueError)):
         wire.client.read_geometry_batch('synthetic-actor', case, plan)
     assert wire.groups == [] and wire.legacy == 0
+
+@pytest.mark.parametrize('bad_status', [503, TimeoutError, 500, OSError])
+def test_failed_chunk_second_attempt_never_repeats_or_publishes_partial_geometry(monkeypatch, bad_status):
+    wire = BatchWire(monkeypatch, faults={(0, 1): 503, (0, 2): bad_status})
+    with pytest.raises(AccessRejected) as error:
+        wire.run()
+    assert error.value.http_status == 503
+    assert wire.calls[tuple(range(8))] == 2 and max(wire.calls.values()) == 2 and wire.legacy == 0
+
+
+def test_recovery_admission_budget_refuses_retries_after_first_wave_deadline(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(dossier_journey, 'perf_counter', lambda: clock[0])
+    wire = BatchWire(monkeypatch, faults={(0, 1): 503})
+    wire.on_read = lambda _group, _attempt: clock.__setitem__(0, 120.0) if len(wire.groups) == 7 else None
+    with pytest.raises(AccessRejected) as error:
+        wire.run()
+    assert error.value.http_status == 503 and len(wire.groups) == 7 and max(wire.calls.values()) == 1
+    assert wire.legacy == 0
