@@ -18,6 +18,7 @@ _STAGES.update({
     "DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT",
     "DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
 })
+UI_FAILURES = frozenset({"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"})
 # Preserve actionable failures, but do not relay arbitrary uppercase strings.
 _ERRORS = frozenset({
     "SCALE_MANIFEST_FAILED", "SCALE_RESERVATION_COUNT", "SCALE_RESERVATION_SOURCE_HASH",
@@ -38,7 +39,7 @@ _ERRORS = frozenset({
     "PROTECTED_RELEASE_DOCX_INTEGRITY_MISMATCH", "PROTECTED_RELEASE_DOCX_CANNOT_REOPEN",
     "PROTECTED_RELEASE_PRIVATE_ACCESS_NOT_MASKED",
     "CORRECTION_PREVIEW_DIGEST_OR_LENGTH_MISMATCH", "PROTECTED_RELEASE_NOT_PERSISTED", "UNEXPECTED",
-})
+}) | UI_FAILURES
 
 
 def public_error(value: str) -> str:
@@ -126,6 +127,9 @@ def emit(lines: Iterable[str]) -> int:
             clean += int(line == "ZERO_RESIDUAL_VERIFIED")
             print(line, flush=True)
         elif load_timing(line):
+            print(line, flush=True)
+        elif re.fullmatch(r"DEV_SCALE_UPLOAD_RESPONSES [1-5][0-9]{2} [1-9][0-9]{0,4}", line):
+            # HTTP status plus its cumulative count only. Never log source identity.
             print(line, flush=True)
         elif line.startswith("DEV_SCALE_STEP "):
             try:

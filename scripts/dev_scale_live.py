@@ -18,7 +18,7 @@ from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
-from scripts.dev_scale_evidence import diagnostic, public_error
+from scripts.dev_scale_evidence import UI_FAILURES, diagnostic, public_error
 from scripts.dossier_live_acceptance import (
     correction_acceptance,
     json_request,
@@ -61,7 +61,19 @@ class IntakeProgress:
 
     def set(self, phase):
         self.phase, self.count, self.status = phase, 0, 0
+        self.upload_urls = set()
+        self.upload_successes = set()
+        self.upload_status_counts = {}
         self.note("BEGIN")
+
+    def begin_preserve(self, case, rows):
+        self.set("PRESERVE")
+        # Already validated and journalled by _register_unique_manifest. Private
+        # identifiers are used only for matching in memory, never as log data.
+        self.upload_urls = {
+            f"{ORIGIN}/v2/workspace/intake/matters/{case}/sources/{row['document_id']}/{row['version_id']}/bytes"
+            for row in rows
+        }
 
     def note(self, code):
         print(diagnostic(self.phase, code, self.count, self.total, self.status), flush=True)
@@ -71,15 +83,27 @@ class IntakeProgress:
         self.note("PROGRESS")
 
     def response(self, response):
-        # Only count actual successful source uploads on the resubmission. Never
-        # put a URL, query string, response text or arbitrary HTTP header in CI.
         if not response.url.startswith(ORIGIN + "/v2/"):
             return
-        if response.status >= 400:
+        if self.phase != "PRESERVE":
+            if response.status >= 400:
+                self.status = response.status
+            return
+        if response.request.method != "POST" or response.url not in self.upload_urls:
+            return
+        status = response.status
+        self.upload_status_counts[status] = self.upload_status_counts.get(status, 0) + 1
+        print(f"DEV_SCALE_UPLOAD_RESPONSES {status} {self.upload_status_counts[status]}", flush=True)
+        # This endpoint's expected status is 200. This is HTTP progress only:
+        # a response's body and the final signed readback are checked by the UI.
+        if status == 200:
+            if response.url not in self.upload_successes:
+                self.upload_successes.add(response.url)
+                self.count += 1
+                print(diagnostic(self.phase, "PROGRESS", self.count, self.total, status), flush=True)
+        elif not self.status:
+            # First failing source HTTP response, for the terminal summary.
             self.status = response.status
-        elif (self.phase == "PRESERVE" and response.request.method == "POST"
-              and response.url.endswith("/bytes") and self.count < self.total):
-            self.advance()
 
 
 def _register_unique_manifest(rows, registered, bundle, org, case, run, key):
@@ -103,7 +127,7 @@ def _register_unique_manifest(rows, registered, bundle, org, case, run, key):
 
 
 def _await_transfer(page, total, *, reserve):
-    # The frontend serializes an entire batch of individual requests. A batch
+    # The frontend probes the first source, then uses a bounded worker pool. A batch
     # deadline is not a per-request timeout. Fail immediately on terminal UI
     # errors, without exporting any message text or retrying failed writes.
     result = page.wait_for_function(
@@ -173,7 +197,7 @@ def _browser_intake(browser, bundle, org, run, key, owner, progress):
         _record_all_source_rights_in_ui(page, (source.filename,))
         progress.advance()
     print("DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED", flush=True)
-    progress.set("PRESERVE")
+    progress.begin_preserve(case, rows)
     page.get_by_role("button", name="Preserve or reconcile originals").click()
     print("DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT", flush=True)
     _await_transfer(page, len(bundle), reserve=False)
@@ -278,9 +302,8 @@ def main():
         correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
                               fixture=fixture, scale=size, step=progress.set)
     except Exception as exc:
-        fixed_ui = {"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"}
         code = ("TIMEOUT" if isinstance(exc, (BrowserTimeout, TimeoutError)) else
-                str(exc) if type(exc) is RuntimeError and str(exc) in fixed_ui else
+                str(exc) if type(exc) is RuntimeError and str(exc) in UI_FAILURES else
                 "NETWORK" if isinstance(exc, ConnectionError) else
                 "REFUSED" if progress.status >= 400 else "UNEXPECTED")
         progress.note(code)
