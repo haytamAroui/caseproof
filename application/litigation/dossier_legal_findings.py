@@ -7,6 +7,13 @@ import json
 from typing import Any
 
 
+def legal_row_basis(row: dict[str, Any]) -> str:
+    """The same canonical row basis protects human decisions and the frozen export."""
+    return hashlib.sha256(
+        json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(),
+    ).hexdigest()
+
+
 def reviewable_legal_findings(
     legal_check: dict[str, Any],
     regions: dict[str, str],
@@ -23,9 +30,7 @@ def reviewable_legal_findings(
                 (region + "\0" + row["reference_id"]).encode(),
             ).hexdigest()
         )
-        basis = hashlib.sha256(
-            json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(),
-        ).hexdigest()
+        basis = legal_row_basis(row)
         findings.append(
             {
                 "reference_id": row["reference_id"],

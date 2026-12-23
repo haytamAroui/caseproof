@@ -83,6 +83,7 @@ def build_dossier_legal_check(
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "status": "not_configured",
+        "edition_evidence_schema": 1,
         "corpus_pack_sha256": None,
         "rows": [],
         "omitted_rows": 0,
@@ -191,6 +192,18 @@ def build_dossier_legal_check(
                     "corpus_version": record.version if record else None,
                     "source_uri": record.source_uri if record else None,
                     "source_sha256": record.derived_sha256 if record else None,
+                    # Immutable metadata only. An official-looking URL or matching digest
+                    # does not establish publication authority, permissions, or applicability.
+                    "edition_source": {
+                        "act": record.act, "article": record.article, "language": record.language,
+                        "edition": record.version,
+                        # Old bundled demonstrations declare their fixture status in the preserved source notice.
+                        # Neither an ELI URL nor an acquisition kind promotes a capture to official verification.
+                        "source_kind": "synthetic" if record.source_notes.startswith("OFFLINE VERIFICATION FIXTURE")
+                        else record.source_artifact_kind,
+                        "acquired_at": record.acquired_at, "consolidated": record.consolidated,
+                        "original_sha256": record.original_sha256, "derived_sha256": record.derived_sha256,
+                    } if record else None,
                     "article_excerpt": record.derived_text[:_ARTICLE_PREVIEW] if record else None,
                     "article_excerpt_truncated": bool(record and len(record.derived_text) > _ARTICLE_PREVIEW),
                     "semantic_advisory": advisory,

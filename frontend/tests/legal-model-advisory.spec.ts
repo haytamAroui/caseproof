@@ -45,6 +45,17 @@ const report = {
         corpus_version: 'fixture',
         source_uri: null,
         source_sha256: 'c'.repeat(64),
+        edition_source: {
+          act: 'fixture:civil',
+          article: '8.4',
+          language: 'fr',
+          edition: 'fixture',
+          source_kind: 'synthetic',
+          acquired_at: '2026-01-01T00:00:00Z',
+          consolidated: true,
+          original_sha256: 'e'.repeat(64),
+          derived_sha256: 'c'.repeat(64),
+        },
         region: 'word/document.xml',
         start: 0,
         end: 10,
@@ -168,6 +179,17 @@ for (const scenario of [
     await expect(row).toContainText('Cannot be decided');
     await expect(row).toContainText('Argument not checked');
     await row.click();
+    if (scenario === 'advice') {
+      await page.getByText('Inspect this edition', { exact: true }).click();
+      await expect(
+        page.getByText('Synthetic test source', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('e'.repeat(64), { exact: true }),
+      ).toBeVisible();
+      expect(posts).toBe(0);
+      expect(ledgerWrites).toBe(0);
+    }
     await page
       .getByRole('button', { name: 'Review this legal finding' })
       .click();

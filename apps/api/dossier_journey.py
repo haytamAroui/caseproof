@@ -1971,6 +1971,9 @@ def create_dossier_router(
                     "snapshot_hash": snapshot_hash, "tier1_override_permitted": False,
                     "legal_support_verified": False, "release_authorized": False,
                 }
+                rubric = getattr(decision_advisor, "decision_rubric", None)
+                if rubric is not None:
+                    common["decision_rubric"] = rubric
                 if kind == "exhibit":
                     common.update(source_kind="verified_exhibit_page", exhibit_reference_id=reference)
                 # Hash before the call; a store returning a shared mutable object cannot
@@ -2061,8 +2064,12 @@ def create_dossier_router(
                         )
 
                 key = digest_key("selected-decision-v1", case_id, brief_id, snapshot_hash, queue_item_id)
-                policy = digest_key(decision_advisor.destination, DECISION_MODEL,
-                                    EVIDENCE_POLICY_VERSION, initial_binding.hex())
+                # A spent selection from an older rubric is not silently relabelled
+                # or repeated. Same key + changed policy is a settings conflict.
+                policy_parts = [decision_advisor.destination, DECISION_MODEL, EVIDENCE_POLICY_VERSION, initial_binding.hex()]
+                if rubric is not None:
+                    policy_parts.append(rubric)
+                policy = digest_key(*policy_parts)
                 result = once_per_selection(
                     ledger=multipass.run_ledger, key=key, policy=policy, confirm=confirm_current, compute=compute,
                 )

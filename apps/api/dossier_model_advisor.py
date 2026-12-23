@@ -25,6 +25,8 @@ class DossierModelAdvisor:
     extract: ProviderCall
     decide: ProviderCall
     reserve_call: CallReservation | None = None
+    # Only the actual provider factory sets this; a custom injected port is not attested.
+    decision_rubric: str | None = None
 
     def _authorize(
         self,
@@ -108,4 +110,4 @@ class DossierModelAdvisor:
         result = run_legal_review(context, extract=self.extract, decide=self.decide, before_call=before_call)
         # Discard results if authorization was revoked during either call.
         authorize()
-        return result
+        return {**result, "decision_rubric": self.decision_rubric} if self.decision_rubric else result

@@ -202,11 +202,14 @@ def browser_final_release(ctx, report, release, original_sha):
         if len(frozen_sources) != count + 2 or set(frozen_sources) != expected_sources:
             raise RuntimeError("DEV_SCALE_SIGNED_SOURCE_SCOPE_MISMATCH")
         review = report["human_decisions"]
+        from application.litigation.statutory_release import statutory_evidence
+
         evidence = verify_signed_export_artifact(
             manifest, data, kind="docx", verify_receipt=ctx.verify_receipt,
             expected_case_id=case, expected_brief_id=brief, expected_snapshot_hash=snapshot,
             expected_release_id=release["release_id"], expected_source_sha256=original_sha,
             expected_review_request_ids=[r["request_id"] for r in review],
+            expected_statutory_evidence=statutory_evidence(report),
             expected_review_sha256=hashlib.sha256(canonical(review).encode()).hexdigest(),
         )
         expected = ("Pièce" if os.environ["CASEPROOF_DEV_SCALE_LANG"] == "fr" else "Stuk") + " 99"

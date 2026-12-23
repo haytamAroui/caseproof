@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
+import { FrozenStatutorySource } from './FrozenStatutorySource';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
@@ -31,6 +32,8 @@ export function DossierLegalCheck({
   const { t, legalStatusLabel } = useLocale();
   const reasonLabel = (reason: string): string => {
     switch (reason) {
+      case 'sub_article_locator_not_checked_in_corpus':
+        return t('lawLocatorUnchecked');
       case 'draft_version_not_resolved':
         return t('dossierLegalVersionUnresolved');
       case 'several_declared_versions_none_chosen':
@@ -105,17 +108,10 @@ export function DossierLegalCheck({
                   </blockquote>
                 </Notice>
               )}
-              {row.article_excerpt && (
-                <div>
-                  <h3>{t('legalStored')}</h3>
-                  <p>{row.article_excerpt}</p>
-                  {row.article_excerpt_truncated && (
-                    <small>{t('dossierLegalExcerpt')}</small>
-                  )}
-                  <p>{row.corpus_version}</p>
-                  <small>{row.source_uri}</small>
-                </div>
-              )}
+              <FrozenStatutorySource
+                row={row}
+                pack={check.corpus_pack_sha256}
+              />
               {findings.some(
                 (finding) => finding.reference_id === row.reference_id,
               ) &&

@@ -29,6 +29,7 @@ from application.litigation.release_completeness import (
 )
 from application.litigation.report_projection import canonical as canonical_report
 from application.litigation.report_projection import render_dossier_export
+from application.litigation.statutory_release import statutory_evidence
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.export_rights_manifest import (
     attest_export_rights,
@@ -202,6 +203,10 @@ def release_manifest(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         if release_scope != expected:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    try:
+        frozen_law = statutory_evidence(report)
+    except ValueError:
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
     sources = report["sources"]
     if rights_attestation is not None:
         validate_export_rights(rights_attestation, sources)
@@ -257,6 +262,7 @@ def release_manifest(
         )
     return {
         "schema": "caseproof-reviewed-release-v1",
+        **({"statutory_evidence": frozen_law} if frozen_law is not None else {}),
         "case_id": report["case_id"],
         "brief_id": report["brief_id"],
         "snapshot_hash": report["snapshot_hash"],
@@ -302,6 +308,7 @@ def verify_signed_export_artifact(
     expected_source_sha256: str | None = None,
     expected_review_request_ids: list[str] | None = None,
     expected_review_sha256: str | None = None,
+    expected_statutory_evidence: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Independently verify a downloaded signed export artifact against its manifest.
 
@@ -344,6 +351,9 @@ def verify_signed_export_artifact(
         raise ValueError("STALE_REVIEW_DECISIONS_MISMATCH")
     if expected_review_sha256 is not None and manifest.get("review_sha256") != expected_review_sha256:
         raise ValueError("REVIEW_DIGEST_MISMATCH")
+
+    if expected_statutory_evidence is not None and manifest.get("statutory_evidence") != expected_statutory_evidence:
+        raise ValueError("STATUTORY_EVIDENCE_BINDING_MISMATCH")
 
     receipt = manifest.get("server_receipt")
     unsigned = {key: value for key, value in manifest.items() if key != "server_receipt"}

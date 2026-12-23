@@ -10,6 +10,7 @@ import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
 import { ParagraphComparison } from './ParagraphComparison';
+import { FrozenEditionComparison } from './FrozenEditionComparison';
 import { comparisonCounts, findingReasons } from './comparison';
 import { boundedRedline } from './boundedRedline';
 
@@ -672,6 +673,10 @@ export function CorrectionPanel({
           </Notice>
           <ComparisonSummary
             old={comparison.old}
+            current={comparison.current}
+          />
+          <FrozenEditionComparison
+            previous={comparison.old}
             current={comparison.current}
           />
           <ExhibitScopeChanges value={drift?.exhibit_changes} />

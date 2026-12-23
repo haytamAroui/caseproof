@@ -1,0 +1,79 @@
+"""Synthetic fixtures. No official law, application date, or legal support is certified."""
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any
+
+import pytest
+
+from application.litigation.belgian_corpus_reference import build_belgian_reference_pack
+from application.litigation.dossier_legal_check import build_dossier_legal_check
+from application.litigation.dossier_legal_findings import reviewable_legal_findings
+from application.litigation.statutory_release import statutory_evidence
+
+REGION = "word/document.xml"
+QUOTES = {
+    "fr": ("Article 8.8 du Code civil", "Admissibilité des modes de preuve. Hormis les cas où la loi en dispose autrement, la preuve peut être rapportée par tous modes de preuve."),
+    "nl": ("Artikel 8.8 BW", "Toelaatbaarheid van bewijsmiddelen. Behoudens de gevallen waarin de wet anders bepaalt, kan het bewijs worden geleverd door alle bewijsmiddelen."),
+}
+
+
+def _frozen(lang: str, suffix: str = "", *, wrong_word: bool = False) -> dict[str, Any]:
+    cite, text = QUOTES[lang]
+    if wrong_word:
+        text = text.replace("preuve.", "argent.") if lang == "fr" else text.replace("bewijsmiddelen.", "bedragen.")
+    regions = {REGION: f"{cite} : «{text}»{suffix}"}
+    check = build_dossier_legal_check(regions, build_belgian_reference_pack().config)
+    return {"legal_check": check, "findings": reviewable_legal_findings(check, regions)}
+
+
+@pytest.mark.parametrize("lang", ["fr", "nl"])
+def test_locator_attached_to_long_quote_not_certified(lang: str) -> None:
+    report = _frozen(lang, " (§ 99).")
+    row = report["legal_check"]["rows"][0]
+    assert (row["status"], row["reason"]) == ("UNDETERMINED", "sub_article_locator_not_checked_in_corpus")
+    assert row["edition_source"]["language"] == lang
+    assert row["edition_source"]["source_kind"] == "synthetic"
+    assert row["quote"] == QUOTES[lang][1]
+    assert _frozen(lang, " (§ 99).", wrong_word=True)["legal_check"]["rows"][0]["status"] == "FAIL"
+    for other in (". (§ 99).", "\n(§ 99).", "; art. 8.5, § 2."):
+        assert _frozen(lang, other)["legal_check"]["rows"][0]["status"] == "PASS"
+
+
+@pytest.mark.parametrize("lang", ["fr", "nl"])
+def test_statutory_release_binds_exact_frozen_rows_and_no_raw_contents(lang: str) -> None:
+    report = _frozen(lang)
+    law = statutory_evidence(report)
+    assert law is not None
+    assert law["claim_support"] == "not_assessed"
+    assert law["corpus_pack_sha256"] == report["legal_check"]["corpus_pack_sha256"]
+    bound = law["rows"][0]
+    row = report["legal_check"]["rows"][0]
+    assert (bound["edition_source"], bound["finding_basis_sha256"]) == (
+        row["edition_source"], report["findings"][0]["legal_basis_sha256"],
+    )
+    assert bound["edition_source"]["derived_sha256"] == row["source_sha256"]
+    assert row["draft_context"] not in str(law) and row["quote"] not in str(law)
+    changed = deepcopy(report)
+    changed["legal_check"]["rows"][0]["edition_source"]["original_sha256"] = "0"*64
+    with pytest.raises(ValueError, match="frozen finding"):
+        statutory_evidence(changed)
+    assert statutory_evidence({"legal_check": {"rows": []}}) is None
+
+
+@pytest.mark.parametrize("lang", ["fr", "nl"])
+def test_signed_docx_checks_frozen_statute_independently_of_manifest(lang: str) -> None:
+    from apps.api.dossier_export_release import verify_signed_export_artifact
+    from tests.test_signed_export_integrity import _build_signed_fixture, _verifier
+
+    manifest, artifact, meta = _build_signed_fixture(lang=lang)
+    expected = statutory_evidence(_frozen(lang))
+    verifier = {
+        "kind": "docx", "verify_receipt": _verifier(meta["secret"]),
+        **{"expected_" + k: meta[k] for k in ("case_id", "brief_id", "release_id", "snapshot_hash")},
+    }
+    assert manifest["statutory_evidence"] == expected
+    assert verify_signed_export_artifact(manifest, artifact, expected_statutory_evidence=expected, **verifier)["verified"]
+    other = statutory_evidence(_frozen("nl" if lang == "fr" else "fr"))
+    with pytest.raises(ValueError, match="STATUTORY_EVIDENCE_BINDING_MISMATCH"):
+        verify_signed_export_artifact(manifest, artifact, expected_statutory_evidence=other, **verifier)

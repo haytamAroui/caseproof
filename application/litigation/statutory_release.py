@@ -1,0 +1,79 @@
+"""Allowlisted edition identities in signed dossier manifests; no statutory/draft text or AI."""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from application.litigation.dossier_legal_findings import legal_row_basis
+
+_HEX = re.compile(r"[a-f0-9]{64}\Z")
+_REF = re.compile(r"law-[a-f0-9]{64}\Z")
+_STATUS = {"not_configured", "corpus_unavailable", "checked_scope", "partial_scope"}
+_EDITION_KEYS = {"act", "article", "language", "edition", "original_sha256", "derived_sha256",
+                 "source_kind", "acquired_at", "consolidated"}
+
+
+def _text(value: object, max_len: int) -> bool:
+    return type(value) is str and 0 < len(value) <= max_len
+
+
+def _digest(value: object) -> bool:
+    return isinstance(value, str) and _HEX.fullmatch(value) is not None
+
+
+def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
+    """Build only from a new, frozen check; an old report cannot acquire today's evidence."""
+    check = report.get("legal_check")
+    if check is not None and not isinstance(check, dict):
+        raise ValueError("invalid frozen legal check")
+    if check is None or check.get("edition_evidence_schema") is None:
+        return None  # Legacy reports have no such attestation.
+    if type(check["edition_evidence_schema"]) is not int or check["edition_evidence_schema"] != 1 or check.get("status") not in _STATUS or check.get("claim_support") != "not_assessed":
+        raise ValueError("invalid frozen legal scope")
+    pack = check.get("corpus_pack_sha256")
+    if (pack is not None and not _digest(pack)) or (check["status"] in {"checked_scope", "partial_scope"} and not _digest(pack)):
+        raise ValueError("invalid frozen corpus digest")
+    rows = check.get("rows")
+    skipped = check.get("skipped_regions")
+    omitted = check.get("omitted_rows")
+    if (not isinstance(rows, list) or len(rows) > 200 or type(omitted) is not int or omitted < 0
+            or not isinstance(skipped, list) or any(not _text(v, 512) for v in skipped)):
+        raise ValueError("invalid frozen legal scope counts")
+    findings = {f.get("reference_id"): f for f in report.get("findings", []) if f.get("finding_kind") == "legal"}
+    result = []
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("invalid frozen legal row")
+        ref = row.get("reference_id")
+        if not isinstance(ref, str) or not _REF.fullmatch(ref) or ref in seen:
+            raise ValueError("invalid frozen legal reference")
+        seen.add(ref)
+        f = findings.get(ref)
+        a, b = row.get("start"), row.get("end")
+        if (not f or f.get("region") != row.get("region") or not _text(row.get("region"), 512)
+                or f.get("offsets") != {"start": a, "end": b} or type(a) is not int or type(b) is not int or not 0 <= a < b
+                or f.get("legal_status") != row.get("status") or f.get("legal_reason") != row.get("reason")
+                or row.get("status") not in {"PASS", "FAIL", "UNVERIFIED", "UNDETERMINED"}
+                or not _text(row.get("reason"), 200) or f.get("legal_basis_sha256") != legal_row_basis(row)
+                or f.get("legal_corpus_pack_sha256") != pack or f.get("legal_corpus_text_sha256") != row.get("source_sha256")
+                or f.get("legal_corpus_version") != row.get("corpus_version")):
+            raise ValueError("legal reference does not match frozen finding")
+        edition = row.get("edition_source")
+        if edition is not None:
+            if (not isinstance(edition, dict) or set(edition) != _EDITION_KEYS
+                    or not _digest(edition["original_sha256"]) or not _digest(edition["derived_sha256"])
+                    or edition["derived_sha256"] != row.get("source_sha256") or edition["article"] != row.get("article")
+                    or edition["edition"] != row.get("corpus_version") or type(edition["consolidated"]) is not bool
+                    or any(not _text(edition[k], 256) for k in ("act", "article", "language", "edition", "source_kind", "acquired_at"))):
+                raise ValueError("invalid frozen statutory edition")
+        elif row.get("source_sha256") is not None or row.get("corpus_version") is not None:
+            raise ValueError("bound article missing edition evidence")
+        result.append({"reference_id": ref, "region": row["region"], "start": a, "end": b,
+                       "article": row.get("article"), "status": row["status"], "reason": row["reason"],
+                       "finding_basis_sha256": f["legal_basis_sha256"],
+                       "edition_source": dict(edition) if edition is not None else None})
+    if set(findings) != seen:
+        raise ValueError("frozen statutory reference set mismatch")
+    return {"schema": "caseproof-statutory-evidence-v1", "status": check["status"], "corpus_pack_sha256": pack,
+            "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}

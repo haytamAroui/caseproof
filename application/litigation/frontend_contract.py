@@ -70,6 +70,20 @@ class LegalSemanticAdvisoryView(BaseModel):
     source_passage: str
 
 
+class StatutoryEditionSourceView(BaseModel):
+    """Identity of the local capture, never proof of authority or rights."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    act: str
+    article: str
+    language: str
+    edition: str
+    original_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    derived_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    source_kind: str
+    acquired_at: str
+    consolidated: bool
+
+
 class DossierLegalRowView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     region: str
@@ -86,6 +100,7 @@ class DossierLegalRowView(BaseModel):
     corpus_version: str | None
     source_uri: str | None
     source_sha256: str | None
+    edition_source: StatutoryEditionSourceView | None = None
     article_excerpt: str | None
     article_excerpt_truncated: bool
     semantic_advisory: LegalSemanticAdvisoryView | None = None
@@ -94,6 +109,7 @@ class DossierLegalRowView(BaseModel):
 
 class DossierLegalCheckView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    edition_evidence_schema: Literal[1] | None = None
     status: Literal["not_configured", "corpus_unavailable", "checked_scope", "partial_scope"]
     corpus_pack_sha256: str | None
     dataset_scope: Literal["synthetic_fixture_not_authority"] | None = None

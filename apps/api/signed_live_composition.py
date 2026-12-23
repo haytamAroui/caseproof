@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
+from application.litigation.legal_decision_contract import RUBRIC_VERSION_V6
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.litigation_original_reader import AuthorizedOriginalReader
 from apps.api.litigation_review_workspace import ReviewLedger, SignedReviewWorkspace
@@ -588,6 +589,7 @@ def packaged_opt_in_deep_review_ports(
             issue_release=read_release,
             reserve_call=multipass.reserve_decision_host,
             post=capped_decision_post,
+            rubric_version=RUBRIC_VERSION_V6,
         ),
     }
 
@@ -648,6 +650,7 @@ def _signed_deep_review_ports(env: Mapping[str, str], lookup: ScopedReleaseLooku
     )
     return {"luna_multipass_advisor": multipass, "legal_model_advisor": make_requesty_dossier_advisor(
         api_key=key, issue_release=read_release, reserve_call=multipass.reserve_decision_host, post=decision_post,
+        rubric_version=RUBRIC_VERSION_V6,
     )}
 
 

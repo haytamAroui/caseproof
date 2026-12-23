@@ -95,6 +95,17 @@ _QUOTE_V3 = re.compile(
 _QUOTE_OPENERS = re.compile("[\u00ab\u2018\u201a\u2039\u201c\u201e\"]")
 _LOCATOR = re.compile(r"(?:\bal(?:in[ée]a|\.)\s*\d|§\s*\d|\b(?:lid|paragraaf|section|point|sous-section|littera|lit\.)\s*\d)",
                       re.IGNORECASE)
+# Only an immediately attached, post-quote locator qualifies this reference.
+# A sentence terminator, newline, or another citation ends the attachment.
+_LOCATOR_JOIN = re.compile(r"[ \t\u00a0]*(?:[,(:\[]\s*)?", re.ASCII)
+
+
+def _trailing_locator(text: str, end: int) -> bool:
+    suffix = text[end:end + 96].split("\n", 1)[0].split("\r", 1)[0]
+    join = _LOCATOR_JOIN.match(suffix)
+    return bool(join and _LOCATOR.match(suffix, join.end()))
+
+
 _STATUS_RANK = {"PASS": 0, "UNDETERMINED": 1, "FAIL": 2}
 _BIND_GAP_MAX = 40
 _QUOTE_MAX = 4000
@@ -296,6 +307,8 @@ def check_legal_references(
                     continue
                 issue = _excerpt_issue(q, article_norm, _norm_exact(record.body_start), v3,
                                        record.body_start_basis == "publisher_pdf_layout")
+                if issue is None and m.start() >= cite.span.end and _trailing_locator(text, m.end()):
+                    issue = "sub_article_locator_not_checked_in_corpus"
                 verdicts.append(("UNDETERMINED", issue, raw_q) if issue else
                                 ("PASS", "quotation_found_verbatim_in_corpus_article", raw_q))
             if not verdicts:
