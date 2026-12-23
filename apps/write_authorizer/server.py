@@ -21,7 +21,7 @@ import http.client
 import json
 import os
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 from typing import Any, Protocol
@@ -174,6 +174,10 @@ class WriteGatewayPort(Protocol):
         version_id: str,
     ) -> RightsPolicy | None: ...
 
+    def read_rights_bundle(
+        self, *, bearer: str, case_id: str, sources: Sequence[tuple[str, str]],
+    ) -> tuple[RightsPolicy | None, ...]: ...
+
     def verify_storage_readback(
         self,
         *,
@@ -206,6 +210,11 @@ class _GatewayRightsReader:
         return self._gateway.read_rights_policy(
             bearer=bearer, case_id=case_id, document_id=document_id, version_id=version_id
         )
+
+    def read_bundle(
+        self, *, bearer: str, case_id: str, sources: Sequence[tuple[str, str]],
+    ) -> tuple[RightsPolicy | None, ...]:
+        return self._gateway.read_rights_bundle(bearer=bearer, case_id=case_id, sources=sources)
 
 
 async def _read_bounded_body(request: Request, limit: int) -> bytes | None:

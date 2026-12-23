@@ -14,7 +14,7 @@ import hashlib
 import http.client
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -250,6 +250,12 @@ class FakeGateway:
         if self.rights_error is not None:
             raise self.rights_error
         return self.rights_policy
+
+    def read_rights_bundle(
+        self, *, bearer: str, case_id: str, sources: Sequence[tuple[str, str]],
+    ) -> tuple[RightsPolicy | None, ...]:
+        return tuple(self.read_rights_policy(bearer=bearer, case_id=case_id, document_id=document, version_id=version)
+                     for document, version in sources)
 
     def verify_storage_readback(
         self,
@@ -609,6 +615,79 @@ def test_export_release_happy_path_replay_and_all_denials(tmp_path: Path) -> Non
     assert any(r["idempotent_replay"] is True for r in records)
     assert any(r["reason"] == "export_rights_version_drift" for r in records)
     assert any(r["reason"] == "actor_binding_mismatch" for r in records)
+
+
+def test_packaged_full_release_uses_one_pinned_signed_rights_snapshot(monkeypatch, tmp_path: Path) -> None:
+    client, gateway, audit_file, _ = _make_client_and_audit(tmp_path)
+    wire = SupabaseWriteGateway(PILOT_REF, PILOT_BUCKET, PUB_KEY, SVC_KEY)
+    request = _make_release_request(actor_id=gateway.actor_id)
+    attestation = request["manifest"]["rights_attestation"]["sources"]
+    for i in range(51):
+        document, version, digest = str(uuid4()), str(uuid4()), _sha(str(i).encode())
+        request["manifest"]["sources"].append({
+            "role": "inventory" if i == 0 else "exhibit", "version_id": version, "sha256": digest,
+        })
+        attestation.append({"document_id": document, "version_id": version, "original_sha256": digest,
+                            "decision": "allow", "policy_version": 1})
+    request["manifest"] = _rehash_manifest(request["manifest"])
+    expected = [{"document_id": row["document_id"], "version_id": row["version_id"]} for row in attestation]
+    policy = {"policy_status": "present", "policy_version": 1, "origin": "CLIENT_UPLOAD",
+              "classification": "CLIENT_CONFIDENTIAL", "authorization_reference_present": True,
+              "process": True, "indexForSearch": True, "useAcrossMatters": False, "export": True}
+    calls = []
+    outcome = ["allow"]
+
+    class SignedConnection:
+        def __init__(self, host, timeout):
+            assert host == f"{PILOT_REF}.supabase.co" and timeout == 5
+
+        def request(self, method, path, body, headers):
+            assert method == "POST" and path == "/rest/v1/rpc/caseproof_rights_bundle_snapshot"
+            assert headers["apikey"] == PUB_KEY and headers["Authorization"].startswith("Bearer ")
+            assert SVC_KEY not in str(headers) and headers["Cache-Control"] == "no-store"
+            assert headers["Authorization"] == "Bearer synthetic-user-bearer"
+            assert json.loads(body) == {"p_case": request["case_id"], "p_sources": expected}
+            calls.append(path)
+            rows = [{**identity, "policy": dict(policy)} for identity in expected]
+            self.status = 200
+            if outcome[0] == "deny":
+                rows[-1]["policy"]["export"] = False
+            elif outcome[0] == "drift":
+                rows[-1]["policy"]["policy_version"] = 2
+            elif outcome[0] == "incomplete":
+                rows.pop()
+            elif outcome[0] == "offline":
+                self.status = 503
+            self.raw = _canonical({"case_id": request["case_id"], "sources": rows}).encode()
+
+        def getresponse(self):
+            return self
+
+        def read(self, size):
+            assert size == 32769
+            return self.raw[:size]
+
+        def close(self):
+            pass
+
+    def forbidden_single(**_kwargs):
+        pytest.fail("Bundled release fell back to individual signed policies")
+
+    monkeypatch.setattr(http.client, "HTTPSConnection", SignedConnection)
+    monkeypatch.setattr(gateway, "read_rights_bundle", wire.read_rights_bundle)
+    monkeypatch.setattr(gateway, "read_rights_policy", forbidden_single)
+    gateway.privileged_response = (200, {"state": "released", "manifest": request["manifest"]})
+
+    # The read-only RPC may never be dispatched with the service credential.
+    with pytest.raises(ValueError, match="not allowlisted"):
+        wire.call_privileged_rpc("caseproof_rights_bundle_snapshot", {})
+    for name, status in (("allow", 200), ("deny", 403), ("drift", 409), ("incomplete", 503), ("offline", 503)):
+        outcome[0] = name
+        before = len(calls)
+        result = _signed_post(client, EXPORT_RELEASE_PATH, request, bearer="synthetic-user-bearer")
+        assert result.status_code == status, result.text
+        assert len(calls) == before + 1 and len(gateway.privileged_calls) == 1
+    verify_audit_chain(_read_audit(audit_file))
 
 
 def test_network_guard_signing_rotation_skew_replay_and_unknown_routes(tmp_path: Path) -> None:
