@@ -138,12 +138,23 @@ def emit(
         not staged or lang not in ("fr", "nl") or scale != "limit"
         or not isinstance(commit, str) or re.fullmatch("[0-9a-f]{40}", commit) is None
     )
-    verified_stage = storage_empty = 0
+    verified_stage = storage_empty = stage_milestone = 0
+    milestones = ["DEV_SCALE_INTAKE_COMPLETE", "DEV_SCALE_STEP READBACK PROGRESS 52/52 0"]
+    if stage == "geometry":
+        milestones += ["DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
+                       "DEV_SCALE_OCR_CHECKED"]
     expected_stage = f"DEV_SCALE_STAGE_VERIFIED {stage} {lang} {scale} {commit} 52 {1000 if stage == 'geometry' else 0}"
     signed = clean = 0
     invalid_receipt = False
     for raw in lines:
         line = raw.rstrip()
+        if staged and line in milestones:
+            if stage_milestone < len(milestones) and line == milestones[stage_milestone]:
+                stage_milestone += 1
+            else:
+                invalid_stage = True
+        if staged and line == "DOSSIER_COMPLETE_SIGNED_JOURNEY_AND_TEARDOWN_PASSED":
+            invalid_stage = True
         if line in _STAGES or (line.startswith("DEV_SCALE_ERROR ") and
                                line == "DEV_SCALE_ERROR " + public_error(line.removeprefix("DEV_SCALE_ERROR "))):
             if staged and (line.startswith(("DEV_SCALE_ERROR ", "DOSSIER_CORRECTED_",
@@ -160,7 +171,8 @@ def emit(
                 clean += 1
             print(line, flush=True)
         elif line.startswith("DEV_SCALE_STAGE_VERIFIED "):
-            if staged and not invalid_stage and line == expected_stage and not clean and not storage_empty:
+            if (staged and not invalid_stage and line == expected_stage and not clean and not storage_empty
+                    and stage_milestone == len(milestones)):
                 verified_stage += 1
                 print(line, flush=True)
             else:

@@ -51,19 +51,27 @@ def test_evidence_requires_exact_stage_language_counts_and_cleanup(stage, pages,
     opts = dict(stage=stage, lang=lang, scale="limit", commit=COMMIT)
     marker = f"DEV_SCALE_STAGE_VERIFIED {stage} {lang} limit {COMMIT} 52 {pages}"
     storage, zero = "M05_STORAGE_EMPTY_VERIFIED", "ZERO_RESIDUAL_VERIFIED"
-    assert emit([marker, storage, zero], **opts) == 0
-    assert capsys.readouterr().out.splitlines() == [marker, storage, zero]
+    milestones = ["DEV_SCALE_INTAKE_COMPLETE", "DEV_SCALE_STEP READBACK PROGRESS 52/52 0"]
+    if stage == "geometry":
+        milestones += ["DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
+                       "DEV_SCALE_OCR_CHECKED"]
+    assert emit([*milestones, marker, storage, zero], **opts) == 0
+    assert capsys.readouterr().out.splitlines() == [*milestones, marker, storage, zero]
+    assert emit([marker, storage, zero], **opts) == 1
+    assert emit([*milestones[1:], marker, storage, zero], **opts) == 1
+    assert emit([*reversed(milestones), marker, storage, zero], **opts) == 1
     for bad in ([storage, zero], [marker, zero], [marker, storage], [zero, storage, marker],
                 [marker, marker, storage, zero], [marker.replace(" 52 ", " 49 "), storage, zero],
                 [marker, "DEV_SCALE_ERROR UNEXPECTED", storage, zero],
+                [marker, "DOSSIER_COMPLETE_SIGNED_JOURNEY_AND_TEARDOWN_PASSED", storage, zero],
                 [marker, "DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED", storage, zero],
                 [marker.replace(f" {lang} ", " bad "), storage, zero],
                 [marker.replace(f" {pages}", " 999"), storage, zero],
                 [marker.replace(COMMIT, "SECRET"), storage, zero]):
-        assert emit(bad, **opts) == 1
+        assert emit([*milestones, *bad], **opts) == 1
         assert "SECRET" not in capsys.readouterr().out
     if stage == "preserve":
-        assert emit(["DEV_SCALE_OCR_CHECKED", marker, storage, zero], **opts) == 1
+        assert emit([*milestones, "DEV_SCALE_OCR_CHECKED", marker, storage, zero], **opts) == 1
     assert emit([marker, storage, zero]) == 1  # Full cannot pass a partial-stage marker.
 
 
@@ -224,6 +232,8 @@ def test_wrapper_always_tears_down_and_never_claims_full_export(monkeypatch, tmp
     def simulated_stage():
         if failed:
             raise RuntimeError("synthetic failure")
+        print("DEV_SCALE_INTAKE_COMPLETE")
+        print("DEV_SCALE_STEP READBACK PROGRESS 52/52 0")
         print(f"DEV_SCALE_STAGE_VERIFIED preserve fr limit {COMMIT} 52 0")
 
     monkeypatch.setattr(live, "main", simulated_stage)
