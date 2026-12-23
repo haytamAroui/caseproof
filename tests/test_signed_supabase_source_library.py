@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 
 from apps.api.signed_supabase_originals import (
+    PrivateReadTemporarilyUnavailable,
     PrivateStorageDenied,
     PrivateStorageIntegrityError,
     SignedOriginalsStorage,
@@ -208,3 +209,16 @@ def test_shadow_failure_preserves_successful_original(
         ).read(**args()) == DATA
     assert "evaluation_unavailable" in caplog.text
     assert "private test-only text" not in caplog.text
+
+
+@pytest.mark.parametrize("prefix", [[], [meta()], [meta(), (200, DATA)]])
+def test_transient_metadata_or_storage_read_can_be_restarted_with_fresh_authorization(monkeypatch, prefix):
+    requests = fake_http(monkeypatch, [*prefix, (503, b"private upstream body"), meta(), (200, DATA), meta()])
+    reader = library()
+    with pytest.raises(PrivateReadTemporarilyUnavailable):
+        reader.read(**args())
+    assert reader.read(**args()) == DATA
+    assert "caseproof_private_source_versions" in requests[-3][1]
+    assert "/storage/v1/object/authenticated/" in requests[-2][1]
+    assert requests[-1][1] == requests[-3][1]
+    assert all(r[0] == "GET" and r[3]["Authorization"] == "Bearer signed-jwt-fixture" for r in requests)

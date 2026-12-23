@@ -192,18 +192,22 @@ def fixture_correction_command(anchor, first, current, original, *, fixture=None
     return command
 
 
-def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None, scale=None):
+def correction_acceptance(token, sessions, signin, credentials, case, base, current, bundle, registered, proc, *, fixture=None, scale=None, step=None):
     """Opt-in installed-schema acceptance; reserve cleanup ownership before upload."""
+    mark = step if step is not None else (lambda _: None)
     first = current['findings'][0]
+    mark("WORD_ANCHOR")
     anchor = json_request(
         token, 'GET', base + f"/snapshots/{current['snapshot_hash']}/references/{first['reference_id']}/correction-anchor",
     )
+    mark("WORD_REVIEW")
     command = fixture_correction_command(anchor, first, current, bundle[0], fixture=fixture)
     json_request(token, 'POST', base + '/reviews', {
         'snapshot_hash': current['snapshot_hash'], 'reference_id': first['reference_id'],
         'request_id': str(uuid4()), 'decision': 'CONFIRMED_QUALIFIED',
         'rationale': 'Synthetic reviewer requests an explicit page correction',
         'reviewed_region_ids': [r['region_id'] for r in first.get('visual_assessment', {}).get('regions', [])]})
+    mark("WORD_PREVIEW")
     preview = json_request(token, 'POST', base + '/corrections/preview',
                            {k: v for k, v in command.items() if k != 'request_id'})
     values = {k: v for k, v in command.items() if k != 'request_id'}
@@ -225,6 +229,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         'parent_version_id': brief, 'parent_sha256': command['original_sha256'],
         'reference_id': first['reference_id'], 'sha256': hashlib.sha256(derivative).hexdigest(),
         'byte_length': len(derivative)}
+    mark("WORD_RESERVE")
     status, raw = direct(token, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
         '/rest/v1/rpc/caseproof_dossier_draft_reserve', 'POST',
         {'p_case': case, 'p_request': command['request_id'], 'p_action': 'reserve', 'p_data': reservation})
@@ -238,19 +243,25 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
         code, _ = request(sessions[role].access_token, 'POST', base + '/corrections/commit', command)
         if code not in (403, 404):
             raise RuntimeError('CORRECTION_UNGRANTED_COMMIT_NOT_DENIED')
+    mark("WORD_COMMIT")
     committed = json_request(token, 'POST', base + '/corrections/commit', command)
+    mark("WORD_REPLAY")
     replayed = json_request(token, 'POST', base + '/corrections/commit', command)
     if not committed['committed'] or committed['version_id'] != reserved['version_id'] or replayed['version_id'] != committed['version_id']:
         raise RuntimeError('CORRECTION_COMMIT_REPLAY_FAILED')
     new_base = base.replace(brief, committed['version_id'])
+    mark("WORD_RIGHTS")
     assert_fixture_correction_rights(case, reserved, brief, sessions, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'])
+    mark("WORD_RECHECK")
     rechecked = json_request(token, 'POST', new_base + '/recheck')
     if rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
+    mark("WORD_EXPORT")
     exported = json_request(token, 'GET', new_base + '/export')
     if exported['human_decisions']:
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_DECISIONS')
     # Originals and every exhibit retain the exact bytes supplied before correction.
+    mark("EXHIBIT_VERIFY")
     for source, row in zip(bundle[1:], registered[1:], strict=True):
         code, raw = request(token, 'GET', new_base + '/sources/' + row['version_id'] + '/original')
         if code != 200 or hashlib.sha256(raw).hexdigest() != source.sha256:
@@ -259,6 +270,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     proc = _server_start()
     try:
         fresh = signin.sign_in(credentials['owner']).access_token
+        mark("COLD_REOPEN")
         reopened = json_request(fresh, 'GET', new_base + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
         if reopened != exported:
             raise RuntimeError('CORRECTION_COLD_REOPEN_CHANGED_REPORT')
@@ -279,7 +291,9 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             if scale is not None:
                 from scripts.synthetic_scale_fixture import complete_bindings
                 complete_bindings(reconfirm_body, registered, fixture)
+            mark("FINAL_CONFIRM")
             json_request(fresh, 'POST', new_base + '/confirmation', reconfirm_body)
+            mark("FINAL_REPORT")
             confirmed_final = json_request(fresh, 'GET', new_base)
             if (confirmed_final.get('brief_id') != committed['version_id']
                     or not confirmed_final.get('confirmation_id')
@@ -294,6 +308,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                     raise RuntimeError('SCALE_MISSING_REFERENCE_INCORRECTLY_RESOLVED')
                 final_first = next(f for f in reversed(confirmed_final['findings'])
                                    if f.get('technical_check') == 'checked' and f.get('version_id') is not None)
+            mark("FINAL_REVIEW")
             json_request(fresh, 'POST', new_base + '/reviews', {
                 'snapshot_hash': confirmed_final['snapshot_hash'],
                 'reference_id': final_first['reference_id'],
@@ -302,6 +317,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 'rationale': 'Synthetic reviewer verified corrected final revision prior to signed release',
                 'reviewed_region_ids': [r['region_id'] for r in final_first.get('visual_assessment', {}).get('regions', [])],
             })
+            mark("FINAL_REPORT")
             final_report = json_request(fresh, 'GET', new_base + '/export')
             if (final_report.get('brief_id') != committed['version_id']
                     or final_report.get('snapshot_hash') != confirmed_final['snapshot_hash']
@@ -313,6 +329,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             owner_id = str(sessions['owner'].user_id)
             fixture_export_grant(admin_key, run, owner_id, case, True)
             try:
+                mark("SIGN_EXPORT")
                 release = verify_protected_signed_release(
                     fresh, sessions, new_base, final_report, label='CORRECTED_FINAL'
                 )
@@ -321,14 +338,17 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                     from scripts.synthetic_scale_fixture import check_scale_report
 
                     check_scale_report(final_report, registered, scale)
+                    mark("EXPORT_READ")
                     frozen = json_request(fresh, 'GET', new_base + '/releases/' + release['release_id'])
                     signer = DossierStore(os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
                                           hmac_secret=os.environ['CASEPROOF_RECEIPT_HMAC_SECRET'])
+                    mark("WEB_DOWNLOAD")
                     browser_final_release(signer, final_report, frozen, hashlib.sha256(derivative).hexdigest())
             finally:
                 fixture_export_grant(admin_key, run, owner_id, case, False)
             if scale is None:
                 verify_native_consent(dict(os.environ), case, committed['version_id'], brief, sessions)
+        mark("REVOKE")
         admin_rpc(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], 'revoke', {
             'p_run': os.environ['CASEPROOF_P3_RUN_ID'], 'p_owner': str(sessions['owner'].user_id), 'p_case': case})
         for suffix in ('/recheck', '/corrections/commit'):

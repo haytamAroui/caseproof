@@ -43,7 +43,10 @@ def public_error(value: str) -> str:
 # These values are the whole public diagnostic vocabulary. Never use exception
 # messages, URLs, response bodies, actor names or document identifiers here.
 _PHASES = frozenset({"SIGN_IN", "MATTER", "OWNER_GRANT", "FILE_SELECT", "RESERVE",
-                     "RIGHTS", "PRESERVE", "READBACK", "OCR", "CONFIRM", "CONFIRM_PRE", "CONFIRM_POST", "CONFIRM_VERIFY", "REVIEW_EXPORT"})
+                     "RIGHTS", "PRESERVE", "READBACK", "OCR", "CONFIRM", "CONFIRM_PRE", "CONFIRM_POST", "CONFIRM_VERIFY", "REVIEW_EXPORT",
+                     "WORD_ANCHOR", "WORD_REVIEW", "WORD_PREVIEW", "WORD_RESERVE", "WORD_COMMIT", "WORD_REPLAY",
+                     "WORD_RIGHTS", "WORD_RECHECK", "WORD_EXPORT", "EXHIBIT_VERIFY", "COLD_REOPEN", "FINAL_CONFIRM",
+                     "FINAL_REPORT", "FINAL_REVIEW", "SIGN_EXPORT", "EXPORT_READ", "WEB_DOWNLOAD", "REVOKE"})
 _CODES = frozenset({"BEGIN", "PROGRESS", "UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED",
                     "TIMEOUT", "REFUSED", "UNEXPECTED", "TARGET_CHANGED", "NETWORK"})
 
@@ -85,7 +88,9 @@ def summary(value: str) -> str:
 
 def load_timing(line: str) -> str | None:
     match = re.fullmatch(
-        r"DEV_SCALE_LOAD (START|CONTEXT|FIRST_RIGHTS|FETCH_PARSE|MAPPED_GEOMETRY|VISUAL|RECONCILE|FINAL_RIGHTS|SNAPSHOT) (0|[1-9][0-9]{0,5})",
+        r"DEV_SCALE_LOAD (START|CONTEXT|FIRST_RIGHTS|FETCH_PARSE|MAPPED_GEOMETRY|VISUAL|RECONCILE|FINAL_RIGHTS"
+        r"|SNAPSHOT|SNAP_READ|SNAP_BOUND|BYTES_BOUND|BYTES_MASKED|BYTES_RETRY|BYTES_TRANSIENT|BYTES_INVALID)"
+        r" (0|[1-9][0-9]{0,5})",
         line,
     )
     if match and int(match[2]) <= 600_000:

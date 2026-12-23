@@ -15,7 +15,9 @@ from apps.api.data_rights_shadow import observe_authorized_read
 from apps.api.signed_supabase_originals import (
     MAX_BYTES,
     MIME,
+    RETRYABLE_READ_IO,
     OriginalRef,
+    PrivateReadTemporarilyUnavailable,
     PrivateStorageDenied,
     PrivateStorageFailure,
     PrivateStorageIntegrityError,
@@ -83,12 +85,16 @@ class SignedSourceLibrary:
             )
             response = conn.getresponse()
             status, raw = response.status, response.read(MAX_METADATA_BYTES + 1)
-        except (OSError, TimeoutError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException) as exc:
+            if isinstance(exc, RETRYABLE_READ_IO):
+                raise PrivateReadTemporarilyUnavailable("Private source lookup unavailable") from None
             raise PrivateStorageOutcomeUnknown("Private source lookup unavailable") from None
         finally:
             conn.close()
         if status in (400, 401, 403, 404):
             raise PrivateStorageDenied("Private source unavailable") from None
+        if status in (502, 503, 504):
+            raise PrivateReadTemporarilyUnavailable("Private source lookup unavailable") from None
         if status != 200 or len(raw) > MAX_METADATA_BYTES:
             raise PrivateStorageOutcomeUnknown("Private source lookup incomplete") from None
         try:

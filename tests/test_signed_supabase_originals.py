@@ -11,6 +11,7 @@ from apps.api.signed_supabase_originals import (
     BUCKET,
     MAX_BYTES,
     OriginalRef,
+    PrivateReadTemporarilyUnavailable,
     PrivateStorageDenied,
     PrivateStorageExists,
     PrivateStorageFailure,
@@ -152,3 +153,28 @@ def test_object_path_is_bound_to_four_uuids_and_one_digest() -> None:
         OriginalRef(uuid4(), uuid4(), uuid4(), uuid4(), HASH.upper(), "text/plain")
     with pytest.raises(ValueError):
         OriginalRef(uuid4(), uuid4(), uuid4(), uuid4(), HASH, "application/octet-stream")
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_only_read_gateway_errors_can_offer_recovery(monkeypatch, status):
+    requests = _fake(monkeypatch, [(status, b""), (status, b"")])
+    store = SignedOriginalsStorage(KEY)
+    with pytest.raises(PrivateReadTemporarilyUnavailable):
+        store.get_verified(_ref(), "actor")
+    with pytest.raises(PrivateStorageOutcomeUnknown) as exc:
+        store.put_once(_ref(), "actor", DATA)
+    assert not isinstance(exc.value, PrivateReadTemporarilyUnavailable)
+    assert [r[0] for r in requests] == ["GET", "POST"]
+
+
+@pytest.mark.parametrize(("fault", "recoverable"), [(TimeoutError(), True), (OSError(), False)])
+def test_io_retry_boundary_excludes_unspecified_or_trust_failure(monkeypatch, fault, recoverable):
+    _fake(monkeypatch, [])
+
+    def unavailable(self):
+        raise fault
+
+    monkeypatch.setattr(FakeConnection, "getresponse", unavailable)
+    with pytest.raises(PrivateStorageOutcomeUnknown) as exc:
+        SignedOriginalsStorage(KEY).get_verified(_ref(), "actor")
+    assert isinstance(exc.value, PrivateReadTemporarilyUnavailable) is recoverable
