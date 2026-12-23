@@ -7,12 +7,12 @@ import io
 import json
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from docx import Document
-from playwright.sync_api import expect
 
 from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
@@ -24,7 +24,6 @@ from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
 from scripts.rights_signed_live import request as rights_rpc
 from scripts.synthetic_scale_fixture import SIZES, check_scale_report, complete_bindings, make_bundle
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
-from scripts.verify_dev_live_txt_journey import success
 from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
 from tests.fixtures.dossier_journey import confirmation
 
@@ -48,6 +47,54 @@ def settings(env):
     ).profile != "development":
         raise RuntimeError("DEV_SCALE_SYNTHETIC_TARGET_REQUIRED")
     return env["CASEPROOF_DEV_SCALE_LANG"], env["CASEPROOF_DEV_SCALE_SIZE"]
+
+
+def _intake_status_error(status_text: str) -> str | None:
+    if "Record processing and export rights" in status_text:
+        return "SCALE_UPLOAD_RIGHTS_STILL_REQUIRED"
+    if "failed fail-closed intake validation" in status_text:
+        return "SCALE_UPLOAD_VALIDATION_FAILED"
+    if "No completed intake receipt" in status_text:
+        return "SCALE_UPLOAD_INCOMPLETE"
+    if "Transfer stopped" in status_text:
+        return "SCALE_UPLOAD_ABORTED"
+    return None
+
+
+def _wait_for_intake_banner(page, banner, total_sources: int, timeout_seconds: float = 360.0) -> None:
+    start = time.monotonic()
+    deadline = start + timeout_seconds
+    last_milestone = 0
+    saw_busy = False
+    verified = 0
+    while True:
+        if banner.is_visible():
+            return
+        bar = page.locator("progress.intake-progress-bar")
+        if bar.count() > 0:
+            raw_value = bar.first.get_attribute("value")
+            if raw_value is not None and raw_value.isdigit():
+                verified = min(max(int(raw_value), 0), total_sources)
+                milestone = total_sources if verified == total_sources else (verified // 10) * 10
+                if milestone > last_milestone and (milestone >= 10 or milestone == total_sources):
+                    last_milestone = milestone
+                    print(f"DEV_SCALE_STAGE INTAKE_UPLOAD_PROGRESS_{milestone}_OF_{total_sources}", flush=True)
+        submit = page.locator('#intake-upload-form button[type="submit"]')
+        submit_count = submit.count()
+        submit_disabled = submit_count > 0 and submit.first.is_disabled()
+        if submit_disabled:
+            saw_busy = True
+        elapsed = time.monotonic() - start
+        if (saw_busy or elapsed >= 3.0) and not submit_disabled:
+            status_loc = page.locator("#intake-status")
+            if status_loc.count() > 0:
+                status_text = status_loc.first.inner_text()
+                error_code = _intake_status_error(status_text)
+                if error_code is not None and not banner.is_visible():
+                    raise RuntimeError(error_code)
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"SCALE_UPLOAD_TIMEOUT_AT_{verified}_OF_{total_sources}")
+        page.wait_for_timeout(1000)
 
 
 def _browser_intake(browser, bundle, org, run, key, owner):
@@ -111,7 +158,7 @@ def _browser_intake(browser, bundle, org, run, key, owner):
     if not banner.is_visible():
         page.get_by_role("button", name="Preserve or reconcile originals").click()
     print("DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT", flush=True)
-    expect(banner).to_be_visible(timeout=360_000)
+    _wait_for_intake_banner(page, banner, len(bundle))
     if len(rows) != len(bundle):
         raise RuntimeError("SCALE_NO_OWNED_MANIFEST")
     return case, rows
@@ -179,10 +226,12 @@ def main():
         token = owner.access_token
         base = f"/v2/matters/{case}/briefs/{rows[0]['version_id']}/dossier"
         scan = rows[3]
-        success(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
+        json_request(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
+        print("DEV_SCALE_STAGE INTAKE_OCR_INGESTED", flush=True)
         before = json_request(token, "GET", base)
         body = confirmation(before["bundle_signature"], str(uuid4()), rows[2]["version_id"], scan["version_id"], fixture=fixture)
         json_request(token, "POST", base + "/confirmation", complete_bindings(body, rows, fixture))
+        print("DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED", flush=True)
         report = json_request(token, "GET", base)
         check_scale_report(report, rows, size)
         if (report["findings"][1]["ocr_uncertainty"] != "requires_human_confirmation"

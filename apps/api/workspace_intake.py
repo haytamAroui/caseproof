@@ -51,6 +51,7 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
 )
+from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from domains.disputes.reference_detection import detect_exhibit_references
 
 _EXPECTED_MEDIA = {
@@ -558,14 +559,19 @@ class WorkspaceIntake:
                 },
             ) from None
 
-        try:
-            existing = self.client.library.read(
-                bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
-            )
-        except PrivateStorageDenied:
-            existing = None
-        except PrivateStorageFailure:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+        with self._state_lock:
+            known_absent = version_id in (self._known_absent.get(case) or ())
+        if known_absent:
+            existing: bytes | None = None
+        else:
+            try:
+                existing = self.client.library.read(
+                    bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
+                )
+            except PrivateStorageDenied:
+                existing = None
+            except PrivateStorageFailure:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
         # Compute cumulative PDF pages across other already-preserved exhibits before writing.
         # Reuse verified immutable page counts and register_manifest-observed absences on this worker
@@ -638,6 +644,7 @@ class WorkspaceIntake:
             if row["role"] == "exhibit" and total_pages > MAX_TOTAL_DOSSIER_PAGES:
                 raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES; no originals written")
             try:
+                put_verified_readback = False
                 try:
                     self.client.library.put_once(
                         bearer=bearer,
@@ -646,13 +653,15 @@ class WorkspaceIntake:
                         version_id=version_id,
                         data=raw,
                     )
+                    put_verified_readback = isinstance(self.client.library, SignedSourceLibrary)
                 except (PrivateStorageDenied, PrivateStorageExists, PrivateStorageOutcomeUnknown):
                     pass
-                readback = self.client.library.read(
-                    bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
-                )
-                if readback != raw:
-                    raise ValueError("readback differs")
+                if not put_verified_readback:
+                    readback = self.client.library.read(
+                        bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
+                    )
+                    if readback != raw:
+                        raise ValueError("readback differs")
             except (PrivateStorageFailure, ValueError):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 

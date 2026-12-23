@@ -110,3 +110,108 @@ def test_evidence_stream_allows_bounded_stage_and_error_tokens_only(capsys):
     assert "DEV_SCALE_ERROR SCALE_MANIFEST_FAILED" in captured
     assert "lowercase_or_secret_token" not in captured
     assert "BAD VALUE WITH SPACES" not in captured
+
+
+def test_wait_for_intake_banner_emits_bounded_progress_and_fails_fast(capsys, monkeypatch):
+    import scripts.dev_scale_live as dev_scale_live
+    from scripts.dev_scale_evidence import emit
+
+    class FakeLocator:
+        def __init__(self, *, visible=False, count=0, value=None, disabled=False, text=""):
+            self._visible = visible
+            self._count = count
+            self._value = value
+            self._disabled = disabled
+            self._text = text
+
+        @property
+        def first(self):
+            return self
+
+        def is_visible(self):
+            return self._visible
+
+        def is_disabled(self):
+            return self._disabled
+
+        def count(self):
+            return self._count
+
+        def get_attribute(self, _name):
+            return self._value
+
+        def inner_text(self):
+            return self._text
+
+    class FakePage:
+        def __init__(self, *, progress_values, disabled_states, status_text="", banner_visible_at=None):
+            self.tick = 0
+            self.progress_values = progress_values
+            self.disabled_states = disabled_states
+            self.status_text = status_text
+            self.banner_visible_at = banner_visible_at
+            self.banner = FakeLocator(visible=False)
+
+        def locator(self, selector):
+            if selector == "progress.intake-progress-bar":
+                val = self.progress_values[min(self.tick, len(self.progress_values) - 1)]
+                return FakeLocator(count=1, value=str(val))
+            if selector == '#intake-upload-form button[type="submit"]':
+                dis = self.disabled_states[min(self.tick, len(self.disabled_states) - 1)]
+                return FakeLocator(count=1, disabled=dis)
+            if selector == "#intake-status":
+                return FakeLocator(count=1, text=self.status_text)
+            return FakeLocator(count=0)
+
+        def wait_for_timeout(self, _ms):
+            self.tick += 1
+            if self.banner_visible_at is not None and self.tick >= self.banner_visible_at:
+                self.banner._visible = True
+
+    clock = {"now": 0.0}
+    monkeypatch.setattr(dev_scale_live.time, "monotonic", lambda: clock["now"])
+
+    # Progress crosses 10, 20, 52 then succeeds.
+    page_ok = FakePage(progress_values=[12, 24, 52], disabled_states=[True, True, False], banner_visible_at=3)
+    dev_scale_live._wait_for_intake_banner(page_ok, page_ok.banner, 52, timeout_seconds=10.0)
+    ok_lines = capsys.readouterr().out.splitlines()
+    assert "DEV_SCALE_STAGE INTAKE_UPLOAD_PROGRESS_10_OF_52" in ok_lines
+    assert "DEV_SCALE_STAGE INTAKE_UPLOAD_PROGRESS_20_OF_52" in ok_lines
+    assert "DEV_SCALE_STAGE INTAKE_UPLOAD_PROGRESS_52_OF_52" in ok_lines
+
+    # Rights error fails fast with sanitized token only after busy/grace period.
+    page_rights = FakePage(
+        progress_values=[0, 0],
+        disabled_states=[True, False],
+        status_text="Originals are reserved. Record processing and export rights for each source. SECRET_DOM_VALUE",
+    )
+    with pytest.raises(RuntimeError, match="^SCALE_UPLOAD_RIGHTS_STILL_REQUIRED$"):
+        dev_scale_live._wait_for_intake_banner(page_rights, page_rights.banner, 52, timeout_seconds=10.0)
+
+    # Timeout reports verified progress count cleanly.
+    page_timeout = FakePage(progress_values=[12], disabled_states=[True])
+    orig_wait = page_timeout.wait_for_timeout
+
+    def advancing_wait(ms):
+        clock["now"] += 1.0
+        orig_wait(ms)
+
+    page_timeout.wait_for_timeout = advancing_wait
+    clock["now"] = 0.0
+    with pytest.raises(RuntimeError, match="^SCALE_UPLOAD_TIMEOUT_AT_12_OF_52$"):
+        dev_scale_live._wait_for_intake_banner(page_timeout, page_timeout.banner, 52, timeout_seconds=2.5)
+
+    # Confirm all emitted tokens pass dev_scale_evidence.emit allowlist.
+    sample = [
+        *ok_lines,
+        "DEV_SCALE_STAGE INTAKE_OCR_INGESTED",
+        "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
+        "DEV_SCALE_ERROR SCALE_UPLOAD_RIGHTS_STILL_REQUIRED",
+        "DEV_SCALE_ERROR SCALE_UPLOAD_TIMEOUT_AT_12_OF_52",
+        "ZERO_RESIDUAL_VERIFIED",
+    ]
+    emit(sample)
+    streamed = capsys.readouterr().out
+    for token in sample[:-1]:
+        assert token in streamed
+    assert "SECRET_DOM_VALUE" not in streamed

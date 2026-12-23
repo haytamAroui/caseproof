@@ -789,8 +789,8 @@ def test_fifty_exhibit_one_thousand_page_staged_upload_is_linear_and_single_sour
     assert view["readback_complete"] is True
     assert view["total_pdf_pages"] == 1000
     assert calls["put"] == 52
-    # O(N) bound: 52 (register) + 104 (upload absent check + readback) + 52 (context) = 208.
-    assert calls["read"] <= 250, f"Expected O(N) reads, got {calls['read']}"
+    # O(N) bound: 52 (register) + 52 (mock fallback readback; pre-write read skipped) + 52 (context) = 156.
+    assert calls["read"] <= 160, f"Expected O(N) reads, got {calls['read']}"
 
     # DossierStore.source_original reads strictly one object, masks foreign/unknown, verifies hash.
     store = DossierStore.__new__(DossierStore)
@@ -822,3 +822,126 @@ def test_fifty_exhibit_one_thousand_page_staged_upload_is_linear_and_single_sour
     with pytest.raises(AccessRejected) as corrupt:
         store.source_original("bearer", CASE_ID, brief_id, target_id)
     assert corrupt.value.code == AccessFailure.SERVICE_UNAVAILABLE
+
+
+def test_signed_source_library_skips_redundant_reads_and_handles_concurrent_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.signed_supabase_originals import PrivateStorageExists, SignedOriginalsStorage
+    from apps.api.signed_supabase_source_library import SignedSourceLibrary
+
+    draft = _make_docx(["Voir Pièce 1, PDF p. 1."])
+    inv = b"Piece 1 - Facture\n"
+    pdf = _make_pdf(1, "Facture")
+    files = [("draft", "draft.docx", draft), ("inventory", "inventory.txt", inv), ("exhibit", "piece_1.pdf", pdf)]
+    rows = [
+        {**_meta(role, name, raw), "document_id": str(uuid4()), "version_id": str(uuid4())}
+        for role, name, raw in files
+    ]
+    by_vid = {str(r["version_id"]): r for r in rows}
+    storage: dict[str, bytes] = {}
+    counts = {"source": 0, "put": 0, "get": 0}
+    simulate_exists: dict[str, bytes | None] = {"payload": None}
+
+    storage_client = SignedOriginalsStorage("sb_publishable_synthetic")
+    library = SignedSourceLibrary(storage_client)
+
+    def fake_source(*_args: object, version_id: str, **_kw: object) -> tuple[OriginalRef, int]:
+        counts["source"] += 1
+        r = by_vid[version_id]
+        return (
+            OriginalRef(
+                UUID(ORG_ID),
+                UUID(CASE_ID),
+                UUID(str(r["document_id"])),
+                UUID(version_id),
+                str(r["sha256"]),
+                str(r["media_type"]),
+            ),
+            int(str(r["byte_length"])),
+        )
+
+    def fake_put_once(_self: object, ref: OriginalRef, _bearer: str, payload: bytes) -> None:
+        counts["put"] += 1
+        if simulate_exists["payload"] is not None:
+            storage[str(ref.version_id)] = simulate_exists["payload"]
+            raise PrivateStorageExists("already uploaded concurrently")
+        storage[str(ref.version_id)] = payload
+
+    def fake_get_verified(_self: object, ref: OriginalRef, _bearer: str) -> bytes:
+        counts["get"] += 1
+        vid = str(ref.version_id)
+        if vid not in storage:
+            raise PrivateStorageDenied("missing")
+        return storage[vid]
+
+    monkeypatch.setattr(SignedSourceLibrary, "source", fake_source)
+    monkeypatch.setattr(SignedOriginalsStorage, "put_once", fake_put_once)
+    monkeypatch.setattr(SignedOriginalsStorage, "get_verified", fake_get_verified)
+
+    client = Mock()
+    client.bundle_manifest.return_value = {"case_id": CASE_ID, "sources": rows}
+    client.library = library
+
+    store = DossierStore.__new__(DossierStore)
+    store.receipt_key = b"test-intake-key"
+    store.client = client
+    store.rights_gate = None
+
+    service = WorkspaceIntake(client, store)
+    service.register = Mock(return_value={"case_id": CASE_ID, "sources": rows})
+
+    # Seed _known_absent via register_manifest (all 3 absent).
+    checks = [
+        {
+            "pages": 1 if r["role"] == "exhibit" else 0,
+            "proof": store.receipt(
+                {
+                    "scope": "intake-preflight-v1",
+                    "case": CASE_ID,
+                    "role": r["role"],
+                    "sha256": r["sha256"],
+                    "size": r["byte_length"],
+                    "pages": 1 if r["role"] == "exhibit" else 0,
+                }
+            ),
+        }
+        for r in rows
+    ]
+    cmd = ManifestReservationCommand(
+        request_id=str(uuid4()),
+        files=[_meta(role, name, raw) for role, name, raw in files],
+        checks=checks,
+    )
+    service.register_manifest("signed", CASE_ID, cmd)
+    assert counts["get"] == 3
+
+    # Case 1: Fresh upload skips redundant pre-write read and duplicate trailing read.
+    counts.update({"source": 0, "put": 0, "get": 0})
+    r0 = rows[0]
+    receipt = service.upload_source_bytes(
+        "signed", CASE_ID, str(r0["document_id"]), str(r0["version_id"]), draft, str(r0["sha256"]), str(r0["media_type"])
+    )
+    assert receipt.source.readback == "verified"
+    assert counts == {"source": 4, "put": 1, "get": 1}
+
+    # Case 2: Concurrent upload raises PrivateStorageExists; matching bytes pass via fallback read().
+    counts.update({"source": 0, "put": 0, "get": 0})
+    r1 = rows[1]
+    simulate_exists["payload"] = inv
+    receipt1 = service.upload_source_bytes(
+        "signed", CASE_ID, str(r1["document_id"]), str(r1["version_id"]), inv, str(r1["sha256"]), str(r1["media_type"])
+    )
+    assert receipt1.source.readback == "verified"
+    assert counts["put"] == 1 and counts["get"] == 1
+
+    # Case 3: Concurrent upload raises PrivateStorageExists with differing bytes; fails closed.
+    counts.update({"source": 0, "put": 0, "get": 0})
+    r2 = rows[2]
+    simulate_exists["payload"] = b"different-concurrent-bytes"
+    with pytest.raises(AccessRejected) as mismatch:
+        service.upload_source_bytes(
+            "signed", CASE_ID, str(r2["document_id"]), str(r2["version_id"]), pdf, str(r2["sha256"]), str(r2["media_type"])
+        )
+    assert mismatch.value.code == AccessFailure.SERVICE_UNAVAILABLE
+    assert counts["put"] == 1 and counts["get"] == 1

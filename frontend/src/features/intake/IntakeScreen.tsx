@@ -22,6 +22,8 @@ import {
 } from './files';
 import { SourceRightsPanel } from './SourceRightsPanel';
 
+const UPLOAD_CONCURRENCY = 6;
+
 type PerFileStatus =
   | 'pending'
   | 'hashing'
@@ -241,6 +243,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       const failedIssues: IntakeFileIssue[] = [];
       const succeededNames: string[] = [];
 
+      const pendingSources: typeof registered.sources = [];
       for (const source of registered.sources) {
         if (source.readback === 'verified') {
           verifiedCache.current.set(source.filename, source.sha256);
@@ -252,21 +255,29 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           succeededNames.push(source.filename);
           continue;
         }
+        if (filesByName.has(source.filename)) {
+          pendingSources.push(source);
+        }
+      }
+
+      const uploadOne = async (
+        source: (typeof registered.sources)[number],
+      ): Promise<void> => {
         const local = filesByName.get(source.filename);
-        if (!local) continue;
+        if (!local) return;
         if (rightsBlocked) {
           updateItem(source.filename, {
             status: 'rights_required',
             detail: 'Waiting for processing rights',
           });
-          continue;
+          return;
         }
         updateItem(source.filename, {
           status: 'uploading',
           detail: 'Uploading and verifying…',
         });
         setMessage(
-          `Preserving ${source.filename} (${succeededNames.length + 1} of ${registered.sources.length})…`,
+          `Preserving originals (${succeededNames.length} of ${registered.sources.length} verified)…`,
         );
         try {
           const { bytes, sha256 } = await hashFileSha256(
@@ -308,6 +319,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
                 : 'Verified readback',
           });
           succeededNames.push(source.filename);
+          setMessage(
+            `Preserving originals (${succeededNames.length} of ${registered.sources.length} verified)…`,
+          );
         } catch (uploadError) {
           session.assert(epoch);
           if (
@@ -319,7 +333,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               status: 'rights_required',
               detail: 'Processing rights required',
             });
-            continue;
+            return;
           }
           anyFailed = true;
           if (
@@ -338,6 +352,38 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               detail: 'Upload interrupted or rejected; retry to reconcile',
             });
           }
+        }
+      };
+
+      if (pendingSources.length > 0) {
+        // Probe the first unverified original alone so rights-enforced Click #1
+        // short-circuits after 1 request instead of issuing N 403/404 calls.
+        await uploadOne(pendingSources[0]!);
+        const remaining = pendingSources.slice(1);
+        if (rightsBlocked) {
+          for (const source of remaining) {
+            updateItem(source.filename, {
+              status: 'rights_required',
+              detail: 'Waiting for processing rights',
+            });
+          }
+        } else if (remaining.length > 0) {
+          let nextIndex = 0;
+          const workerCount = Math.min(UPLOAD_CONCURRENCY, remaining.length);
+          const workers = Array.from({ length: workerCount }, async () => {
+            while (nextIndex < remaining.length && !control.signal.aborted) {
+              const source = remaining[nextIndex++]!;
+              if (rightsBlocked) {
+                updateItem(source.filename, {
+                  status: 'rights_required',
+                  detail: 'Waiting for processing rights',
+                });
+                continue;
+              }
+              await uploadOne(source);
+            }
+          });
+          await Promise.all(workers);
         }
       }
 
