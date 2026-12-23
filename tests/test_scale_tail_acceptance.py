@@ -148,6 +148,44 @@ def test_malformed_receipt_drains_cleanup_but_never_turns_green(capsys):
     assert 'complete_review' not in output
 
 
+def test_original_and_restarted_scale_processes_each_drain_only_safe_phase_timings(monkeypatch, capsys):
+    import io
+
+    starts, stops = [], []
+    def start(*, phase_trace):
+        starts.append(phase_trace)
+        stdout = io.BytesIO(b'DEV_SCALE_LOAD SNAP_BOUND 42\nBearer PRIVATE\n'
+                            b'DEV_SCALE_LOAD VISUAL 11 PRIVATE\nDEV_SCALE_LOAD FINAL_RIGHTS 80\n')
+        return SimpleNamespace(stdout=stdout)
+
+    monkeypatch.setattr(live, '_server_start', start)
+    monkeypatch.setattr(live, '_server_stop', stops.append)
+    first, relay = live.start_acceptance_server(phase_trace=True)
+    live.stop_acceptance_server(first, relay)
+    second, restarted_relay = live.start_acceptance_server(phase_trace=True)
+    live.stop_acceptance_server(second, restarted_relay)
+    ordinary, silent = live.start_acceptance_server(phase_trace=False)
+    live.stop_acceptance_server(ordinary, silent)
+    assert starts == [True, True, False] and stops == [first, second, ordinary]
+    assert first is not second and relay is not restarted_relay and silent is None
+    assert capsys.readouterr().out.splitlines() == ['DEV_SCALE_LOAD SNAP_BOUND 42',
+                                                   'DEV_SCALE_LOAD FINAL_RIGHTS 80'] * 2
+
+
+def test_correction_cold_restart_is_traced_only_for_scale_and_separates_distinct_report_reads():
+    import inspect
+
+    body = inspect.getsource(live.correction_acceptance)
+    stop = body.index('_server_stop(proc)')
+    start = body.index('start_acceptance_server(phase_trace=scale is not None)', stop)
+    reopen = body.index('mark("COLD_REOPEN")', start)
+    final_report = body.index('mark("FINAL_REPORT")', reopen)
+    new_report = body.index("confirmed_final = json_request(fresh, 'GET', new_base)", final_report)
+    final_export = body.index('mark("FINAL_EXPORT")', new_report)
+    pinned = body.index('final_report = correction_export(', final_export)
+    assert stop < start < reopen < final_report < new_report < final_export < pinned
+
+
 def test_storage_paths_remain_owned_until_independent_listing_succeeds(monkeypatch):
     from scripts import teardown_test_run as cleanup
 

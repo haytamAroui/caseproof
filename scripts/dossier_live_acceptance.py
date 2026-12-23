@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Thread
 from unittest.mock import patch
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -33,6 +34,39 @@ from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.verify_dev_live_txt_journey import admin_rpc, success
 from tests.fixtures.dossier_journey import EXPECTED_COUNTS, EXPECTED_IDENTITIES, confirmation, dossier_bundle
 from tests.fixtures.factory import SyntheticSource
+
+
+def start_acceptance_server(*, phase_trace=False):
+    """Drain only allowlisted phase timings for the exact scale server process."""
+    proc = _server_start(phase_trace=phase_trace)
+    if not phase_trace:
+        return proc, None
+
+    from scripts.dev_scale_evidence import load_timing
+
+    def relay_timing():
+        if proc.stdout is None:
+            return
+        for line in proc.stdout:
+            safe = load_timing(line.decode('ascii', 'replace').rstrip())
+            if safe:
+                print(safe, flush=True)
+
+    trace = Thread(target=relay_timing, daemon=True)
+    try:
+        trace.start()
+    except Exception:
+        _server_stop(proc)
+        raise
+    return proc, trace
+
+
+def stop_acceptance_server(proc, trace):
+    try:
+        _server_stop(proc)
+    finally:
+        if trace is not None:
+            trace.join(timeout=2)
 
 
 def approve_fixture_sources(case, sources, credentials):
@@ -396,7 +430,9 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     mark("EXHIBIT_VERIFY")
     verify_corrected_originals(token, new_base, expected_sources, workers=4 if scale is not None else 1)
     _server_stop(proc)
-    proc = _server_start()
+    # A true cold process is mandatory; preserve scale-only safe diagnostics
+    # rather than silently dropping the restarted backend's timing stream.
+    proc, trace = start_acceptance_server(phase_trace=scale is not None)
     try:
         fresh = signin.sign_in(credentials['owner']).access_token
         release = None
@@ -451,7 +487,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 'rationale': 'Synthetic reviewer verified corrected final revision prior to signed release',
                 'reviewed_region_ids': [r['region_id'] for r in final_first.get('visual_assessment', {}).get('regions', [])],
             })
-            mark("FINAL_REPORT")
+            mark("FINAL_EXPORT")
             final_report = correction_export(
                 fresh, new_base, confirmed_final,
                 decisions=[(review_request, final_first['reference_id'], str(sessions['owner'].user_id),
@@ -500,7 +536,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                     raise RuntimeError('CORRECTION_REVOKED_RELEASE_NOT_DENIED')
         print('DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED', flush=True)
     finally:
-        _server_stop(proc)
+        stop_acceptance_server(proc, trace)
 
 
 def main():

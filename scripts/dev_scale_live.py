@@ -8,7 +8,6 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Thread
 from uuid import UUID, uuid4
 
 from docx import Document
@@ -19,13 +18,17 @@ from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
-from scripts.dev_scale_evidence import diagnostic, load_timing, public_error
-from scripts.dossier_live_acceptance import correction_acceptance, json_request
+from scripts.dev_scale_evidence import diagnostic, public_error
+from scripts.dossier_live_acceptance import (
+    correction_acceptance,
+    json_request,
+    start_acceptance_server,
+    stop_acceptance_server,
+)
 from scripts.m05_registry import record
 from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
 from scripts.rights_signed_live import request as rights_rpc
 from scripts.synthetic_scale_fixture import SIZES, check_scale_report, complete_bindings, make_bundle
-from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
 from tests.fixtures.dossier_journey import confirmation
 
@@ -243,18 +246,7 @@ def main():
     sessions = {r: signin.sign_in(c) for r, c in credentials.items()}
     owner = sessions["owner"]
     progress = IntakeProgress(len(bundle))
-    proc = _server_start(phase_trace=True)
-
-    def relay_timing():
-        if proc.stdout is None:
-            return
-        for line in proc.stdout:
-            safe = load_timing(line.decode("ascii", "replace").rstrip())
-            if safe:
-                print(safe, flush=True)
-
-    trace = Thread(target=relay_timing, daemon=True)
-    trace.start()
+    proc, trace = start_acceptance_server(phase_trace=True)
     try:
         browser = WorkspaceBrowserAcceptance("", "")
         try:
@@ -295,5 +287,4 @@ def main():
         print("DEV_SCALE_ERROR " + public_error(str(exc)), flush=True)
         raise RuntimeError("DEV_SCALE_FAILED_SEE_BOUNDED_STAGE") from None
     finally:
-        _server_stop(proc)
-        trace.join(timeout=2)
+        stop_acceptance_server(proc, trace)
