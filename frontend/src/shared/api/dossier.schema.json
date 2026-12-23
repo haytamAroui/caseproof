@@ -32,6 +32,19 @@
           "default": null,
           "title": "Dataset Scope"
         },
+        "edition_evidence_schema": {
+          "anyOf": [
+            {
+              "const": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edition Evidence Schema"
+        },
         "omitted_rows": {
           "minimum": 0,
           "title": "Omitted Rows",
@@ -159,6 +172,17 @@
           ],
           "default": null
         },
+        "edition_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatutoryEditionSourceView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "end": {
           "minimum": 0,
           "title": "End",
@@ -186,6 +210,17 @@
         "region": {
           "title": "Region",
           "type": "string"
+        },
+        "reviewed_provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatutoryProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "semantic_advisory": {
           "anyOf": [
@@ -549,6 +584,164 @@
         "source_passage"
       ],
       "title": "LegalSemanticAdvisoryView",
+      "type": "object"
+    },
+    "StatutoryEditionSourceView": {
+      "additionalProperties": false,
+      "description": "Identity of the local capture, never proof of authority or rights.",
+      "properties": {
+        "acquired_at": {
+          "title": "Acquired At",
+          "type": "string"
+        },
+        "act": {
+          "title": "Act",
+          "type": "string"
+        },
+        "article": {
+          "title": "Article",
+          "type": "string"
+        },
+        "consolidated": {
+          "title": "Consolidated",
+          "type": "boolean"
+        },
+        "derived_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Derived Sha256",
+          "type": "string"
+        },
+        "edition": {
+          "title": "Edition",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "original_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Original Sha256",
+          "type": "string"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "act",
+        "article",
+        "language",
+        "edition",
+        "original_sha256",
+        "derived_sha256",
+        "source_kind",
+        "acquired_at",
+        "consolidated"
+      ],
+      "title": "StatutoryEditionSourceView",
+      "type": "object"
+    },
+    "StatutoryProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "consolidation_only",
+          "title": "Basis",
+          "type": "string"
+        },
+        "edition_id": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Edition Id",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "manifest_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "provision_id": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Provision Id",
+          "type": "string"
+        },
+        "publication_digests": {
+          "items": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Publication Digests",
+          "type": "array"
+        },
+        "release_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Release Sha256",
+          "type": "string"
+        },
+        "resource_id": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "review_receipt_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Review Receipt Sha256",
+          "type": "string"
+        },
+        "rights_receipt_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Rights Receipt Sha256",
+          "type": "string"
+        },
+        "span_basis": {
+          "enum": [
+            "static_html_layer",
+            "pdf_layout_layer",
+            "utf8_capture"
+          ],
+          "title": "Span Basis",
+          "type": "string"
+        },
+        "span_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Span Sha256",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "subdivision": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Subdivision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_sha256",
+        "manifest_sha256",
+        "resource_id",
+        "provision_id",
+        "subdivision",
+        "edition_id",
+        "span_basis",
+        "span_sha256",
+        "start",
+        "end",
+        "review_receipt_sha256",
+        "rights_receipt_sha256",
+        "basis",
+        "publication_digests"
+      ],
+      "title": "StatutoryProvenance",
       "type": "object"
     }
   },
