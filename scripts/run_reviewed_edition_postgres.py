@@ -22,13 +22,18 @@ from scripts.verify_s2_002_database import ROOT, SCHEMA_BOOTSTRAP
 
 PORT = "56427"
 DB = "caseproof_302_synthetic"
-LAST_MIGRATION = "20261223150000_caseproof_signed_ocr_geometry_batch.sql"
+LAST_MIGRATION = "20261223160000_caseproof_signed_rights_bundle_snapshot.sql"
 GEOMETRY_TESTS = frozenset({
     "test_geometry_batch_order_and_exact_payload_mapped_300",
     "test_geometry_batch_actor_case_digest_and_process_denials",
     "test_geometry_batch_budget_split_authorizes_entire_request",
 })
-TESTS = GEOMETRY_TESTS | frozenset({
+RIGHTS_TESTS = frozenset({
+    "test_rights_bundle_exact_52_parity_and_derivative_revocation",
+    "test_rights_bundle_malformed_actor_scope_and_acl_denials",
+    "test_rights_bundle_one_statement_snapshot_then_fresh_revocation",
+})
+TESTS = GEOMETRY_TESTS | RIGHTS_TESTS | frozenset({
     "test_atomic_edition_choice_reader_denial_replay_history_and_rollback",
     "test_two_reviewers_commit_same_parent_once",
     "test_trusted_release_history_survives_new_edition_but_new_parent_release_is_refused",
@@ -37,10 +42,10 @@ TESTS = GEOMETRY_TESTS | frozenset({
 
 def literal_paths() -> list[Path]:
     paths = replay_plan()
-    if (len(paths) != 84 or paths != sorted(MIGRATIONS.glob("*.sql"))
+    if (len(paths) != 85 or paths != sorted(MIGRATIONS.glob("*.sql"))
             or paths[-1].name != LAST_MIGRATION
             or any(p.is_symlink() or p.resolve().parent != MIGRATIONS.resolve() for p in paths)):
-        raise ValueError("This runner expects the exact reviewed 84-file literal inventory")
+        raise ValueError("This runner expects the exact reviewed 85-file literal inventory")
     return paths
 
 
@@ -116,11 +121,12 @@ def run(bindir: Path, libdir: Path | None = None) -> None:
         versions = invoke(psql, sql="select version from supabase_migrations.schema_migrations order by version;")
         if versions.splitlines() != expected:
             raise RuntimeError("Migration receipts do not match exact literal inventory")
-        print("84/84 literal migration receipts matched in fresh local PostgreSQL", flush=True)
+        print("85/85 literal migration receipts matched in fresh local PostgreSQL", flush=True)
         junit = root / "edition-choice-results.xml"
         print(invoke([sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider",
                       f"--junitxml={junit}", "tests/test_reviewed_edition_postgres.py",
-                      "tests/test_signed_geometry_batch_postgres.py"], limit=180))
+                      "tests/test_signed_geometry_batch_postgres.py",
+                      "tests/test_signed_rights_bundle_postgres.py"], limit=180))
         assert_tests_ran(junit)
     finally:
         if stopping_required and (data / "postmaster.pid").exists():
@@ -129,7 +135,7 @@ def run(bindir: Path, libdir: Path | None = None) -> None:
         if (data / "postmaster.pid").exists():
             raise RuntimeError(f"Private cluster not confirmed stopped; retained {root}")
         shutil.rmtree(root)
-    print("6/6 real PostgreSQL regressions passed; private local cluster removed")
+    print("9/9 real PostgreSQL regressions passed; private local cluster removed")
 
 
 def main() -> None:

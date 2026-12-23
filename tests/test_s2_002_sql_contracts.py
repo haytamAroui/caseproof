@@ -165,6 +165,7 @@ def test_cli_generated_canonical_migration_is_identical_to_reviewed_sql() -> Non
         "20261223120000_caseproof_bundle_manifest_reader_capacity.sql",
         "20261223140000_caseproof_reviewed_edition_choices.sql",
         "20261223150000_caseproof_signed_ocr_geometry_batch.sql",
+        "20261223160000_caseproof_signed_rights_bundle_snapshot.sql",
         "20261030140000_caseproof_phase3_private_ocr_geometry.sql",
         "20261030141500_caseproof_phase3_geometry_text_payload.sql",
         "20261030143000_caseproof_phase3_atomic_ocr_ingest.sql",
