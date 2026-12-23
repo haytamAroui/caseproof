@@ -15,9 +15,9 @@ import json
 import re
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 from uuid import UUID, uuid5
 
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -47,6 +47,8 @@ from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_live_journey import HOST, JourneyClient, MatterCreate, safe_original_filename
 from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_supabase_originals import (
+    PrivateObjectNotVisible,
+    PrivateReadTemporarilyUnavailable,
     PrivateStorageDenied,
     PrivateStorageExists,
     PrivateStorageFailure,
@@ -61,6 +63,7 @@ _EXPECTED_MEDIA = {
     "exhibit": "application/pdf",
 }
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_ReadT = TypeVar("_ReadT")
 
 
 class Contract(BaseModel):
@@ -579,12 +582,40 @@ class WorkspaceIntake:
         )
         if row is None:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        params = dict(bearer=bearer, case_id=case, document_id=document_id, version_id=version_id)
+        gate = getattr(self.store, "rights_gate", None)
+        recovered = False
+
+        def reauthorize() -> None:
+            # Recovery must not reuse a stale active revision, scope or rights
+            # grant, even though Storage itself also enforces actor access.
+            self.client.call(bearer, "state", case_id=case)
+            current = self.client.bundle_manifest(bearer, case)["sources"]
+            if self._scope(current) != self._scope(manifest):
+                raise HTTPException(409, "bundle_manifest_changed")
+            if gate is not None:
+                gate.require(**params, action=Action.PROCESS)
+
+        def recover_read() -> None:
+            nonlocal recovered
+            if recovered:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+            recovered = True
+            reauthorize()
+
+        def read_once_more_if_transient(read: Callable[[], _ReadT]) -> _ReadT:
+            try:
+                return read()
+            except PrivateReadTemporarilyUnavailable:
+                recover_read()
+                return read()
+
         try:
-            ref, length = self.client.library.source(
-                bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
-            )
-        except PrivateStorageFailure:
+            ref, length = read_once_more_if_transient(lambda: self.client.library.source(**params))
+        except PrivateStorageDenied:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         if (
             ref.sha256_hex != row["sha256"]
             or length != row["byte_length"]
@@ -597,7 +628,6 @@ class WorkspaceIntake:
         digest = hashlib.sha256(raw).hexdigest()
         if len(raw) != row["byte_length"] or digest != expected_sha256 or digest != row["sha256"]:
             raise HTTPException(422, "DIGEST_MISMATCH")
-        gate = getattr(self.store, "rights_gate", None)
         if gate is not None:
             gate.require(
                 bearer=bearer,
@@ -642,11 +672,15 @@ class WorkspaceIntake:
         # "Unknown" includes revocation and transient failures; it is not proof
         # of absence. An idempotent upload always reads the target as this actor.
         try:
-            existing = self.client.library.read(
-                bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
-            )
-        except PrivateStorageDenied:
+            existing = read_once_more_if_transient(lambda: self.client.library.read(**params))
+        except PrivateObjectNotVisible:
+            # Absence and object-level masking look alike. A separately
+            # authorized non-upsert create may be attempted, never an overwrite.
             existing = None
+        except PrivateStorageDenied:
+            # Explicit actor refusal or a filtered source-metadata row is not
+            # evidence of a missing object. Do not enter the create path.
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
         except PrivateStorageFailure:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
@@ -740,20 +774,25 @@ class WorkspaceIntake:
             try:
                 put_verified_readback = False
                 try:
-                    self.client.library.put_once(
-                        bearer=bearer,
-                        case_id=case,
-                        document_id=document_id,
-                        version_id=version_id,
-                        data=raw,
-                    )
+                    self.client.library.put_once(data=raw, **params)
                     put_verified_readback = type(self.client.library) is SignedSourceLibrary
-                except (PrivateStorageDenied, PrivateStorageExists, PrivateStorageOutcomeUnknown):
-                    pass
+                except PrivateReadTemporarilyUnavailable:
+                    # put_once includes signed lookups and a post-create
+                    # read. We cannot infer whether its POST was sent. Only
+                    # verify bytes, never re-enter put_once.
+                    recover_read()
+                except (PrivateStorageExists, PrivateStorageOutcomeUnknown):
+                    # An existing or uncertain create can only be reconciled
+                    # by independently reading the same immutable bytes.
+                    reauthorize()
+                except PrivateObjectNotVisible:
+                    # Only the post-create verified read can report this;
+                    # never infer a permission failure or replay the create.
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+                except PrivateStorageDenied:
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
                 if not put_verified_readback:
-                    readback = self.client.library.read(
-                        bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
-                    )
+                    readback = read_once_more_if_transient(lambda: self.client.library.read(**params))
                     if readback != raw:
                         raise ValueError("readback differs")
             except (PrivateStorageFailure, ValueError):

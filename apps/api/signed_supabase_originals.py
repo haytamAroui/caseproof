@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import json
 import re
 import secrets
 from dataclasses import dataclass, field
@@ -45,6 +46,10 @@ class PrivateStorageDenied(PrivateStorageFailure):
     pass
 
 
+class PrivateObjectNotVisible(PrivateStorageDenied):
+    """Object GET only: missing and an object masked by the store are indistinguishable."""
+
+
 class PrivateStorageExists(PrivateStorageFailure):
     pass
 
@@ -63,6 +68,28 @@ class PrivateReadTemporarilyUnavailable(PrivateStorageOutcomeUnknown):
 
 class PrivateStorageIntegrityError(PrivateStorageFailure):
     pass
+
+
+_MAX_STORAGE_ERROR = 2048
+
+
+def _object_error(raw: bytes, *, missing: bool) -> bool:
+    """Match only documented modern or legacy Storage object errors, never the outer 400 alone."""
+    if not raw or len(raw) > _MAX_STORAGE_ERROR:
+        return False
+    try:
+        info = json.loads(raw)
+    except (ValueError, UnicodeError, RecursionError):
+        return False
+    if not isinstance(info, dict):
+        return False
+    expected_status = 404 if missing else 409
+    if "code" in info:
+        return (info["code"] in (("NoSuchKey",) if missing else ("KeyAlreadyExists", "ResourceAlreadyExists"))
+                and info.get("statusCode") in (None, expected_status, str(expected_status)))
+    return (info.get("statusCode") in (expected_status, str(expected_status))
+            and (info.get("error") == "not_found" and info.get("message") == "Object not found" if missing
+                 else info.get("error") in (None, "Duplicate") and info.get("message") == "The resource already exists"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,9 +173,18 @@ class SignedOriginalsStorage:
             conn.request(method, path, body=payload, headers=headers)
             response = conn.getresponse()
             status = response.status
-            # A GET refusal is definitive as soon as its status arrives. Never
-            # allow a slow/truncated error body to turn it into a retryable IO.
-            raw = b"" if method == "GET" and status != 200 else response.read(MAX_BYTES + 1)
+            # A known refusal cannot be made retryable by a partial/slow body.
+            # Only these ambiguous outer statuses use a bounded, never-logged
+            # structured discriminator. Truncation or malformed data is denial.
+            if status == 400 or (status == 404 and method == "GET"):
+                try:
+                    raw = response.read(_MAX_STORAGE_ERROR + 1)
+                except (OSError, http.client.HTTPException):
+                    raw = b""
+            elif status >= 400:
+                raw = b""
+            else:
+                raw = response.read(MAX_BYTES + 1)
         except (OSError, http.client.HTTPException) as exc:
             if method == "GET" and isinstance(exc, RETRYABLE_READ_IO):
                 raise PrivateReadTemporarilyUnavailable("Private read unavailable") from None
@@ -164,10 +200,10 @@ class SignedOriginalsStorage:
             raise ValueError("Original size outside allowed bounds")
         if hashlib.sha256(payload).hexdigest() != ref.sha256_hex:
             raise PrivateStorageIntegrityError("Original SHA-256 mismatch")
-        status, _ = self._request("POST", ref, bearer, payload)
+        status, body = self._request("POST", ref, bearer, payload)
         if status in (200, 201):
             return
-        if status == 409:
+        if status == 409 or (status == 400 and _object_error(body, missing=False)):
             raise PrivateStorageExists("Original already exists; no overwrite") from None
         if status in (400, 401, 403, 404, 422):
             raise PrivateStorageDenied("Storage rejected private original") from None
@@ -175,6 +211,10 @@ class SignedOriginalsStorage:
 
     def get_verified(self, ref: OriginalRef, bearer: str) -> bytes:
         status, body = self._request("GET", ref, bearer, None)
+        if status in (400, 404) and _object_error(body, missing=True):
+            # Supabase can hide a missing or masked object. This is not a
+            # positive absence proof and must never authorize an overwrite.
+            raise PrivateObjectNotVisible("Original unavailable to signed user") from None
         if status in (400, 401, 403, 404):
             raise PrivateStorageDenied("Original unavailable to signed user") from None
         if status in (502, 503, 504):

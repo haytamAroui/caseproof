@@ -42,6 +42,7 @@ from apps.api.dossier_journey import (
 )
 from apps.api.signed_supabase_originals import (
     OriginalRef,
+    PrivateObjectNotVisible,
     PrivateStorageDenied,
     PrivateStorageOutcomeUnknown,
 )
@@ -150,7 +151,7 @@ def _in_memory_intake(
         if can_read is not None and not can_read(str(kw["bearer"]), vid):
             raise PrivateStorageDenied("unavailable")
         if vid not in storage:
-            raise PrivateStorageDenied("missing")
+            raise PrivateObjectNotVisible("missing")
         return storage[vid]
 
     client.library.put_once.side_effect = put_once
@@ -878,7 +879,7 @@ def test_signed_source_library_skips_redundant_reads_and_handles_concurrent_exis
         counts["get"] += 1
         vid = str(ref.version_id)
         if vid not in storage:
-            raise PrivateStorageDenied("missing")
+            raise PrivateObjectNotVisible("missing")
         return storage[vid]
 
     monkeypatch.setattr(SignedSourceLibrary, "source", fake_source)

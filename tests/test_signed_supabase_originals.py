@@ -11,6 +11,7 @@ from apps.api.signed_supabase_originals import (
     BUCKET,
     MAX_BYTES,
     OriginalRef,
+    PrivateObjectNotVisible,
     PrivateReadTemporarilyUnavailable,
     PrivateStorageDenied,
     PrivateStorageExists,
@@ -198,4 +199,41 @@ def test_signed_get_known_non_200_status_wins_over_interrupted_body(monkeypatch,
     with pytest.raises(expected) as exc:
         SignedOriginalsStorage(KEY).get_verified(_ref(), "actor")
     assert type(exc.value) is expected
-    assert not reads and [r[0] for r in requests] == ["GET"]
+    assert len(reads) == int(status in (400, 404)) and [r[0] for r in requests] == ["GET"]
+
+@pytest.mark.parametrize(("status", "body", "expected"), [
+    (400, b'{"code":"NoSuchKey"}', PrivateObjectNotVisible),
+    (404, b'{"statusCode":"404","error":"not_found","message":"Object not found"}', PrivateObjectNotVisible),
+    (400, b'{"code":"InvalidRequest"}', PrivateStorageDenied),
+    (404, b'{"code":"NoSuchBucket"}', PrivateStorageDenied),
+    (400, b'{"code":"AccessDenied","statusCode":"404","error":"not_found","message":"Object not found"}',
+     PrivateStorageDenied),
+    (400, b'{"code":"NoSuchKey","statusCode":"403"}', PrivateStorageDenied),
+    (400, b'{"code":"NoSuchKey","message":"' + b"x" * 2048 + b'"}', PrivateStorageDenied),
+    (400, b"not-json", PrivateStorageDenied),
+    (401, b'{"code":"NoSuchKey"}', PrivateStorageDenied),
+])
+def test_precreate_only_known_missing_object_errors_can_offer_single_authorized_create(
+    monkeypatch, status, body, expected,
+):
+    _fake(monkeypatch, [(status, body)])
+    with pytest.raises(expected) as caught:
+        SignedOriginalsStorage(KEY).get_verified(_ref(), "actor")
+    assert type(caught.value) is expected
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    (b'{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}', PrivateStorageExists),
+    (b'{"code":"KeyAlreadyExists"}', PrivateStorageExists),
+    (b'{"code":"InvalidRequest","statusCode":"409","error":"Duplicate","message":"The resource already exists"}',
+     PrivateStorageDenied),
+    (b'{"statusCode":"409","error":"AccessDenied","message":"The resource already exists"}', PrivateStorageDenied),
+    (b'{"message":"The resource already exists"}', PrivateStorageDenied),
+    (b"not-json", PrivateStorageDenied),
+])
+def test_only_known_wrapped_upload_duplicate_can_reconcile(monkeypatch, body, expected):
+    requests = _fake(monkeypatch, [(400, body)])
+    with pytest.raises(expected) as caught:
+        SignedOriginalsStorage(KEY).put_once(_ref(), "actor", DATA)
+    assert type(caught.value) is expected
+    assert [r[0] for r in requests] == ["POST"]
