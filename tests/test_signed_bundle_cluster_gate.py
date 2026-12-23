@@ -115,6 +115,7 @@ def test_too_late_for_one_bounded_socket_read_means_no_recovery_get(monkeypatch)
     seen = set()
     bad = _cluster(6)
     monkeypatch.setattr("apps.api.dossier_journey.perf_counter", lambda: clock[0])
+    monkeypatch.setattr("apps.api.signed_bundle_read.perf_counter", lambda: clock[0])
 
     def storage(raw, i, a):
         seen.add(i)
@@ -142,3 +143,22 @@ def test_retry_failure_never_restarts_a_cluster_or_returns_partial_evidence(monk
     assert result.json() == {"error": "not_found" if code == 404 else "service_unavailable"}
     assert sorted(wire.gets.values()) == [1] * 51 + [2]
     assert len(wire.lookups) == 1 and len(set(wire.nonces)) == 53
+
+def test_elapsed_real_backoff_is_checked_before_any_object_retry(monkeypatch):
+    now = [100.0]
+    waits = []
+
+    def delayed(seconds):
+        waits.append(seconds)
+        # Scheduler resumed late: the measured time, not the requested delay, governs remaining budget.
+        now[0] += 120.0
+
+    monkeypatch.setattr("apps.api.dossier_journey.perf_counter", lambda: now[0])
+    monkeypatch.setattr("apps.api.signed_bundle_read.perf_counter", lambda: now[0])
+    monkeypatch.setattr("apps.api.signed_bundle_read.sleep", delayed)
+    bad = _cluster(6)
+    wire = Wire(monkeypatch, storage=lambda raw, i, a: _faulted(raw, i, a, bad))
+    result = wire.bundle.get()
+    assert len(waits) == 1 and 0 < waits[0] <= 0.25
+    assert result.status_code == 503 and result.json() == {"error": "service_unavailable"}
+    assert wire.gets == Counter(range(52)) and len(wire.lookups) == 1
