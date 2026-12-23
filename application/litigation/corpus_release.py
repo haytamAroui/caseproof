@@ -41,12 +41,22 @@ class SourceObservation:
     original_sha256: str
     articles_sha256: str
     rights_version: int
+    # Empty for v1. A v2 observation names an exact captured edition, never an aggregate pretending to be raw bytes.
+    edition_id: str | None = None
+    record_version: str | None = None
+
+    @property
+    def observation_id(self) -> str:
+        return self.resource_id if self.edition_id is None else _json([self.resource_id,self.edition_id,self.record_version])
 
     def __post_init__(self) -> None:
         if (
             not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,159}", self.resource_id)
             or not _sha(self.original_sha256) or not _sha(self.articles_sha256)
             or type(self.rights_version) is not int or self.rights_version < 1
+            or (self.edition_id is None) != (self.record_version is None)
+            or any(not isinstance(v,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.:_/-]{0,255}",v)
+                   for v in (self.edition_id,self.record_version) if v is not None)
         ):
             raise ReleaseRefused("invalid registered resource observation")
 
@@ -64,7 +74,8 @@ class Candidate:
         return {
             "manifest_sha256": self.manifest_sha256, "pack_sha256": self.pack_sha256,
             "parser_build": self.parser_build, "acquired_by": self.acquired_by,
-            "sources": [asdict(x) for x in sorted(self.sources, key=lambda x: x.resource_id)],
+            "sources": [{k:v for k,v in asdict(x).items() if v is not None}
+                        for x in sorted(self.sources, key=lambda x: x.observation_id)],
             "coverage": sorted(self.coverage),
         }
 
@@ -76,7 +87,7 @@ class Candidate:
             or not 1 <= len(self.sources) <= 128 or not self.coverage
             or len(set(self.coverage)) != len(self.coverage)
             or any(not item.strip() for item in self.coverage)
-            or len({x.resource_id for x in self.sources}) != len(self.sources)
+            or len({x.observation_id for x in self.sources}) != len(self.sources)
         ):
             raise ReleaseRefused("invalid immutable candidate")
         return hashlib.sha256(_json(self.payload()).encode()).hexdigest()
@@ -104,16 +115,20 @@ def bind_reviewed_manifest(
         raise ReleaseRefused("reviewed manifest integrity mismatch")
     try:
         manifest = json.loads(manifest_bytes)
-        if manifest["schema"] != "caseproof-reviewed-pack-v1" or manifest["state"] != "unpublished_candidate":
+        multi = manifest["schema"] == "caseproof-reviewed-pack-v2"
+        if (not multi and manifest["schema"] != "caseproof-reviewed-pack-v1") or manifest["state"] != "unpublished_candidate":
             raise ReleaseRefused("unsupported reviewed manifest")
         if manifest["serialized_pack_sha256"] != pack_sha256:
             raise ReleaseRefused("reviewed manifest did not bind the reopened transport")
-        components = {item["resource_id"]: item for item in manifest["components"]}
+        def scope_key(row: dict[str, Any]) -> str:
+            return _json([row["resource_id"],row["edition_id"],row["record_version"]]) if multi else row["resource_id"]
+
+        components = {scope_key(item): item for item in manifest["components"]}
         if len(components) != len(manifest["components"]):
             raise ReleaseRefused("duplicate source resource")
         by_source: dict[str, list[tuple[str, str]]] = {key: [] for key in components}
         coverage: list[str] = []
-        reported = {row["resource_id"]: row for row in manifest["coverage"]}
+        reported = {scope_key(row): row for row in manifest["coverage"]}
         if len(reported) != len(manifest["coverage"]) or reported.keys() != components.keys():
             raise ReleaseRefused("coverage does not identify every registered resource once")
         seen: set[tuple[str, str]] = set()
@@ -123,36 +138,43 @@ def bind_reviewed_manifest(
             if not isinstance(label, str) or not label.strip() or (key, label) in seen:
                 raise ReleaseRefused("duplicate provision coverage within resource")
             seen.add((key, label))
-            coverage.append(_json([key, label, state]))
+            locator = json.loads(key) if multi else [key]
+            coverage.append(_json([*locator, label, state]))
 
         for provision in manifest["provisions"]:
             key, label, digest = (
-                provision["resource_id"], provision["provision_id"], provision["article_sha256"],
+                scope_key(provision), provision["provision_id"], provision["article_sha256"],
             )
             if not _sha(digest):
                 raise ReleaseRefused("invalid provision digest")
+            if multi and (provision.get("record_version") != provision.get("pack_version")
+                        or any(provision[k] != components[key][k] for k in ("act","subdivision","language","original_sha256"))):
+                raise ReleaseRefused("provision does not match the reviewed edition")
             covered(key, label, "loaded")
             by_source[key].append((label, digest))
         sources = []
-        for resource, item in components.items():
+        for key, item in components.items():
+            resource = item["resource_id"]
             if registry_contains(resource) is not True:
                 raise ReleaseRefused("unregistered public resource")
-            row = reported[resource]
+            row = reported[key]
+            if multi and any(row[k] != item[k] for k in ("act","subdivision","language")):
+                raise ReleaseRefused("coverage does not match the reviewed edition")
             omitted = row["not_included"]
-            if not isinstance(omitted, list) or type(row["loaded"]) is not int or row["loaded"] != len(by_source[resource]):
+            if not isinstance(omitted, list) or type(row["loaded"]) is not int or row["loaded"] != len(by_source[key]):
                 raise ReleaseRefused("loaded coverage disagrees with bound articles")
             states = {"pending_review": 0, "excluded": 0, "repealed": 0}
             for entry in omitted:
                 state = entry["state"]
                 if state not in states:
                     raise ReleaseRefused("unrecognized omitted provision")
-                covered(resource, entry["provision_id"], state)
+                covered(key, entry["provision_id"], state)
                 states[state] += 1
             if (not all(type(row[name]) is int and row[name] == n for name, n in states.items())
                     or type(row["expected"]) is not int or row["expected"] < 1
-                    or row["expected"] != len(omitted) + len(by_source[resource])):
+                    or row["expected"] != len(omitted) + len(by_source[key])):
                 raise ReleaseRefused("scope accounting does not match the reviewed inventory")
-            if not by_source[resource]:
+            if not by_source[key]:
                 # A pending-only language has no acquired bytes or usable rights.
                 # Preserve the named gap without making a fictitious source.
                 if any(item[name] is not None for name in (
@@ -160,8 +182,9 @@ def bind_reviewed_manifest(
                 )):
                     raise ReleaseRefused("absent resource claims usable source metadata")
                 continue
-            article_digest = hashlib.sha256(_json(sorted(by_source[resource])).encode()).hexdigest()
-            sources.append(SourceObservation(resource, item["original_sha256"], article_digest, rights_versions[resource]))
+            article_digest = hashlib.sha256(_json(sorted(by_source[key])).encode()).hexdigest()
+            sources.append(SourceObservation(resource, item["original_sha256"], article_digest, rights_versions[resource],
+                           item["edition_id"] if multi else None, item["record_version"] if multi else None))
         candidate = Candidate(
             trusted_manifest_sha256, pack_sha256, parser_build, acquired_by, tuple(sources), tuple(coverage),
         )
@@ -174,8 +197,8 @@ def bind_reviewed_manifest(
 def observe(previous: Candidate | None, candidate: Candidate) -> dict[str, tuple[str, ...]]:
     """Compare acquired, frozen observations. No network and no promotion."""
     _ = candidate.digest
-    old = {x.resource_id: x for x in previous.sources} if previous else {}
-    new = {x.resource_id: x for x in candidate.sources}
+    old = {x.observation_id: x for x in previous.sources} if previous else {}
+    new = {x.observation_id: x for x in candidate.sources}
     report: dict[str, tuple[str, ...]] = {}
     for key in sorted(old.keys() | new.keys()):
         if key not in old:
