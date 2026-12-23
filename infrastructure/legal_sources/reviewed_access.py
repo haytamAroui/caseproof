@@ -146,7 +146,7 @@ class ReviewedLawLibrary:
             raise Unavailable("protected object changed")
         return raw
 
-    def _policy(self) -> Policy:
+    def protected_policy_bytes(self) -> bytes:
         raw = self._read("law-policy.json", 4 * 1024 * 1024)
         locator = self._active_policy
         if locator.resolve(strict=True) != locator or not locator.is_file():
@@ -163,7 +163,22 @@ class ReviewedLawLibrary:
         except InvalidSignature:
             raise Unavailable("invalid operator policy signature") from None
         json.loads(raw, object_pairs_hook=_unique)
-        return Policy.model_validate_json(raw)
+        return raw
+
+    def _policy(self) -> Policy:
+        return Policy.model_validate_json(self.protected_policy_bytes())
+
+    def protected_object(self, digest: str, *, limit: int) -> bytes:
+        return self._object(digest, limit)
+
+    def published_candidate(self, release: str, *, verify: Callable[[Candidate, str, datetime], bool],
+                            reviewers: frozenset[str], now: datetime) -> Candidate:
+        ledger = ReleaseLedger(
+            self._path("releases.sqlite3"), read_only=True,
+            authorize=lambda actor, op: op == "review" and actor in reviewers,
+            verify_reviewed_candidate=verify,
+        )
+        return ledger.require_published(release, now=now)
 
     def _registry(self, policy: Policy) -> SourceRegistry:
         raw = self._read("source-registry.json", 4 * 1024 * 1024)

@@ -22,8 +22,10 @@ from application.litigation.legal_references import LegalCorpusConfig
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_journey import DossierStore, create_dossier_router
+from apps.api.dossier_judgments import create_judgment_router
 from apps.api.dossier_model_advisor import DossierModelAdvisor
 from apps.api.dossier_viewer import create_dossier_viewer_router
+from apps.api.eu_dossier_routes import EUReviewedDossierService, create_eu_dossier_router
 from apps.api.litigation_check_app import create_litigation_check_app
 from apps.api.litigation_check_service import AuthorizedLitigationChecker
 from apps.api.litigation_evidence_app import EvidenceReader, _token, create_evidence_app
@@ -36,6 +38,7 @@ from apps.api.litigation_review_app import create_clearbrief_review_router
 from apps.api.litigation_review_workspace import SignedReviewWorkspace
 from apps.api.litigation_search_app import create_litigation_search_app
 from apps.api.litigation_workspace_sources import create_clearbrief_sources_router
+from apps.api.regional_dossier_routes import create_regional_dossier_router
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
 from apps.api.review_record_qr import build_qr_payload, render_qr_png
 from apps.api.signed_supabase_matter_catalog import SignedMatterCatalog
@@ -52,6 +55,7 @@ from apps.api.workspace_auth import SupabaseWorkspaceAuth, create_workspace_auth
 from apps.api.workspace_catalog import create_workspace_catalog_router
 from apps.api.workspace_intake import WorkspaceIntake, create_workspace_intake_router
 from apps.api.workspace_reports import WorkspaceReports, create_workspace_reports_router
+from infrastructure.legal_sources.regional.signed_vlaamse import RegionalService
 from infrastructure.legal_sources.reviewed_access import ReviewedLawLibrary
 from infrastructure.parsers.pdf_ocr import OCRUnavailable, PDFOCRAdapter
 from infrastructure.parsers.pdf_source_crop import render_pdf_page
@@ -198,11 +202,14 @@ def create_litigation_development_app(
     page_worker_secret: str | None = None,
     rights_gate: SignedRightsGate | None = None,
     source_rights: SourceRightsStore | None = None,
+    reviewed_judgment_root: Path | None = None,
     workspace_directory: Path | None = None,
     legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
     reviewed_law_library: ReviewedLawLibrary | None = None,
+    regional_law: RegionalService | None = None,
     legal_model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
+    eu_reviewed_dossier: EUReviewedDossierService | None = None,
     trusted_proxy_cidrs: tuple[str, ...] = (),
     require_https: bool = False,
     proxy_shared_secret: str | None = None,
@@ -279,6 +286,7 @@ def create_litigation_development_app(
             previous_hmac_secrets=previous_receipt_hmac_secrets,
             legal_corpus_for=legal_corpus_for,
             reviewed_law_library=reviewed_law_library,
+            regional_law=regional_law,
             write_authorizer=write_authorizer,
         )
         if publishable_key
@@ -297,6 +305,7 @@ def create_litigation_development_app(
             luna_multipass_advisor=luna_multipass_advisor,
         )
     )
+    app.include_router(create_regional_dossier_router(dossier_store, regional_law))
     workspace_intake = WorkspaceIntake(dossier_store.client, dossier_store) if dossier_store else None
     app.include_router(
         create_signed_workbench_router(
@@ -315,6 +324,8 @@ def create_litigation_development_app(
         )
     )
     app.include_router(create_dossier_viewer_router(dossier_store))
+    app.include_router(create_eu_dossier_router(dossier_store, eu_reviewed_dossier))
+    app.include_router(create_judgment_router(dossier_store, reviewed_judgment_root))
     if dossier_store is not None and page_worker_secret is not None:
         from apps.api.signed_page_jobs import SignedPageJobs, create_page_job_router
 

@@ -48,6 +48,8 @@ jobs:
         run: git diff --exit-code -- frontend/src/shared/api
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      - name: Check four isolated legal collections on the same FR and NL Word in Chromium
+        run: uv run --locked pytest -q tests/test_mixed_authority_dossier.py tests/mixed_authority_browser.py
       - run: npm run test:e2e
         working-directory: frontend
       - uses: actions/upload-artifact@v7.0.2

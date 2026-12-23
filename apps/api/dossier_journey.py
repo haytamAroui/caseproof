@@ -96,6 +96,7 @@ from domains.disputes.dossier_verification import build_findings
 from domains.disputes.exhibit_identity import InventoryStatus
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 from domains.disputes.reference_detection import detect_exhibit_references
+from infrastructure.legal_sources.regional.signed_vlaamse import RegionalService
 from infrastructure.legal_sources.reviewed_access import ReviewedLawLibrary
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.docx_correction_anchor import bound_locator, correction_anchor
@@ -454,6 +455,7 @@ class DossierStore:
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
         legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
         reviewed_law_library: ReviewedLawLibrary | None = None,
+        regional_law: RegionalService | None = None,
         write_authorizer: WriteAuthorizerPort | None = None,
         ocr_cache: OCRPageCache | None = None,
     ):
@@ -465,6 +467,7 @@ class DossierStore:
         self.visual: VisualInspector | None = PDFVisualFidelity()
         self.ocr_cache: OCRPageCache = ocr_cache if ocr_cache is not None else InMemoryOCRPageCache()
         self.legal_corpus_for = legal_corpus_for
+        self.regional_law = regional_law
         self.reviewed_law_library = reviewed_law_library
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
@@ -1501,6 +1504,10 @@ class DossierStore:
                     "synthetic" if getattr(config, "synthetic_test_dataset", False) else None,
                     getattr(getattr(config, "reviewed_provisions", None), "release_sha256", None))
 
+        regional = getattr(self, "regional_law", None)
+        regional_pin = regional.freeze_for_dossier(case) if regional else None
+        if regional_pin is not None:
+            report["coverage"]["reviewed_vlaamse_codex"] = regional_pin
         edition_at_check = corpus_identity(selection)
         report["legal_check"] = build_dossier_legal_check(regions, selection)
         legal_findings = reviewable_legal_findings(report["legal_check"], regions)
@@ -1677,6 +1684,8 @@ class DossierStore:
             rights_gate.require_bundle(
                 bearer=bearer, case_id=case, sources=sources, action=Action.PROCESS,
             )
+        if regional is not None and regional.freeze_for_dossier(case) != regional_pin:
+            raise HTTPException(412, "regional sources changed during verification; recheck")
         if corpus_provider is not None and corpus_identity(corpus_provider(case)) != edition_at_check:
             raise HTTPException(412, "statutory sources changed during verification; recheck")
         meter("FINAL_RIGHTS")
