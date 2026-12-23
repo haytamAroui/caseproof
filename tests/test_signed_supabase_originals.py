@@ -178,3 +178,24 @@ def test_io_retry_boundary_excludes_unspecified_or_trust_failure(monkeypatch, fa
     with pytest.raises(PrivateStorageOutcomeUnknown) as exc:
         SignedOriginalsStorage(KEY).get_verified(_ref(), "actor")
     assert isinstance(exc.value, PrivateReadTemporarilyUnavailable) is recoverable
+
+
+@pytest.mark.parametrize(("status", "expected"), [
+    (400, PrivateStorageDenied), (401, PrivateStorageDenied), (403, PrivateStorageDenied),
+    (404, PrivateStorageDenied), (429, PrivateStorageOutcomeUnknown), (500, PrivateStorageOutcomeUnknown),
+    (502, PrivateReadTemporarilyUnavailable), (503, PrivateReadTemporarilyUnavailable),
+    (504, PrivateReadTemporarilyUnavailable),
+])
+def test_signed_get_known_non_200_status_wins_over_interrupted_body(monkeypatch, status, expected):
+    reads = []
+
+    def interrupted(self, _):
+        reads.append(1)
+        raise TimeoutError("interrupted error body")
+
+    requests = _fake(monkeypatch, [(status, b"")])
+    monkeypatch.setattr(FakeResponse, "read", interrupted)
+    with pytest.raises(expected) as exc:
+        SignedOriginalsStorage(KEY).get_verified(_ref(), "actor")
+    assert type(exc.value) is expected
+    assert not reads and [r[0] for r in requests] == ["GET"]

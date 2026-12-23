@@ -84,7 +84,10 @@ class SignedSourceLibrary:
                 },
             )
             response = conn.getresponse()
-            status, raw = response.status, response.read(MAX_METADATA_BYTES + 1)
+            status = response.status
+            # Reject on the observed status; no authorization decision uses a
+            # non-200 response body. Its transport cannot promote a denial.
+            raw = response.read(MAX_METADATA_BYTES + 1) if status == 200 else b""
         except (OSError, http.client.HTTPException) as exc:
             if isinstance(exc, RETRYABLE_READ_IO):
                 raise PrivateReadTemporarilyUnavailable("Private source lookup unavailable") from None

@@ -15,6 +15,7 @@ from apps.api.signed_supabase_originals import (
     PrivateReadTemporarilyUnavailable,
     PrivateStorageDenied,
     PrivateStorageIntegrityError,
+    PrivateStorageOutcomeUnknown,
     SignedOriginalsStorage,
 )
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
@@ -222,3 +223,24 @@ def test_transient_metadata_or_storage_read_can_be_restarted_with_fresh_authoriz
     assert "/storage/v1/object/authenticated/" in requests[-2][1]
     assert requests[-1][1] == requests[-3][1]
     assert all(r[0] == "GET" and r[3]["Authorization"] == "Bearer signed-jwt-fixture" for r in requests)
+
+
+@pytest.mark.parametrize(("status", "expected"), [
+    (400, PrivateStorageDenied), (401, PrivateStorageDenied), (403, PrivateStorageDenied),
+    (404, PrivateStorageDenied), (429, PrivateStorageOutcomeUnknown), (500, PrivateStorageOutcomeUnknown),
+    (502, PrivateReadTemporarilyUnavailable), (503, PrivateReadTemporarilyUnavailable),
+    (504, PrivateReadTemporarilyUnavailable),
+])
+def test_lookup_known_non_200_status_wins_over_interrupted_body(monkeypatch, status, expected):
+    reads = []
+
+    def interrupted(self, _):
+        reads.append(1)
+        raise TimeoutError("interrupted error body")
+
+    requests = fake_http(monkeypatch, [(status, b"")])
+    monkeypatch.setattr(FakeResponse, "read", interrupted)
+    with pytest.raises(expected) as exc:
+        library().read(**args())
+    assert type(exc.value) is expected
+    assert not reads and [r[0] for r in requests] == ["GET"]

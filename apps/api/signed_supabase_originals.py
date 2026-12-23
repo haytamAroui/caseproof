@@ -146,7 +146,9 @@ class SignedOriginalsStorage:
             conn.request(method, path, body=payload, headers=headers)
             response = conn.getresponse()
             status = response.status
-            raw = response.read(MAX_BYTES + 1)
+            # A GET refusal is definitive as soon as its status arrives. Never
+            # allow a slow/truncated error body to turn it into a retryable IO.
+            raw = b"" if method == "GET" and status != 200 else response.read(MAX_BYTES + 1)
         except (OSError, http.client.HTTPException) as exc:
             if method == "GET" and isinstance(exc, RETRYABLE_READ_IO):
                 raise PrivateReadTemporarilyUnavailable("Private read unavailable") from None
