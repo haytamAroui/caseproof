@@ -9,11 +9,13 @@ import http.client
 import inspect
 import io
 import json
+import os
 import re
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime
+from time import perf_counter
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -104,6 +106,69 @@ from infrastructure.parsers.docx_text_regions import MAX_PARAGRAPH_ROWS, extract
 from infrastructure.parsers.dossier_docx_export import annotated_docx, corrected_docx_preview
 from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
+
+
+def _dev_load_meter() -> Callable[[str], None]:
+    """Opt-in fixed numeric timings for the protected DEV harness, never source metadata."""
+    if (
+        os.environ.get("CASEPROOF_DEV_SCALE_PHASE_TRACE") != "YES"
+        or os.environ.get("CASEPROOF_SUPABASE_PROFILE") != "development"
+    ):
+        return lambda _: None
+    start = perf_counter()
+
+    def mark(phase: str) -> None:
+        print(f"DEV_SCALE_LOAD {phase} {min(600_000, int((perf_counter() - start) * 1000))}", flush=True)
+
+    return mark
+
+
+MAX_GEOMETRY_READ_WORKERS = 8
+
+
+def _load_signed_geometry(
+    client: JourneyClient, bearer: str, plan: list[tuple[str, str, int]],
+) -> dict[str, dict[str, Any]]:
+    """Read each unique mapped page under the same signed-user authorization.
+
+    A missing/denied sidecar remains absent; a transport/service failure still
+    aborts the report. Build the projection only after the ordered reads finish.
+    """
+    def read(entry: tuple[str, str, int]) -> dict[str, Any] | None:
+        version, original_sha256, page = entry
+        try:
+            ref, payload = client.read_geometry(bearer, version, page)
+        except AccessRejected as error:
+            if error.http_status == 503:
+                raise
+            return None
+        words = payload.get("words", [])
+        if (
+            ref.original_sha256 != original_sha256
+            or not isinstance(words, list)
+            or not words
+            or not isinstance(words[0], dict)
+        ):
+            return None
+        word = words[0]
+        return {
+            "crop": {
+                "page_number": page,
+                **{k: word[k] for k in ("left", "top", "width", "height")},
+                "geometry_sha256": ref.geometry_sha256,
+            },
+        }
+
+    if len(plan) > 1:
+        with ThreadPoolExecutor(max_workers=min(MAX_GEOMETRY_READ_WORKERS, len(plan))) as pool:
+            outcomes = list(pool.map(read, plan))
+    else:
+        outcomes = [read(entry) for entry in plan]
+    geometry: dict[str, dict[str, Any]] = {}
+    for (version, _, page), outcome in zip(plan, outcomes, strict=True):
+        if outcome is not None:
+            geometry.setdefault(version, {})[str(page)] = outcome
+    return geometry
 
 
 def _budget_snapshot_crops(report: dict[str, Any]) -> None:
@@ -1049,7 +1114,10 @@ class DossierStore:
         language_context: dict[str, Any] | None = None,
         require_confirmed_inventory: bool = False,
     ) -> tuple[dict[str, Any], bytes]:
+        meter = _dev_load_meter()
+        meter("START")
         context = self.rpc(bearer, case, "context")
+        meter("CONTEXT")
         if require_confirmed_inventory and not context.get("confirmation"):
             raise HTTPException(409, "inventory_confirmation_required")
         rights_gate = getattr(self, "rights_gate", None)
@@ -1058,6 +1126,7 @@ class DossierStore:
             rights_gate.require_bundle(
                 bearer=bearer, case_id=case, sources=signed_manifest, action=Action.PROCESS,
             )
+        meter("FIRST_RIGHTS")
         head = context.get("edition_selection_head")
         if isinstance(head, dict) and head.get("brief_id") == brief:
             selected, draft = self.reopen(bearer, case, brief, head["snapshot_hash"])
@@ -1065,6 +1134,7 @@ class DossierStore:
                 raise HTTPException(409, "language context changed; new review scope required")
             return selected, draft
         sources, originals = self.sources(bearer, case)
+        meter("FETCH_PARSE")
         total_pdf_pages = sum(
             int(s.get("page_count") or 0) for s in sources if s["role"] == "exhibit"
         )
@@ -1135,6 +1205,7 @@ class DossierStore:
                 discovery, regions, sources, confirmation, inventory_status=inventory_status
             )
             # Only retrieve stored geometry for explicitly mapped physical pages.
+            geometry_plan: list[tuple[str, str, int]] = []
             for source in sources:
                 pages: set[int] = set()
                 for e in confirmation["payload"]["entries"]:
@@ -1161,30 +1232,13 @@ class DossierStore:
                     for f in initial["findings"]
                     if f["version_id"] == source["version_id"] and f["pdf_page"] is not None
                 )
-                geometry = {}
-                for page in sorted(pages):
-                    try:
-                        ref, payload = self.client.read_geometry(bearer, source["version_id"], page)
-                    except AccessRejected as error:
-                        if error.http_status == 503:
-                            raise
-                        continue
-                    words = payload.get("words", [])
-                    if (
-                        ref.original_sha256 == source["sha256"]
-                        and isinstance(words, list)
-                        and words
-                        and isinstance(words[0], dict)
-                    ):
-                        w = words[0]
-                        geometry[str(page)] = {
-                            "crop": {
-                                "page_number": page,
-                                **{k: w[k] for k in ("left", "top", "width", "height")},
-                                "geometry_sha256": ref.geometry_sha256,
-                            }
-                        }
-                source["geometry"] = geometry
+                geometry_plan.extend(
+                    (source["version_id"], source["sha256"], page) for page in sorted(pages)
+                )
+            geometry = _load_signed_geometry(self.client, bearer, geometry_plan) if geometry_plan else {}
+            for source in sources:
+                source["geometry"] = geometry.get(source["version_id"], {})
+        meter("MAPPED_GEOMETRY")
         found = build_findings(discovery, regions, sources, confirmation, inventory_status=inventory_status)
         # Both text-layer PDFs and scans take the visual path in prioritized batches.
         # Inputs come only from verified private originals; unavailable engines never count as pass.
@@ -1279,6 +1333,7 @@ class DossierStore:
                     ocr_cache.put(cache_keys[key], data, bearer=bearer)
                 visual_pages[key] = json.loads(canonical(data))
 
+        meter("VISUAL")
         for key in overflow_keys:
             visual_pages[key] = {"error": "visual_page_budget_exceeded"}
 
@@ -1618,6 +1673,7 @@ class DossierStore:
             excluded_sources=excluded_cross_sources,
             findings=report["findings"],
         )
+        meter("RECONCILE")
         _budget_snapshot_crops(report)
         report["server_receipt"] = self.receipt(report)
         serialized = canonical(report)
@@ -1632,9 +1688,11 @@ class DossierStore:
             raise HTTPException(412, "regional sources changed during verification; recheck")
         if corpus_provider is not None and corpus_identity(corpus_provider(case)) != edition_at_check:
             raise HTTPException(412, "statutory sources changed during verification; recheck")
+        meter("FINAL_RIGHTS")
         self.rpc(
             bearer, case, "snapshot", {"serialized": serialized, "snapshot_hash": report["snapshot_hash"]}
         )
+        meter("SNAPSHOT")
         return report, raw
 
 

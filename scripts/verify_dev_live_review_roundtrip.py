@@ -63,15 +63,16 @@ def _admin(key: str, action: str, payload: dict[str, Any]) -> Any:
         raise LiveFixtureError("invalid review fixture result") from None
 
 
-def _server_start() -> subprocess.Popen[bytes]:
+def _server_start(*, phase_trace: bool = False) -> subprocess.Popen[bytes]:
     proc: subprocess.Popen[bytes] = subprocess.Popen(
         [
             sys.executable, "-m", "uvicorn", "apps.api.dev_live_entry:app",
             "--host", "127.0.0.1", "--port", str(PORT), "--log-level", "error",
             "--no-access-log",
         ],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        env=os.environ.copy(),
+        stdout=subprocess.PIPE if phase_trace else subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env={**os.environ, "CASEPROOF_DEV_SCALE_PHASE_TRACE": "YES" if phase_trace else ""},
     )
     for _ in range(50):
         if proc.poll() is not None:

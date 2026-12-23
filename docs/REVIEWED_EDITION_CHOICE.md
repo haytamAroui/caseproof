@@ -26,3 +26,15 @@ uv run --locked pytest -q tests/test_signed_multiera_workflow.py tests/test_hist
 For each language the first test builds independent synthetic FR and NL source objects from two editions, installs their independently pinned synthetic operator release, and checks a real Word paragraph naming a historical date. The signed API routes create an immutable child only on explicit choice, return the actual approved issue PDF, record a separate reviewer decision, and issue and download a real DOCX. The test reopens the bytes and verifies the manifest against the same source, selected edition, reviewer decision and child snapshot. Withdrawal of citation permission must hide the signed file without rewriting the report.
 
 The SQLite operator ledger, source/edition parsers, signed scope/receipt checks, Word and PDF formats, API handlers and artifact verification run locally. Identity, document Storage and the application SQL write transport are disposable fixtures; these tests do **not** prove hosted authentication, production publication permissions, the content of Belgian law or real lawyer approval. Use the independent PostgreSQL tests for SQL scope/transaction checks, and an authorized DEV scenario before making a hosted end-to-end claim.
+
+### Reproduce the 83-migration database regression
+
+From the repository root, as a normal Linux/WSL user with PostgreSQL server tools and `pgcrypto` installed locally and the project test dependencies (including `psycopg`) available:
+
+```sh
+python -m scripts.run_reviewed_edition_postgres
+```
+
+This creates a private, temporary PostgreSQL cluster listening **only on its own Unix socket**, loads the synthetic Auth/Storage bootstrap, compares the 83 version receipts against the exact tracked filename order, and runs all three non-skipped PostgreSQL choice/release tests. It checks SQL privileges, transaction rollback, a real two-reviewer race, and the continued validity of a signed file after an edition change. It stops and removes the private cluster before reporting success. It does not use a DSN, existing database, application secrets, Supabase cloud, the paid AI service, or client files. A changed migration inventory requires deliberate review; this is not a Supabase upgrade test.
+
+If PostgreSQL is not on `PATH`, provide `--pg-bindir /path/to/postgresql/bin`; for an unpacked local installation, `--pg-libdir /path/to/its/libraries` is optional. The runner was exercised on local PostgreSQL 16.16.
