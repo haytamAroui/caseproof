@@ -153,9 +153,9 @@ def test_protected_signed_release_verifies_rights_attestation_and_docx_bytes(
     snapshot = "b" * 64
     brief_id = str(uuid4())
     report = {"snapshot_hash": snapshot, "brief_id": brief_id}
-    sessions = {role: SimpleNamespace(access_token=role) for role in run_lifecycle.ROLES}
+    sessions = {role: SimpleNamespace(access_token=role, user_id=uuid4()) for role in run_lifecycle.ROLES}
 
-    def run_with_manifest(extra: dict[str, object]) -> None:
+    def run_with_manifest(extra: dict[str, object], *, acknowledgement_actor: str | None = None) -> None:
         stored: dict[str, dict[str, object]] = {}
 
         def fake_json(token, method, path, payload=None):
@@ -168,7 +168,11 @@ def test_protected_signed_release_verifies_rights_attestation_and_docx_bytes(
                     "brief_id": brief_id,
                     "review_count": 1,
                     "server_receipt": "c" * 64,
-                    "release_acknowledgement": {"release_type": "partial_review"},
+                    "release_acknowledgement": {
+                        "release_type": "partial_review",
+                        "actor_id": acknowledgement_actor or str(sessions["owner"].user_id),
+                        "release_id": release_id, "snapshot_hash": snapshot,
+                    },
                     "artifacts": {
                         "docx": {
                             "sha256": hashlib.sha256(docx_bytes).hexdigest(),
@@ -192,6 +196,9 @@ def test_protected_signed_release_verifies_rights_attestation_and_docx_bytes(
 
     with raises(RuntimeError, match="PROTECTED_RELEASE_ATTESTATION_MISMATCH"):
         run_with_manifest({})
+    with raises(RuntimeError, match="PROTECTED_RELEASE_ATTESTATION_MISMATCH"):
+        run_with_manifest({"rights_attestation": {"schema": "caseproof-export-rights-v1"}},
+                          acknowledgement_actor=str(sessions["foreign"].user_id))
     run_with_manifest({"rights_attestation": {"schema": "caseproof-export-rights-v1"}})
 
 

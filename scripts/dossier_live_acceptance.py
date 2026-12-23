@@ -8,13 +8,17 @@ import io
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Thread
 from unittest.mock import patch
+from urllib.parse import urlsplit
 from uuid import uuid4
 from zipfile import ZipFile
 
+from application.capacity_envelope import CAPACITY_POLICY, MAX_SOURCE_BYTES
 from apps.api.dossier_journey import DossierStore
 from apps.api.mcp_adapter_contract import call_tool
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
@@ -32,6 +36,39 @@ from tests.fixtures.dossier_journey import EXPECTED_COUNTS, EXPECTED_IDENTITIES,
 from tests.fixtures.factory import SyntheticSource
 
 
+def start_acceptance_server(*, phase_trace=False):
+    """Drain only allowlisted phase timings for the exact scale server process."""
+    proc = _server_start(phase_trace=phase_trace)
+    if not phase_trace:
+        return proc, None
+
+    from scripts.dev_scale_evidence import load_timing
+
+    def relay_timing():
+        if proc.stdout is None:
+            return
+        for line in proc.stdout:
+            safe = load_timing(line.decode('ascii', 'replace').rstrip())
+            if safe:
+                print(safe, flush=True)
+
+    trace = Thread(target=relay_timing, daemon=True)
+    try:
+        trace.start()
+    except Exception:
+        _server_stop(proc)
+        raise
+    return proc, trace
+
+
+def stop_acceptance_server(proc, trace):
+    try:
+        _server_stop(proc)
+    finally:
+        if trace is not None:
+            trace.join(timeout=2)
+
+
 def approve_fixture_sources(case, sources, credentials):
     """Use only the existing registered-run owner grant and signed version policies."""
     owner, ungranted = credentials['owner'], credentials['ungranted']
@@ -43,6 +80,26 @@ def approve_fixture_sources(case, sources, credentials):
         owner_email=owner.email, owner_password=owner.password,
         ungranted_email=ungranted.email, ungranted_password=ungranted.password,
     )
+
+
+def response_limit(method, path):
+    """Use explicit route bounds, not a four-megabyte truncation of valid originals.
+
+    A signed snapshot may contain 7.5 MB, and the readback/export envelope
+    additionally contains the review ledger. Keep that JSON bounded by the same
+    16 MB maximum as the underlying signed export RPC.
+    """
+    route = urlsplit(path).path
+    artifact = re.search(r'/releases/[^/]+/artifacts/(json|markdown|docx)$', route)
+    if method == 'GET' and artifact:
+        return int(CAPACITY_POLICY[f'max_export_{artifact[1]}_bytes'])
+    if (method == 'GET' and (route.endswith('/original') or re.search(r'/pages/[0-9]+$', route))
+            or route.endswith('/crop')):
+        return MAX_SOURCE_BYTES
+    if (route.endswith(('/dossier', '/dossier/recheck', '/dossier/export'))
+            or re.search(r'/dossier/history/[a-f0-9]{64}$', route)):
+        return 16_000_000
+    return 4_000_000
 
 
 def request(token, method, path, payload=None):
@@ -59,7 +116,11 @@ def request(token, method, path, payload=None):
         con.request(method, path, json.dumps(payload).encode() if payload is not None else None,
                     headers)
         res = con.getresponse()
-        return res.status, res.read(4_000_001)
+        limit = response_limit(method, path)
+        raw = res.read(limit + 1)
+        if len(raw) > limit:
+            raise RuntimeError('DOSSIER_RESPONSE_SIZE_LIMIT_EXCEEDED')
+        return res.status, raw
     finally:
         con.close()
 
@@ -83,9 +144,60 @@ def correction_export(token, base, expected, *, decisions):
         raise RuntimeError("CORRECTION_EXPORT_WRONG_REVISION")
     rows = report.get("human_decisions")
     if (not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows)
-            or [(row.get("request_id"), row.get("reference_id")) for row in rows] != decisions):
+            or [(row.get("request_id"), row.get("reference_id"), row.get("reviewer_id"), row.get("decision"))
+                for row in rows] != decisions):
         raise RuntimeError("CORRECTION_EXPORT_WRONG_DECISIONS")
     return report
+
+
+def corrected_bundle_rows(bundle, registered, reserved, derivative):
+    """Owned source IDs and independently generated corrected bytes are ground truth."""
+    if (len(bundle) != len(registered) or not bundle
+            or reserved.get('document_id') != registered[0]['document_id']
+            or reserved.get('version_id') in {row['version_id'] for row in registered}
+            or reserved.get('parent_version_id') != registered[0]['version_id']
+            or reserved.get('original_sha256') != hashlib.sha256(derivative).hexdigest()
+            or reserved.get('byte_length') != len(derivative)):
+        raise RuntimeError('CORRECTION_RESERVED_REVISION_MISMATCH')
+    expected = [
+        {**src.metadata(), 'document_id': row['document_id'], 'version_id': row['version_id']}
+        for src, row in zip(bundle, registered, strict=True)
+    ]
+    expected[0].update(version_id=reserved['version_id'], sha256=reserved['original_sha256'],
+                       byte_length=len(derivative))
+    return expected
+
+
+def verify_corrected_membership(report, expected):
+    # Filename may be assigned by the revision allocator; identity, role, media
+    # type, exact bytes and membership cannot change. Reject duplicate versions.
+    rows = report.get('sources')
+    fields = ('version_id', 'document_id', 'role', 'sha256', 'byte_length', 'media_type')
+    if (not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows)
+            or len(rows) != len(expected)
+            or len({row.get('version_id') for row in rows}) != len(expected)
+            or report.get('brief_id') != expected[0]['version_id']
+            or {tuple(row.get(k) for k in fields) for row in rows}
+            != {tuple(row[k] for k in fields) for row in expected}):
+        raise RuntimeError('CORRECTION_SOURCE_MEMBERSHIP_MISMATCH')
+
+
+def verify_corrected_originals(token, base, expected, *, workers=1):
+    """Independent fresh signed reads of every preserved original and the new Word.
+
+    Each request is its own real original route, with no memoization or retries.
+    Wait for all started reads before proceeding to restart or cleanup.
+    """
+    if not 1 <= workers <= 4 or len({row['version_id'] for row in expected}) != len(expected):
+        raise RuntimeError('CORRECTION_SOURCE_MEMBERSHIP_MISMATCH')
+
+    def verify(row):
+        code, raw = request(token, 'GET', base + '/sources/' + row['version_id'] + '/original')
+        if code != 200 or len(raw) != row['byte_length'] or hashlib.sha256(raw).hexdigest() != row['sha256']:
+            raise RuntimeError('CORRECTION_CHANGED_EVIDENCE')
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(verify, expected))
 
 
 def verify_protected_signed_release(token, sessions, base, report, *, label: str | None = None,
@@ -117,6 +229,7 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     if initial.get('state') != 'released':
         raise RuntimeError('PROTECTED_RELEASE_NOT_PERSISTED')
     manifest = initial['manifest']
+    acknowledgement = manifest.get('release_acknowledgement')
     reviews_ok = (
         (manifest.get('review_count') == len(decisions)
          and manifest.get('review_request_ids') == expected_req_ids
@@ -127,7 +240,11 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
             or not reviews_ok
             or len(manifest.get('server_receipt', '')) != 64
-            or manifest.get('release_acknowledgement', {}).get('release_type') != scope
+            or not isinstance(acknowledgement, dict)
+            or acknowledgement.get('release_type') != scope
+            or acknowledgement.get('actor_id') != str(sessions['owner'].user_id)
+            or acknowledgement.get('release_id') != release_id
+            or acknowledgement.get('snapshot_hash') != snapshot
             or manifest.get('rights_attestation', {}).get('schema') != 'caseproof-export-rights-v1'):
         raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
     recovered = json_request(token, 'GET', path + '/' + release_id)
@@ -270,6 +387,15 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     if status != 200:
         raise RuntimeError('CORRECTION_RESERVATION_FAILED')
     reserved = json.loads(raw)
+    expected_sources = corrected_bundle_rows(bundle, registered, reserved, derivative)
+    if any(reserved.get(k) != v for k, v in {
+        'case_id': case, 'actor_id': str(sessions['owner'].user_id), 'state': 'reserved',
+        'request_id': command['request_id'], 'command_sha256': command_sha,
+        'parent_snapshot_hash': command['snapshot_hash'], 'reference_id': first['reference_id'],
+    }.items()):
+        raise RuntimeError('CORRECTION_RESERVED_REVISION_MISMATCH')
+    # Journal the allocator's exact owned immutable path before any possible upload;
+    # no write is attempted until that path has passed the independent scope checks.
     path = '/'.join((os.environ['CASEPROOF_P3_ORG_ID'], case, reserved['document_id'],
                      reserved['version_id'], reserved['original_sha256']))
     record(os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'], os.environ['CASEPROOF_P3_RUN_ID'], 'storage_file', path)
@@ -281,7 +407,10 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     committed = json_request(token, 'POST', base + '/corrections/commit', command)
     mark("WORD_REPLAY")
     replayed = json_request(token, 'POST', base + '/corrections/commit', command)
-    if not committed['committed'] or committed['version_id'] != reserved['version_id'] or replayed['version_id'] != committed['version_id']:
+    if (committed.get('committed') is not True or replayed.get('committed') is not True
+            or any(committed.get(k) != reserved[k] or replayed.get(k) != reserved[k]
+                   for k in ('document_id', 'version_id', 'parent_version_id', 'parent_snapshot_hash',
+                             'original_sha256', 'byte_length', 'reference_id'))):
         raise RuntimeError('CORRECTION_COMMIT_REPLAY_FAILED')
     new_base = base.replace(brief, committed['version_id'])
     mark("WORD_RIGHTS")
@@ -289,20 +418,24 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     mark("WORD_RECHECK")
     rechecked = json_request(token, 'POST', new_base + '/recheck')
     if (rechecked.get('case_id') != case or rechecked.get('brief_id') != committed['version_id']
+            or rechecked.get('confirmation_id') is not None
             or rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0):
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
+    verify_corrected_membership(rechecked, expected_sources)
     mark("WORD_EXPORT")
     exported = correction_export(token, new_base, rechecked, decisions=[])
-    # Originals and every exhibit retain the exact bytes supplied before correction.
+    verify_corrected_membership(exported, expected_sources)
+    # Every unchanged original and the independently generated Word derivative
+    # retains exactly the expected bytes, verified by real fresh individual GETs.
     mark("EXHIBIT_VERIFY")
-    for source, row in zip(bundle[1:], registered[1:], strict=True):
-        code, raw = request(token, 'GET', new_base + '/sources/' + row['version_id'] + '/original')
-        if code != 200 or hashlib.sha256(raw).hexdigest() != source.sha256:
-            raise RuntimeError('CORRECTION_CHANGED_EVIDENCE')
+    verify_corrected_originals(token, new_base, expected_sources, workers=4 if scale is not None else 1)
     _server_stop(proc)
-    proc = _server_start()
+    # A true cold process is mandatory; preserve scale-only safe diagnostics
+    # rather than silently dropping the restarted backend's timing stream.
+    proc, trace = start_acceptance_server(phase_trace=scale is not None)
     try:
         fresh = signin.sign_in(credentials['owner']).access_token
+        release = None
         mark("COLD_REOPEN")
         reopened = json_request(fresh, 'GET', new_base + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
         if reopened != exported:
@@ -329,18 +462,21 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             mark("FINAL_REPORT")
             confirmed_final = json_request(fresh, 'GET', new_base)
             if (confirmed_final.get('case_id') != case or confirmed_final.get('brief_id') != committed['version_id']
-                    or not confirmed_final.get('confirmation_id')
+                    or confirmed_final.get('confirmation_id') != reconfirm_body['request_id']
                     or confirmed_final.get('snapshot_hash') == reopened['snapshot_hash']
                     or not confirmed_final.get('findings')):
                 raise RuntimeError('CORRECTION_FINAL_CONFIRMATION_NOT_BOUND')
+            verify_corrected_membership(confirmed_final, expected_sources)
             final_first = confirmed_final['findings'][0]
             if scale is not None:
                 # The corrected first reference names a missing exhibit. Never affirm its support:
                 # explicitly keep it unresolved and review a different, mapped physical page.
-                if final_first['identity'] == 'resolved':
+                if final_first['identity'] != 'not_in_inventory' or final_first.get('literal') != command['after']:
                     raise RuntimeError('SCALE_MISSING_REFERENCE_INCORRECTLY_RESOLVED')
-                final_first = next(f for f in reversed(confirmed_final['findings'])
-                                   if f.get('technical_check') == 'checked' and f.get('version_id') is not None)
+                final_first = next((f for f in reversed(confirmed_final['findings'])
+                                   if f.get('technical_check') == 'checked' and f.get('version_id') is not None), None)
+                if final_first is None:
+                    raise RuntimeError('SCALE_FINAL_MAPPED_REFERENCE_MISSING')
             mark("FINAL_REVIEW")
             review_request = str(uuid4())
             json_request(fresh, 'POST', new_base + '/reviews', {
@@ -351,10 +487,17 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 'rationale': 'Synthetic reviewer verified corrected final revision prior to signed release',
                 'reviewed_region_ids': [r['region_id'] for r in final_first.get('visual_assessment', {}).get('regions', [])],
             })
-            mark("FINAL_REPORT")
+            mark("FINAL_EXPORT")
             final_report = correction_export(
-                fresh, new_base, confirmed_final, decisions=[(review_request, final_first['reference_id'])],
+                fresh, new_base, confirmed_final,
+                decisions=[(review_request, final_first['reference_id'], str(sessions['owner'].user_id),
+                            'CONFIRMED_QUALIFIED')],
             )
+            verify_corrected_membership(final_report, expected_sources)
+            if scale is not None:
+                from scripts.synthetic_scale_fixture import check_scale_report
+
+                check_scale_report(final_report, registered, scale)
             admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']
             run = os.environ['CASEPROOF_P3_RUN_ID']
             owner_id = str(sessions['owner'].user_id)
@@ -366,9 +509,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 )
                 if scale is not None:
                     from scripts.dev_scale_live import browser_final_release
-                    from scripts.synthetic_scale_fixture import check_scale_report
 
-                    check_scale_report(final_report, registered, scale)
                     mark("EXPORT_READ")
                     frozen = json_request(fresh, 'GET', new_base + '/releases/' + release['release_id'])
                     signer = DossierStore(os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'],
@@ -386,9 +527,16 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             code, _ = request(fresh, 'POST', new_base + suffix, None if suffix == '/recheck' else command)
             if code not in (403, 404):
                 raise RuntimeError('CORRECTION_REVOKED_OPERATION_NOT_DENIED')
+        if scale is not None:
+            if release is None:
+                raise RuntimeError('CORRECTION_FINAL_SIGNED_RELEASE_MISSING')
+            for suffix in ('', '/artifacts/docx'):
+                code, _ = request(fresh, 'GET', new_base + '/releases/' + release['release_id'] + suffix)
+                if code not in (403, 404):
+                    raise RuntimeError('CORRECTION_REVOKED_RELEASE_NOT_DENIED')
         print('DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED', flush=True)
     finally:
-        _server_stop(proc)
+        stop_acceptance_server(proc, trace)
 
 
 def main():

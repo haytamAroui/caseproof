@@ -64,11 +64,11 @@ from application.litigation.workspace_contract import (
     ReportCatalogView,
     ReviewLedgerView,
 )
+from apps.api.dossier_export_release import read_bound_filing_pdf
 from domains.disputes.reference_detection import detect_exhibit_references
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.dossier_docx_export import annotated_docx
 from infrastructure.parsers.filing_pdf_parity_adapter import (
-    MAX_FILING_PDF_BYTES,
     check_filing_pdf_parity,
 )
 
@@ -2118,11 +2118,7 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
             expected_length = int(x_caseproof_byte_length or "")
         except ValueError:
             raise HTTPException(422, "valid byte-length header required") from None
-        if not 0 < expected_length <= MAX_FILING_PDF_BYTES:
-            raise HTTPException(422, "filing PDF exceeds supported size limit")
-        pdf_bytes = await request.body()
-        if len(pdf_bytes) != expected_length or _sha_bytes(pdf_bytes) != x_caseproof_filing_pdf_sha256:
-            raise HTTPException(422, "filing PDF length or SHA-256 mismatch")
+        pdf_bytes = await read_bound_filing_pdf(request, expected_length, x_caseproof_filing_pdf_sha256)
         if state["current_brief_id"] != brief_id:
             raise HTTPException(409, "superseded draft cannot be verified as current filing PDF")
         dossier = _dossier_for(brief_id, x_caseproof_snapshot_hash)

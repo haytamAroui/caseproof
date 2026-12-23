@@ -8,7 +8,6 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Thread
 from uuid import UUID, uuid4
 
 from docx import Document
@@ -19,13 +18,17 @@ from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
-from scripts.dev_scale_evidence import diagnostic, load_timing, public_error
-from scripts.dossier_live_acceptance import correction_acceptance, json_request
+from scripts.dev_scale_evidence import diagnostic, public_error
+from scripts.dossier_live_acceptance import (
+    correction_acceptance,
+    json_request,
+    start_acceptance_server,
+    stop_acceptance_server,
+)
 from scripts.m05_registry import record
 from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
 from scripts.rights_signed_live import request as rights_rpc
 from scripts.synthetic_scale_fixture import SIZES, check_scale_report, complete_bindings, make_bundle
-from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
 from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
 from tests.fixtures.dossier_journey import confirmation
 
@@ -203,8 +206,14 @@ def browser_final_release(ctx, report, release, original_sha):
         if len(frozen_sources) != count + 2 or set(frozen_sources) != expected_sources:
             raise RuntimeError("DEV_SCALE_SIGNED_SOURCE_SCOPE_MISMATCH")
         review = report["human_decisions"]
+        from application.litigation.release_completeness import release_completeness, select_release_scope
         from application.litigation.statutory_release import statutory_evidence
 
+        scope = release_completeness(report)
+        if (scope["reviewed_findings"] != 1 or scope["unreviewed_findings"] < 1
+                or scope["text_coverage_complete"]
+                or manifest.get("review_completeness") != select_release_scope(scope, "partial_review", True)):
+            raise RuntimeError("DEV_SCALE_PARTIAL_SCOPE_MISMATCH")
         evidence = verify_signed_export_artifact(
             manifest, data, kind="docx", verify_receipt=ctx.verify_receipt,
             expected_case_id=case, expected_brief_id=brief, expected_snapshot_hash=snapshot,
@@ -217,7 +226,9 @@ def browser_final_release(ctx, report, release, original_sha):
         if expected not in Document(io.BytesIO(data)).paragraphs[0].text:
             raise RuntimeError("SCALE_CORRECTED_TEXT_ABSENT")
         print("DEV_SCALE_SIGNED " + json.dumps({**evidence, "lang": os.environ["CASEPROOF_DEV_SCALE_LANG"],
-              "scale": os.environ["CASEPROOF_DEV_SCALE_SIZE"], "commit": os.environ["GITHUB_SHA"]}), flush=True)
+              "scale": os.environ["CASEPROOF_DEV_SCALE_SIZE"], "commit": os.environ["GITHUB_SHA"],
+              "review_scope": "partial_review", "reviewed_findings": scope["reviewed_findings"],
+              "total_findings": scope["total_findings"]}), flush=True)
     finally:
         browser.close()
 
@@ -235,18 +246,7 @@ def main():
     sessions = {r: signin.sign_in(c) for r, c in credentials.items()}
     owner = sessions["owner"]
     progress = IntakeProgress(len(bundle))
-    proc = _server_start(phase_trace=True)
-
-    def relay_timing():
-        if proc.stdout is None:
-            return
-        for line in proc.stdout:
-            safe = load_timing(line.decode("ascii", "replace").rstrip())
-            if safe:
-                print(safe, flush=True)
-
-    trace = Thread(target=relay_timing, daemon=True)
-    trace.start()
+    proc, trace = start_acceptance_server(phase_trace=True)
     try:
         browser = WorkspaceBrowserAcceptance("", "")
         try:
@@ -287,5 +287,4 @@ def main():
         print("DEV_SCALE_ERROR " + public_error(str(exc)), flush=True)
         raise RuntimeError("DEV_SCALE_FAILED_SEE_BOUNDED_STAGE") from None
     finally:
-        _server_stop(proc)
-        trace.join(timeout=2)
+        stop_acceptance_server(proc, trace)

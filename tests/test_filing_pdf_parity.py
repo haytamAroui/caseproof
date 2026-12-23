@@ -2,24 +2,31 @@
 
 from __future__ import annotations
 
+import asyncio
+import copy
 import hashlib
 import io
+from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
 from docx import Document
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from reportlab.pdfgen import canvas
 
+from application.data_rights import RightsPolicy
 from application.litigation.filing_pdf_parity import (
     PARITY_SCHEMA,
     compare_verified_docx_and_filing_pdf,
     normalize_filing_text,
 )
 from apps.api.access_control import AccessFailure, AccessRejected
-from apps.api.dossier_export_release import create_release_router
-from infrastructure.parsers.filing_pdf_parity_adapter import check_filing_pdf_parity
+from apps.api.data_rights_enforcement import SignedRightsGate
+from apps.api.dossier_export_release import create_release_router, read_bound_filing_pdf
+from apps.api.dossier_journey import DossierStore
+from infrastructure.parsers.filing_pdf_parity_adapter import MAX_FILING_PDF_BYTES, check_filing_pdf_parity
 from scripts.run_prefiling_partner_demo import (
     DEMO_BRIEF_ID,
     DEMO_CASE_ID,
@@ -56,7 +63,7 @@ def _pdf_bytes(*page_lines: list[str]) -> bytes:
 
 
 class _ParityStore:
-    def __init__(self, docx_raw: bytes) -> None:
+    def __init__(self, docx_raw: bytes, *, source_count: int = 3) -> None:
         self.original = docx_raw
         self.active_brief = BRIEF_ID
         self.decisions = [
@@ -79,6 +86,7 @@ class _ParityStore:
             "sources": [
                 {
                     "role": "draft",
+                    "document_id": str(uuid4()),
                     "version_id": BRIEF_ID,
                     "sha256": hashlib.sha256(docx_raw).hexdigest(),
                 }
@@ -91,6 +99,32 @@ class _ParityStore:
             },
             "findings": [{"reference_id": "ref-1", "visual_assessment": {"regions": []}}],
         }
+        self.report["sources"].extend({
+            "role": "inventory" if i == 1 else "exhibit",
+            "document_id": str(uuid4()), "version_id": str(uuid4()),
+            "sha256": hashlib.sha256(f"synthetic-source-{i}".encode()).hexdigest(),
+        } for i in range(1, source_count))
+        self.active_sources = copy.deepcopy(self.report["sources"])
+        self.policy_calls: list[str] = []
+        self.denied_versions: set[str] = set()
+        self.client = SimpleNamespace(bundle_manifest=self.bundle_manifest)
+        self.rights_gate: SignedRightsGate | None = SignedRightsGate(self)
+
+    def bundle_manifest(self, bearer: str, case_id: str) -> dict:
+        assert bearer == "signed" and case_id == CASE_ID
+        return {"sources": self.active_sources}
+
+    require_current_processing_scope = DossierStore.require_current_processing_scope
+
+    def read(self, *, bearer: str, case_id: str, document_id: str, version_id: str) -> RightsPolicy:
+        assert bearer == "signed" and case_id == CASE_ID
+        assert any(row["document_id"] == document_id and row["version_id"] == version_id
+                   for row in self.active_sources)
+        self.policy_calls.append(version_id)
+        return RightsPolicy(1, "synthetic consent", {"process": version_id not in self.denied_versions})
+
+    def frozen_report(self, bearer: str, case_id: str, brief_id: str, snapshot_hash: str) -> dict:
+        return self.reopen(bearer, case_id, brief_id, snapshot_hash)[0]
 
     def release_actor(self, bearer: str) -> dict[str, str]:
         assert bearer == "signed"
@@ -271,6 +305,118 @@ def test_api_filing_pdf_parity_endpoint_guards_and_outcomes() -> None:
     # Superseded draft fails closed with 409 Conflict.
     store.active_brief = str(uuid4())
     assert post_pdf(good_pdf).status_code == 409
+
+
+def _sign_parity_pdf(client: TestClient, raw: bytes, *, expected_length: int | None = None):
+    return client.post(
+        f"/v2/matters/{CASE_ID}/briefs/{BRIEF_ID}/dossier/releases/filing-pdf-parity",
+        content=raw,
+        headers={
+            "Authorization": "Bearer signed", "Content-Type": "application/pdf",
+            "X-CaseProof-Snapshot-Hash": SNAPSHOT,
+            "X-CaseProof-Filing-PDF-SHA256": hashlib.sha256(raw).hexdigest(),
+            "X-CaseProof-Byte-Length": str(len(raw) if expected_length is None else expected_length),
+        },
+    )
+
+
+def test_filing_pdf_rechecks_all_52_processing_rights_before_and_after_extraction(monkeypatch) -> None:
+    store = _ParityStore(_docx_bytes("Dossier fictif."), source_count=52)
+    versions = {row["version_id"] for row in store.report["sources"]}
+
+    def parser(**kwargs):
+        assert len(store.policy_calls) == 52 and set(store.policy_calls) == versions
+        return check_filing_pdf_parity(**kwargs)
+
+    monkeypatch.setattr("apps.api.dossier_export_release.check_filing_pdf_parity", parser)
+    response = _sign_parity_pdf(_make_client(store), _pdf_bytes(["Dossier fictif."]))
+    assert response.status_code == 200 and response.json()["status"] == "MATCH_OBSERVED"
+    assert len(store.policy_calls) == 104 and set(store.policy_calls[52:]) == versions
+
+
+@pytest.mark.parametrize(("mode", "status"), [("denied", 404), ("absent", 503), ("scope_changed", 412)])
+def test_filing_pdf_does_not_extract_without_current_processing_scope(monkeypatch, mode, status) -> None:
+    store = _ParityStore(_docx_bytes("Sensitive synthetic text."))
+    if mode == "denied":
+        store.denied_versions.add(store.report["sources"][-1]["version_id"])
+    elif mode == "absent":
+        store.rights_gate = None
+    elif mode == "scope_changed":
+        store.active_sources[-1]["version_id"] = str(uuid4())
+    monkeypatch.setattr("apps.api.dossier_export_release.check_filing_pdf_parity",
+                        lambda **_: pytest.fail("parser must not run"))
+    response = _sign_parity_pdf(_make_client(store), _pdf_bytes(["Synthetic alternative."]))
+    assert response.status_code == status
+    assert "Sensitive synthetic text" not in response.text and "diffs" not in response.json()
+
+
+@pytest.mark.parametrize(("mode", "status"), [("revoked", 404), ("scope_changed", 412)])
+def test_filing_pdf_does_not_disclose_result_after_scope_changes(monkeypatch, mode, status) -> None:
+    store = _ParityStore(_docx_bytes("Sensitive synthetic text."))
+
+    def parser(**kwargs):
+        result = check_filing_pdf_parity(**kwargs)
+        if mode == "revoked":
+            store.denied_versions.add(store.report["sources"][-1]["version_id"])
+        else:
+            store.active_sources[-1]["version_id"] = str(uuid4())
+        return result
+
+    monkeypatch.setattr("apps.api.dossier_export_release.check_filing_pdf_parity", parser)
+    response = _sign_parity_pdf(_make_client(store), _pdf_bytes(["Synthetic alternative."]))
+    assert response.status_code == status
+    assert "Sensitive synthetic text" not in response.text and "diffs" not in response.json()
+
+
+@pytest.mark.parametrize("declared", [1, MAX_FILING_PDF_BYTES + 1])
+def test_filing_pdf_rejects_unbound_body_before_source_access_or_parser(monkeypatch, declared) -> None:
+    store = _ParityStore(_docx_bytes("Synthetic."))
+    monkeypatch.setattr("apps.api.dossier_export_release.check_filing_pdf_parity",
+                        lambda **_: pytest.fail("oversized or unbound body was parsed"))
+    response = _sign_parity_pdf(_make_client(store), _pdf_bytes(["Synthetic."]), expected_length=declared)
+    assert response.status_code == 422 and store.policy_calls == []
+
+
+def test_filing_pdf_stream_stops_on_first_overflowing_chunk() -> None:
+    chunks = iter([b"%P", b"DF", None])
+    received = []
+
+    async def receive():
+        chunk = next(chunks)
+        assert chunk is not None, "overflowing stream was not stopped"
+        received.append(chunk)
+        return {"type": "http.request", "body": chunk, "more_body": True}
+
+    request = Request({"type": "http"}, receive=receive)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(read_bound_filing_pdf(request, 3, hashlib.sha256(b"%PD").hexdigest()))
+    assert error.value.status_code == 422 and received == [b"%P", b"DF"]
+
+
+def test_filing_pdf_stream_accumulates_only_exact_length_and_digest() -> None:
+    data = b"%PDF-test"
+    chunks = iter([data[:4], data[4:]])
+
+    async def receive():
+        chunk = next(chunks)
+        return {"type": "http.request", "body": chunk, "more_body": chunk == data[:4]}
+
+    request = Request({"type": "http"}, receive=receive)
+    assert asyncio.run(read_bound_filing_pdf(request, len(data), hashlib.sha256(data).hexdigest())) == data
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_filing_pdf_stream_refuses_incomplete_body(disconnect) -> None:
+    chunks = iter([{"type": "http.request", "body": b"%P", "more_body": disconnect},
+                   {"type": "http.disconnect"}])
+
+    async def receive():
+        return next(chunks)
+
+    request = Request({"type": "http"}, receive=receive)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(read_bound_filing_pdf(request, 3, hashlib.sha256(b"%PD").hexdigest()))
+    assert error.value.status_code == 422
 
 
 def test_partner_demo_filing_pdf_parity_endpoint() -> None:

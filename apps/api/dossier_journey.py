@@ -82,7 +82,7 @@ from apps.api.dossier_selected_claim import (
 )
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
-from apps.api.litigation_live_journey import HOST, JourneyClient
+from apps.api.litigation_live_journey import HOST, GeometryReadTemporarilyUnavailable, JourneyClient
 from apps.api.luna_run_ledger import digest_key
 from apps.api.requesty_legal_review import DECISION_MODEL
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
@@ -134,17 +134,18 @@ def _load_signed_geometry(
 ) -> dict[str, dict[str, Any]]:
     """Read each unique mapped page under the same signed-user authorization.
 
-    A missing/denied sidecar remains absent; a transport/service failure still
-    aborts the report. Build the projection only after the ordered reads finish.
+    A missing/denied sidecar remains absent. Recover only a bounded subset of
+    explicit transient failures of this read-only RPC; all remaining service
+    failures abort. Build no projection until the ordered reads finish.
     """
-    def read(entry: tuple[str, str, int]) -> dict[str, Any] | None:
+    def read(entry: tuple[str, str, int]) -> tuple[dict[str, Any] | None, AccessRejected | None]:
         version, original_sha256, page = entry
         try:
             ref, payload = client.read_geometry(bearer, version, page)
         except AccessRejected as error:
             if error.http_status == 503:
-                raise
-            return None
+                return None, error
+            return None, None
         words = payload.get("words", [])
         if (
             ref.original_sha256 != original_sha256
@@ -152,23 +153,41 @@ def _load_signed_geometry(
             or not words
             or not isinstance(words[0], dict)
         ):
-            return None
+            return None, None
         word = words[0]
-        return {
+        return ({
             "crop": {
                 "page_number": page,
                 **{k: word[k] for k in ("left", "top", "width", "height")},
                 "geometry_sha256": ref.geometry_sha256,
             },
-        }
+        }, None)
 
+    started = perf_counter()
+    meter = _dev_load_meter()
+    meter("GEOMETRY_START")
     if len(plan) > 1:
         with ThreadPoolExecutor(max_workers=min(MAX_GEOMETRY_READ_WORKERS, len(plan))) as pool:
             outcomes = list(pool.map(read, plan))
     else:
         outcomes = [read(entry) for entry in plan]
+    failed = [i for i, (_, error) in enumerate(outcomes) if error is not None]
+    cap = 4 if len(plan) >= 16 else 1
+    if 0 < len(failed) <= cap and all(
+        isinstance(outcomes[i][1], GeometryReadTemporarilyUnavailable) for i in failed
+    ):
+        for i in failed:
+            if perf_counter() - started >= 120.0:
+                break
+            meter("GEOMETRY_RETRY")
+            outcomes[i] = read(plan[i])
+            if outcomes[i][1] is not None:
+                break
     geometry: dict[str, dict[str, Any]] = {}
-    for (version, _, page), outcome in zip(plan, outcomes, strict=True):
+    for (version, _, page), (outcome, error) in zip(plan, outcomes, strict=True):
+        if error is not None:
+            meter("GEOMETRY_UNAVAILABLE")
+            raise error
         if outcome is not None:
             geometry.setdefault(version, {})[str(page)] = outcome
     return geometry
@@ -445,6 +464,44 @@ class _ParsedOriginals(dict[str, bytes]):
     def __init__(self) -> None:
         super().__init__()
         self.pdf: dict[str, tuple[str, dict[str, Any]]] = {}
+
+
+def _read_bound_original(
+    read: Callable[..., bytes], resolve: Callable[[], dict[str, Any]], *, bearer: str, case_id: str,
+) -> tuple[dict[str, Any], bytes]:
+    """One verified original; recover a typed transient only through fresh signed scope."""
+    source = resolve()
+    document, version, digest, length = (
+        source.get(key) for key in ("document_id", "version_id", "sha256", "byte_length")
+    )
+    if (not isinstance(document, str) or not document or not isinstance(version, str) or not version
+            or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+            or type(length) is not int or length <= 0):
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+
+    def fetch() -> bytes:
+        # The signed library performs fresh invoker metadata, a private GET
+        # with a new nonce, and a final metadata recheck on EVERY attempt.
+        return read(bearer=bearer, case_id=case_id, document_id=document, version_id=version)
+
+    try:
+        try:
+            raw = fetch()
+        except PrivateReadTemporarilyUnavailable:
+            # Never retry against a stale active manifest. A historical
+            # selection is instead rebound to its exact authenticated snapshot.
+            if resolve() != source:
+                raise HTTPException(409, "source snapshot changed") from None
+            raw = fetch()
+    except PrivateStorageDenied:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+    except PrivateStorageFailure:
+        # The caller already resolved this exact source in its signed scope.
+        # An unavailable transport/integrity result is not an access denial.
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+    if not isinstance(raw, bytes) or len(raw) != length or hashlib.sha256(raw).hexdigest() != digest:
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    return source, raw
 
 
 class DossierStore:
@@ -760,28 +817,20 @@ class DossierStore:
                 )
             except StaleDossierConflict:
                 raise HTTPException(412, "snapshot is stale") from None
-            report, original = reopen_for_mutation(self, bearer, case, brief, command.snapshot_hash)
-            if report["snapshot_hash"] != command.snapshot_hash:
-                raise HTTPException(412, "snapshot is stale")
-            finding = next((f for f in report["findings"] if f["reference_id"] == command.reference_id), None)
-            if finding is None:
-                raise HTTPException(422, "unknown correction reference")
-        elif existing.get("state") == "reserved":
-            report = self.frozen_report(bearer, case, brief, command.snapshot_hash)
-            finding = next((f for f in report["findings"] if f["reference_id"] == command.reference_id), None)
-            if finding is None:
-                raise HTTPException(422, "unknown correction reference")
-            original = self.client.library.read(
-                bearer=bearer, case_id=case, document_id=existing["document_id"], version_id=brief
-            )
-        else:
+        elif existing.get("state") != "reserved":
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        # A reservation preserves the command and actor's review, not current
+        # source authority. Resume against the exact frozen snapshot and every
+        # current signed original, just as on the initial attempt. Large
+        # bundles use the same bounded all-source read path as the preview.
+        report, original = reopen_for_mutation(self, bearer, case, brief, command.snapshot_hash)
+        if report["snapshot_hash"] != command.snapshot_hash:
+            raise HTTPException(412, "snapshot is stale")
+        finding = next((f for f in report["findings"] if f["reference_id"] == command.reference_id), None)
+        if finding is None:
+            raise HTTPException(422, "unknown correction reference")
+        # reopen_for_mutation already checked PROCESS rights on these originals.
         gate = getattr(self, "rights_gate", None)
-        if gate is not None:
-            gate.require_bundle(
-                bearer=bearer, case_id=case,
-                sources=report.get("sources", []), action=Action.PROCESS,
-            )
         try:
             validate_correction_target(original, finding, brief, command)
             derivative = corrected_docx_preview(
@@ -810,13 +859,18 @@ class DossierStore:
             },
         )
         if (
-            reserved.get("parent_version_id") != brief
+            reserved.get("state") not in ("reserved", "active")
+            or reserved.get("parent_version_id") != brief
             or reserved.get("parent_snapshot_hash") != command.snapshot_hash
             or reserved.get("reference_id") != command.reference_id
             or reserved.get("original_sha256") != digest
             or reserved.get("byte_length") != len(derivative)
         ):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        # Another request may have finished this same operation during the
+        # fresh source reads. Honor the durable receipt rather than writing again.
+        if reserved["state"] == "active":
+            return {**reserved, "committed": True, "requires_recheck": True}
         if gate is not None:
             gate.require_bundle(
                 bearer=bearer, case_id=case,
@@ -829,10 +883,20 @@ class DossierStore:
             "version_id": reserved["version_id"],
         }
         try:
-            self.client.library.put_once(data=derivative, **params)
-        except (PrivateStorageExists, PrivateStorageOutcomeUnknown):
-            pass  # Only the following fresh signed readback can reconcile the write.
-        readback = self.client.library.read(**params)
+            try:
+                self.client.library.put_once(data=derivative, **params)
+            except (PrivateStorageExists, PrivateStorageOutcomeUnknown):
+                pass  # Never repeat a PUT on an uncertain or existing write.
+            try:
+                readback = self.client.library.read(**params)
+            except PrivateReadTemporarilyUnavailable:
+                # Only this immutable, independently signed read is retryable.
+                # A denial, corruption or untyped unknown outcome is not.
+                readback = self.client.library.read(**params)
+        except PrivateStorageDenied:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         if len(readback) != len(derivative) or hashlib.sha256(readback).hexdigest() != digest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         if gate is not None:
@@ -1211,25 +1275,16 @@ class DossierStore:
             and hasattr(client, "bundle_manifest")
             and hasattr(client, "library")
         ):
-            manifest = client.bundle_manifest(bearer, case)["sources"]
-            if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in manifest):
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-            match = next((x for x in manifest if x["version_id"] == version_id), None)
-            if match is None:
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-            source = dict(match)
-            try:
-                raw = client.library.read(
-                    bearer=bearer,
-                    case_id=case,
-                    document_id=source["document_id"],
-                    version_id=version_id,
-                )
-            except PrivateStorageFailure:
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-            if len(raw) != source["byte_length"] or hashlib.sha256(raw).hexdigest() != source["sha256"]:
-                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-            return source, raw
+            def resolve() -> dict[str, Any]:
+                manifest = client.bundle_manifest(bearer, case)["sources"]
+                if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in manifest):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                matches = [x for x in manifest if x["version_id"] == version_id]
+                if len(matches) != 1:
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                return dict(matches[0])
+
+            return _read_bound_original(client.library.read, resolve, bearer=bearer, case_id=case)
         params = inspect.signature(self.sources).parameters
         sources, files = (
             self.sources(bearer, case, inspect_pdf=False)
@@ -2693,19 +2748,14 @@ def create_dossier_router(
         s, bearer = active(authorization)
         if len(snapshot_hash) != 64 or any(c not in "0123456789abcdef" for c in snapshot_hash):
             raise HTTPException(422, "invalid snapshot identity")
-        report = s.frozen_report(bearer, case_id, brief_id, snapshot_hash, historical=True)
-        matches = [row for row in report.get("sources", []) if row.get("version_id") == version_id]
-        if len(matches) != 1:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        row = matches[0]
-        try:
-            raw = s.client.library.read(
-                bearer=bearer, case_id=case_id, document_id=row["document_id"], version_id=version_id
-            )
-        except PrivateStorageFailure:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-        if len(raw) != row["byte_length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        def resolve() -> dict[str, Any]:
+            report = s.frozen_report(bearer, case_id, brief_id, snapshot_hash, historical=True)
+            matches = [row for row in report.get("sources", []) if row.get("version_id") == version_id]
+            if len(matches) != 1:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return dict(matches[0])
+
+        row, raw = _read_bound_original(s.client.library.read, resolve, bearer=bearer, case_id=case_id)
         return Response(
             raw,
             media_type="application/octet-stream",

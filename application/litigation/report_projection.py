@@ -48,13 +48,18 @@ def export_scope_preamble(report: dict[str, Any]) -> tuple[tuple[str, str], ...]
                 + ("Some Word regions were not scanned. " if scan["partial"] else "")
                 + paragraph_scope
             )
-    return (
+    preamble = (
         ("Confidential review trace",
          "May contain privileged material. For authorized recipients only; not a legal certificate or filing clearance."),
         ("Not checked", not_checked),
         ("Review of detected findings", pending_text),
         ("Whole-pleading review", paragraph_scope),
     )
+    if "visual_export_projection" in report:
+        from application.litigation.reviewed_release_projection import PROJECTION_NOTICE
+
+        return (*preamble, ("Visual evidence projection", PROJECTION_NOTICE))
+    return preamble
 
 
 def canonical(value: object) -> str:

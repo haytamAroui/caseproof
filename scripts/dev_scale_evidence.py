@@ -10,6 +10,7 @@ from uuid import UUID
 
 _STAGES = {"DEV_SCALE_INTAKE_STARTED", "DEV_SCALE_INTAKE_COMPLETE", "DEV_SCALE_OCR_CHECKED",
            "DOSSIER_CORRECTED_WORD_INHERITED_RIGHTS_VERIFIED", "DOSSIER_CORRECTED_FINAL_SIGNED_DOCX_RELEASE_AND_HASH_VERIFIED",
+           "DOSSIER_CORRECTION_COMMIT_REPLAY_RECHECK_COLD_REOPEN_REVOKE_PASSED",
            "M05_STORAGE_EMPTY_VERIFIED", "ZERO_RESIDUAL_VERIFIED"}
 _STAGES.update({
     "DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED",
@@ -28,6 +29,14 @@ _ERRORS = frozenset({
     "CORRECTION_INHERITED_RIGHTS_NOT_VERIFIED", "CORRECTION_FINAL_CONFIRMATION_NOT_BOUND",
     "CORRECTION_INVALID_EXPECTED_SNAPSHOT", "CORRECTION_EXPORT_WRONG_REVISION", "CORRECTION_EXPORT_WRONG_DECISIONS",
     "CORRECTION_FINAL_REVIEW_NOT_BOUND", "CORRECTION_COLD_REOPEN_CHANGED_REPORT",
+    "CORRECTION_RESERVED_REVISION_MISMATCH", "CORRECTION_SOURCE_MEMBERSHIP_MISMATCH",
+    "CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION", "CORRECTION_UNGRANTED_COMMIT_NOT_DENIED",
+    "CORRECTION_REVOKED_OPERATION_NOT_DENIED", "CORRECTION_REVOKED_RELEASE_NOT_DENIED",
+    "CORRECTION_FINAL_SIGNED_RELEASE_MISSING", "SCALE_FINAL_MAPPED_REFERENCE_MISSING",
+    "DEV_SCALE_PARTIAL_SCOPE_MISMATCH", "DOSSIER_RESPONSE_SIZE_LIMIT_EXCEEDED",
+    "PROTECTED_RELEASE_ATTESTATION_MISMATCH", "PROTECTED_RELEASE_READBACK_MISMATCH",
+    "PROTECTED_RELEASE_DOCX_INTEGRITY_MISMATCH", "PROTECTED_RELEASE_DOCX_CANNOT_REOPEN",
+    "PROTECTED_RELEASE_PRIVATE_ACCESS_NOT_MASKED",
     "CORRECTION_PREVIEW_DIGEST_OR_LENGTH_MISMATCH", "PROTECTED_RELEASE_NOT_PERSISTED", "UNEXPECTED",
 })
 
@@ -47,7 +56,7 @@ _PHASES = frozenset({"SIGN_IN", "MATTER", "OWNER_GRANT", "FILE_SELECT", "RESERVE
                      "RIGHTS", "PRESERVE", "READBACK", "OCR", "CONFIRM", "CONFIRM_PRE", "CONFIRM_POST", "CONFIRM_VERIFY", "REVIEW_EXPORT",
                      "WORD_ANCHOR", "WORD_REVIEW", "WORD_PREVIEW", "WORD_RESERVE", "WORD_COMMIT", "WORD_REPLAY",
                      "WORD_RIGHTS", "WORD_RECHECK", "WORD_EXPORT", "EXHIBIT_VERIFY", "COLD_REOPEN", "FINAL_CONFIRM",
-                     "FINAL_REPORT", "FINAL_REVIEW", "SIGN_EXPORT", "EXPORT_READ", "WEB_DOWNLOAD", "REVOKE"})
+                     "FINAL_REPORT", "FINAL_REVIEW", "FINAL_EXPORT", "SIGN_EXPORT", "EXPORT_READ", "WEB_DOWNLOAD", "REVOKE"})
 _CODES = frozenset({"BEGIN", "PROGRESS", "UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED",
                     "TIMEOUT", "REFUSED", "UNEXPECTED", "TARGET_CHANGED", "NETWORK"})
 
@@ -77,11 +86,15 @@ def summary(value: str) -> str:
     hashes = ("artifact_sha256", "manifest_sha256", "snapshot_hash")
     if not (isinstance(row, dict) and row.get("verified") is True and row.get("artifact_kind") == "docx"
             and row.get("lang") in ("fr", "nl") and row.get("scale") in ("limit", "representative")
+            and row.get("review_scope") == "partial_review"
+            and type(row.get("reviewed_findings")) is int and row["reviewed_findings"] == 1
+            and type(row.get("total_findings")) is int and 1 < row["total_findings"] <= 10_000
             and all(isinstance(row.get(k), str) and re.fullmatch("[0-9a-f]{64}", row[k]) for k in hashes)
             and isinstance(row.get("commit"), str) and re.fullmatch("[0-9a-f]{40}", row["commit"])
             and type(row.get("byte_length")) is int and row["byte_length"] > 0):
         raise ValueError("invalid receipt summary")
-    out = {k: row[k] for k in (*hashes, "commit", "byte_length", "lang", "scale", "verified", "artifact_kind")}
+    out = {k: row[k] for k in (*hashes, "commit", "byte_length", "lang", "scale", "verified", "artifact_kind",
+                              "review_scope", "reviewed_findings", "total_findings")}
     for k in ("release_id", "case_id", "brief_id"):
         out[k] = str(UUID(row[k]))
     return "DEV_SCALE_SIGNED " + json.dumps(out, sort_keys=True)
@@ -91,7 +104,7 @@ def load_timing(line: str) -> str | None:
     match = re.fullmatch(
         r"DEV_SCALE_LOAD (START|CONTEXT|FIRST_RIGHTS|FETCH_PARSE|MAPPED_GEOMETRY|VISUAL|RECONCILE|FINAL_RIGHTS"
         r"|SNAPSHOT|SNAP_READ|SNAP_BOUND|BYTES_BOUND|BYTES_MASKED|BYTES_RETRY|BYTES_TRANSIENT|BYTES_INVALID"
-        r"|BUNDLE_PRE|BUNDLE_OBJECTS|BUNDLE_POST)"
+        r"|BUNDLE_PRE|BUNDLE_OBJECTS|BUNDLE_POST|GEOMETRY_START|GEOMETRY_RETRY|GEOMETRY_UNAVAILABLE)"
         r" (0|[1-9][0-9]{0,5})",
         line,
     )
@@ -102,6 +115,7 @@ def load_timing(line: str) -> str | None:
 
 def emit(lines: Iterable[str]) -> int:
     signed = clean = 0
+    invalid_receipt = False
     for raw in lines:
         line = raw.rstrip()
         if line in _STAGES or (line.startswith("DEV_SCALE_ERROR ") and
@@ -121,10 +135,13 @@ def emit(lines: Iterable[str]) -> int:
             try:
                 public = summary(line.removeprefix("DEV_SCALE_SIGNED "))
             except (TypeError, ValueError, AttributeError, KeyError):
-                return 1
+                # Do not close the driver's output pipe while its finally block
+                # still has to remove the owned sources and users.
+                invalid_receipt = True
+                continue
             print(public, flush=True)
             signed += 1
-    return 0 if signed == clean == 1 else 1
+    return 0 if not invalid_receipt and signed == clean == 1 else 1
 
 
 if __name__ == "__main__":
