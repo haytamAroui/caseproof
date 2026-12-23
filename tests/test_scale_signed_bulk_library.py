@@ -144,4 +144,3 @@ def test_replaced_active_member_after_complete_signed_metadata_fence_is_not_old_
     w.bundle.store.client.bundle_manifest = manifest
     assert w.bundle.get().status_code == 409 and len(calls) == 2
     assert w.gets == Counter(range(52)) and len(w.lookups) == 2
-

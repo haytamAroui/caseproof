@@ -1062,7 +1062,7 @@ class DossierStore:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
             version, length, number, name = (row.get(k) for k in
                                              ("version_id", "byte_length", "version_number", "filename"))
-            if (version in seen or type(length) is not int or length <= 0
+            if (not isinstance(version, str) or version in seen or type(length) is not int or length <= 0
                     or (number is not None and type(number) is not int)
                     or (name is not None and not isinstance(name, str))):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
