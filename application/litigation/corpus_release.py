@@ -100,29 +100,66 @@ def bind_reviewed_manifest(
     The caller must pass the hash of the reopened serialized pack, not a
     candidate's assertion about it. This adapter does not prove provenance.
     """
-    if len(manifest_bytes) > 512 * 1024 or hashlib.sha256(manifest_bytes).hexdigest() != trusted_manifest_sha256:
+    if len(manifest_bytes) > 16 * 1024 * 1024 or hashlib.sha256(manifest_bytes).hexdigest() != trusted_manifest_sha256:
         raise ReleaseRefused("reviewed manifest integrity mismatch")
     try:
         manifest = json.loads(manifest_bytes)
         if manifest["schema"] != "caseproof-reviewed-pack-v1" or manifest["state"] != "unpublished_candidate":
             raise ReleaseRefused("unsupported reviewed manifest")
+        if manifest["serialized_pack_sha256"] != pack_sha256:
+            raise ReleaseRefused("reviewed manifest did not bind the reopened transport")
         components = {item["resource_id"]: item for item in manifest["components"]}
         if len(components) != len(manifest["components"]):
             raise ReleaseRefused("duplicate source resource")
         by_source: dict[str, list[tuple[str, str]]] = {key: [] for key in components}
-        coverage = []
+        coverage: list[str] = []
+        reported = {row["resource_id"]: row for row in manifest["coverage"]}
+        if len(reported) != len(manifest["coverage"]) or reported.keys() != components.keys():
+            raise ReleaseRefused("coverage does not identify every registered resource once")
+        seen: set[tuple[str, str]] = set()
+
+        def covered(key: str, label: str, state: str) -> None:
+            # FR and NL legitimately share a provision ID but never a source.
+            if not isinstance(label, str) or not label.strip() or (key, label) in seen:
+                raise ReleaseRefused("duplicate provision coverage within resource")
+            seen.add((key, label))
+            coverage.append(_json([key, label, state]))
+
         for provision in manifest["provisions"]:
             key, label, digest = (
                 provision["resource_id"], provision["provision_id"], provision["article_sha256"],
             )
             if not _sha(digest):
                 raise ReleaseRefused("invalid provision digest")
-            coverage.append(label)
+            covered(key, label, "loaded")
             by_source[key].append((label, digest))
         sources = []
         for resource, item in components.items():
             if registry_contains(resource) is not True:
                 raise ReleaseRefused("unregistered public resource")
+            row = reported[resource]
+            omitted = row["not_included"]
+            if not isinstance(omitted, list) or type(row["loaded"]) is not int or row["loaded"] != len(by_source[resource]):
+                raise ReleaseRefused("loaded coverage disagrees with bound articles")
+            states = {"pending_review": 0, "excluded": 0, "repealed": 0}
+            for entry in omitted:
+                state = entry["state"]
+                if state not in states:
+                    raise ReleaseRefused("unrecognized omitted provision")
+                covered(resource, entry["provision_id"], state)
+                states[state] += 1
+            if (not all(type(row[name]) is int and row[name] == n for name, n in states.items())
+                    or type(row["expected"]) is not int or row["expected"] < 1
+                    or row["expected"] != len(omitted) + len(by_source[resource])):
+                raise ReleaseRefused("scope accounting does not match the reviewed inventory")
+            if not by_source[resource]:
+                # A pending-only language has no acquired bytes or usable rights.
+                # Preserve the named gap without making a fictitious source.
+                if any(item[name] is not None for name in (
+                    "original_sha256", "rights_receipt_sha256", "acquisition_receipt_sha256", "source_uri",
+                )):
+                    raise ReleaseRefused("absent resource claims usable source metadata")
+                continue
             article_digest = hashlib.sha256(_json(sorted(by_source[resource])).encode()).hexdigest()
             sources.append(SourceObservation(resource, item["original_sha256"], article_digest, rights_versions[resource]))
         candidate = Candidate(
