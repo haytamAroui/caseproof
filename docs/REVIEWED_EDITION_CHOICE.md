@@ -15,3 +15,14 @@ When a dated provision has exactly one independently approved historical edition
 For a new signed release, preview, or unsigned export, require the exact active matter release, reviewed manifest and logical pack. If the check used a dated catalogue, its digest must still be the approved one, whether a lawyer chose an edition or the deterministic resolver matched it automatically. A catalogue correction requires a new check and review; no silent substitution.
 
 For a file already signed, the verified, matter-scoped manifest names the frozen release. Re-pinning the matter alone does not destroy that file: the exact old release must still be published, separately approved, and permitted for citation export in that matter **today**. Historical retrieval may describe a superseded catalogue but cannot sign it as current law. Removing the matter, withdrawing the old release or revoking the source grant denies access. Older signed manifests without a top-level release pin may use an unambiguous per-row release ID; if neither was recorded, only a matching current release is usable, never a guessed historical release.
+
+### Reproducing the two-era signed workflow locally
+
+Run from the repository root, without a publisher API key, real matter, production signing service or network:
+```sh
+uv run --locked pytest -q tests/test_signed_multiera_workflow.py tests/test_historical_statutory_export.py
+```
+
+For each language the first test builds independent synthetic FR and NL source objects from two editions, installs their independently pinned synthetic operator release, and checks a real Word paragraph naming a historical date. The signed API routes create an immutable child only on explicit choice, return the actual approved issue PDF, record a separate reviewer decision, and issue and download a real DOCX. The test reopens the bytes and verifies the manifest against the same source, selected edition, reviewer decision and child snapshot. Withdrawal of citation permission must hide the signed file without rewriting the report.
+
+The SQLite operator ledger, source/edition parsers, signed scope/receipt checks, Word and PDF formats, API handlers and artifact verification run locally. Identity, document Storage and the application SQL write transport are disposable fixtures; these tests do **not** prove hosted authentication, production publication permissions, the content of Belgian law or real lawyer approval. Use the independent PostgreSQL tests for SQL scope/transaction checks, and an authorized DEV scenario before making a hosted end-to-end claim.
