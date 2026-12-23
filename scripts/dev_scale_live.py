@@ -8,6 +8,7 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Thread
 from uuid import UUID, uuid4
 
 from docx import Document
@@ -18,7 +19,7 @@ from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
-from scripts.dev_scale_evidence import diagnostic, public_error
+from scripts.dev_scale_evidence import diagnostic, load_timing, public_error
 from scripts.dossier_live_acceptance import correction_acceptance, json_request
 from scripts.m05_registry import record
 from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
@@ -234,7 +235,18 @@ def main():
     sessions = {r: signin.sign_in(c) for r, c in credentials.items()}
     owner = sessions["owner"]
     progress = IntakeProgress(len(bundle))
-    proc = _server_start()
+    proc = _server_start(phase_trace=True)
+
+    def relay_timing():
+        if proc.stdout is None:
+            return
+        for line in proc.stdout:
+            safe = load_timing(line.decode("ascii", "replace").rstrip())
+            if safe:
+                print(safe, flush=True)
+
+    trace = Thread(target=relay_timing, daemon=True)
+    trace.start()
     try:
         browser = WorkspaceBrowserAcceptance("", "")
         try:
@@ -249,12 +261,14 @@ def main():
         scan = rows[3]
         json_request(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
         print("DEV_SCALE_STAGE INTAKE_OCR_INGESTED", flush=True)
-        progress.set("CONFIRM")
+        progress.set("CONFIRM_PRE")
         before = json_request(token, "GET", base)
+        progress.set("CONFIRM_POST")
         body = confirmation(before["bundle_signature"], str(uuid4()), rows[2]["version_id"], scan["version_id"], fixture=fixture)
         json_request(token, "POST", base + "/confirmation", complete_bindings(body, rows, fixture))
-        report = json_request(token, "GET", base)
         print("DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED", flush=True)
+        progress.set("CONFIRM_VERIFY")
+        report = json_request(token, "GET", base)
         check_scale_report(report, rows, size)
         if (report["findings"][1]["ocr_uncertainty"] != "requires_human_confirmation"
                 or not report["findings"][1]["ocr_crop"]):
@@ -274,3 +288,4 @@ def main():
         raise RuntimeError("DEV_SCALE_FAILED_SEE_BOUNDED_STAGE") from None
     finally:
         _server_stop(proc)
+        trace.join(timeout=2)
