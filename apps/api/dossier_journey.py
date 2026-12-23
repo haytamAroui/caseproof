@@ -1009,8 +1009,7 @@ class DossierStore:
         sources, originals = self.sources(bearer, case, inspect_pdf=False)
         meter("BYTES_BOUND")
         recorded = report.get("sources")
-        if (not isinstance(recorded, list) or not recorded
-                or self._source_bindings(recorded) != self._source_bindings(sources)):
+        if not self._snapshot_sources_match(recorded, sources):
             raise HTTPException(409, "source snapshot changed")
         report["snapshot_hash"] = snapshot
         return report, originals
@@ -1050,7 +1049,54 @@ class DossierStore:
         return self._fetch_sources(manifest, read_one, inspect_pdf)
 
     @staticmethod
+    def _snapshot_sources_match(recorded: object, current: object) -> bool:
+        """Check every frozen source binding without requiring today's manifest schema.
+
+        Older reports may contain only version/digest and some identity fields.
+        Compare all identity fields actually recorded, never infer an omitted
+        field from current data into the signed historical report. Live originals
+        and (for large bundles) full manifest fences were verified separately.
+        """
+        text_fields = ("document_id", "role", "media_type")
+        metadata = (*text_fields, "byte_length", "version_number", "filename")
+
+        def by_version(rows: object) -> dict[str, dict[str, Any]]:
+            if not isinstance(rows, list) or not rows:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            result: dict[str, dict[str, Any]] = {}
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                version, digest = row.get("version_id"), row.get("sha256")
+                if (not isinstance(version, str) or not version or version in result
+                        or not isinstance(digest, str) or not digest):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                if any(k in row and (not isinstance(row[k], str) or not row[k]) for k in text_fields):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                if "byte_length" in row and (type(row["byte_length"]) is not int or row["byte_length"] <= 0):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                if row.get("version_number") is not None and type(row["version_number"]) is not int:
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                if row.get("filename") is not None and not isinstance(row["filename"], str):
+                    raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+                result[version] = row
+            return result
+
+        if not isinstance(recorded, list) or not recorded:
+            return False
+        baseline, active = by_version(recorded), by_version(current)
+        if baseline.keys() != active.keys():
+            return False
+        return all(
+            row["sha256"] == active[version]["sha256"]
+            and all(key in active[version] and row[key] == active[version][key]
+                    for key in metadata if key in row)
+            for version, row in baseline.items()
+        )
+
+    @staticmethod
     def _source_bindings(rows: object) -> list[tuple[Any, ...]]:
+        # Full live manifest fence; unlike a frozen report this has a strict schema.
         # Ignore derived parse fields only. An order-only change preserves identity.
         if not isinstance(rows, list) or not rows:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
