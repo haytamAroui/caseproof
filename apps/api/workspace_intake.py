@@ -43,6 +43,7 @@ from application.extraction.contracts import ExtractionError
 from application.litigation.inventory_matching import IntakeMatchingSummary, build_intake_matching
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_journey import DossierStore, IdentityConfirmation, InventoryReviewException
+from apps.api.intake_diagnostics import PreserveOutcome, PreserveStage, preserve_attempt, preserve_stage
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_live_journey import HOST, JourneyClient, MatterCreate, safe_original_filename
 from apps.api.signed_document_parse import parse_verified_original
@@ -554,6 +555,7 @@ class WorkspaceIntake:
             max_total_dossier_pages=MAX_TOTAL_DOSSIER_PAGES,
         )
 
+    @preserve_attempt
     def upload_source_bytes(
         self,
         bearer: str,
@@ -570,18 +572,20 @@ class WorkspaceIntake:
             raise HTTPException(422, "invalid X-CaseProof-SHA256 header")
         if not 1 <= len(raw) <= MAX_SOURCE_BYTES:
             raise HTTPException(422, "CAPACITY_SOURCE_BYTES")
-        self.client.call(bearer, "state", case_id=case)
-        manifest = self.client.bundle_manifest(bearer, case)["sources"]
-        row = next(
-            (
-                item
-                for item in manifest
-                if item.get("document_id") == document_id and item.get("version_id") == version_id
-            ),
-            None,
-        )
-        if row is None:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        with preserve_stage(PreserveStage.STATE):
+            self.client.call(bearer, "state", case_id=case)
+        with preserve_stage(PreserveStage.MANIFEST):
+            manifest = self.client.bundle_manifest(bearer, case)["sources"]
+            row = next(
+                (
+                    item
+                    for item in manifest
+                    if item.get("document_id") == document_id and item.get("version_id") == version_id
+                ),
+                None,
+            )
+            if row is None:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         params = dict(bearer=bearer, case_id=case, document_id=document_id, version_id=version_id)
         gate = getattr(self.store, "rights_gate", None)
         recovered = False
@@ -589,12 +593,13 @@ class WorkspaceIntake:
         def reauthorize() -> None:
             # Recovery must not reuse a stale active revision, scope or rights
             # grant, even though Storage itself also enforces actor access.
-            self.client.call(bearer, "state", case_id=case)
-            current = self.client.bundle_manifest(bearer, case)["sources"]
-            if self._scope(current) != self._scope(manifest):
-                raise HTTPException(409, "bundle_manifest_changed")
-            if gate is not None:
-                gate.require(**params, action=Action.PROCESS)
+            with preserve_stage(PreserveStage.REBIND):
+                self.client.call(bearer, "state", case_id=case)
+                current = self.client.bundle_manifest(bearer, case)["sources"]
+                if self._scope(current) != self._scope(manifest):
+                    raise HTTPException(409, "bundle_manifest_changed")
+                if gate is not None:
+                    gate.require(**params, action=Action.PROCESS)
 
         def recover_read() -> None:
             nonlocal recovered
@@ -603,15 +608,18 @@ class WorkspaceIntake:
             recovered = True
             reauthorize()
 
-        def read_once_more_if_transient(read: Callable[[], _ReadT]) -> _ReadT:
+        def read_once_more_if_transient(read: Callable[[], _ReadT], stage: PreserveStage) -> _ReadT:
             try:
-                return read()
+                with preserve_stage(stage):
+                    return read()
             except PrivateReadTemporarilyUnavailable:
                 recover_read()
-                return read()
+                with preserve_stage(stage):
+                    return read()
 
         try:
-            ref, length = read_once_more_if_transient(lambda: self.client.library.source(**params))
+            ref, length = read_once_more_if_transient(lambda: self.client.library.source(**params),
+                                                       PreserveStage.SOURCE_METADATA)
         except PrivateStorageDenied:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
         except PrivateStorageFailure:
@@ -629,32 +637,34 @@ class WorkspaceIntake:
         if len(raw) != row["byte_length"] or digest != expected_sha256 or digest != row["sha256"]:
             raise HTTPException(422, "DIGEST_MISMATCH")
         if gate is not None:
-            gate.require(
-                bearer=bearer,
-                case_id=case,
-                document_id=document_id,
-                version_id=version_id,
-                action=Action.PROCESS,
-            )
+            with preserve_stage(PreserveStage.INITIAL_RIGHTS):
+                gate.require(
+                    bearer=bearer,
+                    case_id=case,
+                    document_id=document_id,
+                    version_id=version_id,
+                    action=Action.PROCESS,
+                )
         page_count: int | None = None
         processing: Literal["preserved", "text_extracted", "partial", "unavailable"] = "preserved"
         try:
-            validate_original_container(raw, row["media_type"])
-            if row["role"] == "inventory":
-                _validate_inventory_bytes(raw)
-            else:
-                _, parsed_manifest = parse_verified_original(
-                    document_id=document_id,
-                    version_id=version_id,
-                    data=raw,
-                    media_type=row["media_type"],
-                )
-                if row["role"] == "exhibit":
-                    page_count = len(parsed_manifest["pages"])
-                    if not 1 <= page_count <= MAX_PDF_PAGES:
-                        raise HTTPException(422, "CAPACITY_PDF_PAGES")
-                    image_only = [p["pdf_page"] for p in parsed_manifest["pages"] if p["status"] == "needs_ocr"]
-                    processing = "partial" if image_only else "text_extracted"
+            with preserve_stage(PreserveStage.PARSE):
+                validate_original_container(raw, row["media_type"])
+                if row["role"] == "inventory":
+                    _validate_inventory_bytes(raw)
+                else:
+                    _, parsed_manifest = parse_verified_original(
+                        document_id=document_id,
+                        version_id=version_id,
+                        data=raw,
+                        media_type=row["media_type"],
+                    )
+                    if row["role"] == "exhibit":
+                        page_count = len(parsed_manifest["pages"])
+                        if not 1 <= page_count <= MAX_PDF_PAGES:
+                            raise HTTPException(422, "CAPACITY_PDF_PAGES")
+                        image_only = [p["pdf_page"] for p in parsed_manifest["pages"] if p["status"] == "needs_ocr"]
+                        processing = "partial" if image_only else "text_extracted"
         except (ValueError, UnicodeError, ExtractionError) as exc:
             code, msg = _classify_file_error(exc, role=row["role"])
             raise HTTPException(
@@ -672,7 +682,7 @@ class WorkspaceIntake:
         # "Unknown" includes revocation and transient failures; it is not proof
         # of absence. An idempotent upload always reads the target as this actor.
         try:
-            existing = read_once_more_if_transient(lambda: self.client.library.read(**params))
+            existing = read_once_more_if_transient(lambda: self.client.library.read(**params), PreserveStage.EXISTING)
         except PrivateObjectNotVisible:
             # Absence and object-level masking look alike. A separately
             # authorized non-upsert create may be attempted, never an overwrite.
@@ -735,11 +745,14 @@ class WorkspaceIntake:
                     return (other, "parse_error", 0)
             return (other, "verified", 0)
 
-        if len(to_probe) > 1:
-            with ThreadPoolExecutor(max_workers=min(8, len(to_probe))) as pool:
-                probed = list(pool.map(_probe_other, to_probe))
-        else:
-            probed = [_probe_other(other) for other in to_probe]
+        with preserve_stage(PreserveStage.SIBLINGS) as sibling_outcome:
+            if len(to_probe) > 1:
+                with ThreadPoolExecutor(max_workers=min(8, len(to_probe))) as pool:
+                    probed = list(pool.map(_probe_other, to_probe))
+            else:
+                probed = [_probe_other(other) for other in to_probe]
+            if not all_verified or any(status != "verified" for _, status, _ in probed):
+                sibling_outcome(PreserveOutcome.INCOMPLETE)
         for other, status, other_pages in probed:
             if status == "verified":
                 total_pages += other_pages
@@ -765,16 +778,19 @@ class WorkspaceIntake:
                 # Future/concurrent writers can fill every unknown sibling. Never
                 # spend the same free pages twice, even on different workers or
                 # a metadata-only legacy registration.
-                checked = self._verify_capacity(bearer, case, str(ref.org_id), manifest, version_id, page_count or 0, page_proofs)
-                if not checked and total_pages + unknown_pdfs * MAX_PDF_PAGES > MAX_TOTAL_DOSSIER_PAGES:
-                    raise HTTPException(409, "bundle_page_preflight_required")
+                with preserve_stage(PreserveStage.CAPACITY):
+                    checked = self._verify_capacity(bearer, case, str(ref.org_id), manifest, version_id, page_count or 0, page_proofs)
+                    if not checked and total_pages + unknown_pdfs * MAX_PDF_PAGES > MAX_TOTAL_DOSSIER_PAGES:
+                        raise HTTPException(409, "bundle_page_preflight_required")
             if gate is not None:
-                gate.require(bearer=bearer, case_id=case, document_id=document_id,
-                             version_id=version_id, action=Action.PROCESS)
+                with preserve_stage(PreserveStage.PREWRITE_RIGHTS):
+                    gate.require(bearer=bearer, case_id=case, document_id=document_id,
+                                 version_id=version_id, action=Action.PROCESS)
             try:
                 put_verified_readback = False
                 try:
-                    self.client.library.put_once(data=raw, **params)
+                    with preserve_stage(PreserveStage.CREATE):
+                        self.client.library.put_once(data=raw, **params)
                     put_verified_readback = type(self.client.library) is SignedSourceLibrary
                 except PrivateReadTemporarilyUnavailable:
                     # put_once includes signed lookups and a post-create
@@ -792,7 +808,8 @@ class WorkspaceIntake:
                 except PrivateStorageDenied:
                     raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
                 if not put_verified_readback:
-                    readback = read_once_more_if_transient(lambda: self.client.library.read(**params))
+                    readback = read_once_more_if_transient(lambda: self.client.library.read(**params),
+                                                            PreserveStage.RECONCILE)
                     if readback != raw:
                         raise ValueError("readback differs")
             except (PrivateStorageFailure, ValueError):
@@ -804,13 +821,17 @@ class WorkspaceIntake:
         # WHOLE manifest verified. Missing, masked and drifted siblings never
         # downgrade the independently verified current source, only the bundle.
         if all_verified and cached_siblings:
-            with ThreadPoolExecutor(max_workers=min(8, len(cached_siblings))) as pool:
-                statuses = pool.map(lambda s: self._read_one_status(bearer, case, s), cached_siblings)
-                all_verified = all(status == "verified" for status in statuses)
+            with preserve_stage(PreserveStage.FINAL_BUNDLE) as bundle_outcome:
+                with ThreadPoolExecutor(max_workers=min(8, len(cached_siblings))) as pool:
+                    statuses = pool.map(lambda s: self._read_one_status(bearer, case, s), cached_siblings)
+                    all_verified = all(status == "verified" for status in statuses)
+                if not all_verified:
+                    bundle_outcome(PreserveOutcome.INCOMPLETE)
 
         if gate is not None:
-            gate.require(bearer=bearer, case_id=case, document_id=document_id,
-                         version_id=version_id, action=Action.PROCESS)
+            with preserve_stage(PreserveStage.FINAL_RIGHTS):
+                gate.require(bearer=bearer, case_id=case, document_id=document_id,
+                             version_id=version_id, action=Action.PROCESS)
         self._record_verified_pages(
             case, version_id, row["sha256"], int(row["byte_length"]), page_count or 0
         )
