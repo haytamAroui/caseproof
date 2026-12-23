@@ -28,7 +28,7 @@ from tests.test_f5_correction_routes import fixture
     ({19: ["temporarily_unavailable", "temporarily_unavailable"]}, 503, 1),
     ({19: ["temporarily_unavailable", "denied"]}, 404, 1),
     ({19: ["temporarily_unavailable", "bad_bytes"]}, 503, 1),
-    ({19: ["temporarily_unavailable"], 22: ["temporarily_unavailable"]}, 503, 0),
+    ({19: ["temporarily_unavailable"], 22: ["temporarily_unavailable"]}, 200, 2),
     ({19: ["temporarily_unavailable"], 22: ["denied"]}, 404, 0),
     ({19: ["denied"]}, 404, 0),
     ({19: ["bad_bytes"]}, 503, 0),

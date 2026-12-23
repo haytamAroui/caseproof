@@ -94,6 +94,7 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
 )
+from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from domains.disputes.dossier_verification import build_findings
 from domains.disputes.exhibit_identity import InventoryStatus
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
@@ -1007,9 +1008,9 @@ class DossierStore:
         meter("SNAP_BOUND")
         sources, originals = self.sources(bearer, case, inspect_pdf=False)
         meter("BYTES_BOUND")
-        current = {(s["version_id"], s["sha256"]) for s in sources}
-        recorded = {(s["version_id"], s["sha256"]) for s in report.get("sources", [])}
-        if not recorded or recorded != current:
+        recorded = report.get("sources")
+        if (not isinstance(recorded, list) or not recorded
+                or self._source_bindings(recorded) != self._source_bindings(sources)):
             raise HTTPException(409, "source snapshot changed")
         report["snapshot_hash"] = snapshot
         return report, originals
@@ -1017,7 +1018,62 @@ class DossierStore:
     def sources(
         self, bearer: str, case: str, *, inspect_pdf: bool = True
     ) -> tuple[list[dict[str, Any]], dict[str, bytes]]:
-        manifest = self.client.bundle_manifest(bearer, case)["sources"]
+        manifest = self.client.bundle_manifest(bearer, case).get("sources")
+        if not isinstance(manifest, list):
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        library = self.client.library
+        if isinstance(library, SignedSourceLibrary) and len(manifest) >= 16:
+            baseline = self._source_bindings(manifest)
+            meter = _dev_load_meter()
+            try:
+                meter("BUNDLE_PRE")
+                with library.authorized_bundle(bearer=bearer, case_id=case, sources=manifest) as read_row:
+                    meter("BUNDLE_OBJECTS")
+                    verified = self._fetch_sources(manifest, read_row, inspect_pdf)
+                    meter("BUNDLE_POST")
+            except PrivateStorageDenied:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+            except PrivateStorageFailure:
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+            # Re-resolve the active draft, roles and exact inventory, not merely
+            # the old version rows (which can remain readable after a replacement).
+            current = self.client.bundle_manifest(bearer, case).get("sources")
+            if baseline != self._source_bindings(current):
+                raise HTTPException(409, "source snapshot changed")
+            return verified
+
+        def read_one(row: Mapping[str, Any]) -> bytes:
+            return library.read(
+                bearer=bearer, case_id=case, document_id=row["document_id"], version_id=row["version_id"]
+            )
+
+        return self._fetch_sources(manifest, read_one, inspect_pdf)
+
+    @staticmethod
+    def _source_bindings(rows: object) -> list[tuple[Any, ...]]:
+        # Ignore derived parse fields only. An order-only change preserves identity.
+        if not isinstance(rows, list) or not rows:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        values: list[tuple[Any, ...]] = []
+        seen: set[str] = set()
+        keys = ("version_id", "document_id", "role", "sha256", "media_type")
+        for row in rows:
+            if not isinstance(row, dict) or not all(isinstance(row.get(k), str) and row[k] for k in keys):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            version, length, number, name = (row.get(k) for k in
+                                             ("version_id", "byte_length", "version_number", "filename"))
+            if (version in seen or type(length) is not int or length <= 0
+                    or (number is not None and type(number) is not int)
+                    or (name is not None and not isinstance(name, str))):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            seen.add(version)
+            values.append((*[row[k] for k in keys], length, number, name))
+        return sorted(values, key=lambda value: value[0])
+
+    @staticmethod
+    def _fetch_sources(
+        manifest: list[dict[str, Any]], read_row: Callable[[Mapping[str, Any]], bytes], inspect_pdf: bool,
+    ) -> tuple[list[dict[str, Any]], dict[str, bytes]]:
         originals = _ParsedOriginals()
 
         def _fetch_one(
@@ -1025,9 +1081,7 @@ class DossierStore:
         ) -> tuple[dict[str, Any] | None, bytes | None, tuple[Any, Any] | None, BaseException | None]:
             row = dict(item)
             try:
-                raw = self.client.library.read(
-                    bearer=bearer, case_id=case, document_id=row["document_id"], version_id=row["version_id"]
-                )
+                raw = read_row(row)
             except PrivateReadTemporarilyUnavailable as exc:
                 return (None, None, None, exc)
             except PrivateStorageDenied:
@@ -1058,24 +1112,32 @@ class DossierStore:
                     row["parse_error"] = "unreadable_or_unsupported_pdf"
             return (row, raw, parsed_entry, None)
 
+        started = perf_counter()
         if len(manifest) > 1:
             with ThreadPoolExecutor(max_workers=min(8, len(manifest))) as pool:
                 outcomes = list(pool.map(_fetch_one, manifest))
         else:
             outcomes = [_fetch_one(item) for item in manifest]
-        # Exactly one fresh authorized read may be recovered across this
-        # whole bundle, not one retry per worker/source. Nothing is retried
-        # if a denial, scope/metadata drift or integrity failure was observed.
+        # Large bundles may experience more than one interrupted independent GET.
+        # Recover only a small all-transient subset, once per failed object,
+        # sequentially, with a limit on when another recovery may start.
         failed = [i for i, outcome in enumerate(outcomes) if outcome[3] is not None]
         meter = _dev_load_meter()
+        cap = 4 if len(manifest) >= 16 else 1
+        if 0 < len(failed) <= cap and all(
+            isinstance(outcomes[i][3], PrivateReadTemporarilyUnavailable) for i in failed
+        ):
+            for i in failed:
+                if perf_counter() - started >= 120.0:
+                    break
+                meter("BYTES_RETRY")
+                outcomes[i] = _fetch_one(manifest[i])
+                if outcomes[i][3] is not None:
+                    break
         if any(isinstance(err, AccessRejected) and err.code == AccessFailure.RESOURCE_MASKED
                for *_, err in outcomes):
             meter("BYTES_MASKED")
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        if len(failed) == 1 and isinstance(outcomes[failed[0]][3], PrivateReadTemporarilyUnavailable):
-            i = failed[0]
-            meter("BYTES_RETRY")
-            outcomes[i] = _fetch_one(manifest[i])
         sources: list[dict[str, Any]] = []
         for row, raw, parsed_entry, exc in outcomes:
             if isinstance(exc, PrivateReadTemporarilyUnavailable):
