@@ -192,3 +192,21 @@ def test_evidence_stream_allows_bounded_stage_and_error_tokens_only(capsys):
     assert "lowercase_or_secret_token" not in captured
     assert "BAD VALUE WITH SPACES" not in captured
     assert "PRIVATE_CANARY" not in captured
+
+
+def test_scale_stage_and_backend_timing_markers_are_bounded_and_allowlisted(capsys):
+    from scripts.dev_scale_evidence import emit
+
+    safe = [
+        f"DEV_SCALE_STEP {stage} BEGIN 0/52 0"
+        for stage in ("CONFIRM_PRE", "CONFIRM_POST", "CONFIRM_VERIFY")
+    ] + ["DEV_SCALE_LOAD MAPPED_GEOMETRY 641", "DEV_SCALE_LOAD SNAPSHOT 10000"]
+    bad = [
+        "DEV_SCALE_LOAD MAPPED_GEOMETRY 641 private source",
+        "DEV_SCALE_LOAD CONTEXT 600001",
+        "DEV_SCALE_LOAD REAL_CASE_ID 0",
+        "DEV_SCALE_LOAD START 0001",
+        "stack traceback",
+    ]
+    assert emit([*bad, *safe]) == 1
+    assert capsys.readouterr().out.splitlines() == safe

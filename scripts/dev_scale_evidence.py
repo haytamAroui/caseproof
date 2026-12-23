@@ -43,7 +43,7 @@ def public_error(value: str) -> str:
 # These values are the whole public diagnostic vocabulary. Never use exception
 # messages, URLs, response bodies, actor names or document identifiers here.
 _PHASES = frozenset({"SIGN_IN", "MATTER", "OWNER_GRANT", "FILE_SELECT", "RESERVE",
-                     "RIGHTS", "PRESERVE", "READBACK", "OCR", "CONFIRM", "REVIEW_EXPORT"})
+                     "RIGHTS", "PRESERVE", "READBACK", "OCR", "CONFIRM", "CONFIRM_PRE", "CONFIRM_POST", "CONFIRM_VERIFY", "REVIEW_EXPORT"})
 _CODES = frozenset({"BEGIN", "PROGRESS", "UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED",
                     "TIMEOUT", "REFUSED", "UNEXPECTED", "TARGET_CHANGED", "NETWORK"})
 
@@ -83,6 +83,16 @@ def summary(value: str) -> str:
     return "DEV_SCALE_SIGNED " + json.dumps(out, sort_keys=True)
 
 
+def load_timing(line: str) -> str | None:
+    match = re.fullmatch(
+        r"DEV_SCALE_LOAD (START|CONTEXT|FIRST_RIGHTS|FETCH_PARSE|MAPPED_GEOMETRY|VISUAL|RECONCILE|FINAL_RIGHTS|SNAPSHOT) (0|[1-9][0-9]{0,5})",
+        line,
+    )
+    if match and int(match[2]) <= 600_000:
+        return line
+    return None
+
+
 def emit(lines: Iterable[str]) -> int:
     signed = clean = 0
     for raw in lines:
@@ -90,6 +100,8 @@ def emit(lines: Iterable[str]) -> int:
         if line in _STAGES or (line.startswith("DEV_SCALE_ERROR ") and
                                line == "DEV_SCALE_ERROR " + public_error(line.removeprefix("DEV_SCALE_ERROR "))):
             clean += int(line == "ZERO_RESIDUAL_VERIFIED")
+            print(line, flush=True)
+        elif load_timing(line):
             print(line, flush=True)
         elif line.startswith("DEV_SCALE_STEP "):
             try:
