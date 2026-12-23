@@ -11,6 +11,8 @@ import os
 from collections import Counter
 from copy import deepcopy
 from hashlib import sha256
+from json import dumps, loads
+from threading import Lock
 from time import perf_counter, sleep
 from types import SimpleNamespace
 from uuid import uuid4
@@ -27,6 +29,7 @@ from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import DossierStore, canonical, create_dossier_router
+from apps.api.litigation_live_journey import JourneyClient
 from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_supabase_originals import PrivateReadTemporarilyUnavailable, PrivateStorageDenied
 from infrastructure.parsers.engines import parse_pdf
@@ -217,6 +220,8 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     fixture, bundle = make_bundle(lang, 'limit')
     store = OfflineStore(bundle)
     original_rows = deepcopy(store.rows)
+    scan_row = original_rows[3]
+    scan_artifacts = {}
     if real_visual:
         from application.litigation.ocr_cache import InMemoryOCRPageCache
         from infrastructure.parsers.ocr_geometry_sidecar import verify_page_geometry
@@ -227,24 +232,75 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
         store.ocr_cache = InMemoryOCRPageCache()
         # Ingest the true scan with the same OCR geometry conversion used in DEV.
         # Persist only into this disposable test port, never external Storage.
-        scan_artifacts = {}
         def save_geometry(ref, payload):
-            scan_artifacts[ref.page_number] = (ref, verify_page_geometry(ref, payload))
+            assert verify_page_geometry(ref, payload)['words']
+            scan_artifacts[ref.page_number] = (ref, payload.decode())
         class ScanParser:
             def parse(self, source):
                 return parse_pdf(source.content)
-        scan_row = original_rows[3]
         parse_verified_original(document_id=scan_row['document_id'], version_id=scan_row['version_id'],
                                 data=bundle[3].content, media_type=scan_row['media_type'],
                                 parser=ScanParser(), ocr=LocalPDFOCR(), persist_geometry=save_geometry)
-        assert 1 in scan_artifacts and scan_artifacts[1][1]['words']
+        assert 1 in scan_artifacts
 
-        def actual_geometry(bearer, version, page):
-            store.auth(bearer, store.case)
-            if version == scan_row['version_id'] and page in scan_artifacts:
-                return scan_artifacts[page]
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        store.client.read_geometry = actual_geometry
+    # Use the actual signed batch geometry HTTP client in the full 1,000-page
+    # route test. Only its remote actor/RLS/sidecar persistence port is simulated.
+    # The real OCR branch verifies the exact encoded geometry and page digest.
+    client = JourneyClient('sb_publishable_fake')
+    client.library = store.client.library
+    client.bundle_manifest = store.manifest
+    store.client = client
+    batch_groups = Counter()
+    batch_lock = Lock()
+    injected = []
+    class GeometryConnection:
+        def __init__(self, host, timeout):
+            assert host.endswith('.supabase.co') and 0 < timeout <= 30
+
+        def request(self, method, path, body, headers):
+            assert path == '/rest/v1/rpc/caseproof_signed_ocr_geometry_batch' and method == 'POST'
+            assert headers['apikey'] == 'sb_publishable_fake' and headers['Cache-Control'] == 'no-store'
+            assert headers['Authorization'] == 'Bearer synthetic-owner'
+            data = loads(body)
+            assert set(data) == {'p_case', 'p_pages'} and data['p_case'] == store.case
+            assert 1 <= len(data['p_pages']) <= 8
+            keys = tuple((item['version_id'], item['page_number']) for item in data['p_pages'])
+            assert len(set(keys)) == len(keys)
+            entries = []
+            for item in data['p_pages']:
+                version, page = item['version_id'], item['page_number']
+                row = next(r for r in store.rows if r['version_id'] == version)
+                assert row['role'] == 'exhibit' and item['original_sha256_hex'] == row['sha256']
+                policy = store.policy(bearer='synthetic-owner', case_id=store.case, document_id=row['document_id'], version_id=version)
+                assert policy is not None
+                found = scan_artifacts.get(page) if version == scan_row['version_id'] else None
+                if found is None:
+                    entries.append({**item, 'present': False, 'geometry_sha256_hex': None, 'coordinate_basis': None,
+                                    'word_count': None, 'payload': None})
+                else:
+                    ref, payload = found
+                    entries.append({**item, 'present': True, 'geometry_sha256_hex': ref.geometry_sha256,
+                                    'coordinate_basis': ref.coordinate_basis, 'word_count': ref.word_count, 'payload': payload})
+            with batch_lock:
+                batch_groups[keys] += 1
+                if not injected:
+                    injected.append(keys)
+                    self.status = 503  # one genuine explicit transient batch failure
+                    return
+            self.status = 200
+            self.data = dumps({'schema': 'caseproof-signed-ocr-geometry-batch-v1', 'state': 'complete', 'rows': entries}).encode()
+
+        def getresponse(self):
+            return self
+
+        def read(self, limit):
+            assert self.status == 200 and 0 < limit <= 16 * 1024 * 1024 + 8192 + 1
+            return self.data[:limit]
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr('apps.api.litigation_live_journey.http.client.HTTPSConnection', GeometryConnection)
 
     class Parser:
         def parse(self, source):
@@ -292,6 +348,8 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     if real_visual:
         scan = current['findings'][1]
         assert scan['ocr_uncertainty'] == 'requires_human_confirmation' and scan['ocr_crop']
+    assert len(injected) == 1 and batch_groups[injected[0]] == 2
+    assert len(batch_groups) >= 7 and sum(batch_groups.values()) <= 10
     first = current['findings'][0]
     path = base + f"/snapshots/{current['snapshot_hash']}/references/{first['reference_id']}/correction-anchor"
     failures = {original_rows[17]['version_id'], original_rows[37]['version_id']}

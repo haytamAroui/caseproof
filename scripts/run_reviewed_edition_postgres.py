@@ -1,4 +1,4 @@
-"""Fresh, Unix-socket-only database for the #302 choice and signed-release regressions.
+"""Fresh, Unix-socket-only database for reviewed edition, release and signed geometry regressions.
 
 Run from repository root with the project's test dependencies installed:
     python -m scripts.run_reviewed_edition_postgres
@@ -22,8 +22,13 @@ from scripts.verify_s2_002_database import ROOT, SCHEMA_BOOTSTRAP
 
 PORT = "56427"
 DB = "caseproof_302_synthetic"
-LAST_MIGRATION = "20261223140000_caseproof_reviewed_edition_choices.sql"
-TESTS = frozenset({
+LAST_MIGRATION = "20261223150000_caseproof_signed_ocr_geometry_batch.sql"
+GEOMETRY_TESTS = frozenset({
+    "test_geometry_batch_order_and_exact_payload_mapped_300",
+    "test_geometry_batch_actor_case_digest_and_process_denials",
+    "test_geometry_batch_budget_split_authorizes_entire_request",
+})
+TESTS = GEOMETRY_TESTS | frozenset({
     "test_atomic_edition_choice_reader_denial_replay_history_and_rollback",
     "test_two_reviewers_commit_same_parent_once",
     "test_trusted_release_history_survives_new_edition_but_new_parent_release_is_refused",
@@ -32,19 +37,19 @@ TESTS = frozenset({
 
 def literal_paths() -> list[Path]:
     paths = replay_plan()
-    if (len(paths) != 83 or paths != sorted(MIGRATIONS.glob("*.sql"))
+    if (len(paths) != 84 or paths != sorted(MIGRATIONS.glob("*.sql"))
             or paths[-1].name != LAST_MIGRATION
             or any(p.is_symlink() or p.resolve().parent != MIGRATIONS.resolve() for p in paths)):
-        raise ValueError("This runner expects the exact reviewed 83-file literal inventory")
+        raise ValueError("This runner expects the exact reviewed 84-file literal inventory")
     return paths
 
 
-def assert_tests_ran(junit: Path) -> None:
+def assert_tests_ran(junit: Path, expected: frozenset[str] = TESTS) -> None:
     cases = list(ElementTree.parse(junit).iter("testcase"))
-    if (len(cases) != len(TESTS) or {c.get("name") for c in cases} != TESTS
+    if (len(cases) != len(expected) or {c.get("name") for c in cases} != expected
             or any(c.find("error") is not None or c.find("failure") is not None
                    or c.find("skipped") is not None for c in cases)):
-        raise RuntimeError("Not all three actual PostgreSQL regressions ran and passed")
+        raise RuntimeError("Not all actual PostgreSQL regressions ran and passed")
 
 
 def child_environment(root: Path, bindir: Path, libdir: Path | None) -> dict[str, str]:
@@ -111,10 +116,11 @@ def run(bindir: Path, libdir: Path | None = None) -> None:
         versions = invoke(psql, sql="select version from supabase_migrations.schema_migrations order by version;")
         if versions.splitlines() != expected:
             raise RuntimeError("Migration receipts do not match exact literal inventory")
-        print("83/83 literal migration receipts matched in fresh local PostgreSQL", flush=True)
+        print("84/84 literal migration receipts matched in fresh local PostgreSQL", flush=True)
         junit = root / "edition-choice-results.xml"
-        print(invoke([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-                      f"--junitxml={junit}", "tests/test_reviewed_edition_postgres.py"], limit=120))
+        print(invoke([sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider",
+                      f"--junitxml={junit}", "tests/test_reviewed_edition_postgres.py",
+                      "tests/test_signed_geometry_batch_postgres.py"], limit=180))
         assert_tests_ran(junit)
     finally:
         if stopping_required and (data / "postmaster.pid").exists():
@@ -123,7 +129,7 @@ def run(bindir: Path, libdir: Path | None = None) -> None:
         if (data / "postmaster.pid").exists():
             raise RuntimeError(f"Private cluster not confirmed stopped; retained {root}")
         shutil.rmtree(root)
-    print("3/3 real PostgreSQL regressions passed; private local cluster removed")
+    print("6/6 real PostgreSQL regressions passed; private local cluster removed")
 
 
 def main() -> None:

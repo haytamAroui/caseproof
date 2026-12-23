@@ -11,6 +11,9 @@ import binascii
 import hashlib
 import http.client
 import json
+import re
+from collections.abc import Sequence
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -52,6 +55,10 @@ HOST = supabase_host()
 MAX_TXT = 1024 * 1024
 MAX_ORIGINAL = MAX_BINARY_BYTES
 MAX_RPC_RESPONSE = 2 * 1024 * 1024
+MAX_GEOMETRY_BATCH_PAGES = 8
+MAX_GEOMETRY_BATCH_RESPONSE = 16 * 1024 * 1024 + 8192
+GEOMETRY_BATCH_SCHEMA = "caseproof-signed-ocr-geometry-batch-v1"
+GeometryPageResult = tuple[GeometryReference, dict[str, object]] | None
 
 
 class GeometryReadTemporarilyUnavailable(AccessRejected):
@@ -59,6 +66,42 @@ class GeometryReadTemporarilyUnavailable(AccessRejected):
 
     def __init__(self) -> None:
         super().__init__(AccessFailure.SERVICE_UNAVAILABLE)
+
+
+class GeometryBatchFailureCategory(StrEnum):
+    """Fixed, nonidentifying diagnostics; never include an upstream body."""
+
+    HTTP400 = "GEOMETRY_BATCH_HTTP400"
+    HTTP401 = "GEOMETRY_BATCH_HTTP401"
+    HTTP403 = "GEOMETRY_BATCH_HTTP403"
+    HTTP404 = "GEOMETRY_BATCH_HTTP404"
+    HTTP429 = "GEOMETRY_BATCH_HTTP429"
+    HTTP500 = "GEOMETRY_BATCH_HTTP500"
+    HTTP502 = "GEOMETRY_BATCH_HTTP502"
+    HTTP503 = "GEOMETRY_BATCH_HTTP503"
+    HTTP504 = "GEOMETRY_BATCH_HTTP504"
+    HTTP_OTHER = "GEOMETRY_BATCH_HTTP_OTHER"
+    TYPED_IO = "GEOMETRY_BATCH_TYPED_IO"
+    OTHER_IO = "GEOMETRY_BATCH_OTHER_IO"
+    BODY_LIMIT = "GEOMETRY_BATCH_BODY_LIMIT"
+    INVALID = "GEOMETRY_BATCH_INVALID"
+    INTEGRITY = "GEOMETRY_BATCH_INTEGRITY"
+
+
+class GeometryBatchFailure(AccessRejected):
+    def __init__(self, code: AccessFailure, category: GeometryBatchFailureCategory) -> None:
+        super().__init__(code)
+        self.category = category
+
+
+class GeometryBatchTemporarilyUnavailable(GeometryReadTemporarilyUnavailable):
+    def __init__(self, category: GeometryBatchFailureCategory) -> None:
+        super().__init__()
+        self.category = category
+
+
+_GEOMETRY_BATCH_STATUS = {int(category.name[4:]): category for category in GeometryBatchFailureCategory
+                          if category.name.startswith("HTTP") and category.name[4:].isdigit()}
 
 
 def _uuid(value: str) -> str:
@@ -311,6 +354,115 @@ class JourneyClient:
         except (ValueError, TypeError, KeyError, AttributeError, GeometryRejected):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
         return reference, payload
+
+    def read_geometry_batch(
+        self, bearer: str, case_id: str, plan: Sequence[tuple[str, str, int]],
+    ) -> dict[tuple[str, int], GeometryPageResult] | None:
+        """One signed, read-only batch. None means the server explicitly requires a split.
+
+        Every requested version, digest and physical page must be accounted for;
+        an explicitly absent sidecar is different from an incomplete response.
+        No legacy retry/fallback can bypass the batch's current scope checks.
+        """
+        if (not isinstance(bearer, str) or not 0 < len(bearer) <= 8192 or "\r" in bearer or "\n" in bearer
+                or not isinstance(case_id, str) or not 1 <= len(plan) <= MAX_GEOMETRY_BATCH_PAGES):
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        _uuid(case_id)
+        keys: set[tuple[str, int]] = set()
+        pages = []
+        for version, digest, page in plan:
+            if (not isinstance(version, str) or not isinstance(digest, str)
+                    or re.fullmatch(r"[a-f0-9]{64}", digest) is None
+                    or type(page) is not int or not 1 <= page <= MAX_PDF_PAGES or (version, page) in keys):
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+            _uuid(version)
+            keys.add((version, page))
+            pages.append({"version_id": version, "original_sha256_hex": digest, "page_number": page})
+        con = http.client.HTTPSConnection(supabase_host(self._project_ref), timeout=15)
+        try:
+            con.request(
+                "POST", "/rest/v1/rpc/caseproof_signed_ocr_geometry_batch",
+                body=json.dumps({"p_case": case_id, "p_pages": pages}, separators=(",", ":")).encode("utf-8"),
+                headers={"apikey": self._key, "Authorization": "Bearer " + bearer,
+                         "Content-Type": "application/json", "Cache-Control": "no-store"},
+            )
+            response = con.getresponse()
+            status = response.status
+            raw = response.read(MAX_GEOMETRY_BATCH_RESPONSE + 1) if status == 200 else b""
+        except (OSError, http.client.HTTPException) as exc:
+            if isinstance(exc, RETRYABLE_READ_IO):
+                raise GeometryBatchTemporarilyUnavailable(GeometryBatchFailureCategory.TYPED_IO) from None
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.OTHER_IO) from None
+        finally:
+            con.close()
+        category = _GEOMETRY_BATCH_STATUS.get(status, GeometryBatchFailureCategory.HTTP_OTHER)
+        if status in (400, 401, 403, 404):
+            raise GeometryBatchFailure(AccessFailure.RESOURCE_MASKED, category)
+        if status in (502, 503, 504):
+            raise GeometryBatchTemporarilyUnavailable(category) from None
+        if status != 200:
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, category)
+        if len(raw) > MAX_GEOMETRY_BATCH_RESPONSE:
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.BODY_LIMIT)
+        results: dict[tuple[str, int], GeometryPageResult] = {}
+        geometry_fields = {"geometry_sha256_hex", "coordinate_basis", "word_count", "payload"}
+        try:
+            body = json.loads(raw)
+            if (not isinstance(body, dict) or set(body) != {"schema", "state", "rows"}
+                    or body["schema"] != GEOMETRY_BATCH_SCHEMA):
+                raise ValueError("unexpected batch envelope")
+            if body["state"] == "split_required":
+                if len(plan) > 1 and body["rows"] == []:
+                    return None
+                raise ValueError("invalid split response")
+            rows = body["rows"]
+            if body["state"] != "complete" or not isinstance(rows, list) or len(rows) != len(plan):
+                raise ValueError("incomplete geometry batch")
+            for (version, digest, page), row in zip(plan, rows, strict=True):
+                if (not isinstance(row, dict)
+                        or set(row) != {"version_id", "original_sha256_hex", "page_number", "present", *geometry_fields}
+                        or row["version_id"] != version or row["original_sha256_hex"] != digest
+                        or type(row["page_number"]) is not int or row["page_number"] != page
+                        or type(row["present"]) is not bool):
+                    raise ValueError("geometry batch identity mismatch")
+                if not row["present"]:
+                    if any(row[k] is not None for k in geometry_fields):
+                        raise ValueError("absent geometry has payload")
+                    results[(version, page)] = None
+                    continue
+                if (not isinstance(row["geometry_sha256_hex"], str)
+                        or re.fullmatch(r"[a-f0-9]{64}", row["geometry_sha256_hex"]) is None
+                        or not isinstance(row["coordinate_basis"], str) or not 1 <= len(row["coordinate_basis"]) <= 100
+                        or type(row["word_count"]) is not int or not 0 <= row["word_count"] <= 20_000
+                        or not isinstance(row["payload"], str)):
+                    raise ValueError("invalid geometry metadata")
+                reference = GeometryReference(
+                    original_sha256=digest, geometry_sha256=row["geometry_sha256_hex"], page_number=page,
+                    word_count=row["word_count"], coordinate_basis=row["coordinate_basis"],
+                )
+                payload = verify_page_geometry(reference, row["payload"].encode("utf-8"))
+                if type(payload["page_number"]) is not int:
+                    raise ValueError("invalid geometry page")
+                words = payload["words"]
+                if words and (not isinstance(words[0], dict) or any(
+                    type(words[0].get(k)) is not int or words[0][k] < minimum
+                    for k, minimum in (("left", 0), ("top", 0), ("width", 1), ("height", 1))
+                )):
+                    raise ValueError("invalid geometry coordinates")
+                if words and ("image_width_px" in payload or "image_height_px" in payload):
+                    width, height = payload.get("image_width_px"), payload.get("image_height_px")
+                    if (type(width) is not int or type(height) is not int or width <= 0 or height <= 0
+                            or words[0]["left"] + words[0]["width"] > width
+                            or words[0]["top"] + words[0]["height"] > height):
+                        raise ValueError("geometry outside raster")
+                results[(version, page)] = (reference, payload)
+        except GeometryRejected:
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.INTEGRITY) from None
+        except (ValueError, TypeError, KeyError, AttributeError):
+            # A malformed or corrupted batch is not evidence that a sidecar is
+            # missing. No generic retry may turn it into a successful projection.
+            raise GeometryBatchFailure(AccessFailure.SERVICE_UNAVAILABLE, GeometryBatchFailureCategory.INVALID) from None
+        return results
 
     def upload(
         self, bearer: str, case_id: str, doc_id: str, version_id: str, content: str,
