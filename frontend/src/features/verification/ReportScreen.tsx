@@ -303,7 +303,7 @@ export function ReportScreen({
       />
       {!historical && (
         <ReviewedEuCheck
-          key={snapshot}
+          key={`${session.epoch}:${snapshot}`}
           api={api}
           scope={{ caseId, briefId, snapshot }}
         />

@@ -704,6 +704,12 @@ export class ApiClient {
           /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/(?:deep-review\/consent-policy|snapshots\/[0-9a-f]{64}\/deep-review\/(?:capability|luna-queue|exhibit-advisory|consent|claims\/lclaim-[0-9a-f]{32}\/model-advisory))$/.test(
             new URL(path, 'https://caseproof.invalid').pathname,
           );
+        // A disabled or masked optional EU citation check must not end the dossier session.
+        const optionalEuCheck =
+          method === 'GET' &&
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/eu-legal-check$/.test(
+            new URL(path, 'https://caseproof.invalid').pathname,
+          );
         // Under ENFORCE_DOCUMENT_RIGHTS=true, POST .../sources fails closed
         // with 403/404 until processing rights are recorded on each reserved
         // original. Keep the session alive so SourceRightsPanel can open.
@@ -723,6 +729,7 @@ export class ApiClient {
             !optionalPublication &&
             !sourceRightsBoundary &&
             !optionalDeepReviewBoundary &&
+            !(optionalEuCheck && response.status === 404) &&
             !intakeSourcesUploadBoundary)
         )
           this.session.clear();

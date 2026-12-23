@@ -478,6 +478,19 @@ describe('native Word binary upload security and signed session boundary', () =>
     ).rejects.toThrow();
   });
 
+  it.each([401, 403, 404])(
+    'handles HTTP %i on an optional EU read without widening authentication',
+    async (status) => {
+      const path = `/v2/matters/case/briefs/brief/dossier/snapshots/${snapshot}/eu-legal-check`;
+      const s = session();
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      await expect(new ApiClient(s, send).get(path)).rejects.toThrow();
+      expect(s.getSnapshot().connected).toBe(status === 404);
+    },
+  );
+
   it('does not clear session on 404/403 from optional deep-review endpoints, but still clears on 401', async () => {
     const deepPath = `/v2/matters/case/briefs/brief/dossier/snapshots/${snapshot}/deep-review/luna-queue`;
     for (const status of [404, 403]) {

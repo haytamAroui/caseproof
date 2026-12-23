@@ -76,7 +76,9 @@ def test_signed_route_reopens_snapshot_and_signs_exact_scope():
     data = response.json()
     attestation = data.pop("server_receipt")
     assert signer.verify_receipt(data, attestation)
-    assert not signer.verify_receipt({**data, "snapshot_hash": "9" * 64}, attestation)
+    for field in ("snapshot_hash", "release_sha256", "reviewed_manifest_sha256", "edition_catalog_sha256"):
+        assert field in data
+        assert not signer.verify_receipt({**data, field: "9" * 64}, attestation)
     assert data["release_sha256"] == SCOPE.release_sha256
     assert response.headers["cache-control"] == "no-store"
     assert [r["status"] for r in data["rows"]] == ["PASS", "PASS", "UNDETERMINED"]
