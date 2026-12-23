@@ -42,3 +42,17 @@ class PreserveOutcome(StrEnum):
     REJECTED = "REJECTED"
     ERROR = "ERROR"
     INCOMPLETE = "INCOMPLETE"
+
+
+class BundleReadResult(StrEnum):
+    """Fixed diagnostics for authenticated large-bundle GETs, never evidence."""
+
+    CLEAN = "CLEAN"
+    NONRETRYABLE = "NONRETRYABLE"
+    INITIAL_DEADLINE = "INITIAL_DEADLINE"
+    RECOVERY_DEADLINE = "RECOVERY_DEADLINE"
+    CAP_EXHAUSTED = "CAP_EXHAUSTED"
+    RETRY_TRANSIENT = "RETRY_TRANSIENT"
+    RETRY_MASKED = "RETRY_MASKED"
+    RETRY_INVALID = "RETRY_INVALID"
+    RECOVERED = "RECOVERED"

@@ -39,6 +39,11 @@ export class ApiError extends Error {
     );
   }
 }
+export class IntakeReadbackTransient extends ApiError {
+  constructor() {
+    super(503);
+  }
+}
 const SOURCE_RIGHTS_PATH_RE =
   /^\/v2\/matters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/sources\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/versions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/rights$/;
 
@@ -666,6 +671,16 @@ export class ApiClient {
       this.session.assert(epoch);
       combined.throwIfAborted();
       if (!response.ok) {
+        if (
+          method === 'GET' &&
+          body === undefined &&
+          /^\/v2\/workspace\/intake\/matters\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+            path,
+          ) &&
+          response.status === 503 &&
+          response.headers.get('X-CaseProof-Readback') === 'temporary'
+        )
+          throw new IntakeReadbackTransient();
         // A correction-history reader may lack correction permissions while
         // remaining authorized for their current matter. That denial must not
         // destroy an otherwise valid reader session. Other resource denials

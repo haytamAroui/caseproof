@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import {
   ApiClient,
   ApiError,
+  IntakeReadbackTransient,
   parseIntake,
   parseSourceUploadReceipt,
 } from '../../shared/api';
@@ -438,11 +439,30 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         return;
       }
 
-      const finalView = parseIntake(
-        await api.get(`/v2/workspace/intake/matters/${caseId}`, control.signal),
-        caseId,
-        registered.sources,
-      );
+      const readFinal = async () => {
+        session.assert(epoch);
+        control.signal.throwIfAborted();
+        return parseIntake(
+          await api.get(
+            `/v2/workspace/intake/matters/${caseId}`,
+            control.signal,
+          ),
+          caseId,
+          registered.sources,
+        );
+      };
+      // Only the final signed GET is safe to repeat here. No registration,
+      // upload, rights mutation or client-side receipt promotion on this path.
+      let finalView: IntakeView;
+      try {
+        finalView = await readFinal();
+      } catch (error) {
+        if (!(error instanceof IntakeReadbackTransient)) throw error;
+        setMessage(
+          'Checking the saved originals again. No files are being uploaded.',
+        );
+        finalView = await readFinal();
+      }
       session.assert(epoch);
       if (!finalView.readback_complete) {
         throw Error('No complete readback receipt');
@@ -462,6 +482,10 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           setValidCheckedFiles(error.validFiles);
           setMessage(
             'No completed intake receipt was received. One or more files failed fail-closed intake validation; replace the rejected file(s) while keeping valid files selected.',
+          );
+        } else if (error instanceof IntakeReadbackTransient) {
+          setMessage(
+            'No completed intake receipt was received. All file receipts were received, but the final check is temporarily unavailable. The bundle is not verified.',
           );
         } else {
           setMessage(

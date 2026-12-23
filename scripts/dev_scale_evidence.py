@@ -61,7 +61,7 @@ _PHASES = frozenset({"SIGN_IN", "MATTER", "OWNER_GRANT", "FILE_SELECT", "RESERVE
                      "WORD_ANCHOR", "WORD_REVIEW", "WORD_PREVIEW", "WORD_RESERVE", "WORD_COMMIT", "WORD_REPLAY",
                      "WORD_RIGHTS", "WORD_RECHECK", "WORD_EXPORT", "EXHIBIT_VERIFY", "COLD_REOPEN", "FINAL_CONFIRM",
                      "FINAL_REPORT", "FINAL_REVIEW", "FINAL_EXPORT", "SIGN_EXPORT", "EXPORT_READ", "WEB_DOWNLOAD", "REVOKE"})
-_CODES = frozenset({"BEGIN", "PROGRESS", "UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED",
+_CODES = frozenset({"BEGIN", "PROGRESS", "FINAL_READ", "UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED",
                     "TIMEOUT", "REFUSED", "UNEXPECTED", "TARGET_CHANGED", "NETWORK"})
 
 
@@ -105,6 +105,16 @@ def summary(value: str) -> str:
 
 
 def load_timing(line: str) -> str | None:
+    if line.startswith("DEV_SCALE_BUNDLE "):
+        from apps.api.intake_diagnostics_contract import BundleReadResult
+
+        marker = re.fullmatch(r"DEV_SCALE_BUNDLE ([A-Z_]{1,24})" + r" (0|[1-9][0-9]?)" * 5, line)
+        if marker and marker[1] in BundleReadResult.__members__:
+            observed, transient, masked, invalid, repeats = map(int, marker.groups()[1:])
+            if (observed <= 52 and transient + masked + invalid <= observed
+                    and repeats <= min(12, transient)):
+                return line
+        return None
     if line.startswith("DEV_SCALE_PRESERVE "):
         # The public workflow relay runs under plain Python, outside the backend venv.
         from apps.api.intake_diagnostics_contract import MAX_PRESERVE_MS, PreserveOutcome, PreserveStage
