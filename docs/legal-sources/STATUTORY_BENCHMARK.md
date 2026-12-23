@@ -13,6 +13,8 @@ python -m scripts.run_statutory_benchmark --score captured-observations.json --o
 
 The scorer refuses to overwrite a result. The input and label files are separately pinned by SHA-256. Regeneration is a deliberate version change: inspect the diff, update the pins and changelog, and invalidate comparisons to the old run; do not rewrite fixtures to turn a failing metric green. Reproduce the two development manifests with `python -m scripts.prepare_statutory_dev_fixtures`.
 
+**Source-identity re-pin:** the post-A/B integration changed the synthetic pack digest from `a0e84209…` to `50e8502c…` after the public registry identities and synthetic provenance labels were corrected. The 100 fixture input records change only in that digest; no submitted wording, source paragraph, expected outcome or freeze rule changed. The separately frozen label SHA-256 stayed `9916e10156f669e11532ce4d9d2a745fb06778fde327d1378a295ce68d88bc31`. Replay outputs tied to the previous input fingerprint are not compatible.
+
 There are **50 paired scenarios / 100 language cases**, not 100 independent legal questions: per language 10 faithful quotes, 10 altered quotes, 8 unavailable historical editions, 8 correct quotations followed by unsupported conclusions, 7 contractual/non-statutory distractors, 7 unsupported or unavailable controls. One pair repeats a citation at a different span; the two occurrences must not collapse. A missing edition is not evidence that an article never existed. No whole Judicial Code coverage or Belgian-law proficiency is implied. The seven distractors have no semantic ground-truth advice, but still measure spurious engine detections.
 
 ## What is actually measured

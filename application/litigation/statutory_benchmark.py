@@ -19,7 +19,7 @@ from application.litigation.semantic_reliability_benchmark import WARN_DISPOSITI
 
 SCHEMA = "caseproof-statutory-benchmark-v1"
 DEFAULT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "be_law_review_v1"
-CASE_PIN = "7b334b55fa2d97d06c751b48e83ca2de433f5cd1781cf160801498eb37e4db57"
+CASE_PIN = "883465016fbe72118ab135fbbb2e2b7b1e123776217202799763b104a674cceb"
 LABEL_PIN = "9916e10156f669e11532ce4d9d2a745fb06778fde327d1378a295ce68d88bc31"
 LANES = ("engine", "raw_ai", "combined", "human")
 OUTCOMES = {"no_issue_suggested", "warning", "abstain"}
