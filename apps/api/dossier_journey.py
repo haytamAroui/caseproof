@@ -447,6 +447,44 @@ class _ParsedOriginals(dict[str, bytes]):
         self.pdf: dict[str, tuple[str, dict[str, Any]]] = {}
 
 
+def _read_bound_original(
+    read: Callable[..., bytes], resolve: Callable[[], dict[str, Any]], *, bearer: str, case_id: str,
+) -> tuple[dict[str, Any], bytes]:
+    """One verified original; recover a typed transient only through fresh signed scope."""
+    source = resolve()
+    document, version, digest, length = (
+        source.get(key) for key in ("document_id", "version_id", "sha256", "byte_length")
+    )
+    if (not isinstance(document, str) or not document or not isinstance(version, str) or not version
+            or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+            or type(length) is not int or length <= 0):
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+
+    def fetch() -> bytes:
+        # The signed library performs fresh invoker metadata, a private GET
+        # with a new nonce, and a final metadata recheck on EVERY attempt.
+        return read(bearer=bearer, case_id=case_id, document_id=document, version_id=version)
+
+    try:
+        try:
+            raw = fetch()
+        except PrivateReadTemporarilyUnavailable:
+            # Never retry against a stale active manifest. A historical
+            # selection is instead rebound to its exact authenticated snapshot.
+            if resolve() != source:
+                raise HTTPException(409, "source snapshot changed") from None
+            raw = fetch()
+    except PrivateStorageDenied:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+    except PrivateStorageFailure:
+        # The caller already resolved this exact source in its signed scope.
+        # An unavailable transport/integrity result is not an access denial.
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+    if not isinstance(raw, bytes) or len(raw) != length or hashlib.sha256(raw).hexdigest() != digest:
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    return source, raw
+
+
 class DossierStore:
     def __init__(
         self,
@@ -1218,25 +1256,16 @@ class DossierStore:
             and hasattr(client, "bundle_manifest")
             and hasattr(client, "library")
         ):
-            manifest = client.bundle_manifest(bearer, case)["sources"]
-            if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in manifest):
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-            match = next((x for x in manifest if x["version_id"] == version_id), None)
-            if match is None:
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-            source = dict(match)
-            try:
-                raw = client.library.read(
-                    bearer=bearer,
-                    case_id=case,
-                    document_id=source["document_id"],
-                    version_id=version_id,
-                )
-            except PrivateStorageFailure:
-                raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-            if len(raw) != source["byte_length"] or hashlib.sha256(raw).hexdigest() != source["sha256"]:
-                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-            return source, raw
+            def resolve() -> dict[str, Any]:
+                manifest = client.bundle_manifest(bearer, case)["sources"]
+                if not any(x["role"] == "draft" and x["version_id"] == brief_id for x in manifest):
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                matches = [x for x in manifest if x["version_id"] == version_id]
+                if len(matches) != 1:
+                    raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+                return dict(matches[0])
+
+            return _read_bound_original(client.library.read, resolve, bearer=bearer, case_id=case)
         params = inspect.signature(self.sources).parameters
         sources, files = (
             self.sources(bearer, case, inspect_pdf=False)
@@ -2700,19 +2729,14 @@ def create_dossier_router(
         s, bearer = active(authorization)
         if len(snapshot_hash) != 64 or any(c not in "0123456789abcdef" for c in snapshot_hash):
             raise HTTPException(422, "invalid snapshot identity")
-        report = s.frozen_report(bearer, case_id, brief_id, snapshot_hash, historical=True)
-        matches = [row for row in report.get("sources", []) if row.get("version_id") == version_id]
-        if len(matches) != 1:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        row = matches[0]
-        try:
-            raw = s.client.library.read(
-                bearer=bearer, case_id=case_id, document_id=row["document_id"], version_id=version_id
-            )
-        except PrivateStorageFailure:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
-        if len(raw) != row["byte_length"] or hashlib.sha256(raw).hexdigest() != row["sha256"]:
-            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        def resolve() -> dict[str, Any]:
+            report = s.frozen_report(bearer, case_id, brief_id, snapshot_hash, historical=True)
+            matches = [row for row in report.get("sources", []) if row.get("version_id") == version_id]
+            if len(matches) != 1:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            return dict(matches[0])
+
+        row, raw = _read_bound_original(s.client.library.read, resolve, bearer=bearer, case_id=case_id)
         return Response(
             raw,
             media_type="application/octet-stream",
