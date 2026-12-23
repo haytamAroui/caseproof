@@ -4,6 +4,7 @@ from pathlib import Path
 
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.data_rights_signed import SignedRightsPolicyReader
+from apps.api.eu_reviewed_composition import from_environ as reviewed_eu_library
 from apps.api.litigation_development_app import create_litigation_development_app
 from apps.api.signed_live_composition import legal_corpus_provider, signed_dev_app_ports
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
@@ -32,6 +33,7 @@ app = create_litigation_development_app(
     publishable_key=key,
     reviewed_judgment_root=(Path(os.environ['CASEPROOF_SELECTED_JUDGMENT_ROOT'])
                            if os.environ.get('CASEPROOF_SELECTED_JUDGMENT_ROOT') else None),
+    eu_reviewed_dossier=reviewed_eu_library(os.environ),
     legal_corpus_for=legal_corpus_provider(os.environ) if key else None,
     reviewed_law_library=reviewed_law_library(os.environ) if key else None,
     regional_law=regional_from_env(os.environ) if key else None,

@@ -27,6 +27,9 @@ class EUReviewedDossierService:
 
     operator_for: Callable[[str, datetime], EUOperatorScope | None]
     check: Callable[[EUOperatorScope, AnchoredEUQuote, datetime], EUQuoteResult]
+    prepare: Callable[[EUOperatorScope, datetime], tuple[
+        Callable[[AnchoredEUQuote], EUQuoteResult], Callable[[], bool]
+    ] | None] | None = None
 
 
     @classmethod
@@ -72,6 +75,14 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
         scope = configured.operator_for(case_id, now)
         if scope is None:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        def resolve(anchor: AnchoredEUQuote) -> EUQuoteResult:
+            return configured.check(scope, anchor, now)
+        validate_approval = None
+        if configured.prepare is not None:
+            prepared = configured.prepare(scope, now)
+            if prepared is None:
+                raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+            resolve, validate_approval = prepared
         original = read_frozen_draft(dossier_store, bearer, report)
         try:
             text = next(
@@ -82,7 +93,7 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
             raise HTTPException(422, "explicit EU citation scope unavailable") from exc
         rows = []
         for anchor in anchors:
-            item = configured.check(scope, anchor, now) if scope.celex == anchor.instrument else EUQuoteResult(
+            item = resolve(anchor) if scope.celex == anchor.instrument else EUQuoteResult(
                 "UNDETERMINED", "instrument_outside_approved_scope",
             )
             # No source text, contentURL, provider invocation, or legal applicability claim.
@@ -99,7 +110,10 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
         if fresh != report:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         dossier_store.require_current_processing_scope(bearer, fresh)
-        if configured.operator_for(case_id, datetime.now(UTC)) != scope:
+        if (
+            configured.operator_for(case_id, datetime.now(UTC)) != scope
+            or (validate_approval is not None and not validate_approval())
+        ):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         payload = {
             "schema": "caseproof-reviewed-eu-dossier-v1", "case_id": case_id, "brief_id": brief_id,

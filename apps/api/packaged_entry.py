@@ -67,6 +67,8 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     env = dict(os.environ if environ is None else environ)
 
     target = resolve_target(env, require_explicit=True)
+    if any(key.startswith("CASEPROOF_REVIEWED_EU_") for key in env):
+        raise ValueError("Reviewed EU inspection is DEV-only")
     if target.profile == "development":
         raise ValueError("Packaged entrypoint forbids development profile")
 
