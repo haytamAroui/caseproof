@@ -129,7 +129,13 @@ def legal_corpus_provider(
     from application.litigation.legal_references import load_corpus_config
     from infrastructure.legal_sources.reviewed_access import from_environ
 
-    reviewed_library = from_environ(environ)
+    library = from_environ(environ)
+    if library is not None and (released_selection_for is not None or environ.get("CASEPROOF_LEGAL_CORPUS_FIXTURE_MODE")):
+        raise ValueError("choose a single governed statutory source provider")
+    synthetic_rehearsal = environ.get("CASEPROOF_REVIEWED_LAW_SYNTHETIC_ACCEPTANCE") == "YES"
+    if synthetic_rehearsal and resolve_target(environ).profile not in {"development", "disposable-test"}:
+        raise ValueError("reviewed synthetic releases are restricted to DEV or disposable-test")
+
     raw = environ.get("CASEPROOF_LEGAL_CORPUS_BY_CASE", "").strip()
     raw_map_file = environ.get("CASEPROOF_LEGAL_CORPUS_MAP_FILE", "").strip()
     if raw and raw_map_file:
@@ -186,22 +192,26 @@ def legal_corpus_provider(
 
     def provider(case_id: str) -> LegalCorpusConfig | None:
         directory = _current_map().get(str(case_id))
-        pin = edition_pins.get(str(case_id))
-        if reviewed_library and case_id in reviewed_library.pins:
-            config = reviewed_library.select(case_id)
-            if (not config or not re.fullmatch(r"[a-f0-9]{64}", config.reviewed_manifest_sha256 or "")
-                    or (config.edition_catalog.sha256 if config.edition_catalog else None) != pin):
-                raise CorpusError("approved corpus release missing or mismatched")
-            return config
-        if directory is None:
+        held = library is not None and case_id in library.pins
+        if directory is not None and held:
+            raise CorpusError("ambiguous matter release configuration")
+        if directory is None and not held:
+            if case_id in edition_pins:
+                raise CorpusError("dated catalogue has no approved matter release")
             return None
+        pin = edition_pins.get(str(case_id))
         if not fixture:
             # A directory, a matching SHA or a dated sidecar is NOT governance approval.
             # The operator's release service must check current authority on every access.
-            if released_selection_for is None:
+            config: LegalCorpusConfig | None
+            if held and library is not None:
+                config = library.select(case_id)
+            elif released_selection_for is not None and directory is not None:
+                config = released_selection_for(str(case_id), Path(directory), pin)
+            else:
                 raise CorpusError("no approved matter-scoped corpus release")
-            config = released_selection_for(str(case_id), Path(directory), pin)
-            if (config is None or config.failures or not config.records or config.synthetic_test_dataset
+            if (config is None or config.failures or not config.records
+                    or (config.synthetic_test_dataset and not (held and synthetic_rehearsal))
                     or not re.fullmatch(r"[a-f0-9]{64}", config.reviewed_manifest_sha256 or "")
                     or any(r.source_artifact_kind == "synthetic" or r.source_uri.startswith("urn:synthetic:")
                            or r.source_uri.startswith("https://fixture.invalid/")
@@ -211,6 +221,8 @@ def legal_corpus_provider(
             return config
         # The old file format remains readable only in the explicit disposable fixture lane
         # (or in the dedicated offline tools). It never becomes a publication or pilot release.
+        if directory is None:
+            raise CorpusError("disposable fixture has no source directory")
         config = load_corpus_config(Path(directory))
         if (config.failures or not config.records or
                 not all(r.source_uri.startswith("urn:synthetic:") or r.source_uri.startswith("https://fixture.invalid/")

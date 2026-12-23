@@ -12,10 +12,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from application.litigation.corpus import ArticleRecord, CorpusError
 from application.litigation.corpus_release import Candidate, ReleaseLedger
+from application.litigation.edition_resolution import MAX_CATALOG_BYTES, decode_reviewed_editions
 from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.legal_source_registry import SourceRegistry
 from application.litigation.local_corpus_library import MAX_PACK_BYTES, decode_corpus_pack
@@ -29,7 +32,8 @@ from application.litigation.publication_evidence import (
     Representation,
     validate_publication_evidence,
 )
-from application.litigation.reviewed_corpus_pack import ReviewedCandidate, reopen_reviewed_candidate
+from application.litigation.reviewed_corpus_pack import ReviewedCandidate, read_candidate_manifest
+from application.litigation.reviewed_selection import PublicationBinding, bind_reviewed_candidate
 from application.litigation.statutory_provenance import ID, Digest, StatutoryProvenance, bind_provisions
 
 
@@ -42,23 +46,36 @@ class _Strict(BaseModel):
 
 
 class Approval(_Strict):
+    publication_resource_id: ID
     reviewer_id: ID
     receipt_reference: ID
     checks: frozenset[ID]
 
 
 class ReleasePin(_Strict):
+    dataset_scope: Literal["reviewed_legislation", "synthetic_rehearsal"]
+    catalog_sha256: Digest | None
     manifest_sha256: Digest
     serialized_pack_sha256: Digest
     review_basis: ID
 
 
 class Policy(_Strict):
+    registry_sha256: Digest
     schema_version: Literal[1]
     enabled_reviewers: frozenset[ID]
     releases: dict[Digest, ReleasePin]
     approvals: dict[Digest, Approval]  # externally recorded review of exactly this link
     rights: tuple[PublicationRights, ...] = Field(max_length=10000)
+
+
+class CanonicalLink(_Strict):
+    kind: Literal["caseproof-reviewed-publication-binding-v1"] = Field(alias="schema")
+    link: PublicationEvidence
+    artifact: PublicationArtifact
+    approval_receipt: ID
+    reviewer: ID
+    checks: tuple[ID, ...]
 
 
 class EvidenceLink(_Strict):
@@ -86,10 +103,26 @@ def _unique(items: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 class ReviewedLawLibrary:
-    def __init__(self, root: Path, pins: Mapping[str, str], *, clock: Callable[[], datetime] | None = None):
+    def __init__(
+        self,
+        root: Path,
+        pins: Mapping[str, str],
+        *,
+        policy_key: Ed25519PublicKey,
+        active_policy: Path,
+        allow_synthetic: bool,
+        clock: Callable[[], datetime] | None = None,
+    ):
         if not root.is_absolute() or root != root.resolve(strict=True) or not root.is_dir():
             raise Unavailable("invalid protected law store")
+        if not active_policy.is_absolute() or active_policy.is_relative_to(root):
+            raise Unavailable("current policy pin must be outside the review bundle")
         self.root, self.pins = root, dict(pins)
+        self._active_policy, self._policy_key, self._allow_synthetic = (
+            active_policy,
+            policy_key,
+            allow_synthetic,
+        )
         self.clock = clock or (lambda: datetime.now(UTC))
 
     def _path(self, relative: str) -> Path:
@@ -115,8 +148,28 @@ class ReviewedLawLibrary:
 
     def _policy(self) -> Policy:
         raw = self._read("law-policy.json", 4 * 1024 * 1024)
+        locator = self._active_policy
+        if locator.resolve(strict=True) != locator or not locator.is_file():
+            raise Unavailable("independent active policy unavailable")
+        with locator.open("rb") as f:
+            active = f.read(70)
+        if (
+            not re.fullmatch(rb"[0-9a-f]{64}(?:\r?\n)?", active)
+            or active.strip() != hashlib.sha256(raw).hexdigest().encode()
+        ):
+            raise Unavailable("policy is not the active operator-approved version")
+        try:
+            self._policy_key.verify(self._read("law-policy.ed25519", 64), raw)
+        except InvalidSignature:
+            raise Unavailable("invalid operator policy signature") from None
         json.loads(raw, object_pairs_hook=_unique)
         return Policy.model_validate_json(raw)
+
+    def _registry(self, policy: Policy) -> SourceRegistry:
+        raw = self._read("source-registry.json", 4 * 1024 * 1024)
+        if hashlib.sha256(raw).hexdigest() != policy.registry_sha256:
+            raise Unavailable("unapproved source registry revision")
+        return SourceRegistry.from_json(raw.decode("utf-8"))
 
     def _released(self, release: str, policy: Policy, now: datetime) -> None:
         pin = policy.releases[release]
@@ -138,31 +191,144 @@ class ReviewedLawLibrary:
         )
         ledger.require_published(release, now=now)
 
-    def _open(self, release: str, policy: Policy, now: datetime) -> LegalCorpusConfig:
+    def _open(self, case: str, release: str, policy: Policy, now: datetime) -> LegalCorpusConfig:
         pin = policy.releases[release]
+        if pin.dataset_scope == "synthetic_rehearsal" and not self._allow_synthetic:
+            raise Unavailable("synthetic acceptance disabled")
         self._released(release, policy, now)
+        meta = self._object(pin.manifest_sha256, 16 * 1024 * 1024)
+        # Inspect only independently pinned metadata until the operation is authorized.
+        manifest = read_candidate_manifest(
+            ReviewedCandidate(b"", meta), trusted_manifest_sha256=pin.manifest_sha256
+        )
+        registry = self._registry(policy)
+        rights = EditionRightsRegistry(policy.rights)
+
+        def require_source_rights(at: datetime) -> None:
+            for p in manifest["provisions"]:
+                reg = registry.require(p["resource_id"])
+                if (reg.act, reg.subdivision, reg.language, reg.representation) != (
+                    p["act"],
+                    p["subdivision"],
+                    p["language"],
+                    "consolidated_text",
+                ):
+                    raise Unavailable("mismatched reviewed source identity")
+                for op in (Operation.STORE, Operation.EXTRACT):
+                    if not reg.permitted(op.value, on=at.date()):
+                        raise Unavailable("source no longer admitted for checking")
+                    rights.require(p["original_sha256"], case, op, now=at)
+
+        require_source_rights(now)
         raw = self._object(pin.serialized_pack_sha256)
-        candidate = ReviewedCandidate(raw, self._object(pin.manifest_sha256, 16 * 1024 * 1024))
-        manifest = reopen_reviewed_candidate(candidate, trusted_manifest_sha256=pin.manifest_sha256)
+        candidate = ReviewedCandidate(raw, meta)
         config = decode_corpus_pack(raw)
+        if (
+            manifest["serialized_pack_sha256"] != pin.serialized_pack_sha256
+            or manifest["logical_pack_sha256"] != config.pack_sha256
+        ):
+            raise Unavailable("unbound reviewed transport")
+        enriched = bind_provisions(
+            config.records, manifest, release_sha256=release, manifest_sha256=pin.manifest_sha256
+        )
+        if any(
+            r.source_uri != registry.require(enriched.by_record[r.key].resource_id).url
+            for r in config.records
+        ):
+            raise Unavailable("unbound registered source origin")
+        dated_publications: dict[str, PublicationBinding] = {}
 
-        registry = SourceRegistry.from_file(self._path("source-registry.json"))
-        for provision in manifest["provisions"]:
-            registered = registry.require(provision["resource_id"])
-            if (registered.act, registered.subdivision, registered.language, registered.representation) != (
-                provision["act"],
-                provision["subdivision"],
-                provision["language"],
-                "consolidated_text",
-            ) or not all(registered.permitted(op, on=now.date()) for op in ("store", "extract")):
-                raise Unavailable("source no longer admitted for checking")
+        def dated_receipt(h: str) -> PublicationBinding:
+            if h not in dated_publications:
+                dated_publications[h] = self._binding(h, case, policy, registry, now)[0]
+            return dated_publications[h]
 
+        if pin.catalog_sha256:
+            cat = decode_reviewed_editions(
+                self._object(pin.catalog_sha256, MAX_CATALOG_BYTES),
+                expected_sha256=pin.catalog_sha256,
+                corpus_pack_sha256=config.pack_sha256,
+            )
+            config = bind_reviewed_candidate(
+                candidate,
+                manifest_pin=pin.manifest_sha256,
+                catalog=cat,
+                resolve_resource=registry.require,
+                publication_for=dated_receipt,
+                scope=case,
+                now=now,
+            )
+        at = self.clock()
+        if self._policy() != policy or self._registry(policy) != registry:
+            raise Unavailable("source policy changed while loading")
+        self._released(release, policy, at)
+        require_source_rights(at)
+        for h, binding in dated_publications.items():
+            published = registry.require(policy.approvals[h].publication_resource_id)
+            for op in (
+                (Operation.DISPLAY, Operation.EXTRACT) if binding.link.layer_sha256 else (Operation.DISPLAY,)
+            ):
+                if not published.permitted(op.value, on=at.date()):
+                    raise Unavailable("historical publication permission expired")
+                binding.rights.require(binding.artifact.sha256, case, op, now=at)
         return replace(
             config,
-            reviewed_provisions=bind_provisions(
-                config.records, manifest, release_sha256=release, manifest_sha256=pin.manifest_sha256
-            ),
+            reviewed_provisions=enriched,
+            reviewed_manifest_sha256=pin.manifest_sha256,
+            synthetic_test_dataset=pin.dataset_scope == "synthetic_rehearsal",
         )
+
+    def _binding(
+        self, receipt: str, case: str, policy: Policy, registry: SourceRegistry, now: datetime
+    ) -> tuple[PublicationBinding, str]:
+        approved = policy.approvals[receipt]
+        raw = self._object(receipt, 256 * 1024)
+        json.loads(raw, object_pairs_hook=_unique)
+        if approved.reviewer_id not in policy.enabled_reviewers:
+            raise Unavailable("provenance reviewer no longer authorised")
+        legacy = False
+        if json.loads(raw).get("schema_version") == 1:
+            legacy = True
+            old = EvidenceLink.model_validate_json(raw)
+            link, artifact = old.link, old.artifact
+            if old.publication_resource_id != approved.publication_resource_id:
+                raise Unavailable("incorrect publication resource")
+        else:
+            doc = CanonicalLink.model_validate_json(raw)
+            link, artifact = doc.link, doc.artifact
+        source, pub = registry.require(link.resource_id), registry.require(approved.publication_resource_id)
+        if (pub.act, pub.subdivision, pub.language) != (source.act, source.subdivision, source.language) or (
+            source.representation != "consolidated_text"
+            or pub.representation != "enacting_law_record"
+            or pub.document_id != artifact.issue.publisher_record_id
+            or artifact.issue.language != source.language
+            or artifact.representation != Representation.ORIGINAL_ISSUE
+            or not pub.permitted(Operation.DISPLAY.value, on=now.date())
+        ):
+            raise Unavailable("publication origin or permissions mismatch")
+        if link.layer_sha256 and not pub.permitted(Operation.EXTRACT.value, on=now.date()):
+            raise Unavailable("publication layer extraction not permitted")
+        approval = ProvenanceApproval(approved.reviewer_id, link, approved.receipt_reference, approved.checks)
+        rights = EditionRightsRegistry(policy.rights)
+        rights.require(artifact.sha256, case, Operation.DISPLAY, now=now)
+
+        def read_original(h: str) -> bytes:
+            if h != artifact.sha256:
+                raise Unavailable("unbound publication object")
+            body = self._object(h)
+            if not body.startswith(b"%PDF-"):
+                raise Unavailable("unavailable original PDF")
+            return body
+
+        def read_layer(h: str, page: int) -> bytes:
+            if h != artifact.sha256 or page != link.physical_pdf_page or not link.layer_sha256:
+                raise Unavailable("unbound publication layer")
+            return self._object(link.layer_sha256)
+
+        b = PublicationBinding(link, artifact, approval, rights, read_original, read_layer)
+        if not legacy and b.receipt_bytes() != raw:
+            raise Unavailable("publication receipt disagrees with independent approval")
+        return b, approved.publication_resource_id
 
     def _still_allowed(
         self,
@@ -176,7 +342,7 @@ class ReviewedLawLibrary:
     ) -> None:
         now = self.clock()
         latest = self._policy()
-        reg = SourceRegistry.from_file(self._path("source-registry.json"))
+        reg = self._registry(latest)
         if latest != policy or reg != registry:
             raise Unavailable("source permissions changed during inspection")
         self._released(release, latest, now)
@@ -186,9 +352,44 @@ class ReviewedLawLibrary:
                 raise Unavailable("operation expired")
             rights.require(digest, case, operation, now=now)
 
+    def require_citation_export(self, case: str, *, manifest_sha256: str) -> None:
+        """Authorize metadata-only export for the current release; never open a source/pack or deliver a byte."""
+        try:
+            release = self.pins[case]
+            policy = self._policy()
+            pin = policy.releases[release]
+            if pin.manifest_sha256 != manifest_sha256 or (
+                pin.dataset_scope == "synthetic_rehearsal" and not self._allow_synthetic
+            ):
+                raise Unavailable("not the current eligible matter release")
+            reg = self._registry(policy)
+            self._released(release, policy, self.clock())
+            blob = self._object(manifest_sha256, 16 * 1024 * 1024)
+            m = read_candidate_manifest(ReviewedCandidate(b"", blob), trusted_manifest_sha256=manifest_sha256)
+            if m["serialized_pack_sha256"] != pin.serialized_pack_sha256:
+                raise Unavailable("release and manifest transport disagree")
+            at = self.clock()
+            # Stronger than checking just the rows quoted in the Word: require all loaded materials.
+            rights = EditionRightsRegistry(policy.rights)
+            for row in m["provisions"]:
+                source = reg.require(row["resource_id"])
+                if (source.act, source.subdivision, source.language, source.representation) != (
+                    row["act"],
+                    row["subdivision"],
+                    row["language"],
+                    "consolidated_text",
+                ) or not source.permitted("export_citation", on=at.date()):
+                    raise Unavailable("citation export not permitted")
+                rights.require(row["original_sha256"], case, Operation.EXPORT_CITATION, now=at)
+            if self._policy() != policy or self._registry(policy) != reg:
+                raise Unavailable("source policy changed during authorization")
+            self._released(release, policy, at)
+        except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
+            raise Unavailable("citation export unavailable") from exc
+
     def select(self, case: str) -> LegalCorpusConfig:
         try:
-            return self._open(self.pins[case], self._policy(), self.clock())
+            return self._open(case, self.pins[case], self._policy(), self.clock())
         except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
             raise CorpusError("reviewed statutory release currently unavailable") from exc
 
@@ -199,9 +400,18 @@ class ReviewedLawLibrary:
             raise Unavailable("not configured")
         prov = StatutoryProvenance.model_validate_json(json.dumps(frozen["reviewed_provenance"]))
         edition = frozen["edition_source"]
-        config = self._open(prov.release_sha256, policy, now)
-        if config.pack_sha256 != frozen["corpus_pack_sha256"]:
+        config = self._open(case, prov.release_sha256, policy, now)
+        if config.pack_sha256 != frozen["corpus_pack_sha256"] or (
+            frozen.get("reviewed_manifest_sha256") is not None
+            and frozen["reviewed_manifest_sha256"] != prov.manifest_sha256
+        ):
             raise Unavailable("unbound original")
+        if date_evidence := frozen.get("edition_resolution"):
+            if (
+                not config.edition_catalog
+                or date_evidence.get("catalog_sha256") != config.edition_catalog.sha256
+            ):
+                raise Unavailable("unbound frozen catalogue")
         refs = config.reviewed_provisions
         assert refs is not None
         records = [
@@ -226,7 +436,7 @@ class ReviewedLawLibrary:
         try:
             policy, now = self._policy(), self.clock()
             prov, rec = self._record(case, frozen, policy, now)
-            registry = SourceRegistry.from_file(self._path("source-registry.json"))
+            registry = self._registry(policy)
             source = registry.require(prov.resource_id)
             if (source.act, source.subdivision, source.language, source.representation) != (
                 rec.act,
@@ -273,60 +483,33 @@ class ReviewedLawLibrary:
             edition = frozen["edition_source"]
             if receipt not in prov.publication_digests:
                 raise Unavailable("unbound original")
-            proof_raw = self._object(receipt, 256 * 1024)
-            json.loads(proof_raw, object_pairs_hook=_unique)
-            doc = EvidenceLink.model_validate_json(proof_raw)
-            link, artifact = doc.link, doc.artifact
-            registry = SourceRegistry.from_file(self._path("source-registry.json"))
-            source = registry.require(prov.resource_id)
-            pub = registry.require(doc.publication_resource_id)
+            registry = self._registry(policy)
+            binding, pub_id = self._binding(receipt, case, policy, registry, now)
+            link, artifact = binding.link, binding.artifact
+            pub = registry.require(pub_id)
             if (
-                source.resource_id != link.resource_id
+                link.resource_id != prov.resource_id
                 or link.article != edition["article"]
-                or (source.act, source.subdivision, source.language)
-                != (edition["act"], prov.subdivision, edition["language"])
-                or (pub.act, pub.subdivision, pub.language)
-                != (source.act, source.subdivision, source.language)
-                or pub.representation != "enacting_law_record"
-                or pub.document_id != artifact.issue.publisher_record_id
-                or artifact.issue.language != source.language
-                or artifact.representation != Representation.ORIGINAL_ISSUE
-                or not all(
-                    pub.permitted(op.value, on=now.date())
-                    for op in (Operation.DISPLAY, Operation.EXPORT_ORIGINAL)
-                )
+                or link.expected_issue.language != edition["language"]
+                or not pub.permitted("export_original", on=now.date())
             ):
                 raise Unavailable("unapproved publication")
-            reviewed = policy.approvals[receipt]
-            approval = ProvenanceApproval(
-                reviewed.reviewer_id, link, reviewed.receipt_reference, reviewed.checks
-            )
-            # Do not let a retained policy approval supply permissions for another issue or case.
-            rights = EditionRightsRegistry(policy.rights)
-            rights.require(artifact.sha256, case, Operation.DISPLAY, now=now)
-            if reviewed.reviewer_id not in policy.enabled_reviewers:
-                raise Unavailable("reviewer no longer approved")
             raw: dict[str, bytes] = {}
 
             def read_original(d: str) -> bytes:
-                raw[d] = self._object(d)
+                raw[d] = binding.read_object(d)
                 return raw[d]
-
-            def read_layer(d: str, page: int) -> bytes:
-                if d != artifact.sha256 or page != link.physical_pdf_page or not link.layer_sha256:
-                    raise Unavailable("mismatched page")
-                return self._object(link.layer_sha256)
 
             # Unreviewed parental identities, amendments lacking verified parent and OCR-only pages stay unavailable.
             tier = validate_publication_evidence(
                 link,
                 artifact=artifact,
                 read_object=read_original,
-                rights=rights,
+                rights=binding.rights,
                 scope=case,
                 now=now,
-                approval=approval,
-                read_page_layer=read_layer,
+                approval=binding.approval,
+                read_page_layer=binding.read_page_layer,
                 operation=Operation.EXPORT_ORIGINAL,
             )
             body = raw[artifact.sha256]
@@ -335,9 +518,7 @@ class ReviewedLawLibrary:
             ops = (Operation.DISPLAY, Operation.EXPORT_ORIGINAL) + (
                 (Operation.EXTRACT,) if link.layer_sha256 else ()
             )
-            self._still_allowed(
-                prov.release_sha256, case, policy, registry, doc.publication_resource_id, artifact.sha256, ops
-            )
+            self._still_allowed(prov.release_sha256, case, policy, registry, pub_id, artifact.sha256, ops)
             return Original(body, artifact.sha256, link.physical_pdf_page, link.printed_page)
         except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
             raise Unavailable("original not available for this review") from exc
@@ -346,12 +527,27 @@ class ReviewedLawLibrary:
 def from_environ(environ: Mapping[str, str]) -> ReviewedLawLibrary | None:
     root = environ.get("CASEPROOF_REVIEWED_LAW_ROOT")
     raw = environ.get("CASEPROOF_REVIEWED_LAW_MATTER_PINS")
-    if not root and not raw:
+    key = environ.get("CASEPROOF_REVIEWED_LAW_POLICY_PUBLIC_KEY")
+    active = environ.get("CASEPROOF_REVIEWED_LAW_POLICY_PIN_FILE")
+    rehearsal = environ.get("CASEPROOF_REVIEWED_LAW_SYNTHETIC_ACCEPTANCE", "")
+    if not any((root, raw, key, active, rehearsal)):
         return None
-    if not root or not raw:
+    if not root or not raw or not key or not re.fullmatch(r"[a-f0-9]{64}", key) or not active:
         raise Unavailable("reviewed law store and matter pins must be configured together")
     json.loads(raw, object_pairs_hook=_unique)
     pins = TypeAdapter(dict[ID, Digest]).validate_json(raw)
     if not pins:
         raise Unavailable("reviewed law store requires explicit matter release pins")
-    return ReviewedLawLibrary(Path(root), pins)
+    if rehearsal not in ("", "YES"):
+        raise Unavailable("invalid synthetic acceptance mode")
+    if rehearsal == "YES":
+        # Explicit DEV only. Never mix marked test releases into staging/pilot.
+        if environ.get("CASEPROOF_SUPABASE_PROFILE", "development") not in ("development", "disposable-test"):
+            raise Unavailable("synthetic acceptance is restricted to DEV or disposable-test")
+    return ReviewedLawLibrary(
+        Path(root),
+        pins,
+        policy_key=Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)),
+        active_policy=Path(active),
+        allow_synthetic=rehearsal == "YES",
+    )

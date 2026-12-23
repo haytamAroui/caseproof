@@ -9,15 +9,24 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
 from pypdf import PdfWriter
 
 from application.litigation.corpus_release import ReleaseLedger, bind_reviewed_manifest
 from application.litigation.dossier_legal_check import build_dossier_legal_check
 from application.litigation.dossier_legal_findings import reviewable_legal_findings
 from application.litigation.legal_source_registry import DEFAULT_REGISTRY, SourceRegistry
+from application.litigation.publication_evidence import (
+    EditionRightsRegistry,
+    ProvenanceApproval,
+    PublicationArtifact,
+    PublicationEvidence,
+)
 from application.litigation.reviewed_corpus_pack import build_reviewed_candidate, canonical, digest
+from application.litigation.reviewed_selection import PublicationBinding
 from application.litigation.statutory_release import statutory_evidence
 from apps.api.dossier_journey import DossierStore, create_dossier_router
 from apps.api.signed_live_composition import legal_corpus_provider
@@ -31,13 +40,27 @@ BRIEF = "word-v1"
 SNAP = "e" * 64
 
 
-def install(root, lang):
+_TEST_SIGNER = Ed25519PrivateKey.generate()  # test-only. Application holds no signing key.
+
+
+def trust_path(root):
+    return root.with_name(root.name + ".test-operator-current")
+
+
+def approve(root, policy):
+    raw = canonical(policy)
+    (root / "law-policy.json").write_bytes(raw)
+    (root / "law-policy.ed25519").write_bytes(_TEST_SIGNER.sign(raw))
+    trust_path(root).write_text(digest(raw), encoding="ascii")
+
+
+def install(root, lang, *, dated=False):
     resource, pub_id = (f"be.civil.book8.{lang}.justel", f"be.civil.book8.{lang}.enactment")
     db = json.loads(DEFAULT_REGISTRY.read_text(encoding="utf-8"))
     for entry in db["resources"]:
         if entry["resource_id"] in (resource, pub_id):
             entry.update(
-                allowed_operations=["store", "extract", "display", "export_original"],
+                allowed_operations=["store", "extract", "display", "export_original", "export_citation"],
                 denied_operations=[],
                 reviewed_on="2000-01-01",
                 expires_on="2099-12-31",
@@ -70,17 +93,19 @@ def install(root, lang):
         "issue_id": "synthetic-not-an-official-issue",
         "language": lang,
     }
-    receipt = save(
-        {
-            "schema_version": 1,
-            "publication_resource_id": pub_id,
-            "artifact": {
+    artifact = TypeAdapter(PublicationArtifact).validate_json(
+        canonical(
+            {
                 "sha256": pdf_sha,
                 "representation": "original_issue",
                 "issue": issue,
                 "physical_page_count": 1,
-            },
-            "link": {
+            }
+        )
+    )
+    link = TypeAdapter(PublicationEvidence).validate_json(
+        canonical(
+            {
                 "resource_id": resource,
                 "article": "8.5",
                 "expected_issue": issue,
@@ -88,9 +113,20 @@ def install(root, lang):
                 "original_sha256": pdf_sha,
                 "physical_pdf_page": 1,
                 "printed_page": "T-1",
-            },
-        }
+            }
+        )
     )
+    checks = frozenset(
+        {"publisher", "issue", "language", "title", "page", "boundaries", "footnotes", "corrections"}
+    )
+    publication = PublicationBinding(
+        link,
+        artifact,
+        ProvenanceApproval("test-reviewer", link, "synthetic-provenance", checks),
+        EditionRightsRegistry(()),
+        lambda _: pdf,
+    )
+    receipt = save(publication.receipt_bytes())
     c = plan["components"][0]
     c.update(resource_id=resource, source_uri=r.url)
     for k in ("inventory_sha256", "rights_receipt_sha256", "acquisition_receipt_sha256"):
@@ -125,11 +161,46 @@ def install(root, lang):
         rights_versions={resource: 1},
         registry_contains=lambda key: registry.require(key).resource_id == key,
     )
+    meta = json.loads(candidate.manifest_bytes)
+    catalog = None
+    if dated:
+        cat = {
+            "schema_version": 1,
+            "purpose": "reviewed_publication_history",
+            "reviewed_as_of": "2024-12-31T12:00:00Z",
+            "corpus_pack_sha256": meta["logical_pack_sha256"],
+            "histories": [
+                {
+                    "act": c["act"],
+                    "subdivision": c["subdivision"],
+                    "language": lang,
+                    "article": "8.5",
+                    "coverage_from": "2024-01-01",
+                    "coverage_until_exclusive": "2025-01-01",
+                    "intervals": [
+                        {
+                            "edition_id": c["edition_id"],
+                            "pack_version": plan["pack_version"],
+                            "source_sha256": c["original_sha256"],
+                            "article_sha256": row["article_sha256"],
+                            "source_evidence_sha256": receipt,
+                            "effective_from": "2024-01-01",
+                            "effective_to_exclusive": None,
+                            "reviewed_open_end": True,
+                        }
+                    ],
+                }
+            ],
+        }
+        catalog = save(cat)
     policy = {
         "schema_version": 1,
+        "registry_sha256": digest((root / "source-registry.json").read_bytes()),
         "enabled_reviewers": ["test-reviewer"],
         "releases": {
             release.digest: {
+                "dataset_scope": "synthetic_rehearsal",
+                "catalog_sha256": catalog,
                 "manifest_sha256": m,
                 "serialized_pack_sha256": transport,
                 "review_basis": "synthetic-receipt",
@@ -137,6 +208,7 @@ def install(root, lang):
         },
         "approvals": {
             receipt: {
+                "publication_resource_id": pub_id,
                 "reviewer_id": "test-reviewer",
                 "receipt_reference": "synthetic-provenance",
                 "checks": [
@@ -163,7 +235,14 @@ def install(root, lang):
             }
         ],
     }
-    (root / "law-policy.json").write_bytes(canonical(policy))
+    policy["rights"].append(
+        dict(
+            policy["rights"][0],
+            artifact_sha256=c["original_sha256"],
+            permitted=["store", "extract", "export_citation"],
+        )
+    )
+    approve(root, policy)
     ledger = ReleaseLedger(
         root / "releases.sqlite3",
         authorize=lambda a, k: (
@@ -194,6 +273,10 @@ def install(root, lang):
     ledger.publish(d, expected=(None, 0), publisher="test-publisher", reason="synthetic", now=NOW)
     env = {
         "CASEPROOF_REVIEWED_LAW_ROOT": str(root),
+        "CASEPROOF_REVIEWED_LAW_POLICY_PUBLIC_KEY": _TEST_SIGNER.public_key().public_bytes_raw().hex(),
+        "CASEPROOF_REVIEWED_LAW_POLICY_PIN_FILE": str(trust_path(root)),
+        "CASEPROOF_REVIEWED_LAW_SYNTHETIC_ACCEPTANCE": "YES",
+        **({"CASEPROOF_EDITION_CATALOG_PINS": json.dumps({CASE: catalog})} if dated else {}),
         "CASEPROOF_REVIEWED_LAW_MATTER_PINS": json.dumps({CASE: d}),
     }
     return env, policy, ledger, receipt, pdf, body
@@ -201,9 +284,11 @@ def install(root, lang):
 
 @pytest.mark.parametrize("lang", ["fr", "nl"])
 def test_signed_frozen_view_to_reviewed_pdf_revocation_and_history(tmp_path, lang):
-    env, policy, ledger, receipt, original, body = install(tmp_path, lang)
+    env, policy, ledger, receipt, original, body = install(tmp_path, lang, dated=True)
     selected = legal_corpus_provider(env)(CASE)
     text = "Article 8.5 du Code civil" if lang == "fr" else "Artikel 8.5 BW"
+    text += " version au 2024-06-01" if lang == "fr" else " versie van kracht op 01/06/2024"
+    assert selected.synthetic_test_dataset is True and selected.edition_catalog
     regions = {"word/document.xml": text}
     check = build_dossier_legal_check(regions, selected)
     findings = reviewable_legal_findings(check, regions)
@@ -215,6 +300,8 @@ def test_signed_frozen_view_to_reviewed_pdf_revocation_and_history(tmp_path, lan
         "findings": findings,
     }
     frozen = deepcopy(report)
+    assert check["dataset_scope"] == "synthetic_fixture_not_authority"
+    assert check["rows"][0]["edition_resolution"]["source_evidence_sha256"] == receipt
     projected = statutory_evidence(report)
     row = projected["rows"][0]
     assert row["reviewed_provenance"]["publication_digests"] == [receipt]
@@ -250,10 +337,11 @@ def test_signed_frozen_view_to_reviewed_pdf_revocation_and_history(tmp_path, lan
         dict(
             policy["rights"][0],
             artifact_sha256=row["edition_source"]["original_sha256"],
-            permitted=["display"],
+            permitted=["store", "extract", "display"],
+            version=2,
         )
     )
-    (tmp_path / "law-policy.json").write_bytes(canonical(can_read))
+    approve(tmp_path, can_read)
     view = client.get(base + "/consolidation", headers=h)
     assert view.status_code == 200 and body in view.json()["text"]
     assert (
@@ -268,14 +356,14 @@ def test_signed_frozen_view_to_reviewed_pdf_revocation_and_history(tmp_path, lan
     # Subsequent rights or provenance revocation must fail, including direct original URL after preview.
     edited = deepcopy(policy)
     edited["rights"][0]["permitted"] = ["display"]
-    (tmp_path / "law-policy.json").write_bytes(canonical(edited))
+    approve(tmp_path, edited)
     assert client.get(base + "/consolidation", headers=h).status_code == 404
     assert client.get(url + "/original", headers=h).status_code == 404
     edited = deepcopy(policy)
     edited["approvals"] = {}
-    (tmp_path / "law-policy.json").write_bytes(canonical(edited))
+    approve(tmp_path, edited)
     assert client.get(url + "/metadata", headers=h).status_code == 404
-    (tmp_path / "law-policy.json").write_bytes(canonical(policy))
+    approve(tmp_path, policy)
     assert client.get(url + "/original", headers=h).status_code == 200
     rel = json.loads(env["CASEPROOF_REVIEWED_LAW_MATTER_PINS"])[CASE]
     ledger.withdraw(rel, actor="test-operator", reason="synthetic", now=NOW)
@@ -284,3 +372,81 @@ def test_signed_frozen_view_to_reviewed_pdf_revocation_and_history(tmp_path, lan
         legal_corpus_provider(env)(CASE)
     assert client.get(base + "/source", headers=h).json()["reviewed_provenance"] == row["reviewed_provenance"]
     assert report == frozen
+
+
+@pytest.mark.parametrize(
+    "attack",
+    [
+        "unsigned",
+        "wrong_signer",
+        "rolled_back",
+        "wrong_registry",
+        "forged_approval",
+        "missing_acquisition_right",
+        "foreign_scope",
+        "wrong_catalog",
+        "wrong_pack",
+        "unexpected_synthetic",
+        "cross_dossier",
+    ],
+)
+def test_operator_load_refuses_untrusted_inputs_without_injected_approval(tmp_path, attack):
+    env, policy, _, receipt, _, _ = install(tmp_path, "fr", dated=True)
+    if attack == "unsigned":
+        (tmp_path / "law-policy.ed25519").unlink()
+    elif attack == "wrong_signer":
+        (tmp_path / "law-policy.ed25519").write_bytes(Ed25519PrivateKey.generate().sign(canonical(policy)))
+    elif attack == "rolled_back":
+        older = (tmp_path / "law-policy.json").read_bytes()
+        older_sig = (tmp_path / "law-policy.ed25519").read_bytes()
+        policy["approvals"] = {}
+        approve(tmp_path, policy)
+        (tmp_path / "law-policy.json").write_bytes(older)
+        (tmp_path / "law-policy.ed25519").write_bytes(older_sig)
+    elif attack == "wrong_registry":
+        with (tmp_path / "source-registry.json").open("ab") as f:
+            f.write(b" ")
+    elif attack == "forged_approval":
+        policy["approvals"][receipt]["receipt_reference"] = "different-review"
+        approve(tmp_path, policy)
+    elif attack in ("missing_acquisition_right", "foreign_scope"):
+        if attack == "foreign_scope":
+            policy["rights"][1]["scope"] = "different-matter"
+        else:
+            policy["rights"][1]["permitted"] = ["display"]
+        approve(tmp_path, policy)
+    elif attack == "wrong_catalog":
+        env["CASEPROOF_EDITION_CATALOG_PINS"] = json.dumps({CASE: "c" * 64})
+    elif attack == "wrong_pack":
+        next(iter(policy["releases"].values()))["serialized_pack_sha256"] = "c" * 64
+        approve(tmp_path, policy)
+    elif attack == "unexpected_synthetic":
+        env.pop("CASEPROOF_REVIEWED_LAW_SYNTHETIC_ACCEPTANCE")
+    elif attack == "cross_dossier":
+        env["CASEPROOF_REVIEWED_LAW_MATTER_PINS"] = json.dumps(
+            {"different-matter": next(iter(policy["releases"]))}
+        )
+    with pytest.raises(ValueError):
+        legal_corpus_provider(env)(CASE if attack != "cross_dossier" else "different-matter")
+
+
+def test_citation_only_rechecks_rights_without_opening_source_or_original(tmp_path, monkeypatch):
+    env, policy, _, _, _, _ = install(tmp_path, "nl", dated=True)
+    lib = from_environ(env)
+    m = next(iter(policy["releases"].values()))["manifest_sha256"]
+    original = lib._object
+
+    def read_only_citation(key, *args):
+        assert key == m
+        return original(key, *args)
+
+    monkeypatch.setattr(lib, "_object", read_only_citation)
+    assert lib.require_citation_export(CASE, manifest_sha256=m) is None
+    with pytest.raises(ValueError):
+        lib.require_citation_export(CASE, manifest_sha256="b" * 64)
+    with pytest.raises(ValueError):
+        lib.require_citation_export("other-case", manifest_sha256=m)
+    policy["rights"][1]["permitted"] = ["store", "extract", "display"]
+    approve(tmp_path, policy)
+    with pytest.raises(ValueError):
+        lib.require_citation_export(CASE, manifest_sha256=m)
