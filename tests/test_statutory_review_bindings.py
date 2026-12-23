@@ -119,3 +119,35 @@ def test_real_source_routes_bind_each_snapshot_before_comparing_and_never_serve_
     assert client.get(base.replace("/own/", "/foreign/") + "/source", headers=auth).status_code == 404
     other = {**params, "other_brief_id": "c", "other_snapshot_hash": c, "other_reference_id": nl["findings"][0]["reference_id"]}
     assert client.get(base + "/compare", params=other, headers=auth).status_code == 409
+
+
+def test_pack_changed_during_verification_does_not_save_snapshot() -> None:
+    import hashlib
+
+    from fastapi import HTTPException
+
+    from apps.api.dossier_journey import DossierStore
+    from tests.signed_composed_rig import docx_without_custom_xml
+
+    draft = docx_without_custom_xml(["Article 8.8 du Code civil."])
+    cfg = build_belgian_reference_pack().config
+    reads = iter((cfg, None))
+    writes: list[str] = []
+
+    class ChangingStore(DossierStore):
+        def __init__(self) -> None:
+            self.receipt_key = b"fixture-secret"
+            self.legal_corpus_for = lambda _: next(reads)
+
+        def rpc(self, bearer, case, action, data=None):  # type: ignore[no-untyped-def]
+            if action == "context":
+                return {"bundle_signature": "fixture"}
+            writes.append(action)
+            return {}
+
+        def sources(self, bearer, case, *, inspect_pdf=True):  # type: ignore[no-untyped-def]
+            return [{"role": "draft", "version_id": "draft", "sha256": hashlib.sha256(draft).hexdigest()}], {"draft": draft}
+
+    with pytest.raises(HTTPException, match="statutory sources changed") as exc:
+        ChangingStore().load("signed", "case", "draft")
+    assert exc.value.status_code == 412 and writes == []

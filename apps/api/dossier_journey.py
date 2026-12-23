@@ -1422,9 +1422,14 @@ class DossierStore:
                 "partial": not extraction.coverage_complete,
             }
         corpus_provider = getattr(self, "legal_corpus_for", None)
-        report["legal_check"] = build_dossier_legal_check(
-            regions, corpus_provider(case) if corpus_provider is not None else None,
-        )
+        selection = corpus_provider(case) if corpus_provider is not None else None
+
+        def corpus_identity(config: LegalCorpusConfig | None) -> tuple[str | None, str | None]:
+            return (config.pack_sha256 if config is not None else None,
+                    getattr(getattr(config, "edition_catalog", None), "sha256", None))
+
+        edition_at_check = corpus_identity(selection)
+        report["legal_check"] = build_dossier_legal_check(regions, selection)
         legal_findings = reviewable_legal_findings(report["legal_check"], regions)
         report["coverage"]["legal_findings_for_review"] = len(legal_findings)
         report["coverage"]["legal_check_scope"] = report["legal_check"]["status"]
@@ -1598,6 +1603,8 @@ class DossierStore:
             rights_gate.require_bundle(
                 bearer=bearer, case_id=case, sources=sources, action=Action.PROCESS,
             )
+        if corpus_provider is not None and corpus_identity(corpus_provider(case)) != edition_at_check:
+            raise HTTPException(412, "statutory sources changed during verification; recheck")
         self.rpc(
             bearer, case, "snapshot", {"serialized": serialized, "snapshot_hash": report["snapshot_hash"]}
         )
