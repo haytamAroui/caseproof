@@ -36,8 +36,8 @@ AUTH = {"Authorization": "Bearer synthetic"}
 class PreserveWire:
     def __init__(self, monkeypatch, pdfs=1):
         self.files = [
-            ("draft", "draft.docx", _make_docx(["Voir Pièce 1, PDF p. 1."])),
-            ("inventory", "inventory.txt", "\n".join(f"Pièce {i} - Annexe {i}" for i in range(1, pdfs + 1)).encode()),
+            ("draft", "draft.docx", _make_docx(["Voir PiÃ¨ce 1, PDF p. 1."])),
+            ("inventory", "inventory.txt", "\n".join(f"PiÃ¨ce {i} - Annexe {i}" for i in range(1, pdfs + 1)).encode()),
             *(("exhibit", f"exhibit-{i}.pdf", _make_pdf(1, f"Exhibit {i}")) for i in range(1, pdfs + 1)),
         ]
         self.app, rows, _, _ = _in_memory_intake(monkeypatch, self.files)
@@ -132,7 +132,7 @@ class PreserveWire:
                 assert method == "GET"
                 stage = "readback" if vid in self.objects else "prewrite"
                 default = ((200, self.objects[vid]) if stage == "readback" else
-                           (400, b'{"error":"NoSuchKey","message":"The specified key does not exist."}'))
+                           (400, b'{"code":"NoSuchKey","message":"The specified key does not exist."}'))
         queue = self.faults[(vid, stage)]
         fault = queue.popleft() if queue else None
         if stage == "post" and default[0] == 200 and fault != "lost-before-store":
@@ -143,6 +143,8 @@ class PreserveWire:
         if fault == "duplicate":
             # Other request created exactly this immutable key after our pre-read.
             default = (400, b'{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}')
+        if fault == "legacy_missing":
+            default = (400, b'{"statusCode":"404","error":"not_found","message":"Object not found"}')
         if fault == "unexpected400":
             default = (400, b'{"statusCode":"400","error":"InvalidRequest"}')
         if fault == "corrupt":
@@ -173,6 +175,11 @@ class PreserveWire:
     ("meta", [503], 200, 1),
     ("meta", [503, 503], 503, 0),
     ("prewrite", [504], 200, 1),
+    ("prewrite", ["legacy_missing"], 200, 1),
+    ("prewrite", ["unexpected400"], None, 0),
+    ("prewrite", [401], None, 0),
+    ("prewrite", [403], None, 0),
+    ("meta", [403], None, 0),
     ("prewrite", [504, 503], 503, 0),
     ("post", ["lost-after-store"], 200, 1),
     ("post", ["lost-before-store"], 503, 1),
