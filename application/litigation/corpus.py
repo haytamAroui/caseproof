@@ -28,6 +28,7 @@ from datetime import date as _calendar_date
 from pathlib import Path
 from typing import Any
 
+from application.litigation.consolidation_html import static_html_layer
 from application.litigation.suitability_rules import article_key
 
 CORPUS_FORMAT_VERSION = "caseproof-corpus-manifest-v1"
@@ -45,7 +46,7 @@ def _ws(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\u00a0", " ")).strip()
 
 
-_HEADING = r"(?:Art\.|Artikel|Section|Chapitre|Afdeling|Hoofdstuk|Boek|Livre|Titre|Titel)"
+_HEADING = r"(?:Art\.|Article|Artikel|Section|Chapitre|Afdeling|Hoofdstuk|Boek|Livre|Titre|Titel)"
 
 
 def check_derived_binding(artifact_kind: str, original_bytes: bytes, derived_text: str, article: str = "", layer: bool = False) -> None:
@@ -67,9 +68,9 @@ def check_derived_binding(artifact_kind: str, original_bytes: bytes, derived_tex
     needle, hay = _ws(derived_text), _ws(strip_footers(original) if layer else original)
     if not needle:
         raise CorpusError("derived article text is empty")
-    if article and not re.match(rf"(?:Art\.|Artikel)\s*{re.escape(article)}(?:\.|\s)", needle):
+    if article and not re.match(rf"(?:Art\.|Article|Artikel)\s*{re.escape(article)}(?:\.|\s)", needle):
         raise CorpusError("derived text does not start with the declared article heading")
-    if re.search(r"\b(?:Art\.|Artikel)\s*\d", needle[8:]):
+    if re.search(r"\b(?:Art\.|Article|Artikel)\s*\d", needle[8:]):
         raise CorpusError("derived text contains another article heading")
     at = hay.find(needle)
     while at != -1:
@@ -128,6 +129,7 @@ def _ends_article(tail: str) -> bool:
 
 
 PDF_KIND = "official_consolidated_pdf"
+HTML_KIND = "official_static_html"
 # Lines that end an article's span without being part of it: a page footer or a structural title.
 # A footer INSIDE an article is never trimmed: that article then fails to load (fail closed).
 _TITLE_PATTERN = r"(?:Livre|Titre|Sous-titre|Chapitre|Section|Sous-section|Boek|Titel|Ondertitel|Hoofdstuk|Afdeling|Onderafdeling)\s+(?:\d+|[IVXLCDM]+)(?:re|er|e|ère)?(?:[\s.:]|$)"
@@ -155,7 +157,7 @@ def _pdf_span(layer: str, derived_text: str, article: str) -> list[str]:
     want = _ws(derived_text)
     found: list[list[str]] = []
     for i, line in enumerate(lines):
-        if not re.match(rf"\s*(?:Art\.|Artikel)\s*{re.escape(article)}\.", line):
+        if not re.match(rf"\s*(?:Art\.|Article|Artikel)\s*{re.escape(article)}\.", line):
             continue
         j = i + 1
         while j < len(lines) and not is_article_span_boundary(lines[j]):
@@ -187,7 +189,7 @@ def derive_pdf_body_start(layer: str, derived_text: str, article: str, pdf: byte
         except (PdfLayerError, ValueError, KeyError, zlib.error) as exc:
             raise CorpusError(f"publisher PDF text could not be re-read: {exc}") from exc
         mine = [ln.replace(" ", "") for ln in span]
-        head = re.compile(rf"(?:Art\.|Artikel)\s*{re.escape(article)}\.")
+        head = re.compile(rf"(?:Art\.|Article|Artikel)\s*{re.escape(article)}\.")
         # Bind the identified occurrence: exactly one line of the PDF's own text opens this article,
         # the layer's lines must be that occurrence, and a heading, a page footer or the end must
         # follow. Similar lines elsewhere in the PDF prove nothing.
@@ -326,11 +328,11 @@ def _validate_amendment_history(value: Any) -> tuple[dict[str, str], ...]:
     return tuple(out)
 
 
-def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
+def _load_entry(directory: Path, entry: Any, index: int, blobs: dict[Path, bytes]) -> ArticleRecord:
     if not isinstance(entry, dict):
         raise CorpusError(f"manifest entry {index} is not a table")
     allowed = {"act", "article", "language", "version", "source_uri", "acquired_at",
-               "consolidated", "original_file", "original_sha256", "derived_file",
+               "consolidated", "original_file", "original_sha256", "derived_file", "derived_sha256",
                "source_artifact_kind", "source_notes", "body_start",
                "original_text_layer_file", "original_text_layer_sha256",
                "effective_from", "effective_to", "eli_uri", "amendment_history"}
@@ -365,12 +367,18 @@ def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
         raise CorpusError(f"missing original publication file: {original_file}")
     if not derived_path.is_file():
         raise CorpusError(f"missing derived text file: {derived_file}")
-    original_bytes = original_path.read_bytes()
+    if original_path not in blobs:
+        if original_path.stat().st_size > _MAX_TEXT_BYTES:
+            raise CorpusError("original publication exceeds bounded size")
+        blobs[original_path] = original_path.read_bytes()
+    original_bytes = blobs[original_path]
     if len(original_bytes) > _MAX_TEXT_BYTES:
         raise CorpusError(f"original publication exceeds bounded size: {original_file}")
     if hashlib.sha256(original_bytes).hexdigest() != original_sha:
         raise CorpusError(f"original publication hash mismatch: {original_file}")
     derived_bytes = derived_path.read_bytes()
+    if "derived_sha256" in entry and hashlib.sha256(derived_bytes).hexdigest() != entry["derived_sha256"]:
+        raise CorpusError("derived article hash mismatch")
     if len(derived_bytes) > _MAX_TEXT_BYTES:
         raise CorpusError(f"derived text exceeds bounded size: {derived_file}")
     try:
@@ -380,12 +388,12 @@ def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
 
     artifact_kind = entry.get("source_artifact_kind", "publisher_file")
     notes = entry.get("source_notes", "")
-    if artifact_kind not in ("publisher_file", "official_text_capture", "synthetic", PDF_KIND):
+    if artifact_kind not in ("publisher_file", "official_text_capture", "synthetic", PDF_KIND, HTML_KIND):
         raise CorpusError("unknown source artifact kind")
     if not isinstance(notes, str) or len(notes) > 4000:
         raise CorpusError("bounded source provenance required")
     layer_text, layer_sha, basis = "", "", "declared"
-    if artifact_kind == PDF_KIND:
+    if artifact_kind in (PDF_KIND, HTML_KIND):
         if "body_start" in entry:
             raise CorpusError("a publisher PDF entry takes its body start from the PDF layout, not a declaration")
         layer_name = _require_str(entry.get("original_text_layer_file"), "original_text_layer_file", 256)
@@ -398,12 +406,22 @@ def _load_entry(directory: Path, entry: Any, index: int) -> ArticleRecord:
         layer_bytes = layer_path.read_bytes()
         if len(layer_bytes) > _MAX_TEXT_BYTES or hashlib.sha256(layer_bytes).hexdigest() != layer_sha:
             raise CorpusError("PDF text layer hash mismatch")
-        if not original_bytes.startswith(b"%PDF-"):
-            raise CorpusError("publisher PDF original expected")
         layer_text = layer_bytes.decode("utf-8")
-        check_derived_binding("official_text_capture", layer_text.encode(), derived_text, article, layer=True)
-        entry = {**entry, "body_start": derive_pdf_body_start(layer_text, derived_text, article, original_bytes)}
-        basis = BASIS_PDF
+        if artifact_kind == HTML_KIND:
+            try:
+                actual = static_html_layer(original_bytes,language)
+            except ValueError as exc:
+                raise CorpusError("HTML layout requires manual review") from exc
+            if actual != layer_text:
+                raise CorpusError("HTML text layer not derived from preserved original")
+            check_derived_binding("official_text_capture",layer_bytes,derived_text,article)
+            basis = "static_html_semantic_text"
+        else:
+            if not original_bytes.startswith(b"%PDF-"):
+                raise CorpusError("publisher PDF original expected")
+            check_derived_binding("official_text_capture",layer_bytes,derived_text,article,layer=True)
+            entry = {**entry, "body_start": derive_pdf_body_start(layer_text,derived_text,article,original_bytes)}
+            basis = BASIS_PDF
     else:
         check_derived_binding(artifact_kind, original_bytes, derived_text, article)
     body_start = entry.get("body_start", "")
@@ -461,9 +479,10 @@ def load_corpus(directory: Path) -> IngestionReport:
     records: list[ArticleRecord] = []
     failures: list[str] = []
     seen_keys: set[str] = set()
+    blobs: dict[Path, bytes] = {}
     for index, entry in enumerate(entries):
         try:
-            record = _load_entry(directory, entry, index)
+            record = _load_entry(directory, entry, index, blobs)
         except CorpusError as exc:
             failures.append(f"entry {index}: {exc}")
             continue

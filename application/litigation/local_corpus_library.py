@@ -5,18 +5,24 @@ pointer: a caller must select the complete digest for each new check.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
 import re
 import tempfile
+import tomllib
 from pathlib import Path
-from zipfile import ZIP_STORED, BadZipFile, ZipFile
+from zipfile import ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
 from application.litigation.corpus import CORPUS_FORMAT_VERSION, CorpusError
 from application.litigation.legal_references import LegalCorpusConfig, load_corpus_config
 
 MAX_PACK_BYTES = 40 * 1024 * 1024
+_BLOB_NAME = re.compile(r"data/blob-([0-9a-f]{64})\.bin")
+_FORMAT_V2 = b"caseproof-local-corpus-shared-blobs-v2\n"
+# Bound CPU/decoded-memory amplification from many references to the same original.
+MAX_VALIDATION_BYTES = 512 * 1024 * 1024
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
@@ -40,7 +46,7 @@ def encode_corpus_pack(config: LegalCorpusConfig) -> bytes:
     for i, record in enumerate(sorted(config.records, key=lambda r: r.key)):
         if record.original_bytes is None:
             raise CorpusError("preserved source bytes required")
-        source, derived = f"data/{i}-source.bin", f"data/{i}-article.txt"
+        source, derived = f"data/blob-{record.original_sha256}.bin", f"data/{i}-article.txt"
         files[source] = record.original_bytes
         files[derived] = record.derived_text.encode()
         values = {key: getattr(record, key) for key in (
@@ -53,14 +59,15 @@ def encode_corpus_pack(config: LegalCorpusConfig) -> bytes:
         if record.amendment_history:
             values["amendment_history"] = [dict(a) for a in record.amendment_history]
         if record.original_text_layer_sha256:
-            layer = f"data/{i}-layer.txt"
+            layer = f"data/blob-{record.original_text_layer_sha256}.bin"
             files[layer] = record.original_text_layer.encode()
             del values["body_start"]
             values.update(original_text_layer_file=layer, original_text_layer_sha256=record.original_text_layer_sha256)
         elif not values["body_start"]:
             del values["body_start"]
-        values.update(original_file=source, derived_file=derived)
+        values.update(original_file=source, derived_file=derived, derived_sha256=record.derived_sha256)
         lines += ["", "[[publication]]"] + [k + " = " + _toml(v) for k, v in values.items()]
+    files["transport.version"] = _FORMAT_V2
     files["corpus-manifest.toml"] = "\n".join(lines).encode()
     aliases = []
     for name, mapping in (("act_aliases", config.act_aliases), ("chosen_versions", config.chosen_versions)):
@@ -71,11 +78,56 @@ def encode_corpus_pack(config: LegalCorpusConfig) -> bytes:
     output = io.BytesIO()
     with ZipFile(output, "w", compression=ZIP_STORED) as archive:
         for name, raw in sorted(files.items()):
-            archive.writestr(name, raw)
+            info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100600 << 16
+            archive.writestr(info, raw)
     raw = output.getvalue()
     if decode_corpus_pack(raw).pack_sha256 != config.pack_sha256:
         raise CorpusError("corpus transport changed selection")
     return raw
+
+
+def _validate_transport(archive: ZipFile, sizes: dict[str, int]) -> None:
+    modern = "transport.version" in sizes
+    if modern and archive.read("transport.version") != _FORMAT_V2:
+        raise CorpusError("unknown corpus transport version")
+    content = tomllib.loads(archive.read("corpus-manifest.toml").decode("utf-8"))
+    rows = content.get("publication")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 10000:
+        raise CorpusError("corpus publication count")
+    wanted = {"corpus-manifest.toml", "act-aliases.toml"}
+    projected = 0
+    if modern:
+        wanted.add("transport.version")
+    for row in rows:
+        if not isinstance(row, dict):
+            raise CorpusError("invalid publication record")
+        if modern and not _DIGEST.fullmatch(str(row.get("derived_sha256", ""))):
+            raise CorpusError("unbound derived article")
+        for field in ("original_file", "derived_file", "original_text_layer_file"):
+            if field == "original_text_layer_file" and field not in row:
+                continue
+            path = row.get(field)
+            if not isinstance(path, str) or path not in sizes or not path.startswith("data/"):
+                raise CorpusError("missing corpus data member")
+            blob = _BLOB_NAME.fullmatch(path)
+            if modern and field != "derived_file":
+                digest_field = "original_sha256" if field == "original_file" else "original_text_layer_sha256"
+                if blob is None or blob.group(1) != row.get(digest_field):
+                    raise CorpusError("unbound source blob")
+            elif blob is not None:
+                raise CorpusError("unexpected source blob")
+            wanted.add(path)
+            projected += sizes[path]
+            if projected > MAX_VALIDATION_BYTES:
+                raise CorpusError("corpus validation work bound")
+    if modern and wanted != set(sizes):
+        raise CorpusError("unaccounted corpus member")
+    for name in sizes:
+        blob = _BLOB_NAME.fullmatch(name)
+        if blob and hashlib.sha256(archive.read(name)).hexdigest() != blob.group(1):
+            raise CorpusError("corpus blob digest mismatch")
 
 
 def decode_corpus_pack(raw: bytes) -> LegalCorpusConfig:
@@ -89,9 +141,11 @@ def decode_corpus_pack(raw: bytes) -> LegalCorpusConfig:
             if (not 2 < len(infos) <= 20002 or len(set(names)) != len(names)
                     or any(x.compress_type != ZIP_STORED or x.flag_bits & 1 for x in infos)
                     or sum(x.file_size for x in infos) > MAX_PACK_BYTES
-                    or any(not (name in ("corpus-manifest.toml", "act-aliases.toml")
+                    or any(not (name in ("corpus-manifest.toml", "act-aliases.toml", "transport.version")
+                                or _BLOB_NAME.fullmatch(name)
                                 or re.fullmatch(r"data/[0-9]+-(?:source\.bin|article\.txt|layer\.txt)", name)) for name in names)):
                 raise CorpusError("corpus transport inventory refused")
+            _validate_transport(archive, {i.filename: i.file_size for i in infos})
             with tempfile.TemporaryDirectory(prefix="caseproof-corpus-") as temp:
                 directory = Path(temp)
                 (directory / "data").mkdir()
