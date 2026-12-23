@@ -237,3 +237,19 @@ def test_scale_stage_and_backend_timing_markers_are_bounded_and_allowlisted(caps
     ]
     assert emit([*bad, *safe]) == 1
     assert capsys.readouterr().out.splitlines() == safe
+
+
+def test_plain_python_public_relay_accepts_only_exact_redacted_preservation_markers():
+    import subprocess
+    import sys
+
+    safe = ["DEV_SCALE_PRESERVE ATTEMPT UNAVAILABLE 600000", "DEV_SCALE_PRESERVE RECONCILE OK 0"]
+    rejected = ["DEV_SCALE_PRESERVE UNKNOWN OK 3", "DEV_SCALE_PRESERVE RECONCILE PRIVATE 12",
+                "DEV_SCALE_PRESERVE PREWRITE_RIGHTS DENIED 003", "DEV_SCALE_PRESERVE POST OK 600001",
+                "DEV_SCALE_PRESERVE POST OK 2 /private-id"]
+    # dev-scale.yml pipes into plain Python, not uv run. The relay may not import FastAPI.
+    result = subprocess.run([sys.executable, "-S", "-m", "scripts.dev_scale_evidence"], text=True,
+                            input="\n".join([*safe, *rejected]), capture_output=True, check=False)
+    assert result.returncode == 1  # no signed result/cleanup, even with safe diagnostics
+    assert not result.stderr
+    assert result.stdout.splitlines() == safe

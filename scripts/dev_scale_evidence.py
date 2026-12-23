@@ -102,6 +102,15 @@ def summary(value: str) -> str:
 
 
 def load_timing(line: str) -> str | None:
+    if line.startswith("DEV_SCALE_PRESERVE "):
+        # The public workflow relay runs under plain Python, outside the backend venv.
+        from apps.api.intake_diagnostics_contract import MAX_PRESERVE_MS, PreserveOutcome, PreserveStage
+
+        marker = re.fullmatch(r"DEV_SCALE_PRESERVE ([A-Z_]{1,24}) ([A-Z_]{1,24}) (0|[1-9][0-9]{0,5})", line)
+        if (marker and marker[1] in PreserveStage.__members__ and marker[2] in PreserveOutcome.__members__
+                and int(marker[3]) <= MAX_PRESERVE_MS):
+            return line
+        return None
     match = re.fullmatch(
         r"DEV_SCALE_LOAD (START|CONTEXT|FIRST_RIGHTS|FETCH_PARSE|MAPPED_GEOMETRY|VISUAL|RECONCILE|FINAL_RIGHTS"
         r"|SNAPSHOT|SNAP_READ|SNAP_BOUND|BYTES_BOUND|BYTES_MASKED|BYTES_RETRY|BYTES_TRANSIENT|BYTES_INVALID"
