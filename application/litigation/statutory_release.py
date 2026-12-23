@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from uuid import UUID
 
 from application.litigation.dossier_legal_findings import legal_row_basis
 from application.litigation.edition_resolution import EditionResolutionView
@@ -36,6 +37,18 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
     pack = check.get("corpus_pack_sha256")
     if (pack is not None and not _digest(pack)) or (check["status"] in {"checked_scope", "partial_scope"} and not _digest(pack)):
         raise ValueError("invalid frozen corpus digest")
+    selection: dict[str, Any] = {}
+    if "reviewed_manifest_sha256" in check:
+        if not _digest(check["reviewed_manifest_sha256"]):
+            raise ValueError("invalid reviewed corpus manifest")
+        selection["reviewed_manifest_sha256"] = check["reviewed_manifest_sha256"]
+    if "dataset_scope" in check:
+        if check["dataset_scope"] != "synthetic_fixture_not_authority":
+            raise ValueError("invalid statutory dataset scope")
+        selection["dataset_scope"] = check["dataset_scope"]
+    choices = report.get("legal_edition_bindings", {})
+    if not isinstance(choices, dict):
+        raise ValueError("invalid lawyer edition bindings")
     rows = check.get("rows")
     skipped = check.get("skipped_regions")
     omitted = check.get("omitted_rows")
@@ -78,16 +91,32 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
             if row.get(field) is not None:
                 obj = validator.model_validate_json(json.dumps(row[field]))
                 metadata[field] = obj.model_dump(mode="json")
+        if (prov := metadata.get("reviewed_provenance")) and (
+            "reviewed_manifest_sha256" in selection and prov["manifest_sha256"] != selection["reviewed_manifest_sha256"]
+        ):
+            raise ValueError("frozen provision differs from the reviewed manifest")
+        if ref in choices:
+            choice = choices[ref]
+            resolution = metadata.get("edition_resolution")
+            if (not isinstance(choice, dict) or set(choice) != {
+                    "reference_id", "edition_id", "request_id", "actor_id", "catalog_sha256", "parent_snapshot_hash"
+                } or choice["reference_id"] != ref or not resolution or resolution["state"] != "pinned_text"
+                or resolution["selected_edition_id"] != choice["edition_id"]
+                or resolution["catalog_sha256"] != choice["catalog_sha256"]
+                or not _digest(choice["parent_snapshot_hash"])
+                or any(not isinstance(choice[k], str) or str(UUID(choice[k])) != choice[k] for k in ("request_id", "actor_id"))):
+                raise ValueError("invalid frozen lawyer edition choice")
+            metadata["lawyer_edition_choice"] = dict(choice)
         if "reviewed_provenance" in metadata and edition is None:
             raise ValueError("reviewed provenance has no bound edition")
         result.append({"reference_id": ref, "region": row["region"], "start": a, "end": b,
                        "article": row.get("article"), "status": row["status"], "reason": row["reason"],
                        "finding_basis_sha256": f["legal_basis_sha256"], **metadata,
                        "edition_source": dict(edition) if edition is not None else None})
-    if set(findings) != seen:
+    if set(findings) != seen or set(choices) - seen:
         raise ValueError("frozen statutory reference set mismatch")
     return {"schema": "caseproof-statutory-evidence-v1", "status": check["status"], "corpus_pack_sha256": pack,
-            "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}
+            **selection, "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}
 
 
 def citation_only_export(report: dict[str, Any]) -> dict[str, Any]:
@@ -104,6 +133,7 @@ def citation_only_export(report: dict[str, Any]) -> dict[str, Any]:
     # Preserve the frozen scope and citation offsets so readers can find the row again.
     legal = {key: check[key] for key in ("status", "edition_evidence_schema", "corpus_pack_sha256", "claim_support",
                                          "scanned_regions", "skipped_regions", "omitted_rows")}
+    legal.update({k: law[k] for k in ("reviewed_manifest_sha256", "dataset_scope") if k in law})
     safe_rows = []
     for row in check["rows"]:
         safe = {key: row.get(key) for key in ("region", "reference_id", "start", "end", "citation", "status",

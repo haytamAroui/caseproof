@@ -177,3 +177,24 @@ def test_exports_do_not_copy_publisher_text_and_do_not_mutate_historical_report(
     assert QUOTES[language][1] not in text
     assert report["legal_check"]["rows"][0]["edition_source"]["original_sha256"] in text
     assert report == before
+
+@pytest.mark.parametrize("language", ["fr", "nl"])
+def test_signed_statutory_projection_preserves_synthetic_label_and_independent_manifest(language: str) -> None:
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    from infrastructure.parsers.dossier_docx_export import annotated_docx
+    from tests.test_signed_export_integrity import _minimal_docx
+
+    report = _frozen(language)
+    report["legal_check"].update(dataset_scope="synthetic_fixture_not_authority", reviewed_manifest_sha256="b" * 64)
+    report.update(case_id="synthetic", brief_id="fixture", snapshot_hash="0" * 64,
+                  coverage={}, human_decisions=[], abstentions=[])
+    law = statutory_evidence(report)
+    assert law and law["dataset_scope"] == "synthetic_fixture_not_authority" and law["reviewed_manifest_sha256"] == "b" * 64
+    with ZipFile(BytesIO(annotated_docx(_minimal_docx("Synthetic only."), report))) as word:
+        xml = word.read("word/document.xml")
+    assert b"not legal authority" in xml and (b"b" * 64) in xml
+    report["legal_check"]["dataset_scope"] = "official"
+    with pytest.raises(ValueError, match="dataset scope"):
+        statutory_evidence(report)

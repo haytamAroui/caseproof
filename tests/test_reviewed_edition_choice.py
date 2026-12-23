@@ -154,3 +154,27 @@ def test_unapproved_or_stale_never_dispatches_a_write(rig, which, status):
     reply = client.post(path, headers=headers, json=body)
     assert reply.status_code == status, reply.text
     assert store.writes == []
+
+def test_frozen_explicit_choice_projects_only_its_exact_child_source_and_actor(rig):
+    from application.litigation.statutory_release import statutory_evidence
+
+    client, store, path, headers, body = rig
+    receipt = client.post(path, headers=headers, json=body)
+    assert receipt.status_code == 200
+    data = receipt.json()
+    child = store.reports[data["snapshot_hash"]]
+    selected = next(row for row in statutory_evidence(child)["rows"] if row["reference_id"] == body["reference_id"])
+    choice = selected["lawyer_edition_choice"]
+    assert choice == {k: v for k, v in data.items() if k != "snapshot_hash"}
+    assert selected["edition_resolution"]["selected_edition_id"] == choice["edition_id"]
+    assert selected["edition_resolution"]["applicability"] == "human_review_required"
+    assert all("lawyer_edition_choice" not in other for other in statutory_evidence(store.reports[choice["parent_snapshot_hash"]])["rows"])
+    bad = deepcopy(child)
+    bad["legal_edition_bindings"][body["reference_id"]]["edition_id"] = "different"
+    with pytest.raises(ValueError, match="frozen lawyer edition"):
+        statutory_evidence(bad)
+    # Altering release governance without changing a single article byte must invalidate current selection.
+    current = store.legal_corpus_for("ignored")
+    with pytest.raises(HTTPException) as changed:
+        require_fresh_choices(child, replace(current, reviewed_manifest_sha256="f" * 64))
+    assert changed.value.status_code == 412

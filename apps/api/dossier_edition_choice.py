@@ -41,7 +41,9 @@ def selected_projection(
     catalog = config.edition_catalog if config else None
     lc = old["legal_check"]
     if (config is None or config.failures or catalog is None or catalog.sha256 != body.catalog_sha256
-            or catalog.corpus_pack_sha256 != config.pack_sha256 or lc.get("corpus_pack_sha256") != config.pack_sha256):
+            or catalog.corpus_pack_sha256 != config.pack_sha256 or lc.get("corpus_pack_sha256") != config.pack_sha256
+            or lc.get("reviewed_manifest_sha256") != config.reviewed_manifest_sha256
+            or (lc.get("dataset_scope") == "synthetic_fixture_not_authority") != config.synthetic_test_dataset):
         raise HTTPException(409, "reviewed edition approval changed")
     old_row = _one([row for row in lc["rows"] if row["reference_id"] == body.reference_id])
     resolution = old_row.get("edition_resolution") or {}
@@ -76,6 +78,10 @@ def require_fresh_choices(report: dict[str, Any], config: LegalCorpusConfig | No
     catalog = config.edition_catalog if config else None
     if not config or config.failures or not catalog or config.pack_sha256 != report["legal_check"]["corpus_pack_sha256"]:
         raise HTTPException(412, "edition approval no longer current")
+    check = report["legal_check"]
+    if (check.get("reviewed_manifest_sha256") != config.reviewed_manifest_sha256
+            or (check.get("dataset_scope") == "synthetic_fixture_not_authority") != config.synthetic_test_dataset):
+        raise HTTPException(412, "edition approval no longer current")
     for reference, choice in report["legal_edition_bindings"].items():
         row = _one([r for r in report["legal_check"]["rows"] if r["reference_id"] == reference])
         state = row["edition_resolution"]
@@ -83,6 +89,10 @@ def require_fresh_choices(report: dict[str, Any], config: LegalCorpusConfig | No
             raise HTTPException(412, "edition approval no longer current")
         record = _one([r for r in config.records if (r.act, r.article, r.language, r.version) ==
                        (state["act"], state["article"], state["language"], state["selected_version"])])
+        held = row.get("reviewed_provenance")
+        current = config.reviewed_provisions.by_record.get(record.key) if config.reviewed_provisions else None
+        if held != (current.model_dump(mode="json") if current else None):
+            raise HTTPException(412, "edition release no longer current")
         now = resolve_edition(catalog, act=state["act"], article=state["article"], language=state["language"],
                               requested_date=state["requested_date"], date_basis="draft_stated_date", selected_record=record)
         if now.state != "pinned_text" or now.model_dump(mode="json") != state:

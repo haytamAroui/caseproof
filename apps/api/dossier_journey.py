@@ -1442,6 +1442,8 @@ class DossierStore:
         def corpus_identity(config: LegalCorpusConfig | None) -> tuple[str | None, ...]:
             return (config.pack_sha256 if config is not None else None,
                     getattr(getattr(config, "edition_catalog", None), "sha256", None),
+                    getattr(config, "reviewed_manifest_sha256", None),
+                    "synthetic" if getattr(config, "synthetic_test_dataset", False) else None,
                     getattr(getattr(config, "reviewed_provisions", None), "release_sha256", None))
 
         edition_at_check = corpus_identity(selection)
