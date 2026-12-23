@@ -274,7 +274,8 @@ def docx(text):
     from docx import Document
 
     d = Document()
-    d.add_paragraph(text)
+    for paragraph in text.split("\n"):
+        d.add_paragraph(paragraph)
     b = BytesIO()
     d.save(b)
     return b.getvalue()
@@ -475,3 +476,71 @@ def test_withdrawn_release_does_not_break_unrelated_dossier_checks(tmp_path):
         "collection": previous["collection"],
     }
     assert service.freeze_for_dossier("not-configured") is None
+
+
+@pytest.mark.parametrize("language", ["fr", "nl"])
+@pytest.mark.parametrize(
+    "placement",
+    [
+        "after_act",
+        "after_act_para",
+        "after_language",
+        "after_quote",
+        "inside_article",
+        "unknown_code",
+        "nearby",
+        "before_article",
+        "after_date",
+        "unpaired_delimiter",
+    ],
+)
+def test_signed_route_must_never_bind_a_subdivision_to_whole_article(tmp_path, language, placement):
+    day = "version au" if language == "fr" else "versie op"
+    lead = "Selon l'article" if language == "fr" else "Volgens artikel"
+    connector = "du" if language == "fr" else "van het"
+    act = "Bestuursdecreet van 7 december 2018"
+    clause = f"{lead} I.2 {connector} {act} [NL], {day} 2021-09-01: «{TEXT}»."
+    sub = "alinéa 99" if language == "fr" else "lid 999"
+    bad = {
+        "after_act": clause.replace(act, f"{act}, {sub}"),
+        "after_act_para": clause.replace(
+            act, act + (", paragraphe 99" if language == "fr" else ", paragraaf 99")
+        ),
+        "after_language": clause.replace("[NL]", f"[NL], {sub}"),
+        "after_quote": clause[:-1] + " (§ 99).",
+        "inside_article": clause.replace("I.2 ", "I.2, paragraaf 99 "),
+        "unknown_code": clause.replace("[NL]", "(zz. 999) [NL]"),
+        "before_article": f"{sub}: {clause}",
+        "after_date": clause.replace("2021-09-01:", f"2021-09-01, {sub}:"),
+        "unpaired_delimiter": clause.replace("[NL]", "[NL)"),
+        "nearby": clause
+        + (
+            " Voir article 8.4 du Code civil." if language == "fr" else " Zie artikel 8.4 Burgerlijk Wetboek."
+        ),
+    }[placement]
+    # The second, explicitly bound paragraph is independently valid; it must
+    # neither repair the first reference nor lose its own authentic quotation.
+    c, _, _, _, _, _, _ = app(tmp_path, bad + "\n" + clause)
+    got = c.get(BASE, headers=HDR)
+    assert got.status_code == 200 and len(got.json()["rows"]) == 2, got.text
+    for i, initial in enumerate(got.json()["rows"]):
+        ref = initial["reference_id"]
+        row = c.get(BASE + "/" + ref + "/check", headers=HDR).json()["rows"][0]
+        passage = c.get(BASE + "/" + ref + "/passage", headers=HDR)
+        if i == 0:
+            assert row["edition_id"] is None and row["quote_status"] == "not_compared"
+            assert row["reason"] == (
+                "instrument_or_locator_ambiguous"
+                if placement in ("nearby", "inside_article")
+                else "subdivision_or_context_not_supported"
+            )
+            assert passage.status_code == 409 and TEXT not in passage.text
+        else:
+            assert row["reason"] == "dated_edition_evidence_bound" and row["quote_status"] == "quote_located"
+            assert passage.status_code == 200 and passage.json()["rows"][0]["text"] == TEXT
+
+
+def test_express_subdivision_inside_quote_is_not_part_of_the_reference():
+    quoted = CLAIM.replace(TEXT, "Zie lid 999 en paragraaf 99.")
+    (anchor,) = regional_anchors(quoted)
+    assert anchor.problem is None and anchor.quote == "Zie lid 999 en paragraaf 99."

@@ -18,6 +18,43 @@ _OTHER_ACT = re.compile(
 _QUOTES = re.compile(r'«([^«»\n]{1,2048})»|“([^“”\n]{1,2048})”|"([^"\n]{1,2048})"')
 
 
+# This corpus has an article-level text, not paragraph, point or sentence records.
+# Admit a complete narrow grammar, not a blacklist of known subdivision words:
+# an unfamiliar shorthand must never silently become a whole-article confirmation.
+_LEAD = re.compile(
+    r"\s*(?:(?:selon|voir|suivant|conformément\s+à|volgens|zie|overeenkomstig|cf\.?)\s+)?(?:l['’])?",
+    re.I,
+)
+
+
+def _article_only(
+    s: str,
+    article: re.Match[str],
+    act: re.Match[str],
+    language: re.Match[str],
+    day: re.Match[str],
+    quote: re.Match[str] | None,
+) -> bool:
+    if not (_LEAD.fullmatch(s[: article.start()]) and act.end() <= language.start() < day.start()):
+        return False
+    # Match the entire separator on each side so labels or extra numbers cannot be
+    # dropped. Paired brackets here enclose only the explicit source language.
+    left = s[act.end() : language.start()].strip().removeprefix(",").strip()
+    if left not in ("", "[", "("):
+        return False
+    right = s[language.end() : day.start()].strip()
+    closure = {"": "", "[": "]", "(": ")"}[left]
+    if not right.startswith(closure) or right[len(closure) :].strip() not in ("", ",", ";"):
+        return False
+    if quote is not None:
+        if day.end() > quote.start() or s[day.end() : quote.start()].strip() not in ("", ":", ","):
+            return False
+        end = quote.end()
+    else:
+        end = day.end()
+    return s[end:].strip() in ("", ".", ";")
+
+
 @dataclass(frozen=True, slots=True)
 class RegionalAnchor:
     reference_id: str
@@ -69,6 +106,8 @@ def regional_anchors(text: str) -> tuple[RegionalAnchor, ...]:
             problem = "explicit_date_required"
         elif len(q) > 1 or re.search('[«»“”"]', attrs):
             problem = "quote_boundary_ambiguous"
+        elif not _article_only(s, articles[0], instrument, langs[0], days[0], q[0] if q else None):
+            problem = "subdivision_or_context_not_supported"
         quote = next((v for v in q[0].groups() if v is not None), None) if len(q) == 1 else None
         key = hashlib.sha256(f"{line.start()}:{line.end()}:".encode() + s.encode()).hexdigest()
         rows.append(

@@ -44,6 +44,12 @@ Packaged and development hosts provide an optional, read-only regional panel. A 
 2. On the current signed dossier select **Vlaamse Codex**. The first view inventories only explicit references in the main Word body, e.g. `Artikel I.2 van het Bestuursdecreet van 7 december 2018 [NL], versie op 2021-09-01`. Listing a reference is not checking its wording. Without a stated date, language, eligible edition, unambiguous authority and exact article, the check returns no positive match.
 3. The list, check and passage routes under `/v2/matters/{case}/briefs/{brief}/dossier/snapshots/{snapshot}/regional-law` authorize the current actor, processing scope, revision and frozen release before reading only the named, length- and digest-checked Word. A check compares a literal quotation to separately reviewed, dated Dutch consolidated wording. Opening the wording requires current collection and matter rights. The signed response binds source identity, revision and deterministic result, not legal applicability. No Gazette PDF, translation, AI decision or export is provided. Withdrawal disables reading without rewriting historical receipts or replacing the edition.
 
+The held text supports a whole-article locator only. A numbered paragraph, point or
+other qualifier on the reference must not inherit the whole article's match, even
+if the quoted words occur there. Unsupported or ambiguous reference syntax
+produces no edition, no quotation comparison and no passage. Subdivision words
+inside the quotation itself are treated as source wording, not as locator syntax.
+
 Synthetic verification:
 
 ```console
