@@ -54,11 +54,13 @@ def approve(root, policy):
     trust_path(root).write_text(digest(raw), encoding="ascii")
 
 
-def install(root, lang, *, dated=False):
+def install(root, lang, *, dated=False, multi_era=False, case=CASE):
     resource, pub_id = (f"be.civil.book8.{lang}.justel", f"be.civil.book8.{lang}.enactment")
     db = json.loads(DEFAULT_REGISTRY.read_text(encoding="utf-8"))
+    langs = ("fr", "nl") if multi_era else (lang,)
+    permitted = {f"be.civil.book8.{lng}.{rep}" for lng in langs for rep in ("justel", "enactment")}
     for entry in db["resources"]:
-        if entry["resource_id"] in (resource, pub_id):
+        if entry["resource_id"] in permitted:
             entry.update(
                 allowed_operations=["store", "extract", "display", "export_original", "export_citation"],
                 denied_operations=[],
@@ -68,82 +70,113 @@ def install(root, lang, *, dated=False):
             )
     (root / "source-registry.json").write_bytes(canonical(db))
     registry = SourceRegistry.from_file(root / "source-registry.json")
-    r, pub = registry.require(resource), registry.require(pub_id)
-    body = "TEST: le cercle est bleu." if lang == "fr" else "TEST: de cirkel is blauw."
-    b, plan, obj = setup_case([("book-8", lang, "8.5", body)])
-    objdir = root / "objects"
-    objdir.mkdir()
 
-    def save(v):
-        raw = v if isinstance(v, bytes) else canonical(v)
-        d = digest(raw)
-        obj[d] = raw
-        (objdir / d).write_bytes(raw)
-        return d
+    def component(year, lang):
+        resource, pub_id = f"be.civil.book8.{lang}.justel", f"be.civil.book8.{lang}.enactment"
+        r, pub = registry.require(resource), registry.require(pub_id)
+        body = "TEST: le cercle est bleu." if lang == "fr" else "TEST: de cirkel is blauw."
+        if year == "2020":
+            body = "TEST: le cercle est rouge." if lang == "fr" else "TEST: de cirkel is rood."
+        b, plan, obj = setup_case([("book-8", lang, "8.5", body)], source_year=year)
+        objdir = root / "objects"
+        objdir.mkdir(exist_ok=True)
 
-    writer, stream = PdfWriter(), io.BytesIO()
-    writer.add_blank_page(width=200, height=200)
-    writer.add_metadata({"/Title": "TEST ONLY - not official legislation"})
-    writer.write(stream)
-    pdf = stream.getvalue()
-    pdf_sha = save(pdf)
-    issue = {
-        "publisher_record_id": pub.document_id,
-        "publication_date": "2024-01-01",
-        "issue_id": "synthetic-not-an-official-issue",
-        "language": lang,
-    }
-    artifact = TypeAdapter(PublicationArtifact).validate_json(
-        canonical(
-            {
-                "sha256": pdf_sha,
-                "representation": "original_issue",
-                "issue": issue,
-                "physical_page_count": 1,
-            }
+        def save(v):
+            raw = v if isinstance(v, bytes) else canonical(v)
+            d = digest(raw)
+            obj[d] = raw
+            (objdir / d).write_bytes(raw)
+            return d
+
+        writer, stream = PdfWriter(), io.BytesIO()
+        writer.add_blank_page(width=200, height=200)
+        writer.add_metadata({"/Title": f"TEST ONLY {year} {lang} - not official legislation"})
+        writer.write(stream)
+        pdf = stream.getvalue()
+        pdf_sha = save(pdf)
+        issue = {
+            "publisher_record_id": pub.document_id,
+            "publication_date": f"{year}-01-01",
+            "issue_id": "synthetic-not-an-official-issue",
+            "language": lang,
+        }
+        artifact = TypeAdapter(PublicationArtifact).validate_json(
+            canonical(
+                {
+                    "sha256": pdf_sha,
+                    "representation": "original_issue",
+                    "issue": issue,
+                    "physical_page_count": 1,
+                }
+            )
         )
-    )
-    link = TypeAdapter(PublicationEvidence).validate_json(
-        canonical(
-            {
-                "resource_id": resource,
-                "article": "8.5",
-                "expected_issue": issue,
-                "relation": "enacted_by",
-                "original_sha256": pdf_sha,
-                "physical_pdf_page": 1,
-                "printed_page": "T-1",
-            }
+        link = TypeAdapter(PublicationEvidence).validate_json(
+            canonical(
+                {
+                    "resource_id": resource,
+                    "article": "8.5",
+                    "expected_issue": issue,
+                    "relation": "enacted_by",
+                    "original_sha256": pdf_sha,
+                    "physical_pdf_page": 1,
+                    "printed_page": "T-1",
+                }
+            )
         )
-    )
-    checks = frozenset(
-        {"publisher", "issue", "language", "title", "page", "boundaries", "footnotes", "corrections"}
-    )
-    publication = PublicationBinding(
-        link,
-        artifact,
-        ProvenanceApproval("test-reviewer", link, "synthetic-provenance", checks),
-        EditionRightsRegistry(()),
-        lambda _: pdf,
-    )
-    receipt = save(publication.receipt_bytes())
+        checks = frozenset(
+            {"publisher", "issue", "language", "title", "page", "boundaries", "footnotes", "corrections"}
+        )
+        publication = PublicationBinding(
+            link,
+            artifact,
+            ProvenanceApproval("test-reviewer", link, "synthetic-provenance", checks),
+            EditionRightsRegistry(()),
+            lambda _: pdf,
+        )
+        receipt = save(publication.receipt_bytes())
+        c = plan["components"][0]
+        c.update(resource_id=resource, source_uri=r.url)
+        for k in ("inventory_sha256", "rights_receipt_sha256", "acquisition_receipt_sha256"):
+            rec = json.loads(obj[c[k]])
+            rec["resource_id"] = resource
+            if k != "inventory_sha256":
+                rec["source_uri"] = r.url
+            if k == "acquisition_receipt_sha256":
+                cap = json.loads(obj[rec["capture_receipt_sha256"]])
+                cap.update(resource_id=resource, source_uri=r.url, document_id=r.document_id)
+                rec["capture_receipt_sha256"] = save(cap)
+            c[k] = save(rec)
+        row = c["provisions"][0]
+        reviewed = json.loads(obj[row["review_receipt_sha256"]])
+        reviewed.update(resource_id=resource, source_uri=r.url, publication_digests=[receipt])
+        row.update(review_receipt_sha256=save(reviewed), publication_digests=[receipt])
+        b[0] = replace(b[0], source_uri=r.url, eli_uri=r.url)
+        return b, plan, obj, pdf, pdf_sha, receipt, body
+
+    b, plan, obj, pdf, pdf_sha, receipt, body = component("2024", lang)
     c = plan["components"][0]
-    c.update(resource_id=resource, source_uri=r.url)
-    for k in ("inventory_sha256", "rights_receipt_sha256", "acquisition_receipt_sha256"):
-        rec = json.loads(obj[c[k]])
-        rec["resource_id"] = resource
-        if k != "inventory_sha256":
-            rec["source_uri"] = r.url
-        if k == "acquisition_receipt_sha256":
-            cap = json.loads(obj[rec["capture_receipt_sha256"]])
-            cap.update(resource_id=resource, source_uri=r.url, document_id=r.document_id)
-            rec["capture_receipt_sha256"] = save(cap)
-        c[k] = save(rec)
-    row = c["provisions"][0]
-    reviewed = json.loads(obj[row["review_receipt_sha256"]])
-    reviewed.update(resource_id=resource, source_uri=r.url, publication_digests=[receipt])
-    row.update(review_receipt_sha256=save(reviewed), publication_digests=[receipt])
-    b[0] = replace(b[0], source_uri=r.url, eli_uri=r.url)
+    entries = [(c, pdf_sha, receipt, pub_id, "2024")]
+    if multi_era:
+        assert dated
+        c["record_version"] = "era-2024"
+        plan.update(schema="caseproof-reviewed-input-v2", chosen_versions={c["act"]: "era-2024"})
+        for lng, year in (
+            (lng, yr) for lng in langs for yr in ("2020", "2024") if (lng, yr) != (lang, "2024")
+        ):
+            bs, another, objects, _, orig, ev, _ = component(year, lng)
+            other = another["components"][0]
+            other["record_version"] = "era-" + year
+            plan["components"].append(other)
+            b += bs
+            obj.update(objects)
+            entries.append((other, orig, ev, f"be.civil.book8.{lng}.enactment", year))
+
+    def save(value):
+        raw = value if isinstance(value, bytes) else canonical(value)
+        key = digest(raw)
+        (root / "objects" / key).write_bytes(raw)
+        return key
+
     candidate = build_reviewed_candidate(
         b,
         plan_bytes=canonical(plan),
@@ -158,39 +191,47 @@ def install(root, lang, *, dated=False):
         pack_sha256=transport,
         parser_build="test",
         acquired_by="test-acquirer",
-        rights_versions={resource: 1},
+        rights_versions={e[0]["resource_id"]: 1 for e in entries},
         registry_contains=lambda key: registry.require(key).resource_id == key,
     )
     meta = json.loads(candidate.manifest_bytes)
     catalog = None
     if dated:
+        histories = []
+        for lng in langs:
+            intervals = []
+            for item, _, ev, _, year in sorted(entries, key=lambda e: e[-1]):
+                if item["language"] != lng:
+                    continue
+                intervals.append(
+                    {
+                        "edition_id": item["edition_id"],
+                        "pack_version": item.get("record_version", plan["pack_version"]),
+                        "source_sha256": item["original_sha256"],
+                        "article_sha256": item["provisions"][0]["article_sha256"],
+                        "source_evidence_sha256": ev,
+                        "effective_from": f"{year}-01-01",
+                        "effective_to_exclusive": "2024-01-01" if year == "2020" else None,
+                        "reviewed_open_end": year != "2020",
+                    }
+                )
+            histories.append(
+                {
+                    "act": c["act"],
+                    "subdivision": c["subdivision"],
+                    "language": lng,
+                    "article": "8.5",
+                    "coverage_from": intervals[0]["effective_from"],
+                    "coverage_until_exclusive": "2025-01-01",
+                    "intervals": intervals,
+                }
+            )
         cat = {
             "schema_version": 1,
             "purpose": "reviewed_publication_history",
             "reviewed_as_of": "2024-12-31T12:00:00Z",
             "corpus_pack_sha256": meta["logical_pack_sha256"],
-            "histories": [
-                {
-                    "act": c["act"],
-                    "subdivision": c["subdivision"],
-                    "language": lang,
-                    "article": "8.5",
-                    "coverage_from": "2024-01-01",
-                    "coverage_until_exclusive": "2025-01-01",
-                    "intervals": [
-                        {
-                            "edition_id": c["edition_id"],
-                            "pack_version": plan["pack_version"],
-                            "source_sha256": c["original_sha256"],
-                            "article_sha256": row["article_sha256"],
-                            "source_evidence_sha256": receipt,
-                            "effective_from": "2024-01-01",
-                            "effective_to_exclusive": None,
-                            "reviewed_open_end": True,
-                        }
-                    ],
-                }
-            ],
+            "histories": histories,
         }
         catalog = save(cat)
     policy = {
@@ -226,7 +267,7 @@ def install(root, lang, *, dated=False):
         "rights": [
             {
                 "artifact_sha256": pdf_sha,
-                "scope": CASE,
+                "scope": case,
                 "version": 1,
                 "basis": "disposable",
                 "starts_at": (NOW - timedelta(days=1)).isoformat(),
@@ -242,6 +283,12 @@ def install(root, lang, *, dated=False):
             permitted=["store", "extract", "export_citation"],
         )
     )
+    for item, orig, ev, pub_ref, year in entries[1:]:
+        policy["approvals"][ev] = dict(policy["approvals"][receipt], publication_resource_id=pub_ref)
+        policy["rights"] += [
+            dict(policy["rights"][0], artifact_sha256=orig),
+            dict(policy["rights"][1], artifact_sha256=item["original_sha256"]),
+        ]
     approve(root, policy)
     ledger = ReleaseLedger(
         root / "releases.sqlite3",
@@ -255,11 +302,14 @@ def install(root, lang, *, dated=False):
                 ("test-operator", "withdraw"),
             }
         ),
-        verify_reviewed_candidate=lambda c, basis, n: c == release and basis == "synthetic-receipt",
+        verify_reviewed_candidate=lambda c, basis, n: (
+            c.digest == release.digest and basis == "synthetic-receipt"
+        ),
     )
-    ledger.record_rights(
-        resource, 1, allowed=True, expires=LATER, actor="test-operator", reason="synthetic", now=NOW
-    )
+    for key in {entry[0]["resource_id"] for entry in entries}:
+        ledger.record_rights(
+            key, 1, allowed=True, expires=LATER, actor="test-operator", reason="synthetic", now=NOW
+        )
     d = ledger.stage(release, now=NOW)
     ledger.review(
         d,
@@ -276,8 +326,8 @@ def install(root, lang, *, dated=False):
         "CASEPROOF_REVIEWED_LAW_POLICY_PUBLIC_KEY": _TEST_SIGNER.public_key().public_bytes_raw().hex(),
         "CASEPROOF_REVIEWED_LAW_POLICY_PIN_FILE": str(trust_path(root)),
         "CASEPROOF_REVIEWED_LAW_SYNTHETIC_ACCEPTANCE": "YES",
-        **({"CASEPROOF_EDITION_CATALOG_PINS": json.dumps({CASE: catalog})} if dated else {}),
-        "CASEPROOF_REVIEWED_LAW_MATTER_PINS": json.dumps({CASE: d}),
+        **({"CASEPROOF_EDITION_CATALOG_PINS": json.dumps({case: catalog})} if dated else {}),
+        "CASEPROOF_REVIEWED_LAW_MATTER_PINS": json.dumps({case: d}),
     }
     return env, policy, ledger, receipt, pdf, body
 
