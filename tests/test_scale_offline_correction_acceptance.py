@@ -27,6 +27,7 @@ from application.data_rights import RightsPolicy
 from apps.api import dossier_journey
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
+from apps.api.data_rights_signed import SignedRightsPolicyReader
 from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import DossierStore, canonical, create_dossier_router
 from apps.api.litigation_live_journey import JourneyClient
@@ -61,7 +62,7 @@ class OfflineStore(DossierStore):
         self.rights_calls = Counter()
         self.fail_once = set()
         self.receipt_key = b'isolated-synthetic-test-receipt-key'
-        self.rights_gate = SignedRightsGate(SimpleNamespace(read=self.policy))
+        self.rights_gate = SignedRightsGate(SignedRightsPolicyReader('sb_publishable_fake'))
         self.revisions = SimpleNamespace(reserve=self.reserve, activate=self.activate,
                                          verifier=SimpleNamespace(verify_bearer=self.identity))
         self.client = SimpleNamespace(bundle_manifest=self.manifest,
@@ -243,25 +244,60 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
                                 parser=ScanParser(), ocr=LocalPDFOCR(), persist_geometry=save_geometry)
         assert 1 in scan_artifacts
 
-    # Use the actual signed batch geometry HTTP client in the full 1,000-page
-    # route test. Only its remote actor/RLS/sidecar persistence port is simulated.
+    # Use the actual signed geometry and rights batch HTTP clients throughout
+    # the full 1,000-page route test. The remote authorized ports are simulated.
     # The real OCR branch verifies the exact encoded geometry and page digest.
     client = JourneyClient('sb_publishable_fake')
     client.library = store.client.library
     client.bundle_manifest = store.manifest
     store.client = client
     batch_groups = Counter()
+    rights_groups = Counter()
+    single_rights = Counter()
     batch_lock = Lock()
     injected = []
-    class GeometryConnection:
+    def policy_projection(document, version):
+        policy = store.policy(bearer='synthetic-owner', case_id=store.case,
+                              document_id=document, version_id=version)
+        if policy is None:
+            return {'policy_status': 'missing'}
+        return {'policy_status': 'present', 'policy_version': policy.version,
+                'origin': policy.origin, 'classification': policy.classification,
+                'authorization_reference_present': policy.authorization_reference is not None,
+                **{action: policy.permissions.get(action, False)
+                   for action in ('process', 'indexForSearch', 'useAcrossMatters', 'export')}}
+
+    class SignedConnection:
         def __init__(self, host, timeout):
             assert host.endswith('.supabase.co') and 0 < timeout <= 30
 
         def request(self, method, path, body, headers):
-            assert path == '/rest/v1/rpc/caseproof_signed_ocr_geometry_batch' and method == 'POST'
+            assert method == 'POST'
             assert headers['apikey'] == 'sb_publishable_fake' and headers['Cache-Control'] == 'no-store'
             assert headers['Authorization'] == 'Bearer synthetic-owner'
             data = loads(body)
+            assert data['p_case'] == store.case
+            if path == '/rest/v1/rpc/caseproof_rights_bundle_snapshot':
+                assert set(data) == {'p_case', 'p_sources'}
+                identities = data['p_sources']
+                assert 2 <= len(identities) <= 52
+                assert all(set(identity) == {'document_id', 'version_id'} for identity in identities)
+                versions = tuple(identity['version_id'] for identity in identities)
+                assert len(set(versions)) == len(identities)
+                rights_groups[versions] += 1
+                self.status = 200
+                self.data = dumps({'case_id': store.case, 'sources': [
+                    {**identity, 'policy': policy_projection(identity['document_id'], identity['version_id'])}
+                    for identity in identities
+                ]}).encode()
+                return
+            if path == '/rest/v1/rpc/caseproof_rights_current':
+                assert set(data) == {'p_case', 'p_document', 'p_version'}
+                single_rights[data['p_version']] += 1
+                self.status = 200
+                self.data = dumps(policy_projection(data['p_document'], data['p_version'])).encode()
+                return
+            assert path == '/rest/v1/rpc/caseproof_signed_ocr_geometry_batch'
             assert set(data) == {'p_case', 'p_pages'} and data['p_case'] == store.case
             assert 1 <= len(data['p_pages']) <= 8
             keys = tuple((item['version_id'], item['page_number']) for item in data['p_pages'])
@@ -300,7 +336,7 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
         def close(self):
             pass
 
-    monkeypatch.setattr('apps.api.litigation_live_journey.http.client.HTTPSConnection', GeometryConnection)
+    monkeypatch.setattr('apps.api.litigation_live_journey.http.client.HTTPSConnection', SignedConnection)
 
     class Parser:
         def parse(self, source):
@@ -388,8 +424,11 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     for src in original_rows[1:]:
         readback = api.get(revised + '/sources/' + src['version_id'] + '/original', headers=headers)
         assert readback.status_code == 200 and digest(readback.content) == src['sha256']
+    prior_batch_reads, prior_single_reads = sum(rights_groups.values()), sum(single_rights.values())
     reopened = request('GET', revised + '/export?snapshot_hash=' + rechecked['snapshot_hash'])
     assert reopened['human_decisions'] == []
+    assert sum(rights_groups.values()) == prior_batch_reads + 1
+    assert sum(single_rights.values()) == prior_single_reads
     final = confirm(reopened, revised)
     assert final['findings'][0]['identity'] != 'resolved'
     row = next(f for f in reversed(final['findings']) if f['technical_check'] == 'checked')
@@ -428,4 +467,7 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     assert api.get(artifact_path, headers={'Authorization': 'Bearer foreign'}).status_code == 404
     store.denied = True
     assert api.get(artifact_path, headers=headers).status_code == 404
-    print(f'OFFLINE_SCALE_ROUTE {lang} {perf_counter() - start:.2f}s: 52 sources, correction/replay/recheck, review/sign/readback/revoke; real_visual={real_visual}')
+    assert any(len(group) == 52 and original_rows[0]['version_id'] in group for group in rights_groups)
+    assert any(len(group) == 52 and reg['version_id'] in group for group in rights_groups)
+    print(f'OFFLINE_SCALE_ROUTE {lang} {perf_counter() - start:.2f}s: 52 sources, correction/replay/recheck, '
+          f'review/sign/readback/revoke; real_visual={real_visual}; rights_batches={sum(rights_groups.values())}')
