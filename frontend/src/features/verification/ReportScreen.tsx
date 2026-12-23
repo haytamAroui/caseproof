@@ -38,8 +38,11 @@ import {
   type FilterableFailureBannerKind,
 } from './triageCategory';
 import { ClaimCoverage } from './ClaimCoverage';
+import { JudgmentEvidencePanel } from './JudgmentEvidencePanel';
 import { DossierLegalCheck } from './DossierLegalCheck';
+import { ReviewedEuCheck } from './ReviewedEuCheck';
 import { LunaDeepReview } from './LunaDeepReview';
+import { RegionalClause } from './RegionalClause';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
@@ -289,8 +292,17 @@ export function ReportScreen({
           : t('snapshotCurrentNotice')}
       </Notice>
       <h2>{t('engineVerifiedFindingsTitle')}</h2>
+      {!historical && (
+        <JudgmentEvidencePanel
+          key={`be-judgment:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+          api={api}
+          caseId={caseId}
+          briefId={briefId}
+          snapshot={snapshot}
+        />
+      )}
       <DossierLegalCheck
-        key={`${session.epoch}:${snapshot}`}
+        key={`be-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
         check={report.legal_check}
         api={api}
         scope={{ caseId, briefId, snapshot }}
@@ -299,6 +311,20 @@ export function ReportScreen({
         )}
         historical={historical}
         renderReview={renderReview}
+      />
+      {!historical && (
+        <ReviewedEuCheck
+          key={`eu-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+          api={api}
+          scope={{ caseId, briefId, snapshot }}
+        />
+      )}
+      <RegionalClause
+        key={`be-region:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+        api={api}
+        scope={{ caseId, briefId, snapshot }}
+        binding={report.coverage.reviewed_vlaamse_codex}
+        history={historical}
       />
       {exhibitFindings.length > 0 && (
         <div

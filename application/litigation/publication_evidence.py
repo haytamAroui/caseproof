@@ -171,6 +171,7 @@ def validate_publication_evidence(
     read_page_layer: Callable[[str, int], bytes] | None = None,
     resolve_parent: Callable[[str], PublicationEvidence | None] | None = None,
     operation: Operation = Operation.DISPLAY,
+    same_enactment: Callable[[PublicationEvidence, PublicationEvidence], bool] | None = None,
 ) -> str:
     """Revalidate current rights, scope and identity before use; return evidence tier."""
     if not link.resource_id.strip() or not link.article.strip() or not isinstance(link.relation, Relation):
@@ -186,7 +187,11 @@ def validate_publication_evidence(
         parent = resolve_parent(link.parent_link_id) if resolve_parent and link.parent_link_id else None
         if (
             parent is None or parent.relation != Relation.ENACTED_BY
-            or (parent.resource_id, parent.article) != (link.resource_id, link.article)
+            or (parent.article != link.article)
+            or not (
+                same_enactment(parent, link) is True if same_enactment is not None
+                else parent.resource_id == link.resource_id
+            )
         ):
             raise EvidenceError("unresolved parent publication link")
     rights.require(artifact.sha256, scope, operation, now=now)
