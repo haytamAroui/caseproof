@@ -12,7 +12,9 @@ BASE = "/v2/matters/case/briefs/corrected/dossier"
 BEFORE = dict(schema="caseproof-dossier-v1", case_id="case", brief_id="corrected",
               snapshot_hash="a"*64, confirmation_id=None, sources=[])
 AFTER = dict(BEFORE, snapshot_hash="b"*64, confirmation_id="confirmation")
-DECISION = dict(request_id="the-new-request", reference_id="the-selected-finding")
+DECISION = dict(request_id="the-new-request", reference_id="the-selected-finding", reviewer_id="synthetic-owner",
+                decision="CONFIRMED_QUALIFIED")
+EXPECTED_DECISION = ("the-new-request", "the-selected-finding", "synthetic-owner", "CONFIRMED_QUALIFIED")
 
 
 def test_pinned_exports_use_the_real_route_without_rebuilding_the_report(monkeypatch):
@@ -42,7 +44,7 @@ def test_pinned_exports_use_the_real_route_without_rebuilding_the_report(monkeyp
         monkeypatch.setattr(live, "json_request", signed_get)
         assert live.correction_export("signed-owner", BASE, BEFORE, decisions=[])["human_decisions"] == []
         assert live.correction_export("signed-owner", BASE, AFTER,
-                                      decisions=[("the-new-request", "the-selected-finding")])["human_decisions"] == [DECISION]
+                                      decisions=[EXPECTED_DECISION])["human_decisions"] == [DECISION]
     assert seen == [(action, None if action == "rights" else report["snapshot_hash"])
                     for report in (BEFORE, AFTER) for action in ("reopen", "decisions", "rights")]
 
@@ -55,6 +57,9 @@ def test_pinned_exports_use_the_real_route_without_rebuilding_the_report(monkeyp
     ({"human_decisions": []}, "WRONG_DECISIONS"),
     ({"human_decisions": [dict(DECISION, request_id="previous-request")]}, "WRONG_DECISIONS"),
     ({"human_decisions": [dict(DECISION, reference_id="another-finding")]}, "WRONG_DECISIONS"),
+    ({"human_decisions": [dict(DECISION, reviewer_id="other-actor")]}, "WRONG_DECISIONS"),
+    ({"human_decisions": [dict(DECISION, decision="CONFIRMED_MATCH")]}, "WRONG_DECISIONS"),
+    ({"human_decisions": [{k: v for k, v in DECISION.items() if k != "reviewer_id"}]}, "WRONG_DECISIONS"),
     ({"human_decisions": [DECISION, DECISION]}, "WRONG_DECISIONS"),
 ])
 def test_stale_or_misbound_export_cannot_pass_even_with_http_success(monkeypatch, override, failure):
@@ -64,7 +69,7 @@ def test_stale_or_misbound_export_cannot_pass_even_with_http_success(monkeypatch
         return {**AFTER, "human_decisions": [DECISION], **override}
     monkeypatch.setattr(live, "json_request", signed_get)
     with pytest.raises(RuntimeError, match=failure):
-        live.correction_export("signed-owner", BASE, AFTER, decisions=[("the-new-request", "the-selected-finding")])
+        live.correction_export("signed-owner", BASE, AFTER, decisions=[EXPECTED_DECISION])
     assert called == [("GET", BASE + "/export?snapshot_hash=" + AFTER["snapshot_hash"])]
 
 

@@ -110,7 +110,8 @@ def correction_export(token, base, expected, *, decisions):
         raise RuntimeError("CORRECTION_EXPORT_WRONG_REVISION")
     rows = report.get("human_decisions")
     if (not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows)
-            or [(row.get("request_id"), row.get("reference_id")) for row in rows] != decisions):
+            or [(row.get("request_id"), row.get("reference_id"), row.get("reviewer_id"), row.get("decision"))
+                for row in rows] != decisions):
         raise RuntimeError("CORRECTION_EXPORT_WRONG_DECISIONS")
     return report
 
@@ -194,6 +195,7 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     if initial.get('state') != 'released':
         raise RuntimeError('PROTECTED_RELEASE_NOT_PERSISTED')
     manifest = initial['manifest']
+    acknowledgement = manifest.get('release_acknowledgement')
     reviews_ok = (
         (manifest.get('review_count') == len(decisions)
          and manifest.get('review_request_ids') == expected_req_ids
@@ -204,7 +206,11 @@ def verify_protected_signed_release(token, sessions, base, report, *, label: str
     if (manifest.get('snapshot_hash') != snapshot or manifest.get('brief_id') != report['brief_id']
             or not reviews_ok
             or len(manifest.get('server_receipt', '')) != 64
-            or manifest.get('release_acknowledgement', {}).get('release_type') != scope
+            or not isinstance(acknowledgement, dict)
+            or acknowledgement.get('release_type') != scope
+            or acknowledgement.get('actor_id') != str(sessions['owner'].user_id)
+            or acknowledgement.get('release_id') != release_id
+            or acknowledgement.get('snapshot_hash') != snapshot
             or manifest.get('rights_attestation', {}).get('schema') != 'caseproof-export-rights-v1'):
         raise RuntimeError('PROTECTED_RELEASE_ATTESTATION_MISMATCH')
     recovered = json_request(token, 'GET', path + '/' + release_id)
@@ -447,7 +453,9 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             })
             mark("FINAL_REPORT")
             final_report = correction_export(
-                fresh, new_base, confirmed_final, decisions=[(review_request, final_first['reference_id'])],
+                fresh, new_base, confirmed_final,
+                decisions=[(review_request, final_first['reference_id'], str(sessions['owner'].user_id),
+                            'CONFIRMED_QUALIFIED')],
             )
             verify_corrected_membership(final_report, expected_sources)
             if scale is not None:
