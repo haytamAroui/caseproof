@@ -339,6 +339,3 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     store.denied = True
     assert api.get(artifact_path, headers=headers).status_code == 404
     print(f'OFFLINE_SCALE_ROUTE {lang} {perf_counter() - start:.2f}s: 52 sources, correction/replay/recheck, review/sign/readback/revoke; real_visual={real_visual}')
-
-
-
