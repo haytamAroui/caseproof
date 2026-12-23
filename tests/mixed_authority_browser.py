@@ -94,11 +94,16 @@ def test_real_local_browser_four_legal_collections(tmp_path, monkeypatch, langua
                     checks = vl.get_by_role(
                         "button", name=re.compile("Vérifier cette référence|Deze verwijzing controleren")
                     )
-                    expect(checks).to_have_count(2)
+                    expect(checks).to_have_count(3)
                     checks.nth(0).click()
                     expect(vl).to_contain_text("reviewed-test-2021")
                     checks.nth(1).click()
                     expect(vl).to_contain_text(re.compile("Source NL requise|Een NL-bron is vereist"))
+                    checks.nth(2).click()
+                    expect(vl.locator('[aria-live="polite"]')).to_contain_text(
+                        re.compile("Seul l’article entier|Alleen het volledige artikel")
+                    )
+                    expect(vl.locator('[aria-live="polite"] button')).to_have_count(0)
                     assert not escaped and s.serialized == original
                 finally:
                     browser.close()

@@ -183,6 +183,12 @@ export function RegionalClause({
     }
     if (x.reason === 'not_checked')
       return msg('Non examiné', 'Niet onderzocht', 'Not examined');
+    if (x.reason === 'subdivision_or_context_not_supported')
+      return msg(
+        'Seul l’article entier peut être vérifié. Ce renvoi précis n’a pas été vérifié.',
+        'Alleen het volledige artikel kan worden gecontroleerd. Deze specifieke verwijzing is niet geverifieerd.',
+        'Only the whole article can be checked. This specific reference was not verified.',
+      );
     if (x.reason.includes('language'))
       return msg(
         'Source NL requise. Aucune autre langue substituée.',

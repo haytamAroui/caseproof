@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from io import BytesIO
 
@@ -73,7 +74,8 @@ def mixed_workspace(tmp_path, monkeypatch, language):
     title, quotation = QUOTES[language]
     federal = f"{title} : «{quotation}»"
     eu = f"{loc} [CELEX:32016R0679; {language}; 2020-01-01; 32016R0679] : «{phrase}»"
-    for line in (federal, eu, regional.CLAIM, regional.CLAIM.replace("[NL]", "[FR]")):
+    pinpoint = regional.CLAIM.replace("[NL]", ", lid 999 [NL]")
+    for line in (federal, eu, regional.CLAIM, regional.CLAIM.replace("[NL]", "[FR]"), pinpoint):
         doc.add_paragraph(line)
     out = BytesIO()
     doc.save(out)
@@ -118,8 +120,6 @@ def test_one_frozen_word_keeps_authorities_languages_and_rights_separate(tmp_pat
         assert s.verify_receipt({k: v for k, v in d.items() if k != "server_receipt"}, d["server_receipt"])
         assert (d["case_id"], d["brief_id"], d["snapshot_hash"]) == (s.case, s.brief, s.snap)
 
-    import json
-
     report = json.loads(frozen)
     law = report["legal_check"]
     assert law["dataset_scope"] == "synthetic_fixture_not_authority"
@@ -151,19 +151,28 @@ def test_one_frozen_word_keeps_authorities_languages_and_rights_separate(tmp_pat
     assert [(r["language"], r["quote_status"]) for r in listed["rows"]] == [
         ("nl", "not_compared"),
         ("fr", "not_compared"),
+        ("nl", "not_compared"),
     ]
-    by_lang = {r["language"]: "/regional-law/" + r["reference_id"] + "/check" for r in listed["rows"]}
-    flemish = get(by_lang["nl"])
+    refs = ["/regional-law/" + r["reference_id"] for r in listed["rows"]]
+    assert len(set(refs)) == 3
+    flemish = get(refs[0] + "/check")
     attest(flemish)
     assert (flemish["rows"][0]["quote_status"], flemish["rows"][0]["claim_support"]) == (
         "quote_located",
         "not_assessed",
     )
-    french_region = get(by_lang["fr"])
+    french_region = get(refs[1] + "/check")
     assert french_region["rows"][0]["reason"] == "language_outside_reviewed_coverage"
     assert (
         "text" not in french_region["rows"][0] and french_region["rows"][0]["quote_status"] != "quote_located"
     )
+    pinpoint = get(refs[2] + "/check")
+    attest(pinpoint)
+    row = pinpoint["rows"][0]
+    assert (row["reason"], row["edition_id"], row["quote_status"]) == (
+        "subdivision_or_context_not_supported", None, "not_compared",
+    )
+    assert c.get(path + refs[2] + "/passage", headers=HEAD).status_code == 409
     assert s.version not in s.calls  # neither legislation check may read the unrelated judgment exhibit
     assert s.serialized == frozen and s.snap == sha(s.serialized.encode())
 
