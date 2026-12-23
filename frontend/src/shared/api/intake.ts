@@ -39,7 +39,21 @@ export function parseCreated(value: unknown, request: string) {
     throw new ContractError();
   return value;
 }
-export function parseIntake(value: unknown, caseId: string): IntakeView {
+type Source = IntakeView['sources'][number];
+const sameBinding = (actual: Source, expected: Source) =>
+  actual.document_id === expected.document_id &&
+  actual.version_id === expected.version_id &&
+  actual.sha256 === expected.sha256 &&
+  actual.byte_length === expected.byte_length &&
+  actual.media_type === expected.media_type &&
+  actual.filename === expected.filename &&
+  actual.role === expected.role;
+
+export function parseIntake(
+  value: unknown,
+  caseId: string,
+  expected?: readonly Source[],
+): IntakeView {
   if (
     !intakeValidator(value) ||
     value.schema !== 'caseproof-workspace-intake-v1' ||
@@ -50,17 +64,30 @@ export function parseIntake(value: unknown, caseId: string): IntakeView {
   const sources = value.sources;
   if (
     sources.some((s) => !uuid(s.version_id) || !uuid(s.document_id)) ||
+    new Set(sources.map((s) => s.document_id)).size !== sources.length ||
     new Set(sources.map((s) => s.version_id)).size !== sources.length ||
     new Set(sources.map((s) => s.filename)).size !== sources.length
   )
     throw new ContractError();
   const exhibitCount = sources.filter((s) => s.role === 'exhibit').length;
+  if (expected) {
+    const byVersion = new Map(expected.map((s) => [s.version_id, s]));
+    if (
+      sources.length !== expected.length ||
+      sources.some((s) => {
+        const original = byVersion.get(s.version_id);
+        return !original || !sameBinding(s, original);
+      })
+    )
+      throw new ContractError();
+  }
   if (
     value.readback_complete &&
     (sources.length < capacity.min_source_count ||
       sources.length > capacity.max_source_count ||
       !value.brief_id ||
       !value.bundle_signature ||
+      sources.some((s) => s.readback !== 'verified') ||
       sources.filter(
         (s) => s.role === 'draft' && s.version_id === value.brief_id,
       ).length !== 1 ||
@@ -92,14 +119,15 @@ export function parseIntake(value: unknown, caseId: string): IntakeView {
 export function parseSourceUploadReceipt(
   value: unknown,
   caseId: string,
-  versionId: string,
+  expected: Source,
 ): SourceUploadReceipt {
   if (
     !sourceUploadValidator(value) ||
     value.schema !== 'caseproof-workspace-source-upload-v1' ||
     value.case_id !== caseId ||
     !uuid(caseId) ||
-    value.source.version_id !== versionId ||
+    !sameBinding(value.source, expected) ||
+    value.source.readback !== 'verified' ||
     !uuid(value.source.document_id) ||
     !uuid(value.source.version_id)
   )

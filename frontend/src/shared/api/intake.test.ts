@@ -95,7 +95,7 @@ it('accepts 1, 10 and 50 exhibits and rejects 0, 51 or foreign source_bindings',
         case_id: id,
         brief_id: sources[0]!.version_id,
         bundle_signature: 'c'.repeat(64),
-        sources,
+        sources: sources.map((s) => ({ ...s, readback: 'verified' })),
         entries: [
           {
             label: 'piece',
@@ -175,9 +175,100 @@ it('accepts 1, 10 and 50 exhibits and rejects 0, 51 or foreign source_bindings',
         readback_complete: false,
       },
       id,
-      receiptSource.version_id,
+      receiptSource,
     ).source.readback,
   ).toBe('verified');
+});
+
+it('cannot promote unverified or differently bound source receipts to verified', () => {
+  const expected = makeSources(1)[2]!;
+  const valid = {
+    schema: 'caseproof-workspace-source-upload-v1',
+    case_id: id,
+    source: { ...expected, readback: 'verified' },
+    total_pdf_pages: 1,
+    readback_complete: false,
+  };
+  for (const change of [
+    { readback: 'unknown' },
+    { readback: 'integrity_mismatch' },
+    { readback: undefined },
+    { sha256: 'f'.repeat(64) },
+    { byte_length: expected.byte_length + 1 },
+    { media_type: 'text/plain' },
+    { role: 'inventory' },
+    { filename: 'other.pdf' },
+    { version_id: id },
+    { document_id: id },
+  ]) {
+    expect(() =>
+      parseSourceUploadReceipt(
+        { ...valid, source: { ...valid.source, ...change } },
+        id,
+        expected,
+      ),
+    ).toThrow();
+  }
+  expect(() =>
+    parseSourceUploadReceipt(
+      { ...valid, case_id: expected.document_id },
+      id,
+      expected,
+    ),
+  ).toThrow();
+});
+
+it('requires an explicitly verified final bundle containing exactly the registered originals, in any order', () => {
+  const rows = makeSources(2).map((s) => ({
+    ...s,
+    readback: 'verified' as const,
+  }));
+  const complete = {
+    schema: 'caseproof-workspace-intake-v1',
+    case_id: id,
+    brief_id: rows[0]!.version_id,
+    bundle_signature: 'c'.repeat(64),
+    sources: [...rows].reverse(),
+    entries: [],
+    readback_complete: true,
+    inventory_complete: false,
+  };
+  expect(parseIntake(complete, id, rows).sources).toHaveLength(rows.length);
+  expect(() =>
+    parseIntake(
+      {
+        ...complete,
+        sources: [
+          ...rows.slice(0, -1),
+          { ...rows.at(-1), document_id: rows[0]!.document_id },
+        ],
+      },
+      id,
+    ),
+  ).toThrow();
+  for (const change of [
+    { readback: 'unknown' },
+    { readback: 'integrity_mismatch' },
+    { readback: undefined },
+    { document_id: id },
+    { version_id: id },
+    { sha256: 'f'.repeat(64) },
+    { byte_length: 999 },
+  ]) {
+    expect(() =>
+      parseIntake(
+        {
+          ...complete,
+          sources: [...rows.slice(0, -1), { ...rows.at(-1), ...change }],
+        },
+        id,
+        rows,
+      ),
+    ).toThrow();
+  }
+  expect(() =>
+    parseIntake({ ...complete, sources: rows.slice(0, -1) }, id, rows),
+  ).toThrow();
 });
 
 it('shares multi-exhibit v2 intake and inline-aligned export caps from Python', () => {

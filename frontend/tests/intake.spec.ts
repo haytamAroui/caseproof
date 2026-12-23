@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { test, expect, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const caseId = '11111111-1111-4111-8111-111111111111';
@@ -22,13 +23,39 @@ const sources = ['draft.docx', 'inventory.txt', 'text.pdf', 'scan.pdf'].map(
   }),
 );
 
-function intake(complete = true, overrideSources = sources) {
+type ReceiptRows = Map<string, (typeof sources)[number]>;
+function verifiedUpload(
+  route: Route,
+  source: (typeof sources)[number],
+  receipts?: ReceiptRows,
+) {
+  const bytes = route.request().postDataBuffer()!;
+  const row = {
+    ...source,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    byte_length: bytes.length,
+    readback: 'verified',
+  };
+  receipts?.set(row.version_id, row);
+  return row;
+}
+
+function intake(
+  complete = true,
+  overrideSources = sources,
+  receipts?: ReceiptRows,
+) {
   return {
     schema: 'caseproof-workspace-intake-v1',
     case_id: caseId,
     brief_id: complete ? overrideSources[0]!.version_id : null,
     bundle_signature: complete ? 'b'.repeat(64) : null,
-    sources: complete ? overrideSources : [],
+    sources: complete
+      ? overrideSources.map((s) => ({
+          readback: 'verified',
+          ...(receipts?.get(s.version_id) ?? s),
+        }))
+      : [],
     entries: complete
       ? [{ label: 'stuk', number: '1', source_version_id: null, pages: [] }]
       : [],
@@ -75,6 +102,7 @@ test('create through returned organization, staged upload recovery, inventory an
   page,
 }) => {
   const uploadedVersions = new Set<string>();
+  const receipts: ReceiptRows = new Map();
   let failOnceVersion: string | null = ids[3]!;
   let byteUploads = 0;
   let saved: Record<string, unknown> | null = null;
@@ -98,7 +126,7 @@ test('create through returned organization, staged upload recovery, inventory an
             confirmation_id: saved.request_id,
             inventory_complete: true,
           }
-        : intake(uploadedVersions.size === sources.length),
+        : intake(uploadedVersions.size === sources.length, sources, receipts),
     }),
   );
   await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
@@ -141,7 +169,7 @@ test('create through returned organization, staged upload recovery, inventory an
         json: {
           schema: 'caseproof-workspace-source-upload-v1',
           case_id: caseId,
-          source: { ...src, readback: 'verified' },
+          source: verifiedUpload(route, src, receipts),
           total_pdf_pages: 2,
           readback_complete: uploadedVersions.size === sources.length,
         },
@@ -280,9 +308,10 @@ test('ten-exhibit simultaneous upload shows per-file progress and passes axe', a
     })),
   ];
   const uploaded = new Set<string>();
+  const receipts: ReceiptRows = new Map();
   await page.route(`**/intake/matters/${caseId}`, (route) =>
     route.fulfill({
-      json: intake(uploaded.size === tenSources.length, tenSources),
+      json: intake(uploaded.size === tenSources.length, tenSources, receipts),
     }),
   );
   await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
@@ -319,7 +348,7 @@ test('ten-exhibit simultaneous upload shows per-file progress and passes axe', a
         json: {
           schema: 'caseproof-workspace-source-upload-v1',
           case_id: caseId,
-          source: { ...src, readback: 'verified' },
+          source: verifiedUpload(route, src, receipts),
           total_pdf_pages: uploaded.size * 30,
           readback_complete: uploaded.size === tenSources.length,
         },
@@ -357,6 +386,111 @@ test('ten-exhibit simultaneous upload shows per-file progress and passes axe', a
   ).toBeVisible();
   await expect(page.getByText('Total PDF pages: 300 / 1000')).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('a same-version HTTP 200 with a wrong digest is not verified; retry only the unresolved file', async ({
+  page,
+}) => {
+  const bytes = Buffer.from('synthetic receipt binding');
+  const rows = sources.map((source) => ({
+    ...source,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    byte_length: bytes.length,
+  }));
+  const preserved = new Set<string>();
+  const posts: string[] = [];
+  let corrupt = true;
+  let finalReads = 0;
+  await page.route(`**/intake/matters/${caseId}`, (route) => {
+    const complete = preserved.size === rows.length;
+    const finalRows =
+      complete && ++finalReads === 1
+        ? rows.map((s, i) => (i === 3 ? { ...s, sha256: 'e'.repeat(64) } : s))
+        : rows;
+    return route.fulfill({ json: intake(complete, finalRows) });
+  });
+  await page.route(`**/intake/matters/${caseId}/manifests`, (route) =>
+    route.fulfill({
+      json: {
+        ...intake(preserved.size === rows.length, rows),
+        sources: rows.map((s) => ({
+          ...s,
+          readback: preserved.has(s.version_id) ? 'verified' : 'unknown',
+        })),
+      },
+    }),
+  );
+  await page.route(`**/intake/matters/${caseId}/sources/*/*/bytes`, (route) => {
+    const row = rows.find((s) =>
+      route.request().url().endsWith(`/${s.document_id}/${s.version_id}/bytes`),
+    )!;
+    const source = verifiedUpload(route, row);
+    posts.push(row.filename);
+    if (row.filename === 'scan.pdf' && corrupt) {
+      source.sha256 = 'f'.repeat(64);
+      corrupt = false;
+    } else {
+      preserved.add(row.version_id);
+    }
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-workspace-source-upload-v1',
+        case_id: caseId,
+        source,
+        readback_complete: preserved.size === rows.length,
+      },
+    });
+  });
+  await connect(page, `/workspace/matters/${caseId}/sources`);
+  const files = rows.map((s) => ({
+    name: s.filename,
+    mimeType: s.media_type,
+    buffer: bytes,
+  }));
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles(files[0]!);
+  await page
+    .getByLabel('UTF-8 inventory', { exact: true })
+    .setInputFiles(files[1]!);
+  await page.locator('input[name="exhibits"]').setInputFiles(files.slice(2));
+  const submit = page.getByRole('button', {
+    name: 'Preserve or reconcile originals',
+  });
+  await submit.click();
+  await expect(
+    page.getByText('No completed intake receipt was received.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Upload progress (3 / 4)' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Upload progress' })
+      .getByRole('listitem')
+      .filter({ hasText: 'scan.pdf' }),
+  ).toContainText('failed');
+  expect(posts).toHaveLength(4);
+  await submit.click();
+  await expect.poll(() => finalReads).toBe(1);
+  await expect(submit).toBeEnabled();
+  await expect(
+    page.getByText('No completed intake receipt was received.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('All originals passed fresh authorized hash readback.', {
+      exact: false,
+    }),
+  ).toHaveCount(0);
+  await submit.click(); // fresh verified registration avoids any new write
+  await expect(
+    page.getByText('All originals passed fresh authorized hash readback.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  expect(posts.slice(4)).toEqual(['scan.pdf']);
 });
 
 test('inventory displays anomalies, advisory suggestion apply, and multi-PDF part mappings', async ({
@@ -790,6 +924,7 @@ test('rights-enforced staged upload reveals source rights panels without signing
   page,
 }) => {
   let rightsRecorded = false;
+  const receipts: ReceiptRows = new Map();
   let byteCalls = 0;
   const reservedView = {
     ...intake(false),
@@ -800,7 +935,7 @@ test('rights-enforced staged upload reveals source rights panels without signing
     })),
   };
   await page.route('**/intake/matters/' + caseId, (route) =>
-    route.fulfill({ json: intake(rightsRecorded) }),
+    route.fulfill({ json: intake(rightsRecorded, sources, receipts) }),
   );
   await page.route('**/intake/matters/' + caseId + '/manifests', (route) => {
     const req = route.request().postDataJSON() as {
@@ -835,7 +970,7 @@ test('rights-enforced staged upload reveals source rights panels without signing
       json: {
         schema: 'caseproof-workspace-source-upload-v1',
         case_id: caseId,
-        source: { ...src, readback: 'verified' },
+        source: verifiedUpload(route, src, receipts),
         total_pdf_pages: 2,
         readback_complete: true,
       },
@@ -952,10 +1087,15 @@ for (const mode of ['complete', 'rights-lost'] as const) {
     let maxInFlight = 0;
     let byteCalls = 0;
     const uploaded = new Set<string>();
+    const receipts: ReceiptRows = new Map();
 
     await page.route(`**/intake/matters/${caseId}`, (route) =>
       route.fulfill({
-        json: intake(uploaded.size === twelveSources.length, twelveSources),
+        json: intake(
+          uploaded.size === twelveSources.length,
+          twelveSources,
+          receipts,
+        ),
       }),
     );
     await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
@@ -1024,7 +1164,7 @@ for (const mode of ['complete', 'rights-lost'] as const) {
           json: {
             schema: 'caseproof-workspace-source-upload-v1',
             case_id: caseId,
-            source: { ...src, readback: 'verified' },
+            source: verifiedUpload(route, src, receipts),
             total_pdf_pages: uploaded.size,
             readback_complete: uploaded.size === twelveSources.length,
           },
