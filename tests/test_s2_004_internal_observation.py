@@ -127,6 +127,7 @@ def test_no_new_live_route_or_staged_migration() -> None:
         "20261222120000_caseproof_legal_reference_decisions.sql",
         "20261223100000_caseproof_multi_exhibit_intake_capacity.sql",
         "20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
+        "20261223120000_caseproof_bundle_manifest_reader_capacity.sql",
         "20261031112127_signed_page_worker.sql",
         "20261031234906_dossier_draft_revisions.sql",
         "20261031235117_dossier_draft_revision_fk_indexes.sql",

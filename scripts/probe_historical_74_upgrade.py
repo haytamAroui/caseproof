@@ -1,11 +1,7 @@
-"""Reconstruct the immutable 74-record applied history and test upgrading through migration 79.
+"""Upgrade the immutable 74-record historical base through the latest explicit candidate.
 
-The recorded `caseproof-dev` history snapshot holds 78 applied migrations. The
-previously verified 74-record base is reconstructed byte-for-byte and replayed
-in a local Supabase CLI profile, and the 7 subsequent migrations (PR204, platform
-hardening, matter conditions, omission disposition, recorded rights projection,
-private Luna ledger, and legal-reference review decisions) are then applied on
-top of it in order without a reset.
+The historical snapshot and base stay untouched. Each reviewed migration listed
+in PENDING is applied in order without resetting the disposable database.
 
 Local Supabase CLI only: no live access, no writes to historical migrations,
 and no claim of schema parity with the currently running shared dev project.
@@ -42,7 +38,8 @@ LUNA_LEDGER = ROOT / "supabase/migrations/20261220161500_caseproof_luna_private_
 LEGAL_DECISIONS = ROOT / "supabase/migrations/20261222120000_caseproof_legal_reference_decisions.sql"
 MULTI_EXHIBIT = ROOT / "supabase/migrations/20261223100000_caseproof_multi_exhibit_intake_capacity.sql"
 SCALABLE_OCR = ROOT / "supabase/migrations/20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql"
-PENDING = (PR204, HARDENING, CONDITIONS, OMISSION, RIGHTS_RECORDED, LUNA_LEDGER, LEGAL_DECISIONS, MULTI_EXHIBIT, SCALABLE_OCR)
+MANIFEST_CAPACITY = ROOT / "supabase/migrations/20261223120000_caseproof_bundle_manifest_reader_capacity.sql"
+PENDING = (PR204, HARDENING, CONDITIONS, OMISSION, RIGHTS_RECORDED, LUNA_LEDGER, LEGAL_DECISIONS, MULTI_EXHIBIT, SCALABLE_OCR, MANIFEST_CAPACITY)
 BASE_COUNT = 74
 HISTORY_COUNT = 78
 APPLY = re.compile(r"Applying migration ([0-9]{14}_[A-Za-z0-9_-]+\.sql)")

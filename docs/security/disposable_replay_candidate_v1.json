@@ -83,7 +83,8 @@
     "20261220161500_caseproof_luna_private_ledger.sql",
     "20261222120000_caseproof_legal_reference_decisions.sql",
     "20261223100000_caseproof_multi_exhibit_intake_capacity.sql",
-    "20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql"
+    "20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
+    "20261223120000_caseproof_bundle_manifest_reader_capacity.sql"
   ],
   "deferred_suffix": []
 }
