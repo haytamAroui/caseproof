@@ -1133,3 +1133,28 @@ def test_capacity_stamp_binds_session_scope_lifetime_and_real_pdf_count(monkeypa
                               2 if mutation == "target-count" else 1, stamp)
     assert reject.value.status_code == code
     assert calls["put"] == 0
+
+@pytest.mark.parametrize("mode,status,retry", [
+    ("typed", 503, True), ("exhausted", 503, False), ("unobserved", 503, False), ("invalid", 503, False), ("changed", 409, False),
+])
+def test_final_get_distinguishes_typed_temporary_read_from_unobserved_or_changed(monkeypatch, mode, status, retry):
+    from apps.api.signed_bundle_read import (
+        BundleReadAdmissionExpired,
+        BundleReadInvalid,
+        BundleReadRetryable,
+        BundleReadTransientExhausted,
+    )
+
+    files = [("draft", "d.docx", b"a"), ("inventory", "i.txt", b"b"), ("exhibit", "e.pdf", b"c")]
+    http, _rows, _storage, counts = _in_memory_intake(monkeypatch, files)
+    service = http.app.state.intake_fixture
+    exc = {"unobserved": BundleReadAdmissionExpired, "invalid": BundleReadInvalid,
+           "exhausted": BundleReadTransientExhausted}.get(mode, BundleReadRetryable)
+    service.store.sources = Mock(side_effect=exc())
+    if mode == "changed":
+        service.store.rpc.side_effect = [{"bundle_signature": "a" * 64}, {"bundle_signature": "b" * 64}]
+    response = http.get(f"/v2/workspace/intake/matters/{CASE_ID}", headers={"Authorization": "Bearer synthetic"})
+    assert response.status_code == status
+    assert (response.headers.get("X-CaseProof-Readback") == "temporary") is retry
+    assert counts == {"put": 0, "read": 0}  # Neither partial-source fanout nor a mutation on this path.
+    assert "sources" not in response.json()

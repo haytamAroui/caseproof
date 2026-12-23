@@ -46,6 +46,7 @@ from apps.api.dossier_journey import DossierStore, IdentityConfirmation, Invento
 from apps.api.intake_diagnostics import PreserveOutcome, PreserveStage, preserve_attempt, preserve_stage
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_live_journey import HOST, JourneyClient, MatterCreate, safe_original_filename
+from apps.api.signed_bundle_read import BundleReadRetryable, BundleReadUnavailable
 from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_supabase_originals import (
     PrivateObjectNotVisible,
@@ -224,7 +225,7 @@ def _validate_inventory_bytes(raw: bytes) -> None:
     if len(identities) > MAX_INVENTORY_IDENTITIES:
         raise HTTPException(
             422,
-            f"Inventory supports at most {MAX_INVENTORY_IDENTITIES} distinct Stuk/Pièce identities; no files written.",
+            f"Inventory supports at most {MAX_INVENTORY_IDENTITIES} distinct Stuk/PiÃ¨ce identities; no files written.",
         )
 
 
@@ -959,6 +960,21 @@ class WorkspaceIntake:
         context = self.store.rpc(bearer, case, "context")
         try:
             sources, originals = self.store.sources(bearer, case)
+        except BundleReadRetryable:
+            # Only positively identified temporary signed-read failures reach here.
+            # Do not launch a second 52-source scan and misdescribe its result as
+            # missing uploads. Emit no source identity/receipt on this response.
+            if self.store.rpc(bearer, case, "context") != context:
+                raise HTTPException(409, "Intake changed during readback; refresh sources.") from None
+            raise HTTPException(
+                503, "Final bundle read temporarily unavailable.",
+                headers={"X-CaseProof-Readback": "temporary", "Cache-Control": "no-store"},
+            ) from None
+        except BundleReadUnavailable:
+            # Unobserved rows, failed integrity or an unknown transport outcome:
+            # no retry hint, no second fanout, and no fabricated partial receipt.
+            raise HTTPException(503, "Final bundle read unavailable.",
+                                headers={"Cache-Control": "no-store"}) from None
         except AccessRejected:
             # A partial transfer is not absence and must not be called complete.
             # Reauthorize the manifest after failure; this does not recover bytes.

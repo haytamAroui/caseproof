@@ -253,3 +253,22 @@ def test_plain_python_public_relay_accepts_only_exact_redacted_preservation_mark
     assert result.returncode == 1  # no signed result/cleanup, even with safe diagnostics
     assert not result.stderr
     assert result.stdout.splitlines() == safe
+
+def test_only_the_expected_final_get_is_a_nonsticky_http_diagnostic(capsys):
+    from types import SimpleNamespace
+
+    from scripts.dev_scale_live import ORIGIN, IntakeProgress
+    state = IntakeProgress(12)
+    case = str(uuid4())
+    rows = [dict(document_id=str(uuid4()), version_id=str(uuid4())) for _ in range(12)]
+    state.begin_preserve(case, rows)
+    url = f"{ORIGIN}/v2/workspace/intake/matters/{case}"
+    method = SimpleNamespace(method="GET")
+    state.response(SimpleNamespace(url=url, status=200, request=method))  # initial query is not final
+    state.count = 12
+    state.response(SimpleNamespace(url=url + "/extra", status=200, request=method))
+    state.response(SimpleNamespace(url=url, status=503, request=method))
+    state.response(SimpleNamespace(url=url, status=200, request=method))
+    captured = [s for s in capsys.readouterr().out.splitlines() if "FINAL_READ" in s]
+    assert captured == ["DEV_SCALE_STEP PRESERVE FINAL_READ 12/12 503", "DEV_SCALE_STEP PRESERVE FINAL_READ 12/12 200"]
+    assert state.count == 12 and state.status == 0 and not state.upload_status_counts

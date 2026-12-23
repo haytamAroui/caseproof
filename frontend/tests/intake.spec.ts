@@ -1276,3 +1276,118 @@ for (const mode of ['complete', 'rights-lost'] as const) {
     expect(maxInFlight).toBeLessThanOrEqual(6);
   });
 }
+
+for (const mode of [
+  'recover',
+  'repeat',
+  'generic',
+  'mixed-status',
+  'drift',
+  'incomplete',
+] as const) {
+  test(`final signed read does not replay registration or upload: ${mode}`, async ({
+    page,
+  }) => {
+    const bytes = Buffer.from('synthetic final read');
+    const rows = sources.map((s) => ({
+      ...s,
+      byte_length: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    }));
+    let registrations = 0;
+    let uploads = 0;
+    let finals = 0;
+    await page.route(`**/intake/matters/${caseId}`, (route) => {
+      if (uploads !== rows.length)
+        return route.fulfill({ json: intake(false) });
+      finals++;
+      if (mode === 'incomplete')
+        return route.fulfill({
+          json: { ...intake(true, rows), readback_complete: false },
+        });
+      if (finals === 1 || mode === 'repeat')
+        return route.fulfill({
+          status: mode === 'mixed-status' ? 409 : 503,
+          headers:
+            mode === 'generic' ? {} : { 'X-CaseProof-Readback': 'temporary' },
+          json: { detail: 'Unavailable' },
+        });
+      return route.fulfill({
+        json: intake(
+          true,
+          mode === 'drift'
+            ? rows.map((s, i) =>
+                i === 3 ? { ...s, sha256: 'e'.repeat(64) } : s,
+              )
+            : rows,
+        ),
+      });
+    });
+    await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
+      registrations++;
+      return route.fulfill({
+        json: {
+          ...intake(false),
+          sources: rows.map((s) => ({ ...s, readback: 'unknown' })),
+        },
+      });
+    });
+    await page.route(
+      `**/intake/matters/${caseId}/sources/*/*/bytes`,
+      (route) => {
+        const row = rows.find((s) =>
+          route
+            .request()
+            .url()
+            .endsWith(`/${s.document_id}/${s.version_id}/bytes`),
+        )!;
+        uploads++;
+        return route.fulfill({
+          json: {
+            schema: 'caseproof-workspace-source-upload-v1',
+            case_id: caseId,
+            source: verifiedUpload(route, row),
+            total_pdf_pages: 2,
+            readback_complete: uploads === rows.length,
+          },
+        });
+      },
+    );
+    await connect(page, `/workspace/matters/${caseId}/sources`);
+    const files = rows.map((s) => ({
+      name: s.filename,
+      mimeType: s.media_type,
+      buffer: bytes,
+    }));
+    await page
+      .getByLabel('DOCX draft', { exact: true })
+      .setInputFiles(files[0]!);
+    await page
+      .getByLabel('UTF-8 inventory', { exact: true })
+      .setInputFiles(files[1]!);
+    await page.locator('input[name="exhibits"]').setInputFiles(files.slice(2));
+    await page
+      .getByRole('button', { name: 'Preserve or reconcile originals' })
+      .click();
+    const success = page.getByText(
+      'All originals passed fresh authorized hash readback.',
+      { exact: false },
+    );
+    if (mode === 'recover') await expect(success).toBeVisible();
+    else {
+      await expect(
+        page.getByText('No completed intake receipt was received.', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await expect(success).toHaveCount(0);
+    }
+    expect(finals).toBe(
+      mode === 'generic' || mode === 'mixed-status' || mode === 'incomplete'
+        ? 1
+        : 2,
+    );
+    expect(uploads).toBe(rows.length);
+    expect(registrations).toBe(1);
+  });
+}

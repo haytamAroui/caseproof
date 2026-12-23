@@ -75,6 +75,7 @@ class IntakeProgress:
 
     def set(self, phase):
         self.phase, self.count, self.status = phase, 0, 0
+        self.final_read_url = None
         self.upload_urls = set()
         self.upload_successes = set()
         self.upload_status_counts = {}
@@ -84,6 +85,7 @@ class IntakeProgress:
         self.set("PRESERVE")
         # Already validated and journalled by _register_unique_manifest. Private
         # identifiers are used only for matching in memory, never as log data.
+        self.final_read_url = f"{ORIGIN}/v2/workspace/intake/matters/{case}"
         self.upload_urls = {
             f"{ORIGIN}/v2/workspace/intake/matters/{case}/sources/{row['document_id']}/{row['version_id']}/bytes"
             for row in rows
@@ -102,6 +104,12 @@ class IntakeProgress:
         if self.phase != "PRESERVE":
             if response.status >= 400:
                 self.status = response.status
+            return
+        if (response.request.method == "GET" and response.url == self.final_read_url
+                and self.count == self.total):
+            # A 200 here may still be a partial or misbound receipt. Only the UI
+            # contract and the independent signed read establish stage success.
+            print(diagnostic(self.phase, "FINAL_READ", self.count, self.total, response.status), flush=True)
             return
         if response.request.method != "POST" or response.url not in self.upload_urls:
             return
