@@ -35,6 +35,10 @@ class BundleReadTransientExhausted(BundleReadUnavailable):
     """Only proven transient authenticated object reads remain unresolved."""
 
 
+class BundleReadRetryable(BundleReadTransientExhausted):
+    """Only an isolated repeated interruption; may opt into one bound UI read."""
+
+
 class BundleReadInvalid(BundleReadUnavailable):
     """Unverified backend or integrity failure; never retry or probe as a partial upload."""
 
@@ -101,6 +105,12 @@ def read_signed_bundle(
     def exhausted(result: BundleReadResult) -> BundleReadTransientExhausted:
         trace(result)
         meter("BYTES_TRANSIENT")
+        # A capacity or deadline refusal must not be turned into a fresh 52-GET
+        # operation by the browser. Only a narrow confirmed read interruption,
+        # with time and retry budget remaining, is eligible for that protocol.
+        if (result is BundleReadResult.RETRY_TRANSIENT and typed <= 2
+                and repeats < limit and can_start(BACKOFF_SECONDS)):
+            return BundleReadRetryable()
         return BundleReadTransientExhausted()
 
     if masked or invalid:

@@ -94,6 +94,7 @@ from apps.api.luna_run_ledger import digest_key
 from apps.api.requesty_legal_review import DECISION_MODEL
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
 from apps.api.signed_bundle_read import ADMISSION_SECONDS, SourceRead, read_signed_bundle
+from apps.api.signed_bundle_read import BundleReadRetryable as BundleReadRetryable
 from apps.api.signed_bundle_read import BundleReadTransientExhausted as BundleReadTransientExhausted
 from apps.api.signed_bundle_read import BundleReadUnavailable as BundleReadUnavailable
 from apps.api.signed_document_parse import parse_verified_original

@@ -89,8 +89,9 @@ def test_recheck_budget_after_sleep_before_dispatch(clock, monkeypatch, capsys):
         return dict(row), b"bytes", None, PrivateReadTemporarilyUnavailable() if row["n"] == 0 else None
 
     monkeypatch.setattr(scheduler, "sleep", lambda _: clock.__setitem__(0, 115.0))
-    with pytest.raises(scheduler.BundleReadTransientExhausted):
+    with pytest.raises(scheduler.BundleReadTransientExhausted) as exc:
         run(read)
+    assert not isinstance(exc.value, scheduler.BundleReadRetryable)
     assert calls == Counter(range(52))
     assert capsys.readouterr().out.splitlines() == ["DEV_SCALE_BUNDLE RECOVERY_DEADLINE 52 1 0 0 0"]
 
@@ -121,3 +122,25 @@ def test_aggregate_marker_disabled_outside_protected_dev(clock, monkeypatch, cap
     monkeypatch.setenv("CASEPROOF_SUPABASE_PROFILE", "production")
     run(lambda r: (dict(r), b"bytes", None, None), n=16)
     assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("fail_count", "time_expired", "eligible", "repeats"), [
+    (1, False, True, 1), (2, False, True, 1), (3, False, False, 1),
+    (1, True, False, 1), (13, False, False, 0), (52, False, False, 0),
+])
+def test_broad_outages_and_budget_exhaustion_never_authorize_an_outer_read(
+    clock, fail_count, time_expired, eligible, repeats,
+):
+    calls = Counter()
+
+    def read(row):
+        i = row["n"]
+        calls[i] += 1
+        if calls[i] == 2 and time_expired:
+            clock[0] = 123.0
+        return dict(row), b"bytes", None, PrivateReadTemporarilyUnavailable() if i < fail_count else None
+
+    with pytest.raises(scheduler.BundleReadTransientExhausted) as exc:
+        run(read)
+    assert isinstance(exc.value, scheduler.BundleReadRetryable) is eligible
+    assert sum(calls.values()) == 52 + repeats
