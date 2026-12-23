@@ -14,7 +14,8 @@ from typing import Any
 from uuid import uuid4
 
 from docx import Document
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Page, Request, sync_playwright
 from reportlab.pdfgen.canvas import Canvas
 
 from apps.api.access_control import InvalidBearer
@@ -192,6 +193,75 @@ def _sign_in_browser(page: Page, origin: str, email: str, password: str) -> str:
     return bearer
 
 
+def _selected_disposition(
+    page: Page, *, origin: str, case: str, brief: str, snapshot: str,
+    source_kind: str, click: Callable[[], None],
+) -> str:
+    """Observe the actual one-shot browser POST, not a capability GET or a replay.
+
+    Chromium can discard a response body on document transition. Read this one
+    response while it is paused at delivery, then continue it unchanged. Keep only
+    the verdict; no response payloads, headers or source excerpts enter logs.
+    """
+    base = f"{origin}/v2/matters/{case}/briefs/{brief}/dossier/snapshots/{snapshot}/deep-review"
+    selected: list[str] = []
+    observed: list[str | None] = []
+
+    def observe_consent(request: Request) -> None:
+        if request.method == "POST" and request.url == base + "/consent":
+            body = request.post_data_json
+            item = body.get("queue_item_id") if isinstance(body, dict) else None
+            if isinstance(item, str) and re.fullmatch(r"lclaim-[0-9a-f]{32}", item):
+                selected.append(item)
+
+    def targets_selection(method: str, url: str) -> bool:
+        return (method == "POST" and len(selected) == 1
+                and url == f"{base}/claims/{selected[0]}/model-advisory")
+
+    cdp = page.context.new_cdp_session(page)
+
+    def inspect(event: dict[str, Any]) -> None:
+        request = event["request"]
+        rid = {"requestId": event["requestId"]}
+        try:
+            if not targets_selection(request["method"], request["url"]):
+                return
+            result = None
+            if event.get("responseStatusCode") == 200:
+                data = cdp.send("Fetch.getResponseBody", rid)
+                raw = base64.b64decode(data["body"]) if data["base64Encoded"] else data["body"]
+                envelope = json.loads(raw)
+                if (envelope.get("schema") == "caseproof-selected-claim-advisory-v1"
+                        and envelope.get("case_id") == case and envelope.get("brief_id") == brief
+                        and envelope.get("snapshot_hash") == snapshot
+                        and envelope.get("source_kind") == source_kind
+                        and envelope.get("queue_item_id") == selected[0]
+                        and envelope.get("tier1_override_permitted") is False):
+                    value = disposition(envelope)
+                    if value in ("possible_overstatement", "possibly_unsupported", "no_issue_suggested"):
+                        result = value
+            observed.append(result)
+        except (ValueError, KeyError, TypeError, AttributeError, PlaywrightError):
+            observed.append(None)
+        finally:
+            cdp.send("Fetch.continueRequest", rid)
+
+    page.on("request", observe_consent)
+    try:
+        cdp.on("Fetch.requestPaused", inspect)
+        cdp.send("Fetch.enable", {"patterns": [
+            {"urlPattern": base + "/claims/*/model-advisory", "requestStage": "Response"},
+        ]})
+        with page.expect_response(lambda r: targets_selection(r.request.method, r.url)):
+            click()
+        if len(observed) != 1 or observed[0] is None:
+            raise RuntimeError("Selected advisory was not an evaluated, revision-bound response")
+        return observed[0]
+    finally:
+        page.remove_listener("request", observe_consent)
+        cdp.detach()
+
+
 def exercise(
     endpoint: LocalStackEndpoint,
     origin: str,
@@ -344,9 +414,10 @@ def exercise(
 
         # 6. Separate per-selection Decision-1 consent on Art. 8.5 (disagreement banner) & exhibit 1.
         art_item = deep_section.locator("li").filter(has_text="Article 8.5").first
-        with page.expect_response(lambda r: r.url.endswith("/model-advisory") and r.ok) as decision:
-            art_item.get_by_role("button", name="Examine link to source").click()
-        legal_result = disposition(decision.value.json())
+        legal_result = _selected_disposition(
+            page, origin=origin, case=case, brief=initial_brief, snapshot=initial_snapshot,
+            source_kind="law", click=art_item.get_by_role("button", name="Examine link to source").click,
+        )
         assert legal_result == "no_issue_suggested"
         art_item.get_by_text(
             "Conflict: Decision-1 flagged no issue, but the engine rejection remains authoritative and unchanged.",
@@ -369,9 +440,10 @@ def exercise(
               f"requested={sum(label is not None for _, label in pages)} legal_disposition={legal_result}", flush=True)
 
         exhibit_item = deep_section.locator("li").filter(has_text="Pièce 1").first
-        with page.expect_response(lambda r: r.url.endswith("/model-advisory") and r.ok) as exhibit_decision:
-            exhibit_item.get_by_role("button", name="Examine link to source").click()
-        assert disposition(exhibit_decision.value.json()) == "possibly_unsupported"
+        assert _selected_disposition(
+            page, origin=origin, case=case, brief=initial_brief, snapshot=initial_snapshot,
+            source_kind="exhibit", click=exhibit_item.get_by_role("button", name="Examine link to source").click,
+        ) == "possibly_unsupported"
         exhibit_item.get_by_text(
             "The source may not establish this claim", exact=False
         ).wait_for(timeout=30_000)
@@ -468,14 +540,24 @@ def exercise(
         page.get_by_role("heading", name="Preview release scope").wait_for(timeout=30_000)
         page.get_by_role("button", name="Review release details").click()
         with page.expect_response(
-            lambda r: r.url.endswith(base + "/releases") and r.request.method == "POST"
+            lambda r: r.url == origin + base + "/releases" and r.request.method == "POST"
         ) as release_resp:
             page.get_by_role("button", name="Acknowledge and create release").click()
         if release_resp.value.status != 200:
             raise RuntimeError(f"Browser export release failed ({release_resp.value.status})")
-        receipt = release_resp.value.json()
+        # A release has an authoritative GET. Reopen the exact ID sent by the UI,
+        # not "latest"; a document switch cannot discard the stored receipt.
+        submitted = release_resp.value.request.post_data_json
+        release_id = str(submitted["release_id"])
+        assert _UUID_RE.fullmatch(release_id) and submitted["snapshot_hash"] == snapshot
+        read = context.request.get(
+            f"{origin}{base}/releases/{release_id}", headers={"Authorization": f"Bearer {bearer}"},
+            max_redirects=0,
+        )
+        assert read.status == 200, f"Browser release readback failed ({read.status})"
+        receipt = read.json()
+        assert receipt["release_id"] == release_id and receipt["snapshot_hash"] == snapshot
         assert receipt["state"] == "released" and len(receipt["manifest"]["server_receipt"]) == 64
-        release_id = str(receipt["release_id"])
         expected_docx_sha = str(receipt["manifest"]["artifacts"]["docx"]["sha256"])
 
         download_btn = page.get_by_role("button", name="Verify SHA-256 and download DOCX")
