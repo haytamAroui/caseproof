@@ -1,7 +1,8 @@
-"""Cross-collection acceptance: one signed Word, three real offline check paths; no public law claims."""
+"""One signed Word, four offline collection checks. The legal material is synthetic."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from io import BytesIO
 
 import pytest
@@ -10,22 +11,46 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
-from apps.api.access_control import AccessRejected
-from apps.api.dossier_journey import canonical
+from application.litigation.belgian_corpus_reference import build_belgian_reference_pack
+from apps.api.access_control import AccessFailure, AccessRejected
+from apps.api.dossier_journey import create_dossier_router
 from apps.api.dossier_judgments import create_judgment_router
 from apps.api.eu_dossier_routes import EUReviewedDossierService, create_eu_dossier_router
 from apps.api.regional_dossier_routes import create_regional_dossier_router
 from tests import test_signed_regional_dossier as regional
 from tests.test_dossier_judgment_route import HEAD, Fixture, sha
 from tests.test_eu_reviewed_handoff import FR, NL, NOW, make_synthetic_eu_ports
+from tests.test_statutory_review_bindings import QUOTES
+
+
+class MixedStore(Fixture):
+    """Only persistence and identity are doubles. The normal dossier engine writes the snapshot."""
+
+    def rpc(self, bearer, case, action, cmd=None):
+        if (bearer, case) != ("fixture-token", self.case) or self.denied:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        if action == "context" and cmd is None:
+            return {"bundle_signature": "disposable-mixed-fixture"}
+        if action == "snapshot":
+            assert sha(cmd["serialized"].encode()) == cmd["snapshot_hash"]
+            self.serialized, self.snap = cmd["serialized"], cmd["snapshot_hash"]
+            return {}
+        if cmd == {"snapshot_hash": self.snap}:
+            if action == "decisions":
+                return {"decisions": []}
+            if action in {"read", "historical_read"}:
+                return {"serialized": self.serialized}
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
 
 
 def mixed_workspace(tmp_path, monkeypatch, language):
     """The FR interface is not a warrant to translate the Flemish edition; EU and judgments remain independent."""
-    s = Fixture(tmp_path / "selections", language)
+    s = MixedStore(tmp_path / "selections", language)
     monkeypatch.setattr(regional, "CASE", s.case)
     svc, _, _, _, _, _ = regional.install(tmp_path / "regional")
-    binding = svc.freeze(s.case)
+    s.regional_law = svc
+    federal_selection = replace(build_belgian_reference_pack().config, synthetic_test_dataset=True)
+    s.legal_corpus_for = lambda case: federal_selection if case == s.case else None
     _, publications, config, (cat, operator, urls) = make_synthetic_eu_ports()
     binding_eu = EUReviewedDossierService.from_reviewed_ports(
         operator_for=lambda case, _: operator if case == s.case else None,
@@ -44,11 +69,9 @@ def mixed_workspace(tmp_path, monkeypatch, language):
 
     monkeypatch.setattr("apps.api.eu_dossier_routes.datetime", Clock)
     doc = Document(BytesIO(s.data[s.brief]))
-    loc, phrase, federal = (
-        ("Article 5, paragraphe 1", FR, "Article 5 du Code civil : «Texte du dossier fictif.»")
-        if language == "fr"
-        else ("Artikel 5, lid 1", NL, "Artikel 5 Burgerlijk Wetboek: «Fictieve tekst.»")
-    )
+    loc, phrase = ("Article 5, paragraphe 1", FR) if language == "fr" else ("Artikel 5, lid 1", NL)
+    title, quotation = QUOTES[language]
+    federal = f"{title} : «{quotation}»"
     eu = f"{loc} [CELEX:32016R0679; {language}; 2020-01-01; 32016R0679] : «{phrase}»"
     for line in (federal, eu, regional.CLAIM, regional.CLAIM.replace("[NL]", "[FR]")):
         doc.add_paragraph(line)
@@ -56,16 +79,8 @@ def mixed_workspace(tmp_path, monkeypatch, language):
     doc.save(out)
     s.data[s.brief] = raw = out.getvalue()
     s.rows[0].update(sha256=sha(raw), byte_length=len(raw))
-    coverage = {"reviewed_vlaamse_codex": binding}
-    report = {"case_id": s.case, "brief_id": s.brief, "sources": s.rows, "coverage": coverage}
-    report["server_receipt"] = s.receipt(report)
-    frozen = s.serialized = canonical(report)
-    s.snap = sha(frozen.encode())
-    s.packet = s.packet.model_copy(update={"snapshot": s.snap})
-    s.path = s.path.parent / (s.snap + ".json")
-    s.save()
-
     app = FastAPI()
+    app.include_router(create_dossier_router(s))
     app.include_router(create_judgment_router(s, tmp_path / "selections"))
     app.include_router(create_eu_dossier_router(s, binding_eu))
     app.include_router(create_regional_dossier_router(s, svc))
@@ -74,7 +89,17 @@ def mixed_workspace(tmp_path, monkeypatch, language):
     async def masked(req, err):
         return JSONResponse({"error": err.code.value}, status_code=err.http_status)
 
-    return s, app, frozen
+    with TestClient(app) as c:
+        base = f"/v2/matters/{s.case}/briefs/{s.brief}/dossier"
+        result = c.post(base + "/checks", json={"draft_language": language}, headers=HEAD)
+        assert result.status_code == 200, result.text
+        readback = c.get(base, params={"snapshot_hash": s.snap}, headers=HEAD)
+        assert readback.status_code == 200, readback.text
+        assert readback.json() == result.json()
+    s.packet = s.packet.model_copy(update={"snapshot": s.snap})
+    s.path = s.path.parent / (s.snap + ".json")
+    s.save()
+    return s, app, s.serialized
 
 
 @pytest.mark.parametrize("language", ["fr", "nl"])
@@ -93,6 +118,22 @@ def test_one_frozen_word_keeps_authorities_languages_and_rights_separate(tmp_pat
         assert s.verify_receipt({k: v for k, v in d.items() if k != "server_receipt"}, d["server_receipt"])
         assert (d["case_id"], d["brief_id"], d["snapshot_hash"]) == (s.case, s.brief, s.snap)
 
+    import json
+
+    report = json.loads(frozen)
+    law = report["legal_check"]
+    assert law["dataset_scope"] == "synthetic_fixture_not_authority"
+    assert law["claim_support"] == "not_assessed"
+    positives = [row for row in law["rows"] if row["status"] == "PASS"]
+    assert [(r["article"], r["quote"]) for r in positives] == [("8.8", QUOTES[language][1])]
+    federal = positives[0]
+    federal_suffix = f"/legal/{federal['reference_id']}/source"
+    metadata = get(federal_suffix)
+    assert (metadata["snapshot_hash"], metadata["mode"], metadata["edition_source"]["language"]) == (
+        s.snap, "metadata_only", language,
+    )
+    assert metadata["edition_source"]["derived_sha256"] == federal["source_sha256"]
+    assert metadata["edition_source"]["source_kind"] == "synthetic"
     decision = get("/judgments")
     assert len(decision["rows"]) == 1
     assert decision["rows"][0]["wording"] == "matches_court_wording_only"
@@ -132,3 +173,7 @@ def test_one_frozen_word_keeps_authorities_languages_and_rights_separate(tmp_pat
         denial = c.get(path + suffix, headers=HEAD)
         assert denial.status_code in {403, 404}, denial.text
     assert not s.calls  # current processing rights are checked before any private bytes are reopened
+    # Historical metadata is scoped to the current matter/evidence grant, not a new text processing grant.
+    s.denied = True
+    assert c.get(path + federal_suffix, headers=HEAD).status_code == 404
+    assert not s.calls

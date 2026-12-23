@@ -2,7 +2,7 @@
 
 Build frontend/dist; run: pytest -q tests/mixed_authority_browser.py
 Set CASEPROOF_QA_CHROMIUM to a known local Chromium executable if Playwright's own browser is absent.
-The synthetic signed store replaces only Supabase/Storage; the three inspection APIs have no mocks.
+The synthetic signed store replaces Supabase/Storage; all four collection checks use application code.
 """
 
 import json
@@ -15,44 +15,19 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from fastapi import Header
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from playwright.sync_api import expect, sync_playwright
 
 from tests.test_mixed_authority_dossier import mixed_workspace
+from tests.test_statutory_review_bindings import QUOTES
 
 
 @pytest.mark.parametrize("language", ["fr", "nl"])
-def test_real_local_browser_three_legal_collections(tmp_path, monkeypatch, language):
+def test_real_local_browser_four_legal_collections(tmp_path, monkeypatch, language):
     s, app, original = mixed_workspace(tmp_path, monkeypatch, language)
     dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
     assert (dist / "index.html").is_file(), "Build the frontend used by this test first."
-    base = f"/v2/matters/{s.case}/briefs/{s.brief}/dossier"
-
-    @app.get(base)
-    def report(snapshot_hash: str, authorization: str = Header()):
-        saved = s.frozen_report(authorization.removeprefix("Bearer "), s.case, s.brief, snapshot_hash)
-        s.require_current_processing_scope(authorization.removeprefix("Bearer "), saved)
-        return {
-            "schema": "caseproof-dossier-v1",
-            "case_id": s.case,
-            "brief_id": s.brief,
-            "snapshot_hash": snapshot_hash,
-            "coverage": saved["coverage"],
-            "findings": [],
-        }
-
-    @app.get(base + "/reviews")
-    def empty_ledger(snapshot_hash: str, authorization: str = Header()):
-        s.frozen_report(authorization.removeprefix("Bearer "), s.case, s.brief, snapshot_hash)
-        return {
-            "schema": "caseproof-review-ledger-v1",
-            "case_id": s.case,
-            "brief_id": s.brief,
-            "snapshot_hash": s.snap,
-            "decisions": [],
-        }
 
     app.mount("/workspace/assets", StaticFiles(directory=dist / "assets"))
 
@@ -90,6 +65,12 @@ def test_real_local_browser_three_legal_collections(tmp_path, monkeypatch, langu
                         f"{host}/workspace/matters/{s.case}/briefs/{s.brief}?snapshot={s.snap}&lang={language}"
                     )
                     page.get_by_role("button", name="Connect session").click()
+                    # Check a federal finding from the real POST/read-back report in the same page;
+                    # a mention in the Word or one of the three complementary panels is not enough.
+                    law = page.locator("section[aria-labelledby=dossier-legal-heading]")
+                    federal = law.locator("details").filter(has=page.locator("summary", has_text=QUOTES[language][0])).first
+                    federal.locator(":scope > summary").click()
+                    expect(federal.locator("mark")).to_have_text(QUOTES[language][1])
                     court = page.get_by_role(
                         "region", name=re.compile("Jurisprudence sélectionnée|Geselecteerde rechtspraak")
                     )
