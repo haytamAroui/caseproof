@@ -73,8 +73,8 @@ def store(mode='normal'):
     report = {'snapshot_hash': 'a'*64, 'findings': [{'reference_id': 'ref-0000',
               'literal': 'p. 2', 'region': 'word/document.xml', 'offsets': {'start': 12, 'end': 16}}]}
     service.load = lambda *args: (report, raw)
-    service.reopen = lambda *args: (report, raw)
     service.frozen_report = lambda *args: report
+    service.reopen = lambda *args: (service.frozen_report(*args), raw)
     service.correction_review_receipt = lambda *args: {'review_request_id': 'persisted'}
     return service, command
 
@@ -135,7 +135,8 @@ def test_reserved_retry_revalidates_report_anchor():
     service, command = store('corrupt')
     with pytest.raises(AccessRejected):
         service.commit_correction('signed', 'case', 'old', command)
-    service.frozen_report = lambda *args: {'findings': [{'reference_id': 'ref-0000', 'literal': 'another'}]}
+    service.frozen_report = lambda *args: {
+        'snapshot_hash': command.snapshot_hash, 'findings': [{'reference_id': 'ref-0000', 'literal': 'another'}]}
     with pytest.raises(HTTPException) as error:
         service.commit_correction('signed', 'case', 'old', command)
     assert error.value.status_code == 422

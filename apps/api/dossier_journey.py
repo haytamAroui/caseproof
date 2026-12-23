@@ -760,28 +760,20 @@ class DossierStore:
                 )
             except StaleDossierConflict:
                 raise HTTPException(412, "snapshot is stale") from None
-            report, original = reopen_for_mutation(self, bearer, case, brief, command.snapshot_hash)
-            if report["snapshot_hash"] != command.snapshot_hash:
-                raise HTTPException(412, "snapshot is stale")
-            finding = next((f for f in report["findings"] if f["reference_id"] == command.reference_id), None)
-            if finding is None:
-                raise HTTPException(422, "unknown correction reference")
-        elif existing.get("state") == "reserved":
-            report = self.frozen_report(bearer, case, brief, command.snapshot_hash)
-            finding = next((f for f in report["findings"] if f["reference_id"] == command.reference_id), None)
-            if finding is None:
-                raise HTTPException(422, "unknown correction reference")
-            original = self.client.library.read(
-                bearer=bearer, case_id=case, document_id=existing["document_id"], version_id=brief
-            )
-        else:
+        elif existing.get("state") != "reserved":
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        # A reservation preserves the command and actor's review, not current
+        # source authority. Resume against the exact frozen snapshot and every
+        # current signed original, just as on the initial attempt. Large
+        # bundles use the same bounded all-source read path as the preview.
+        report, original = reopen_for_mutation(self, bearer, case, brief, command.snapshot_hash)
+        if report["snapshot_hash"] != command.snapshot_hash:
+            raise HTTPException(412, "snapshot is stale")
+        finding = next((f for f in report["findings"] if f["reference_id"] == command.reference_id), None)
+        if finding is None:
+            raise HTTPException(422, "unknown correction reference")
+        # reopen_for_mutation already checked PROCESS rights on these originals.
         gate = getattr(self, "rights_gate", None)
-        if gate is not None:
-            gate.require_bundle(
-                bearer=bearer, case_id=case,
-                sources=report.get("sources", []), action=Action.PROCESS,
-            )
         try:
             validate_correction_target(original, finding, brief, command)
             derivative = corrected_docx_preview(
@@ -810,13 +802,18 @@ class DossierStore:
             },
         )
         if (
-            reserved.get("parent_version_id") != brief
+            reserved.get("state") not in ("reserved", "active")
+            or reserved.get("parent_version_id") != brief
             or reserved.get("parent_snapshot_hash") != command.snapshot_hash
             or reserved.get("reference_id") != command.reference_id
             or reserved.get("original_sha256") != digest
             or reserved.get("byte_length") != len(derivative)
         ):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        # Another request may have finished this same operation during the
+        # fresh source reads. Honor the durable receipt rather than writing again.
+        if reserved["state"] == "active":
+            return {**reserved, "committed": True, "requires_recheck": True}
         if gate is not None:
             gate.require_bundle(
                 bearer=bearer, case_id=case,
@@ -829,10 +826,20 @@ class DossierStore:
             "version_id": reserved["version_id"],
         }
         try:
-            self.client.library.put_once(data=derivative, **params)
-        except (PrivateStorageExists, PrivateStorageOutcomeUnknown):
-            pass  # Only the following fresh signed readback can reconcile the write.
-        readback = self.client.library.read(**params)
+            try:
+                self.client.library.put_once(data=derivative, **params)
+            except (PrivateStorageExists, PrivateStorageOutcomeUnknown):
+                pass  # Never repeat a PUT on an uncertain or existing write.
+            try:
+                readback = self.client.library.read(**params)
+            except PrivateReadTemporarilyUnavailable:
+                # Only this immutable, independently signed read is retryable.
+                # A denial, corruption or untyped unknown outcome is not.
+                readback = self.client.library.read(**params)
+        except PrivateStorageDenied:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         if len(readback) != len(derivative) or hashlib.sha256(readback).hexdigest() != digest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         if gate is not None:
