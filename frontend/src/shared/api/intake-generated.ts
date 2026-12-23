@@ -2,6 +2,7 @@
 
 export type BriefId = string | null;
 export type BundleSignature = string | null;
+export type CapacityProof = string | null;
 export type CaseId = string;
 export type ConfirmationId = string | null;
 export type Label = "stuk" | "piece";
@@ -174,6 +175,7 @@ export type TotalPdfPages1 = number;
 export interface IntakeView {
   brief_id?: BriefId;
   bundle_signature?: BundleSignature;
+  capacity_proof?: CapacityProof;
   case_id: CaseId;
   confirmation_id?: ConfirmationId;
   entries: Entries;

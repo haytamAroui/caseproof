@@ -23,5 +23,9 @@ jobs:
           version: 3.1.0
       - name: Install Chromium
         run: uv run --locked python -m playwright install --with-deps chromium
+      - name: Verify the browser reads the selected advisory across navigation
+        env:
+          CASEPROOF_PACKAGED_BROWSER_REGRESSION: '1'
+        run: uv run --locked python -m pytest -q tests/test_packaged_selected_advisory_browser.py
       - name: Exercise packaged API against owned ephemeral Auth, Postgres and Storage
         run: uv run --locked python -m scripts.packaged_disposable

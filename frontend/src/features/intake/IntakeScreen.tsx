@@ -238,6 +238,8 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       session.assert(epoch);
       setReceipt(registered);
 
+      const pageProofs = registered.capacity_proof ?? undefined;
+
       let rightsBlocked = false;
       let anyFailed = false;
       const failedIssues: IntakeFileIssue[] = [];
@@ -284,6 +286,15 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             local.file,
             control.signal,
           );
+          session.assert(epoch);
+          control.signal.throwIfAborted();
+          if (rightsBlocked) {
+            updateItem(source.filename, {
+              status: 'rights_required',
+              detail: 'Waiting for processing rights',
+            });
+            return;
+          }
           if (sha256 !== source.sha256) {
             throw new IntakeValidationError(
               'Selected file changed during upload.',
@@ -302,7 +313,11 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             await api.uploadSourceBytes(
               `/v2/workspace/intake/matters/${caseId}/sources/${source.document_id}/${source.version_id}/bytes`,
               bytes,
-              { sha256, mediaType: source.media_type },
+              {
+                sha256,
+                mediaType: source.media_type,
+                ...(source.role === 'exhibit' && pageProofs ? { pageProofs } : {}),
+              },
               control.signal,
             ),
             caseId,
@@ -349,7 +364,10 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           } else {
             updateItem(source.filename, {
               status: 'failed',
-              detail: 'Upload interrupted or rejected; retry to reconcile',
+              detail:
+                uploadError instanceof ApiError && uploadError.status === 409
+                  ? 'Re-register the same originals to refresh the manifest proof, then retry.'
+                  : 'Upload interrupted or rejected; retry to reconcile',
             });
           }
         }
@@ -383,7 +401,12 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               await uploadOne(source);
             }
           });
-          await Promise.all(workers);
+          // Wait for *all* started work before unlocking the form, including on logout.
+          const settled = await Promise.allSettled(workers);
+          const failure = settled.find((r) => r.status === 'rejected');
+          if (failure?.status === 'rejected') throw failure.reason;
+          session.assert(epoch);
+          control.signal.throwIfAborted();
         }
       }
 
