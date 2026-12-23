@@ -219,10 +219,32 @@ def test_maximum_synthetic_dossier_correction_review_release_and_revoke(monkeypa
     original_rows = deepcopy(store.rows)
     if real_visual:
         from application.litigation.ocr_cache import InMemoryOCRPageCache
+        from infrastructure.parsers.ocr_geometry_sidecar import verify_page_geometry
+        from infrastructure.parsers.pdf_ocr import LocalPDFOCR
         from infrastructure.parsers.pdf_visual_fidelity import PDFVisualFidelity
 
         store.visual = PDFVisualFidelity()
         store.ocr_cache = InMemoryOCRPageCache()
+        # Ingest the true scan with the same OCR geometry conversion used in DEV.
+        # Persist only into this disposable test port, never external Storage.
+        scan_artifacts = {}
+        def save_geometry(ref, payload):
+            scan_artifacts[ref.page_number] = (ref, verify_page_geometry(ref, payload))
+        class ScanParser:
+            def parse(self, source):
+                return parse_pdf(source.content)
+        scan_row = original_rows[3]
+        parse_verified_original(document_id=scan_row['document_id'], version_id=scan_row['version_id'],
+                                data=bundle[3].content, media_type=scan_row['media_type'],
+                                parser=ScanParser(), ocr=LocalPDFOCR(), persist_geometry=save_geometry)
+        assert 1 in scan_artifacts and scan_artifacts[1][1]['words']
+
+        def actual_geometry(bearer, version, page):
+            store.auth(bearer, store.case)
+            if version == scan_row['version_id'] and page in scan_artifacts:
+                return scan_artifacts[page]
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        store.client.read_geometry = actual_geometry
 
     class Parser:
         def parse(self, source):
