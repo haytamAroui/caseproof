@@ -573,6 +573,7 @@ class WorkspaceIntake:
         total_pages = page_count or 0
         all_verified = True
         to_probe: list[dict[str, Any]] = []
+        cached_siblings: list[dict[str, Any]] = []
         with self._state_lock:
             absent_for_case = self._known_absent.get(case)
             for other in manifest:
@@ -582,6 +583,7 @@ class WorkspaceIntake:
                 cached_pages = self._verified_pages.get(cache_key)
                 if cached_pages is not None:
                     total_pages += cached_pages
+                    cached_siblings.append(other)
                 elif absent_for_case is not None and other["version_id"] in absent_for_case:
                     all_verified = False
                 else:
@@ -655,6 +657,16 @@ class WorkspaceIntake:
                     raise ValueError("readback differs")
             except (PrivateStorageFailure, ValueError):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+
+        # Immutable parse metadata suffices for capacity, not for current
+        # availability/integrity under this signed actor. Only pay for the
+        # additional readback if this receipt could otherwise declare the
+        # WHOLE manifest verified. Missing, masked and drifted siblings never
+        # downgrade the independently verified current source, only the bundle.
+        if all_verified and cached_siblings:
+            with ThreadPoolExecutor(max_workers=min(8, len(cached_siblings))) as pool:
+                statuses = pool.map(lambda s: self._read_one_status(bearer, case, s), cached_siblings)
+                all_verified = all(status == "verified" for status in statuses)
 
         self._record_verified_pages(
             case, version_id, row["sha256"], int(row["byte_length"]), page_count or 0

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import Mock
 from uuid import UUID, uuid4
@@ -99,6 +100,7 @@ def _in_memory_intake(
     *,
     fail_once_filename: str | None = None,
     rights_gate: object | None = None,
+    can_read: Callable[[str, str], bool] | None = None,
 ) -> tuple[TestClient, list[dict[str, object]], dict[str, bytes], dict[str, int]]:
     import apps.api.workspace_intake as module
 
@@ -145,6 +147,8 @@ def _in_memory_intake(
         with read_lock:
             calls["read"] += 1
         vid = str(kw["version_id"])
+        if can_read is not None and not can_read(str(kw["bearer"]), vid):
+            raise PrivateStorageDenied("unavailable")
         if vid not in storage:
             raise PrivateStorageDenied("missing")
         return storage[vid]
@@ -789,8 +793,9 @@ def test_fifty_exhibit_one_thousand_page_staged_upload_is_linear_and_single_sour
     assert view["readback_complete"] is True
     assert view["total_pdf_pages"] == 1000
     assert calls["put"] == 52
-    # O(N) bound: 52 (register) + 104 (upload absent check + readback) + 52 (context) = 208.
-    assert calls["read"] <= 250, f"Expected O(N) reads, got {calls['read']}"
+    # 52 registration reads + 104 per-file reads + 51 fresh cached siblings on the
+    # only globally complete upload receipt + 52 independent final context reads.
+    assert calls["read"] <= 259, f"Expected O(N) reads, got {calls['read']}"
 
     # DossierStore.source_original reads strictly one object, masks foreign/unknown, verifies hash.
     store = DossierStore.__new__(DossierStore)
@@ -822,3 +827,59 @@ def test_fifty_exhibit_one_thousand_page_staged_upload_is_linear_and_single_sour
     with pytest.raises(AccessRejected) as corrupt:
         store.source_original("bearer", CASE_ID, brief_id, target_id)
     assert corrupt.value.code == AccessFailure.SERVICE_UNAVAILABLE
+
+
+@pytest.mark.parametrize("change", ["absent", "digest", "actor_visibility"])
+def test_warm_page_counts_cannot_confirm_current_sibling_readback(
+    monkeypatch: pytest.MonkeyPatch, change: str,
+) -> None:
+    files = [("draft", "d.docx", _make_docx(["draft"])),
+             ("inventory", "i.txt", b"Piece 1 synthetic"), ("exhibit", "p.pdf", _make_pdf(1))]
+    hidden: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str]] = set()
+
+    def visible(bearer: str, version: str) -> bool:
+        seen.add((bearer, version))
+        return (bearer, version) not in hidden
+
+    client, rows, storage, _ = _in_memory_intake(monkeypatch, files, can_read=visible)
+    endpoint = f"/v2/workspace/intake/matters/{CASE_ID}"
+    auth = {"Authorization": "Bearer synthetic"}
+    response = client.post(endpoint + "/manifests", headers=auth, json={
+        "request_id": str(uuid4()), "checks": _checks(client, files),
+        "files": [_meta(*item) for item in files],
+    })
+    assert response.status_code == 200 and not response.json()["readback_complete"]
+
+    def upload(i: int, actor: str) -> dict:
+        item, row = files[i], rows[i]
+        res = client.post(f"{endpoint}/sources/{row['document_id']}/{row['version_id']}/bytes",
+                          content=item[2], headers={"Authorization": "Bearer " + actor,
+                          "Content-Type": str(row["media_type"]), "X-CaseProof-SHA256": str(row["sha256"])})
+        assert res.status_code == 200
+        return res.json()
+
+    upload(0, "synthetic")
+    upload(1, "synthetic")
+    sibling = str(rows[0]["version_id"])
+    if change == "absent":
+        del storage[sibling]
+    elif change == "digest":
+        # Equal length; a length-only terminal check would miss this.
+        storage[sibling] = bytes([storage[sibling][0] ^ 1]) + storage[sibling][1:]
+    else:
+        hidden.add(("second-reviewer", sibling))
+    last = upload(2, "second-reviewer")
+    assert ("second-reviewer", sibling) in seen
+    assert last["source"]["readback"] == "verified" and last["readback_complete"] is False
+    current = client.get(endpoint, headers={"Authorization": "Bearer second-reviewer"})
+    # The canonical GET likewise refuses to declare a complete bundle. Depending
+    # on the reason it can also fail closed with a service-integrity rejection.
+    if current.status_code == 200:
+        assert current.json()["readback_complete"] is False
+    else:
+        assert change == "digest" and current.status_code == 503
+    storage[sibling] = files[0][2]
+    hidden.clear()
+    recovered = upload(2, "second-reviewer")
+    assert recovered["source"]["readback"] == "verified" and recovered["readback_complete"] is True
