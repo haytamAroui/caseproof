@@ -13,6 +13,9 @@ import hashlib
 import http.client
 import json
 import re
+import threading
+from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
 from uuid import UUID, uuid5
 
@@ -285,8 +288,44 @@ def preflight(command: IntakeCommand) -> list[bytes]:
 
 
 class WorkspaceIntake:
+    _MAX_VERIFIED_PAGE_ENTRIES = 4096
+    _MAX_TRACKED_CASES = 128
+
     def __init__(self, client: JourneyClient, store: DossierStore):
         self.client, self.store = client, store
+        self._state_lock = threading.Lock()
+        self._verified_pages: dict[tuple[str, str, str, int], int] = {}
+        self._known_absent: dict[str, set[str]] = {}
+
+    def _read_one_status(
+        self, bearer: str, case: str, row: Mapping[str, Any]
+    ) -> Literal["verified", "unknown", "integrity_mismatch"]:
+        try:
+            raw = self.client.library.read(
+                bearer=bearer,
+                case_id=case,
+                document_id=row["document_id"],
+                version_id=row["version_id"],
+            )
+        except PrivateStorageFailure:
+            return "unknown"
+        return (
+            "verified"
+            if len(raw) == row["byte_length"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
+            else "integrity_mismatch"
+        )
+
+    def _record_verified_pages(
+        self, case: str, version_id: str, sha256: str, byte_length: int, pages: int
+    ) -> None:
+        key = (case, version_id, sha256, byte_length)
+        with self._state_lock:
+            if key not in self._verified_pages and len(self._verified_pages) >= self._MAX_VERIFIED_PAGE_ENTRIES:
+                del self._verified_pages[next(iter(self._verified_pages))]
+            self._verified_pages[key] = pages
+            absent = self._known_absent.get(case)
+            if absent is not None:
+                absent.discard(version_id)
 
     def register(
         self, bearer: str, case: str, request: str, metadata: list[dict[str, Any]]
@@ -399,25 +438,23 @@ class WorkspaceIntake:
         metadata = [f.model_dump() for f in command.files]
         request = str(uuid5(UUID(case), json.dumps(metadata, sort_keys=True, separators=(",", ":"))))
         rows = self.register(bearer, case, request, metadata)["sources"]
-        source_views: list[SourceView] = []
-        for row in rows:
-            readback: Literal["verified", "unknown", "integrity_mismatch"]
-            try:
-                raw = self.client.library.read(
-                    bearer=bearer,
-                    case_id=case,
-                    document_id=row["document_id"],
-                    version_id=row["version_id"],
-                )
-            except PrivateStorageFailure:
-                readback = "unknown"
-            else:
-                readback = (
-                    "verified"
-                    if len(raw) == row["byte_length"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
-                    else "integrity_mismatch"
-                )
-            source_views.append(SourceView(**row, processing="unavailable", readback=readback))
+        if len(rows) > 1:
+            with ThreadPoolExecutor(max_workers=min(8, len(rows))) as pool:
+                statuses = list(pool.map(lambda r: self._read_one_status(bearer, case, r), rows))
+        else:
+            statuses = [self._read_one_status(bearer, case, r) for r in rows]
+        with self._state_lock:
+            if case not in self._known_absent and len(self._known_absent) >= self._MAX_TRACKED_CASES:
+                del self._known_absent[next(iter(self._known_absent))]
+            self._known_absent[case] = {
+                row["version_id"]
+                for row, readback in zip(rows, statuses, strict=True)
+                if readback == "unknown"
+            }
+        source_views = [
+            SourceView(**row, processing="unavailable", readback=readback)
+            for row, readback in zip(rows, statuses, strict=True)
+        ]
         if source_views and all(s.readback == "verified" for s in source_views):
             return self.context(bearer, case)
         matching = build_intake_matching(
@@ -531,11 +568,26 @@ class WorkspaceIntake:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
         # Compute cumulative PDF pages across other already-preserved exhibits before writing.
+        # Reuse verified immutable page counts and register_manifest-observed absences on this worker
+        # to avoid O(N^2) remote Storage re-reads and PDF re-parses during 52-file staged intake.
         total_pages = page_count or 0
         all_verified = True
-        for other in manifest:
-            if other["version_id"] == version_id:
-                continue
+        to_probe: list[dict[str, Any]] = []
+        with self._state_lock:
+            absent_for_case = self._known_absent.get(case)
+            for other in manifest:
+                if other["version_id"] == version_id:
+                    continue
+                cache_key = (case, other["version_id"], other["sha256"], int(other["byte_length"]))
+                cached_pages = self._verified_pages.get(cache_key)
+                if cached_pages is not None:
+                    total_pages += cached_pages
+                elif absent_for_case is not None and other["version_id"] in absent_for_case:
+                    all_verified = False
+                else:
+                    to_probe.append(other)
+
+        def _probe_other(other: dict[str, Any]) -> tuple[dict[str, Any], Literal["verified", "unknown", "integrity_mismatch", "parse_error"], int]:
             try:
                 other_raw = self.client.library.read(
                     bearer=bearer,
@@ -544,11 +596,9 @@ class WorkspaceIntake:
                     version_id=other["version_id"],
                 )
             except PrivateStorageFailure:
-                all_verified = False
-                continue
+                return (other, "unknown", 0)
             if len(other_raw) != other["byte_length"] or hashlib.sha256(other_raw).hexdigest() != other["sha256"]:
-                all_verified = False
-                continue
+                return (other, "integrity_mismatch", 0)
             if other["role"] == "exhibit":
                 try:
                     _, other_manifest = parse_verified_original(
@@ -557,9 +607,29 @@ class WorkspaceIntake:
                         data=other_raw,
                         media_type=other["media_type"],
                     )
-                    total_pages += len(other_manifest["pages"])
+                    return (other, "verified", len(other_manifest["pages"]))
                 except ExtractionError:
-                    all_verified = False
+                    return (other, "parse_error", 0)
+            return (other, "verified", 0)
+
+        if len(to_probe) > 1:
+            with ThreadPoolExecutor(max_workers=min(8, len(to_probe))) as pool:
+                probed = list(pool.map(_probe_other, to_probe))
+        else:
+            probed = [_probe_other(other) for other in to_probe]
+        for other, status, other_pages in probed:
+            if status == "verified":
+                total_pages += other_pages
+                self._record_verified_pages(
+                    case, other["version_id"], other["sha256"], int(other["byte_length"]), other_pages
+                )
+            else:
+                all_verified = False
+                if status == "unknown":
+                    with self._state_lock:
+                        absent = self._known_absent.get(case)
+                        if absent is not None:
+                            absent.add(other["version_id"])
 
         if existing is not None:
             if existing != raw:
@@ -585,6 +655,10 @@ class WorkspaceIntake:
                     raise ValueError("readback differs")
             except (PrivateStorageFailure, ValueError):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+
+        self._record_verified_pages(
+            case, version_id, row["sha256"], int(row["byte_length"]), page_count or 0
+        )
 
         source_view = SourceView(
             **{
@@ -716,42 +790,30 @@ class WorkspaceIntake:
             pending = self.client.bundle_manifest(bearer, case)["sources"]
             # Each state is independently established through a fresh signed read.
             # Missing and masked Storage objects remain indistinguishable.
-            partial_sources: list[SourceView] = []
-            for row in pending:
-                readback: Literal["verified", "unknown", "integrity_mismatch"]
-                try:
-                    raw = self.client.library.read(
-                        bearer=bearer,
-                        case_id=case,
-                        document_id=row["document_id"],
-                        version_id=row["version_id"],
-                    )
-                except PrivateStorageFailure:
-                    readback = "unknown"
-                else:
-                    readback = (
-                        "verified"
-                        if len(raw) == row["byte_length"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
-                        else "integrity_mismatch"
-                    )
-                partial_sources.append(
-                    SourceView(
-                        **{
-                            k: row[k]
-                            for k in (
-                                "role",
-                                "filename",
-                                "document_id",
-                                "version_id",
-                                "sha256",
-                                "byte_length",
-                                "media_type",
-                            )
-                        },
-                        processing="unavailable",
-                        readback=readback,
-                    )
+            if len(pending) > 1:
+                with ThreadPoolExecutor(max_workers=min(8, len(pending))) as pool:
+                    pending_statuses = list(pool.map(lambda r: self._read_one_status(bearer, case, r), pending))
+            else:
+                pending_statuses = [self._read_one_status(bearer, case, r) for r in pending]
+            partial_sources = [
+                SourceView(
+                    **{
+                        k: row[k]
+                        for k in (
+                            "role",
+                            "filename",
+                            "document_id",
+                            "version_id",
+                            "sha256",
+                            "byte_length",
+                            "media_type",
+                        )
+                    },
+                    processing="unavailable",
+                    readback=readback,
                 )
+                for row, readback in zip(pending, pending_statuses, strict=True)
+            ]
             partial_matching = build_intake_matching(
                 inventory_text=None,
                 sources=[s.model_dump() for s in partial_sources],
@@ -939,6 +1001,8 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
         x_caseproof_sha256: str = Header(default=""),
         content_type: str | None = Header(default=None),
     ) -> SourceUploadReceipt:
+        from starlette.concurrency import run_in_threadpool
+
         s, bearer = active(authorization)
         chunks: list[bytes] = []
         size = 0
@@ -947,7 +1011,8 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
             if size > MAX_SOURCE_BYTES:
                 raise HTTPException(413, "intake_body_too_large")
             chunks.append(chunk)
-        return s.upload_source_bytes(
+        return await run_in_threadpool(
+            s.upload_source_bytes,
             bearer,
             str(case_id),
             str(document_id),

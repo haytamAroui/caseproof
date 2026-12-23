@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -67,7 +68,7 @@ class SignedRightsGate:
         if not sources or len(sources) > MAX_BUNDLE_SOURCES:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         found: set[str] = set()
-        results: list[Evaluation] = []
+        validated: list[tuple[str, str]] = []
         for row in sources:
             if not isinstance(row, Mapping):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
@@ -80,8 +81,33 @@ class SignedRightsGate:
             ):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
             found.add(version_id)
-            results.append(self.require(
+            validated.append((document_id, version_id))
+        if len(validated) == 1:
+            document_id, version_id = validated[0]
+            return (self.require(
                 bearer=bearer, case_id=case_id, document_id=document_id,
                 version_id=version_id, action=action, same_matter=same_matter,
-            ))
+            ),)
+
+        def _check(item: tuple[str, str]) -> tuple[Evaluation | None, BaseException | None]:
+            doc_id, ver_id = item
+            try:
+                return (
+                    self.require(
+                        bearer=bearer, case_id=case_id, document_id=doc_id,
+                        version_id=ver_id, action=action, same_matter=same_matter,
+                    ),
+                    None,
+                )
+            except BaseException as exc:
+                return (None, exc)
+
+        with ThreadPoolExecutor(max_workers=min(8, len(validated))) as pool:
+            outcomes = list(pool.map(_check, validated))
+        results: list[Evaluation] = []
+        for evaluation, exc in outcomes:
+            if exc is not None:
+                raise exc
+            assert evaluation is not None
+            results.append(evaluation)
         return tuple(results)

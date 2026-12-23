@@ -112,6 +112,43 @@ def test_bundle_checks_all_server_resolved_sources_before_protected_action():
     assert exc.value.code == AccessFailure.SERVICE_UNAVAILABLE
 
 
+def test_bundle_evaluates_fifty_two_sources_concurrently_in_order_and_fails_closed():
+    class IndexedReader:
+        def __init__(self, denied_version: str | None = None) -> None:
+            self.denied_version = denied_version
+            self.seen: list[str] = []
+
+        def read(self, *, bearer: str, case_id: str, document_id: str, version_id: str):
+            self.seen.append(version_id)
+            if version_id == self.denied_version:
+                return policy(export=False)
+            return RightsPolicy(
+                version=len(self.seen),
+                authorization_reference="ref",
+                classification="CLIENT_CONFIDENTIAL",
+                origin="CLIENT_UPLOAD",
+                permissions={
+                    "process": True, "indexForSearch": True,
+                    "useAcrossMatters": False, "export": True,
+                },
+            )
+
+    sources = [{"document_id": DOCUMENT, "version_id": str(uuid4())} for _ in range(52)]
+    reader = IndexedReader()
+    result = SignedRightsGate(reader).require_bundle(
+        bearer="signed", case_id=CASE, action=Action.EXPORT, sources=sources
+    )
+    assert len(result) == 52
+    assert set(reader.seen) == {s["version_id"] for s in sources}
+
+    denied_target = sources[41]["version_id"]
+    with pytest.raises(AccessRejected) as exc:
+        SignedRightsGate(IndexedReader(denied_version=denied_target)).require_bundle(
+            bearer="signed", case_id=CASE, action=Action.EXPORT, sources=sources
+        )
+    assert exc.value.code == AccessFailure.RESOURCE_MASKED
+
+
 @pytest.mark.parametrize("sources", [[], [{}], [{"document_id": "x"}]])
 def test_incomplete_or_empty_source_scope_never_authorizes(sources):
     with pytest.raises(AccessRejected):
