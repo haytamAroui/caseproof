@@ -142,6 +142,12 @@ def native(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> Session:
     monkeypatch.setattr(SupabaseAuthUserVerifier, "verify_bearer", verify_bearer)
     monkeypatch.setattr(HttpsSupabaseUserLookup, "get_verified_user", verified_user)
     monkeypatch.setattr(SignedRightsPolicyReader, "read", get_rights)
+
+    def get_rights_bundle(_reader, *, bearer, case_id, sources):
+        return tuple(get_rights(_reader, bearer=bearer, case_id=case_id, document_id=document, version_id=version)
+                     for document, version in sources)
+
+    monkeypatch.setattr(SignedRightsPolicyReader, "read_bundle", get_rights_bundle)
     return session
 
 
