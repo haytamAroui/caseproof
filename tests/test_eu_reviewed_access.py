@@ -14,7 +14,7 @@ from apps.api.access_control import AccessRejected
 from apps.api.eu_dossier_routes import create_eu_dossier_router
 from apps.api.eu_reviewed_composition import PREFIX, from_environ
 from infrastructure.legal_sources.eu_reviewed_access import EULibraryUnavailable
-from tests.test_eu_dossier_routes import ALLOWED, CASE, FR, PATH, _bind_draft, _client, _docx
+from tests.test_eu_dossier_routes import ALLOWED, CASE, FR, HASH, PATH, _bind_draft, _client, _docx
 from tests.test_eu_reviewed_handoff import FR as REVIEWED_TEXT
 from tests.test_eu_reviewed_handoff import PDF
 from tests.test_eu_reviewed_handoff import setup as reviewed_setup  # noqa: F401
@@ -152,15 +152,31 @@ def test_startup_rejects_bad_operator_bundle(installed, failure):
         from_environ(env)
 
 
-def test_standalone_entry_mounts_real_loader_without_network(installed, monkeypatch):
-    from runpy import run_module
+@pytest.mark.parametrize("enabled", [True, False], ids=["configured", "disabled"])
+def test_standalone_entry_mounts_real_loader_without_network(installed, monkeypatch, enabled):
+    import os
+    from pathlib import Path
+    from runpy import run_path
 
     env, _, _, _ = installed
+    # Never inherit real operator settings in a synthetic startup test.
+    for name in tuple(os.environ):
+        if name.startswith("CASEPROOF_") or name == "ENFORCE_DOCUMENT_RIGHTS":
+            monkeypatch.delenv(name)
     for name, value in env.items():
-        monkeypatch.setenv(name, value)
+        if enabled or not name.startswith(PREFIX):
+            monkeypatch.setenv(name, value)
     monkeypatch.setenv("CASEPROOF_DEV_PUBLISHABLE_KEY", "sb_publishable_disposable")
     monkeypatch.setenv("CASEPROOF_RECEIPT_HMAC_SECRET", "synthetic-operator-test-receipt-secret")
-    monkeypatch.delenv("CASEPROOF_PHASE3_LIVE", raising=False)
-    standalone = run_module("apps.api.dev_live_entry")
-    paths = {getattr(route, "path", "") for route in standalone["app"].routes}
-    assert any(p.endswith("/eu-legal-check") for p in paths)
+    entry = Path(__file__).resolve().parents[1] / "apps/api/dev_live_entry.py"
+    standalone = run_path(str(entry))
+    # Assert dispatch, not FastAPI's private representation of included routers.
+    # When mounted, both requests stop before a dossier or network read.
+    with TestClient(standalone["app"], client=("127.0.0.1", 50000)) as client:
+        malformed = client.get(PATH.replace(HASH, "invalid"))
+        unauthenticated = client.get(PATH)
+    if enabled:
+        assert (malformed.status_code, malformed.json()) == (422, {"detail": "invalid snapshot identity"})
+        assert (unauthenticated.status_code, unauthenticated.json()) == (401, {"error": "authentication_required"})
+    else:
+        assert malformed.status_code == unauthenticated.status_code == 404
