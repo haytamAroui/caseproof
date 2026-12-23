@@ -1,5 +1,86 @@
 {
   "$defs": {
+    "DocumentArticleLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "pattern": "^[0-9IVX][0-9IVX./a-z]{0,63}$",
+          "title": "Article",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "maximum": 300000,
+          "title": "End",
+          "type": "integer"
+        },
+        "instrument": {
+          "enum": [
+            "contract",
+            "internal_rules"
+          ],
+          "title": "Instrument",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "start": {
+          "maximum": 300000,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "region",
+        "start",
+        "end",
+        "article",
+        "instrument"
+      ],
+      "title": "DocumentArticleLocation",
+      "type": "object"
+    },
+    "DocumentArticleRoutes": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "draft_names_document",
+          "title": "Basis",
+          "type": "string"
+        },
+        "check": {
+          "const": "compare_with_named_document",
+          "title": "Check",
+          "type": "string"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/DocumentArticleLocation"
+          },
+          "maxItems": 200,
+          "title": "Locations",
+          "type": "array"
+        },
+        "omitted_locations": {
+          "minimum": 0,
+          "title": "Omitted Locations",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "basis",
+        "check",
+        "locations",
+        "omitted_locations"
+      ],
+      "title": "DocumentArticleRoutes",
+      "type": "object"
+    },
     "DossierLegalCheckView": {
       "additionalProperties": false,
       "properties": {
@@ -31,6 +112,17 @@
           ],
           "default": null,
           "title": "Dataset Scope"
+        },
+        "document_article_routes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentArticleRoutes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "edition_evidence_schema": {
           "anyOf": [
