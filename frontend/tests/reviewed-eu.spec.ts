@@ -76,6 +76,8 @@ for (const fixture of [
         status: fixture.status,
         json: {
           schema: 'caseproof-reviewed-eu-dossier-v1',
+          source_selection_basis: 'approved_at_inspection_not_frozen_history',
+          inspected_at: '2026-12-23T09:00:00+00:00',
           case_id: caseId,
           brief_id: brief,
           snapshot_hash: fixture.tampered ? 'f'.repeat(64) : snapshot,

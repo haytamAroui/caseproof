@@ -16,6 +16,7 @@ from application.litigation.reviewed_selection import PublicationBinding
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_journey import DossierStore
 from apps.api.litigation_evidence_app import _token
+from apps.api.reviewed_dossier_sources import read_frozen_draft
 from infrastructure.legal_sources.eurlex import EURLexCatalog
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -63,14 +64,15 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
         if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
             raise HTTPException(422, "invalid snapshot identity")
         bearer = _token(authorization)
-        report, original = dossier_store.reopen(bearer, case_id, brief_id, snapshot_hash)
-        if report.get("snapshot_hash") != snapshot_hash:
+        report = dossier_store.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        if (report.get("case_id"), report.get("brief_id"), report.get("snapshot_hash")) != (case_id, brief_id, snapshot_hash):
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         dossier_store.require_current_processing_scope(bearer, report)
         now = datetime.now(UTC)
         scope = configured.operator_for(case_id, now)
         if scope is None:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        original = read_frozen_draft(dossier_store, bearer, report)
         try:
             text = next(
                 r.text for r in extract_docx_text_regions(original).regions if r.part == "word/document.xml"
@@ -94,6 +96,8 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
             })
         # Keep release and matter rights fresh before emitting attested metadata.
         fresh = dossier_store.frozen_report(bearer, case_id, brief_id, snapshot_hash)
+        if fresh != report:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         dossier_store.require_current_processing_scope(bearer, fresh)
         if configured.operator_for(case_id, datetime.now(UTC)) != scope:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
@@ -104,6 +108,9 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
             "reviewed_manifest_sha256": scope.reviewed_manifest_sha256,
             "edition_catalog_sha256": scope.edition_catalog_sha256,
             "rows": rows, "claim_support": "not_assessed",
+            "source_selection_basis": "approved_at_inspection_not_frozen_history",
+            "inspected_at": now.isoformat(),
+
         }
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-CaseProof-Snapshot"] = snapshot_hash

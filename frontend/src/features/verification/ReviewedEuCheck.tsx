@@ -18,6 +18,9 @@ function resultRows(
   if (
     !x ||
     x.schema !== 'caseproof-reviewed-eu-dossier-v1' ||
+    x.source_selection_basis !== 'approved_at_inspection_not_frozen_history' ||
+    typeof x.inspected_at !== 'string' ||
+    !Number.isFinite(Date.parse(x.inspected_at)) ||
     x.case_id !== scope.caseId ||
     x.brief_id !== scope.briefId ||
     x.snapshot_hash !== scope.snapshot ||
@@ -60,6 +63,8 @@ export function ReviewedEuCheck({
 }) {
   const { locale, legalStatusLabel } = useLocale();
   const nl = locale === 'nl';
+  const en = locale === 'en';
+  const title = nl ? 'EU-verwijzingen' : en ? 'EU references' : 'Références UE';
   const [rows, setRows] = useState<EUInlineRow[] | null>(null);
   const [status, setStatus] = useState<string>('');
   const [busy, setBusy] = useState(false);
@@ -83,10 +88,14 @@ export function ReviewedEuCheck({
         unsupported
           ? nl
             ? 'Geen goedgekeurde EU-bron voor dit dossier.'
-            : 'Aucune source UE approuvée pour ce dossier.'
+            : en
+              ? 'No approved EU source for this dossier.'
+              : 'Aucune source UE approuvée pour ce dossier.'
           : nl
             ? 'De controle is niet beschikbaar.'
-            : 'La vérification est indisponible.',
+            : en
+              ? 'The check is unavailable.'
+              : 'La vérification est indisponible.',
       );
     } finally {
       setBusy(false);
@@ -94,23 +103,30 @@ export function ReviewedEuCheck({
   }
 
   return (
-    <section
-      className="draft-context"
-      aria-label={nl ? 'EU-verwijzingen' : 'Références UE'}
-    >
-      <h2>{nl ? 'EU-verwijzingen' : 'Références UE'}</h2>
+    <section className="draft-context" aria-label={title}>
+      <h2>{title}</h2>
       <p>
         {nl
-          ? 'Controleert alleen expliciete citaten met een goedgekeurde bron, geen juridische toepassing.'
-          : 'Contrôle les citations explicites couvertes par une source approuvée, sans juger leur portée juridique.'}
+          ? 'Controleert expliciete citaten met een bron die op het moment van controle is goedgekeurd. Dit wijzigt het ondertekende dossier niet en beoordeelt geen juridische toepasselijkheid.'
+          : en
+            ? 'Checks explicit citations against the source approved at inspection time. It does not change the signed dossier or determine legal applicability.'
+            : 'Contrôle les citations explicites selon la source approuvée au moment de la vérification. Le dossier signé n’est pas modifié et l’applicabilité juridique n’est pas évaluée.'}
       </p>
       <button type="button" disabled={busy} onClick={() => void check()}>
-        {nl ? 'Controleer EU-citaten' : 'Vérifier les citations UE'}
+        {nl
+          ? 'Controleer EU-citaten'
+          : en
+            ? 'Check EU citations'
+            : 'Vérifier les citations UE'}
       </button>
       {status && <p role="status">{status}</p>}
       {rows?.length === 0 && (
         <p role="status">
-          {nl ? 'Geen expliciet EU-citaat.' : 'Aucune citation UE explicite.'}
+          {nl
+            ? 'Geen verwijzing herkend door deze FR/NL-controle. Andere verwijzingen zijn niet beoordeeld.'
+            : en
+              ? 'No references recognized by this FR/NL check. Other references were not assessed.'
+              : 'Aucune référence reconnue par ce contrôle FR/NL. Les autres références n’ont pas été examinées.'}
         </p>
       )}
       {!!rows?.length && (
@@ -122,11 +138,15 @@ export function ReviewedEuCheck({
               {row.source_basis === 'reviewed_publication'
                 ? nl
                   ? 'Officiële publicatie'
-                  : 'Publication officielle'
+                  : en
+                    ? 'Official publication'
+                    : 'Publication officielle'
                 : row.source_basis === 'consolidation_not_original'
                   ? nl
                     ? 'Geconsolideerde tekst'
-                    : 'Texte consolidé'
+                    : en
+                      ? 'Consolidated text'
+                      : 'Texte consolidé'
                   : null}
             </li>
           ))}

@@ -1,3 +1,4 @@
+import hashlib
 from dataclasses import replace
 from io import BytesIO
 from unittest.mock import Mock
@@ -38,18 +39,29 @@ def _docx(*lines):
     return mem.getvalue()
 
 
+def _bind_draft(store, raw):
+    row = {
+        "document_id": "draft-document", "version_id": BRIEF, "role": "draft",
+        "sha256": hashlib.sha256(raw).hexdigest(), "byte_length": len(raw),
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }
+    store.frozen_report.return_value = {
+        "case_id": CASE, "brief_id": BRIEF, "snapshot_hash": HASH,
+        "sources": [row, {"role": "exhibit", "version_id": "unrelated-exhibit"}],
+    }
+    store.source_original.return_value = (row, raw)
+
+
 def _client(operator=lambda _case, _now: SCOPE, *, rights=True, enabled=True):
     store = Mock(spec=DossierStore)
     store.rights_gate = object() if rights else None
     signer = DossierStore.__new__(DossierStore)
     signer.receipt_key = b"disposable test receipt key"
     store.receipt.side_effect = signer.receipt
-    report = {"case_id": CASE, "brief_id": BRIEF, "snapshot_hash": HASH}
-    store.reopen.return_value = (report, _docx(
+    _bind_draft(store, _docx(
         "Article 5 du Code civil : «Texte exact.»",
         FR, NL, FR.replace("32016R0679", "32024R1689"),
     ))
-    store.frozen_report.return_value = report
     run = Mock(side_effect=lambda scope, anchor, now: EUQuoteResult(
         "PASS", "quotation_found_verbatim_in_corpus_article", source_basis="reviewed_publication",
     ))
@@ -69,7 +81,7 @@ def test_strict_anchor_distinguishes_language_date_and_belgian_citations():
     assert not anchored_eu_quotes("Article 5 du Code civil " + FR.split(" [", 1)[1])
 
 
-def test_signed_route_reopens_snapshot_and_signs_exact_scope():
+def test_signed_route_reads_only_frozen_draft_and_signs_exact_scope():
     client, store, run, signer = _client()
     response = client.get(PATH, headers=ALLOWED)
     assert response.status_code == 200, response.text
@@ -83,7 +95,8 @@ def test_signed_route_reopens_snapshot_and_signs_exact_scope():
     assert response.headers["cache-control"] == "no-store"
     assert [r["status"] for r in data["rows"]] == ["PASS", "PASS", "UNDETERMINED"]
     assert "Texte exact" not in response.text
-    store.reopen.assert_called_once_with("synthetic-test", CASE, BRIEF, HASH)
+    store.reopen.assert_not_called()
+    store.source_original.assert_called_once_with("synthetic-test", CASE, BRIEF, BRIEF)
     assert store.require_current_processing_scope.call_count == 2
     assert run.call_count == 2
 
@@ -92,7 +105,7 @@ def test_route_disabled_without_explicit_composition_or_rights():
     assert _client(enabled=False)[0].get(PATH, headers=ALLOWED).status_code == 404
     assert _client(rights=False)[0].get(PATH, headers=ALLOWED).status_code == 404
     client, store, check, _ = _client()
-    store.reopen.side_effect = HTTPException(404)
+    store.frozen_report.side_effect = HTTPException(404)
     assert client.get(PATH, headers=ALLOWED).status_code == 404
     check.assert_not_called()
 
@@ -116,4 +129,39 @@ def test_release_move_stops_new_attestation():
         pass
     else:
         raise AssertionError("release move was not masked")
+    store.receipt.assert_not_called()
+
+
+def test_denied_processing_or_operator_scope_never_reads_source_bytes():
+    from apps.api.access_control import AccessRejected
+
+    client, store, check, _ = _client()
+    store.require_current_processing_scope.side_effect = HTTPException(412, "scope changed")
+    assert client.get(PATH, headers=ALLOWED).status_code == 412
+    store.source_original.assert_not_called()
+    check.assert_not_called()
+    client, store, check, _ = _client(lambda *_: None)
+    try:
+        client.get(PATH, headers=ALLOWED)
+    except AccessRejected:
+        pass
+    else:
+        raise AssertionError("unapproved operator scope accepted")
+    store.source_original.assert_not_called()
+    check.assert_not_called()
+
+
+def test_signed_source_drift_never_evaluates_or_attests():
+    from apps.api.access_control import AccessRejected
+
+    client, store, check, _ = _client()
+    row, body = store.source_original.return_value
+    store.source_original.return_value = (row, b"x" + body[1:])
+    try:
+        client.get(PATH, headers=ALLOWED)
+    except AccessRejected:
+        pass
+    else:
+        raise AssertionError("changed Word bytes accepted")
+    check.assert_not_called()
     store.receipt.assert_not_called()

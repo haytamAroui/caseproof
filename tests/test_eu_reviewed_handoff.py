@@ -128,7 +128,7 @@ def test_signed_endpoint_calls_actual_reviewed_ports(setup, monkeypatch):
     from fastapi.testclient import TestClient
 
     from apps.api.eu_dossier_routes import EUReviewedDossierService, create_eu_dossier_router
-    from tests.test_eu_dossier_routes import ALLOWED, BRIEF, CASE, HASH, PATH, _client, _docx
+    from tests.test_eu_dossier_routes import ALLOWED, CASE, PATH, _bind_draft, _client, _docx
     from tests.test_eu_dossier_routes import FR as MARKED
 
     class Clock:
@@ -139,10 +139,7 @@ def test_signed_endpoint_calls_actual_reviewed_ports(setup, monkeypatch):
     monkeypatch.setattr("apps.api.eu_dossier_routes.datetime", Clock)
     _, bindings, config, (cat, operator, urls) = setup
     _, store, _, signer = _client()
-    store.reopen.return_value = (
-        {"case_id": CASE, "brief_id": BRIEF, "snapshot_hash": HASH},
-        _docx(MARKED.replace("Texte exact.", FR)),
-    )
+    _bind_draft(store, _docx(MARKED.replace("Texte exact.", FR)))
     adapter = EUReviewedDossierService.from_reviewed_ports(
         operator_for=lambda case, _: operator if case == CASE else None,
         catalog_for=lambda _: cat,
