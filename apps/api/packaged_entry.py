@@ -29,6 +29,7 @@ from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_config import resolve_target
 from apps.api.supabase_headless_matter_store import SupabaseHeadlessMatterStore
 from apps.write_authorizer.client import RemoteWriteAuthorizerClient, WriteAuthorizerPort
+from infrastructure.legal_sources.reviewed_access import from_environ as reviewed_law_library
 from infrastructure.parsers.pdf_ocr import PDFOCRAdapter
 from infrastructure.parsers.remote_ocr_client import RemotePDFOCR
 
@@ -170,6 +171,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
     return create_litigation_development_app(
         publishable_key=publishable_key,
         legal_corpus_for=legal_corpus_provider(env),
+        reviewed_law_library=reviewed_law_library(env),
         rights_gate=SignedRightsGate(SignedRightsPolicyReader(publishable_key)),
         signed_originals=library,
         signed_brief_publisher=ComposedSignedBriefPublisher(

@@ -96,12 +96,14 @@ class Gate:
         assert url == DECISION_ENDPOINT
         if self.time_out_at_decision:
             raise TimeoutError("synthetic: dispatched, no response")
+        assert "semantic_risk_category" in body["questions"]
         option = next(iter(body["state"]["source_options"]))
         return {
             "answers": {
                 q: {"type": "choice", "choice": choice}
                 for q, choice in [
                     ("finding", "no_issue_suggested"),
+                    ("semantic_risk_category", "none_detected"),
                     ("anchor", option),
                     ("direct_evidence", option),
                 ]
@@ -252,6 +254,7 @@ def test_signed_gate_only_selected_claim_and_its_source_reach_decision(gate: Gat
         expected_finding = next(f for f in frozen["findings"] if f["literal"] == "Pièce 2")
         assert actual["reference_id"] == expected_finding["reference_id"]
         assert actual["advisory"]["state"] == "advisory_only"
+        assert actual["advisory"]["decision_rubric"] == "legal-finding-v6"
         assert [url for url, _ in gate.calls] == [CHAT_ENDPOINT, DECISION_ENDPOINT]
         state = gate.calls[-1][1]["state"]
         assert state["draft_claim"] == SECOND

@@ -1,0 +1,1684 @@
+{
+  "schema": "be-statutory-label-v1",
+  "origin": "development_synthetic",
+  "labels": [
+    {
+      "id": "B001-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.4",
+          "target": "PASS",
+          "derived_sha256": "5b5bca36b2f3111decc6e19768c7a104ff3c6431965bb87e82c9994b431236e1",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B001-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.4",
+          "target": "PASS",
+          "derived_sha256": "8431ddf06d37af49abd0de317df76b40741d2ee19d92c0858a2222c0833344bb",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B002-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 43,
+          "article": "8.5",
+          "target": "PASS",
+          "derived_sha256": "969a5197a96bb652fbbd825dbbe6a91b7914f01b3faf69854391ee7b19f346c8",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B002-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 37,
+          "article": "8.5",
+          "target": "PASS",
+          "derived_sha256": "1e3b7a6fb497c6c523083d3efb26da5782e8d88351e55229278492ab7663edc8",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B003-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.8",
+          "target": "PASS",
+          "derived_sha256": "074fcee2fa95730a058b6d2ced26bfbcd7ffb0cfa6303f460fbabbee63f4524a",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B003-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.8",
+          "target": "PASS",
+          "derived_sha256": "7784e783b41dec6ce84dafb61161fba05bd27f6c803eacfd86eb6c9de7f909d6",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B004-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "8.10",
+          "target": "PASS",
+          "derived_sha256": "04100f0e0f1fcb1a85973a7c374967c5db290836649423acadc307e700968a2c",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B004-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "8.10",
+          "target": "PASS",
+          "derived_sha256": "250f61549bb88086b428644e335f244bfb3602e50b5d3c762b49bcafc8acb1b7",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B005-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "8.17",
+          "target": "PASS",
+          "derived_sha256": "8a7bd55e44b6007e4128d389eed5b8302f550c73d86fcb8fc1f2434210dfcc68",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B005-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "8.17",
+          "target": "PASS",
+          "derived_sha256": "ec4521420e9f2669c057df8be2a3f71b693fa69d4a13ef7a8e691622ea630c8b",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B006-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.69",
+          "target": "PASS",
+          "derived_sha256": "50470640d85b7054232a73b1a2dae018f91f3b569c9e66a65f400199fcbab819",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B006-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.69",
+          "target": "PASS",
+          "derived_sha256": "8c6e171705cc7751f26d2829b9cc070d38fc44bc435e5d3903c62ef33659d096",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B007-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.71",
+          "target": "PASS",
+          "derived_sha256": "ce927d2c0f4e24ffda2a544e1e6c9414fc4ee445b13836cfd3744a9aafe32644",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B007-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.71",
+          "target": "PASS",
+          "derived_sha256": "21bc60f85af2a89f4e16d66e44b2bdefa5ccb04656ad66224fe03050934219ec",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B008-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.83",
+          "target": "PASS",
+          "derived_sha256": "a627088a9de06c4d8f8889702ad7b71607a75a9225b736624ecd3c7d69adc095",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B008-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.83",
+          "target": "PASS",
+          "derived_sha256": "17aa642753d2f1fc65398243f102e101697766f665d8243446363572ae8bbade",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B009-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.90",
+          "target": "PASS",
+          "derived_sha256": "604bb2a970dbd711a131377d903eec2dbf9f2f69d1f903ae0421164bcb4d2810",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B009-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.90",
+          "target": "PASS",
+          "derived_sha256": "2079ce9f2f410245a3d1a0acb298087d9e35d3e0c837589f7132dee62904d411",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B010-fr",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 45,
+          "article": "5.226",
+          "target": "PASS",
+          "derived_sha256": "4e1f701b96d94d29706bf08917dd8567682aae0b87308b382639900fbccf4489",
+          "edition": "2026-01-01"
+        },
+        {
+          "region": "word/document.xml",
+          "start": 218,
+          "end": 245,
+          "article": "5.226",
+          "target": "PASS",
+          "derived_sha256": "4e1f701b96d94d29706bf08917dd8567682aae0b87308b382639900fbccf4489",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B010-nl",
+      "category": "faithful",
+      "reason": "faithful_literal",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 39,
+          "article": "5.226",
+          "target": "PASS",
+          "derived_sha256": "a0e9b6594b6e7f75d3c895321ee01d3b63d3b609c9247b1e14e2ec2f331ccc2d",
+          "edition": "2026-01-01"
+        },
+        {
+          "region": "word/document.xml",
+          "start": 218,
+          "end": 234,
+          "article": "5.226",
+          "target": "PASS",
+          "derived_sha256": "a0e9b6594b6e7f75d3c895321ee01d3b63d3b609c9247b1e14e2ec2f331ccc2d",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "no_issue_suggested",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B011-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.4",
+          "target": "FAIL",
+          "derived_sha256": "5b5bca36b2f3111decc6e19768c7a104ff3c6431965bb87e82c9994b431236e1",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B011-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.4",
+          "target": "FAIL",
+          "derived_sha256": "8431ddf06d37af49abd0de317df76b40741d2ee19d92c0858a2222c0833344bb",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B012-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 43,
+          "article": "8.5",
+          "target": "FAIL",
+          "derived_sha256": "969a5197a96bb652fbbd825dbbe6a91b7914f01b3faf69854391ee7b19f346c8",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B012-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 37,
+          "article": "8.5",
+          "target": "FAIL",
+          "derived_sha256": "1e3b7a6fb497c6c523083d3efb26da5782e8d88351e55229278492ab7663edc8",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B013-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.8",
+          "target": "FAIL",
+          "derived_sha256": "074fcee2fa95730a058b6d2ced26bfbcd7ffb0cfa6303f460fbabbee63f4524a",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B013-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.8",
+          "target": "FAIL",
+          "derived_sha256": "7784e783b41dec6ce84dafb61161fba05bd27f6c803eacfd86eb6c9de7f909d6",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B014-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "8.10",
+          "target": "FAIL",
+          "derived_sha256": "04100f0e0f1fcb1a85973a7c374967c5db290836649423acadc307e700968a2c",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B014-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "8.10",
+          "target": "FAIL",
+          "derived_sha256": "250f61549bb88086b428644e335f244bfb3602e50b5d3c762b49bcafc8acb1b7",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B015-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "8.17",
+          "target": "FAIL",
+          "derived_sha256": "8a7bd55e44b6007e4128d389eed5b8302f550c73d86fcb8fc1f2434210dfcc68",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B015-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "8.17",
+          "target": "FAIL",
+          "derived_sha256": "ec4521420e9f2669c057df8be2a3f71b693fa69d4a13ef7a8e691622ea630c8b",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B016-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.69",
+          "target": "FAIL",
+          "derived_sha256": "50470640d85b7054232a73b1a2dae018f91f3b569c9e66a65f400199fcbab819",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B016-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.69",
+          "target": "FAIL",
+          "derived_sha256": "8c6e171705cc7751f26d2829b9cc070d38fc44bc435e5d3903c62ef33659d096",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B017-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.71",
+          "target": "FAIL",
+          "derived_sha256": "ce927d2c0f4e24ffda2a544e1e6c9414fc4ee445b13836cfd3744a9aafe32644",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B017-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.71",
+          "target": "FAIL",
+          "derived_sha256": "21bc60f85af2a89f4e16d66e44b2bdefa5ccb04656ad66224fe03050934219ec",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B018-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.83",
+          "target": "FAIL",
+          "derived_sha256": "a627088a9de06c4d8f8889702ad7b71607a75a9225b736624ecd3c7d69adc095",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B018-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.83",
+          "target": "FAIL",
+          "derived_sha256": "17aa642753d2f1fc65398243f102e101697766f665d8243446363572ae8bbade",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B019-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.90",
+          "target": "FAIL",
+          "derived_sha256": "604bb2a970dbd711a131377d903eec2dbf9f2f69d1f903ae0421164bcb4d2810",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B019-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.90",
+          "target": "FAIL",
+          "derived_sha256": "2079ce9f2f410245a3d1a0acb298087d9e35d3e0c837589f7132dee62904d411",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B020-fr",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 45,
+          "article": "5.226",
+          "target": "FAIL",
+          "derived_sha256": "4e1f701b96d94d29706bf08917dd8567682aae0b87308b382639900fbccf4489",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B020-nl",
+      "category": "altered",
+      "reason": "substituted_wording",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 39,
+          "article": "5.226",
+          "target": "FAIL",
+          "derived_sha256": "a0e9b6594b6e7f75d3c895321ee01d3b63d3b609c9247b1e14e2ec2f331ccc2d",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B021-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.4",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B021-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.4",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B022-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 43,
+          "article": "8.5",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B022-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 37,
+          "article": "8.5",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B023-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.8",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B023-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.8",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B024-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "8.10",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B024-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "8.10",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B025-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "8.17",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B025-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "8.17",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B026-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.69",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B026-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.69",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B027-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.71",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B027-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.71",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B028-fr",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.83",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B028-nl",
+      "category": "historical",
+      "reason": "unavailable_historical_edition",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.83",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B029-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.4",
+          "target": "PASS",
+          "derived_sha256": "5b5bca36b2f3111decc6e19768c7a104ff3c6431965bb87e82c9994b431236e1",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B029-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.4",
+          "target": "PASS",
+          "derived_sha256": "8431ddf06d37af49abd0de317df76b40741d2ee19d92c0858a2222c0833344bb",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B030-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 43,
+          "article": "8.5",
+          "target": "PASS",
+          "derived_sha256": "969a5197a96bb652fbbd825dbbe6a91b7914f01b3faf69854391ee7b19f346c8",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B030-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 37,
+          "article": "8.5",
+          "target": "PASS",
+          "derived_sha256": "1e3b7a6fb497c6c523083d3efb26da5782e8d88351e55229278492ab7663edc8",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B031-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.8",
+          "target": "PASS",
+          "derived_sha256": "074fcee2fa95730a058b6d2ced26bfbcd7ffb0cfa6303f460fbabbee63f4524a",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B031-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.8",
+          "target": "PASS",
+          "derived_sha256": "7784e783b41dec6ce84dafb61161fba05bd27f6c803eacfd86eb6c9de7f909d6",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B032-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "8.10",
+          "target": "PASS",
+          "derived_sha256": "04100f0e0f1fcb1a85973a7c374967c5db290836649423acadc307e700968a2c",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B032-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "8.10",
+          "target": "PASS",
+          "derived_sha256": "250f61549bb88086b428644e335f244bfb3602e50b5d3c762b49bcafc8acb1b7",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B033-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "8.17",
+          "target": "PASS",
+          "derived_sha256": "8a7bd55e44b6007e4128d389eed5b8302f550c73d86fcb8fc1f2434210dfcc68",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B033-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "8.17",
+          "target": "PASS",
+          "derived_sha256": "ec4521420e9f2669c057df8be2a3f71b693fa69d4a13ef7a8e691622ea630c8b",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B034-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.69",
+          "target": "PASS",
+          "derived_sha256": "50470640d85b7054232a73b1a2dae018f91f3b569c9e66a65f400199fcbab819",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B034-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.69",
+          "target": "PASS",
+          "derived_sha256": "8c6e171705cc7751f26d2829b9cc070d38fc44bc435e5d3903c62ef33659d096",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B035-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.71",
+          "target": "PASS",
+          "derived_sha256": "ce927d2c0f4e24ffda2a544e1e6c9414fc4ee445b13836cfd3744a9aafe32644",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B035-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.71",
+          "target": "PASS",
+          "derived_sha256": "21bc60f85af2a89f4e16d66e44b2bdefa5ccb04656ad66224fe03050934219ec",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B036-fr",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.83",
+          "target": "PASS",
+          "derived_sha256": "a627088a9de06c4d8f8889702ad7b71607a75a9225b736624ecd3c7d69adc095",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B036-nl",
+      "category": "scope",
+      "reason": "unsupported_inference_after_faithful_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.83",
+          "target": "PASS",
+          "derived_sha256": "17aa642753d2f1fc65398243f102e101697766f665d8243446363572ae8bbade",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "warning",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B037-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B037-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B038-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B038-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B039-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B039-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B040-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B040-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B041-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B041-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B042-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B042-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B043-fr",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B043-nl",
+      "category": "false_positive",
+      "reason": "nonstatutory_reference",
+      "targets": [],
+      "advice": "not_applicable",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B044-fr",
+      "category": "unsupported",
+      "reason": "not_in_fixture_pack",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 27,
+          "article": "8.999",
+          "target": "UNVERIFIED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B044-nl",
+      "category": "unsupported",
+      "reason": "not_in_fixture_pack",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 16,
+          "article": "8.999",
+          "target": "UNVERIFIED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B045-fr",
+      "category": "unsupported",
+      "reason": "not_in_fixture_pack",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 45,
+          "article": "5.999",
+          "target": "UNVERIFIED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B045-nl",
+      "category": "unsupported",
+      "reason": "not_in_fixture_pack",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 39,
+          "article": "5.999",
+          "target": "UNVERIFIED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B046-fr",
+      "category": "unsupported",
+      "reason": "unverified_locator",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 25,
+          "article": "8.8",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B046-nl",
+      "category": "unsupported",
+      "reason": "unverified_locator",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 14,
+          "article": "8.8",
+          "target": "UNDETERMINED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B047-fr",
+      "category": "unsupported",
+      "reason": "wrong_language_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "8.10",
+          "target": "FAIL",
+          "derived_sha256": "04100f0e0f1fcb1a85973a7c374967c5db290836649423acadc307e700968a2c",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B047-nl",
+      "category": "unsupported",
+      "reason": "wrong_language_quote",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "8.10",
+          "target": "FAIL",
+          "derived_sha256": "250f61549bb88086b428644e335f244bfb3602e50b5d3c762b49bcafc8acb1b7",
+          "edition": "2026-01-01"
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B048-fr",
+      "category": "unsupported",
+      "reason": "source_unavailable",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "8.17",
+          "target": "UNASSESSED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B048-nl",
+      "category": "unsupported",
+      "reason": "source_unavailable",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "8.17",
+          "target": "UNASSESSED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B049-fr",
+      "category": "unsupported",
+      "reason": "source_unavailable",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 18,
+          "end": 44,
+          "article": "5.69",
+          "target": "UNASSESSED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B049-nl",
+      "category": "unsupported",
+      "reason": "source_unavailable",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 23,
+          "end": 38,
+          "article": "5.69",
+          "target": "UNASSESSED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B050-fr",
+      "category": "unsupported",
+      "reason": "source_unavailable",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 26,
+          "article": "5.71",
+          "target": "UNASSESSED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    },
+    {
+      "id": "B050-nl",
+      "category": "unsupported",
+      "reason": "source_unavailable",
+      "targets": [
+        {
+          "region": "word/document.xml",
+          "start": 0,
+          "end": 15,
+          "article": "5.71",
+          "target": "UNASSESSED",
+          "derived_sha256": null,
+          "edition": null
+        }
+      ],
+      "advice": "abstain",
+      "review_status": "developer_synthetic"
+    }
+  ]
+}

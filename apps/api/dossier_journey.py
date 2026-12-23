@@ -96,6 +96,7 @@ from domains.disputes.dossier_verification import build_findings
 from domains.disputes.exhibit_identity import InventoryStatus
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 from domains.disputes.reference_detection import detect_exhibit_references
+from infrastructure.legal_sources.reviewed_access import ReviewedLawLibrary
 from infrastructure.parsers.docx_claim_discovery import discover_docx_claim_candidates
 from infrastructure.parsers.docx_correction_anchor import bound_locator, correction_anchor
 from infrastructure.parsers.docx_paragraph_review_anchor import comparable_main_paragraphs, inspect_paragraph
@@ -452,6 +453,7 @@ class DossierStore:
         hmac_secret: str | None = None,
         previous_hmac_secrets: tuple[str, ...] | list[str] = (),
         legal_corpus_for: Callable[[str], LegalCorpusConfig | None] | None = None,
+        reviewed_law_library: ReviewedLawLibrary | None = None,
         write_authorizer: WriteAuthorizerPort | None = None,
         ocr_cache: OCRPageCache | None = None,
     ):
@@ -463,6 +465,7 @@ class DossierStore:
         self.visual: VisualInspector | None = PDFVisualFidelity()
         self.ocr_cache: OCRPageCache = ocr_cache if ocr_cache is not None else InMemoryOCRPageCache()
         self.legal_corpus_for = legal_corpus_for
+        self.reviewed_law_library = reviewed_law_library
         # Domain-separated receipt key, never the public client key. When a
         # dedicated hmac_secret is provided (P1-7 custody separation), it is
         # strictly separated from the Supabase admin/service key and rejects
@@ -488,10 +491,12 @@ class DossierStore:
             function = {
                 "read": "caseproof_dossier_snapshot_read",
                 "historical_read": "caseproof_dossier_historical_read",
+                "edition_authorize": "caseproof_edition_review_authorize",
             }.get(action, "caseproof_dossier")
             params = (
                 {"p_case": case, "p_snapshot": (data or {}).get("snapshot_hash")}
                 if action in {"read", "historical_read"}
+                else {"p_case": case} if action == "edition_authorize"
                 else {"p_case": case, "p_action": action, "p_data": data or {}}
             )
             con.request(
@@ -973,6 +978,10 @@ class DossierStore:
         attestation = report.pop("server_receipt", None)
         if not self.verify_receipt(report, attestation):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        if not historical and report.get("legal_edition_bindings"):
+            from apps.api.dossier_edition_choice import require_fresh_choices
+
+            require_fresh_choices(report, self.legal_corpus_for(case) if self.legal_corpus_for else None)
         report["server_receipt"] = attestation
         if report.get("case_id") != case or report.get("brief_id") != brief:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
@@ -1115,6 +1124,12 @@ class DossierStore:
                 bearer=bearer, case_id=case, sources=signed_manifest, action=Action.PROCESS,
             )
         meter("FIRST_RIGHTS")
+        head = context.get("edition_selection_head")
+        if isinstance(head, dict) and head.get("brief_id") == brief:
+            selected, draft = self.reopen(bearer, case, brief, head["snapshot_hash"])
+            if language_context and language_context != selected.get("verification_contract", {}).get("language_context"):
+                raise HTTPException(409, "language context changed; new review scope required")
+            return selected, draft
         sources, originals = self.sources(bearer, case)
         meter("FETCH_PARSE")
         total_pdf_pages = sum(
@@ -1477,9 +1492,17 @@ class DossierStore:
                 "partial": not extraction.coverage_complete,
             }
         corpus_provider = getattr(self, "legal_corpus_for", None)
-        report["legal_check"] = build_dossier_legal_check(
-            regions, corpus_provider(case) if corpus_provider is not None else None,
-        )
+        selection = corpus_provider(case) if corpus_provider is not None else None
+
+        def corpus_identity(config: LegalCorpusConfig | None) -> tuple[str | None, ...]:
+            return (config.pack_sha256 if config is not None else None,
+                    getattr(getattr(config, "edition_catalog", None), "sha256", None),
+                    getattr(config, "reviewed_manifest_sha256", None),
+                    "synthetic" if getattr(config, "synthetic_test_dataset", False) else None,
+                    getattr(getattr(config, "reviewed_provisions", None), "release_sha256", None))
+
+        edition_at_check = corpus_identity(selection)
+        report["legal_check"] = build_dossier_legal_check(regions, selection)
         legal_findings = reviewable_legal_findings(report["legal_check"], regions)
         report["coverage"]["legal_findings_for_review"] = len(legal_findings)
         report["coverage"]["legal_check_scope"] = report["legal_check"]["status"]
@@ -1654,6 +1677,8 @@ class DossierStore:
             rights_gate.require_bundle(
                 bearer=bearer, case_id=case, sources=sources, action=Action.PROCESS,
             )
+        if corpus_provider is not None and corpus_identity(corpus_provider(case)) != edition_at_check:
+            raise HTTPException(412, "statutory sources changed during verification; recheck")
         meter("FINAL_RIGHTS")
         self.rpc(
             bearer, case, "snapshot", {"serialized": serialized, "snapshot_hash": report["snapshot_hash"]}
@@ -1701,6 +1726,10 @@ def create_dossier_router(
         if store is None:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return store, _token(header)
+
+    from apps.api.dossier_statutory_sources import bind_statutory_source_reads
+
+    bind_statutory_source_reads(router, base, active)
 
     def frozen_draft_bytes(
         s: DossierStore, bearer: str, case_id: str, version: str, report: dict[str, Any],
@@ -2029,6 +2058,9 @@ def create_dossier_router(
                     "snapshot_hash": snapshot_hash, "tier1_override_permitted": False,
                     "legal_support_verified": False, "release_authorized": False,
                 }
+                rubric = getattr(decision_advisor, "decision_rubric", None)
+                if rubric is not None:
+                    common["decision_rubric"] = rubric
                 if kind == "exhibit":
                     common.update(source_kind="verified_exhibit_page", exhibit_reference_id=reference)
                 # Hash before the call; a store returning a shared mutable object cannot
@@ -2119,8 +2151,12 @@ def create_dossier_router(
                         )
 
                 key = digest_key("selected-decision-v1", case_id, brief_id, snapshot_hash, queue_item_id)
-                policy = digest_key(decision_advisor.destination, DECISION_MODEL,
-                                    EVIDENCE_POLICY_VERSION, initial_binding.hex())
+                # A spent selection from an older rubric is not silently relabelled
+                # or repeated. Same key + changed policy is a settings conflict.
+                policy_parts = [decision_advisor.destination, DECISION_MODEL, EVIDENCE_POLICY_VERSION, initial_binding.hex()]
+                if rubric is not None:
+                    policy_parts.append(rubric)
+                policy = digest_key(*policy_parts)
                 result = once_per_selection(
                     ledger=multipass.run_ledger, key=key, policy=policy, confirm=confirm_current, compute=compute,
                 )
@@ -2942,6 +2978,9 @@ def create_dossier_router(
                 bearer=bearer, case_id=case_id,
                 sources=report.get("sources", []), action=Action.EXPORT,
             )
+        from apps.api.dossier_export_release import require_citation_export
+
+        require_citation_export(s, case_id, report.get("legal_check"))
         headers = {"X-CaseProof-Snapshot": report["snapshot_hash"], "Cache-Control": "no-store"}
         if format == "docx":
             try:
@@ -3149,4 +3188,7 @@ def create_dossier_router(
 
     router.include_router(create_release_router(store))
     router.include_router(create_document_editor_router(store))
+    from apps.api.dossier_edition_choice import create_edition_choice_router
+
+    router.include_router(create_edition_choice_router(store))
     return router

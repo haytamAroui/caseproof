@@ -36,8 +36,10 @@ from typing import Any
 from application.litigation.corpus import ArticleRecord, load_corpus
 from application.litigation.edition_resolution import ReviewedEditionCatalog
 from application.litigation.rule_results import RuleStatus
+from application.litigation.statutory_provenance import ReviewedProvisions
 from application.litigation.suitability_rules import article_key
 from application.litigation.unified_review import LegalObservation
+from domains.disputes.document_article_scope import echoed_heading
 from domains.disputes.statute_parser import (
     AnchoredStatuteCitation,
     extract_anchored_statute_citations,
@@ -95,6 +97,17 @@ _QUOTE_V3 = re.compile(
 _QUOTE_OPENERS = re.compile("[\u00ab\u2018\u201a\u2039\u201c\u201e\"]")
 _LOCATOR = re.compile(r"(?:\bal(?:in[ée]a|\.)\s*\d|§\s*\d|\b(?:lid|paragraaf|section|point|sous-section|littera|lit\.)\s*\d)",
                       re.IGNORECASE)
+# Only an immediately attached, post-quote locator qualifies this reference.
+# A sentence terminator, newline, or another citation ends the attachment.
+_LOCATOR_JOIN = re.compile(r"[ \t\u00a0]*(?:[,(:\[]\s*)?", re.ASCII)
+
+
+def _trailing_locator(text: str, end: int) -> bool:
+    suffix = text[end:end + 96].split("\n", 1)[0].split("\r", 1)[0]
+    join = _LOCATOR_JOIN.match(suffix)
+    return bool(join and _LOCATOR.match(suffix, join.end()))
+
+
 _STATUS_RANK = {"PASS": 0, "UNDETERMINED": 1, "FAIL": 2}
 _BIND_GAP_MAX = 40
 _QUOTE_MAX = 4000
@@ -190,6 +203,11 @@ def _bound_quotes(text: str, cite: AnchoredStatuteCitation,
     return found
 
 
+def draft_article_citations(text: str) -> list[AnchoredStatuteCitation]:
+    """Parsed draft article locations only, independent of corpus availability."""
+    return [c for c in extract_anchored_statute_citations(text) if c.citation.article and not _is_act_date(c)]
+
+
 def check_legal_references(
     text: str,
     records: Sequence[ArticleRecord],
@@ -200,6 +218,7 @@ def check_legal_references(
     v3: bool = False,
     authority: bool = False,
     require_consistent_edition: bool = False,
+    document_scoped_starts: frozenset[int] | None = None,
 ) -> tuple[LegalReferenceObservation, ...]:
     """Check every cited article of ``text`` against the chosen corpus.
 
@@ -212,9 +231,7 @@ def check_legal_references(
     """
     if not isinstance(text, str):
         raise TypeError("brief text must be a string")
-    cites = extract_anchored_statute_citations(text)
-    # Standalone act citations ("Loi du ...") carry no article: not assessed here.
-    article_cites = [c for c in cites if c.citation.article and not _is_act_date(c)]
+    article_cites = draft_article_citations(text)
     by_base: dict[str, list[ArticleRecord]] = {}
     versions_by_act: dict[str, set[str]] = {}
     for r in records:
@@ -225,6 +242,8 @@ def check_legal_references(
     out: list[LegalReferenceObservation] = []
     covered: list[tuple[int, int]] = []
     bound_spans: list[tuple[int, int]] = []
+    quote_bindings: dict[tuple[int, int], int] = {}
+    headings: dict[tuple[int, int], int] = {}
     for index, cite in enumerate(article_cites, start=1):
         c = cite.citation
         covered.append((cite.span.start, cite.span.end))
@@ -236,6 +255,13 @@ def check_legal_references(
         if strict:
             early = _bound_quote_matches(text, cite, article_cites, qre)
             bound_spans.extend(m.span() for m in early)
+            if document_scoped_starts is not None:  # Opt-in only on new dossier reports; legacy replay is unchanged.
+                for matched_quote in early:
+                    span = matched_quote.span()
+                    quote_bindings[span] = quote_bindings.get(span, 0) + 1
+                    heading = echoed_heading(text, matched_quote, c.article)
+                    if heading is not None:
+                        headings[span] = heading
             if early:
                 qk = {"quote": _qtext(early[0])[:_QUOTE_MAX]}
         # A locator must belong to the citation, so only the same line counts. A
@@ -296,6 +322,8 @@ def check_legal_references(
                     continue
                 issue = _excerpt_issue(q, article_norm, _norm_exact(record.body_start), v3,
                                        record.body_start_basis == "publisher_pdf_layout")
+                if issue is None and m.start() >= cite.span.end and _trailing_locator(text, m.end()):
+                    issue = "sub_article_locator_not_checked_in_corpus"
                 verdicts.append(("UNDETERMINED", issue, raw_q) if issue else
                                 ("PASS", "quotation_found_verbatim_in_corpus_article", raw_q))
             if not verdicts:
@@ -350,9 +378,11 @@ def check_legal_references(
                 reference_id=f"legal-ref-{n:02d}", raw_text=text[om.start():om.start() + 60], start=om.start(),
                 end=min(len(text), om.start() + 60), act_code=None, article=None, language=None,
                 status=RuleStatus.UNDETERMINED, reason="quotation_delimiter_not_recognised_text_not_checked"))
+    unique_headers = {pos for span, pos in headings.items() if quote_bindings[span] == 1}
+    scoped = document_scoped_starts or frozenset()
     mention_spans: list[tuple[int, int]] = []
     for m in (_MENTION_STRICT if strict else _MENTION).finditer(text):
-        if _CONTRACT_MENTION.match(text, m.start()):
+        if _CONTRACT_MENTION.match(text, m.start()) or m.start() in scoped or m.start() in unique_headers:
             continue
         if any(s <= m.start() < e for s, e in covered):
             continue
@@ -379,7 +409,7 @@ def check_legal_references(
                 "en vertu de", "conformément à", "conformement à", "krachtens", "overeenkomstig",
             }:
                 link = _CONTRACT_LINK.match(text, am.end(), line_end)
-                if link and _CONTRACT_MENTION.match(text, link.end(), line_end):
+                if link and (_CONTRACT_MENTION.match(text, link.end(), line_end) or link.end() in scoped):
                     continue
             if any(line_start <= a and b <= line_end and abs(a - am.start()) <= _AUTHORITY_WINDOW for a, b in known):
                 continue
@@ -411,6 +441,7 @@ class LegalCorpusConfig:
     edition_catalog: ReviewedEditionCatalog | None = None
     reviewed_manifest_sha256: str | None = None  # Pinned external provenance, separate from the logical pack hash.
     synthetic_test_dataset: bool = False  # Never confers authority; exposed on test-only signed reports.
+    reviewed_provisions: ReviewedProvisions | None = None
 
     @property
     def pack_sha256(self) -> str:

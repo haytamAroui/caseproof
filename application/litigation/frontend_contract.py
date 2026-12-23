@@ -6,6 +6,8 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from application.litigation.edition_resolution import EditionResolutionView
+from application.litigation.statutory_occurrence import DocumentArticleRoutes, UnassessedArticleInventory
+from application.litigation.statutory_provenance import StatutoryProvenance
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 
 
@@ -70,6 +72,20 @@ class LegalSemanticAdvisoryView(BaseModel):
     source_passage: str
 
 
+class StatutoryEditionSourceView(BaseModel):
+    """Identity of the local capture, never proof of authority or rights."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    act: str
+    article: str
+    language: str
+    edition: str
+    original_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    derived_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    source_kind: str
+    acquired_at: str
+    consolidated: bool
+
+
 class DossierLegalRowView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     region: str
@@ -86,6 +102,8 @@ class DossierLegalRowView(BaseModel):
     corpus_version: str | None
     source_uri: str | None
     source_sha256: str | None
+    edition_source: StatutoryEditionSourceView | None = None
+    reviewed_provenance: StatutoryProvenance | None = None
     article_excerpt: str | None
     article_excerpt_truncated: bool
     semantic_advisory: LegalSemanticAdvisoryView | None = None
@@ -94,11 +112,15 @@ class DossierLegalRowView(BaseModel):
 
 class DossierLegalCheckView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    edition_evidence_schema: Literal[1] | None = None
     status: Literal["not_configured", "corpus_unavailable", "checked_scope", "partial_scope"]
     corpus_pack_sha256: str | None
     dataset_scope: Literal["synthetic_fixture_not_authority"] | None = None
     reviewed_manifest_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    reviewed_release_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     rows: list[DossierLegalRowView] = Field(max_length=200)
+    unassessed_article_inventory: UnassessedArticleInventory | None = None
+    document_article_routes: DocumentArticleRoutes | None = None
     omitted_rows: int = Field(ge=0)
     scanned_regions: list[str]
     skipped_regions: list[str]

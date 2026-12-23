@@ -67,6 +67,34 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCompare: 'Compare with stored article',
     legalHide: 'Hide stored article',
     legalDraft: 'Your draft',
+    lawLocatorUnchecked:
+      'The text of the article does not verify the cited subsection. Check its location.',
+    lawEditionDetails: 'Inspect this edition',
+    lawReadConsolidation: 'Show or hide the reviewed consolidation',
+    lawPublication: 'Publication evidence',
+    lawCheckOriginal: 'Check access and download the original PDF',
+    lawOriginalUnavailable:
+      'The source link or permission to download is unavailable.',
+    lawPdfPage: 'Physical PDF page:',
+    lawFrozenHelp:
+      'This is the copy used for this review. A matching quotation does not establish that the rule applies.',
+    lawArticleEdition: 'Act, article, language and edition',
+    lawCapture: 'Captured on',
+    lawSourceKind: 'Type of stored source',
+    lawSynthetic: 'Synthetic test source',
+    lawConsolidated: 'Consolidation, not an original publication',
+    lawCaptureOnly: 'Stored capture; publication authority unconfirmed',
+    lawCaptureHash: 'Captured file SHA-256',
+    lawTextHash: 'Article text SHA-256',
+    lawPackHash: 'Corpus SHA-256',
+    lawRecordedSource: 'Recorded source address',
+    lawCompareFrozen: 'Compare statutory editions',
+    lawCompareLimit:
+      'Each column shows its own preserved edition. Comparing does not select a source or establish which law applies.',
+    lawPreviousEdition: 'Before correction',
+    lawRecheckedEdition: 'After recheck',
+    lawSnapshotId: 'Review snapshot',
+    lawEditionNotBound: 'Edition not established',
     legalStored: 'Stored article text',
     legalRulesHeading: 'Lawyer-defined rules on declared facts',
     legalCoverage: 'Coverage & limits',
@@ -471,6 +499,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflict: Decision-1 flagged no issue, but the engine rejection remains authoritative and unchanged.',
     dossierLegalScope:
       'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
+    lawNamedDocuments:
+      'Compare these references with the named document. No exhibit has been identified or verified by this check.',
+    lawDraftContract: 'Contract',
+    lawDraftInternalRules: 'Internal rules',
+    lawDraftLocationsOnly:
+      'Recognised article references in the draft only. No statutory text or argument was checked.',
     dossierLegalUnavailable: 'The configured corpus could not be checked.',
     dossierLegalPartial:
       'Legal coverage is partial; some passages or findings were omitted.',
@@ -482,6 +516,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'The edition cited in the draft was not verified.',
     dossierLegalEditionChoiceRequired:
       'Several editions are in this corpus. Choose one edition for this act before checking the citation.',
+    dossierChooseEdition: 'Use this edition and recheck',
+    dossierChooseEditionScope:
+      'Starts a new review for this citation only. It does not decide which law applies. Date in the draft:',
+    dossierChooseEditionRefused:
+      'No edition change was confirmed. Refresh the dossier to check its current review.',
     dossierLegalArticleMissingInEdition:
       'The cited article in this language is not available in the chosen edition. No other edition was used.',
     dossierLegalExcerpt: 'Excerpt, not the complete article.',
@@ -856,6 +895,34 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCompare: 'Comparer avec l’article conservé',
     legalHide: 'Masquer l’article conservé',
     legalDraft: 'Extrait des conclusions',
+    lawLocatorUnchecked:
+      'Le texte de cet article ne vérifie pas la subdivision citée. Contrôlez cet emplacement.',
+    lawEditionDetails: 'Examiner cette édition',
+    lawReadConsolidation: 'Afficher ou masquer la consolidation relue',
+    lawPublication: "Publication d'origine",
+    lawCheckOriginal: 'Vérifier l’accès et télécharger le PDF original',
+    lawOriginalUnavailable:
+      'La source ou l’autorisation de téléchargement n’est pas disponible.',
+    lawPdfPage: 'Page physique du PDF :',
+    lawFrozenHelp:
+      'Cette copie est celle du contrôle. Une citation conforme ne prouve pas que la règle s’applique.',
+    lawArticleEdition: 'Acte, article, langue et édition',
+    lawCapture: 'Date de capture',
+    lawSourceKind: 'Type de source conservée',
+    lawSynthetic: 'Source de test fictive',
+    lawConsolidated: 'Consolidation, non une publication originale',
+    lawCaptureOnly: 'Copie conservée ; autorité de publication non confirmée',
+    lawCaptureHash: 'SHA-256 du fichier capturé',
+    lawTextHash: 'SHA-256 du texte de l’article',
+    lawPackHash: 'SHA-256 du corpus',
+    lawRecordedSource: 'Adresse de la source enregistrée',
+    lawCompareFrozen: 'Comparer les éditions législatives',
+    lawCompareLimit:
+      'Chaque version montre sa propre édition conservée. La comparaison ne sélectionne pas de source et ne détermine pas quelle loi s’applique.',
+    lawPreviousEdition: 'Avant correction',
+    lawRecheckedEdition: 'Après recontrôle',
+    lawSnapshotId: 'Instantané du contrôle',
+    lawEditionNotBound: 'Édition non établie',
     legalStored: 'Texte conservé dans le corpus',
     legalRulesHeading: 'Règles d’adéquation sur faits déclarés',
     legalCoverage: 'Couverture et limites d’analyse',
@@ -1268,6 +1335,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflit : Decision-1 ne signale rien, mais le rejet du moteur reste visible et inchangé.',
     dossierLegalScope:
       'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
+    lawNamedDocuments:
+      'Comparer ces références au document nommé. Ce repérage n’identifie et ne vérifie aucune pièce.',
+    lawDraftContract: 'Contrat',
+    lawDraftInternalRules: 'Règlement interne',
+    lawDraftLocationsOnly:
+      'Références d’articles repérées dans le projet uniquement. Aucun texte de loi ni argument n’a été vérifié.',
     dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
     dossierLegalPartial:
       'La couverture juridique est partielle : certains passages ou constats ont été omis.',
@@ -1279,6 +1352,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'La version citée dans le document n’a pas été vérifiée.',
     dossierLegalEditionChoiceRequired:
       'Le corpus contient plusieurs versions. Sélectionnez une version pour ce texte avant de vérifier la citation.',
+    dossierChooseEdition: 'Utiliser cette édition et revérifier',
+    dossierChooseEditionScope:
+      'Ouvre une nouvelle revue pour cette citation uniquement, sans décider du droit applicable. Date citée :',
+    dossierChooseEditionRefused:
+      'Le changement d’édition n’a pas été confirmé. Actualisez le dossier pour vérifier la revue en cours.',
     dossierLegalArticleMissingInEdition:
       'L’article cité n’est pas disponible dans cette langue pour la version choisie. Aucune autre version n’a été utilisée.',
     dossierLegalExcerpt: 'Extrait, pas l’intégralité de l’article.',
@@ -1666,6 +1744,34 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalCompare: 'Vergelijken met bewaard artikel',
     legalHide: 'Bewaard artikel verbergen',
     legalDraft: 'Fragment uit conclusies',
+    lawLocatorUnchecked:
+      'De artikeltekst bevestigt de aangehaalde onderverdeling niet. Controleer de vindplaats.',
+    lawEditionDetails: 'Deze editie bekijken',
+    lawReadConsolidation: 'Toon of verberg de nagekeken consolidatie',
+    lawPublication: 'Oorspronkelijke publicatie',
+    lawCheckOriginal: 'Controleer toegang en download de originele pdf',
+    lawOriginalUnavailable:
+      'De bron of toestemming om te downloaden is niet beschikbaar.',
+    lawPdfPage: 'Fysieke pdf-pagina:',
+    lawFrozenHelp:
+      'Dit is de kopie waarop deze controle berust. Een juist citaat bewijst niet dat de regel van toepassing is.',
+    lawArticleEdition: 'Akte, artikel, taal en editie',
+    lawCapture: 'Vastgelegd op',
+    lawSourceKind: 'Soort opgeslagen bron',
+    lawSynthetic: 'Fictieve testbron',
+    lawConsolidated: 'Geconsolideerde tekst, geen oorspronkelijke bekendmaking',
+    lawCaptureOnly: 'Opgeslagen kopie; publicatiestatus niet bevestigd',
+    lawCaptureHash: 'SHA-256 van het vastgelegde bestand',
+    lawTextHash: 'SHA-256 van de artikeltekst',
+    lawPackHash: 'SHA-256 van het corpus',
+    lawRecordedSource: 'Vastgelegd bronadres',
+    lawCompareFrozen: 'Wetsedities vergelijken',
+    lawCompareLimit:
+      'Elke versie toont de eigen vastgelegde editie. Vergelijken selecteert geen bron en bepaalt niet welke wet van toepassing is.',
+    lawPreviousEdition: 'Vóór correctie',
+    lawRecheckedEdition: 'Na hercontrole',
+    lawSnapshotId: 'Controlemomentopname',
+    lawEditionNotBound: 'Editie niet vastgesteld',
     legalStored: 'Bewaarde tekst in het corpus',
     legalRulesHeading: 'Door de advocaat bepaalde regels op opgegeven feiten',
     legalCoverage: 'Dekking en analysebeperkingen',
@@ -2082,6 +2188,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflict: Decision-1 meldt geen probleem, maar de afwijzing van de motor blijft zichtbaar en ongewijzigd.',
     dossierLegalScope:
       'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
+    lawNamedDocuments:
+      'Vergelijk deze verwijzingen met het genoemde document. Deze herkenning identificeert of controleert geen stuk.',
+    lawDraftContract: 'Overeenkomst',
+    lawDraftInternalRules: 'Intern reglement',
+    lawDraftLocationsOnly:
+      'Enkel artikelverwijzingen herkend in het ontwerp. Er is geen wettekst of argument gecontroleerd.',
     dossierLegalUnavailable:
       'Het ingestelde corpus kon niet worden gecontroleerd.',
     dossierLegalPartial:
@@ -2094,6 +2206,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'De in het ontwerp aangehaalde versie is niet geverifieerd.',
     dossierLegalEditionChoiceRequired:
       'Het corpus bevat meerdere versies. Kies één versie van deze wet voordat u de verwijzing controleert.',
+    dossierChooseEdition: 'Deze editie gebruiken en opnieuw controleren',
+    dossierChooseEditionScope:
+      'Start een nieuwe controle van alleen deze verwijzing. Dit bepaalt niet welk recht van toepassing is. Datum in het ontwerp:',
+    dossierChooseEditionRefused:
+      'De editiewijziging is niet bevestigd. Ververs het dossier om de huidige controle te bekijken.',
     dossierLegalArticleMissingInEdition:
       'Het aangehaalde artikel is in deze taal niet beschikbaar in de gekozen versie. Er is geen andere versie gebruikt.',
     dossierLegalExcerpt: 'Fragment, niet het volledige artikel.',

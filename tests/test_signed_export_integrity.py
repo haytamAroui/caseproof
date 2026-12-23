@@ -50,12 +50,18 @@ def _minimal_docx(text: str) -> bytes:
     return buf.getvalue()
 
 
-def _build_signed_fixture(secret: bytes = b"synthetic-signing-key-only") -> tuple[dict[str, Any], bytes, dict[str, Any]]:
+def _build_signed_fixture(secret: bytes = b"synthetic-signing-key-only", *, lang: str | None = None) -> tuple[dict[str, Any], bytes, dict[str, Any]]:
     case_id = str(uuid4())
     brief_id = str(uuid4())
     release_id = str(uuid4())
     snapshot_hash = hashlib.sha256(b"frozen-snapshot-payload").hexdigest()
     original_docx = _minimal_docx("Conclusions synthétiques — Pièce 1, PDF p. 1.")
+    frozen_law = None
+    if lang:
+        from tests.test_statutory_review_bindings import _frozen
+
+        frozen_law = _frozen(lang)
+        original_docx = _minimal_docx(frozen_law["legal_check"]["rows"][0]["draft_context"])
     original_sha = hashlib.sha256(original_docx).hexdigest()
     req_id = str(uuid4())
     decisions = [{
@@ -84,6 +90,9 @@ def _build_signed_fixture(secret: bytes = b"synthetic-signing-key-only") -> tupl
         "human_decisions": decisions,
         "abstentions": [],
     }
+    if frozen_law:
+        report.update(frozen_law)
+        decisions[0]["reference_id"] = frozen_law["findings"][0]["reference_id"]
     derivative = annotated_docx(original_docx, report)
     # An annotated derivative legitimately differs byte-for-byte from the original DOCX.
     assert hashlib.sha256(derivative).hexdigest() != original_sha

@@ -20,6 +20,8 @@ _MAX_RESPONSE_BYTES = 16_000_000
 
 
 class WriteAuthorizerPort(Protocol):
+    def edition_choose(self, *, bearer: str, payload: dict[str, Any]) -> dict[str, Any]: ...
+
     def draft_activate(
         self,
         *,
@@ -58,6 +60,9 @@ class RemoteWriteAuthorizerClient:
         if not 0.5 <= timeout_seconds <= 120.0:
             raise ValueError("invalid write authorizer timeout")
         self._timeout = timeout_seconds
+
+    def edition_choose(self, *, bearer: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._post("/v1/writes/reviewed-edition-choice", payload, bearer=bearer)
 
     def _post(self, path: str, payload: dict[str, Any], *, bearer: str) -> dict[str, Any]:
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")

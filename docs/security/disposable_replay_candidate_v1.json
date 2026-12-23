@@ -84,7 +84,8 @@
     "20261222120000_caseproof_legal_reference_decisions.sql",
     "20261223100000_caseproof_multi_exhibit_intake_capacity.sql",
     "20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
-    "20261223120000_caseproof_bundle_manifest_reader_capacity.sql"
+    "20261223120000_caseproof_bundle_manifest_reader_capacity.sql",
+    "20261223140000_caseproof_reviewed_edition_choices.sql"
   ],
   "deferred_suffix": []
 }

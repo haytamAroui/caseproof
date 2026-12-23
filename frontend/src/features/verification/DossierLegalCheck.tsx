@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
+import { FrozenStatutorySource } from './FrozenStatutorySource';
+import { OriginalPublicationSource } from './OriginalPublicationSource';
+import { ReviewedEditionChoice } from './ReviewedEditionChoice';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
@@ -31,6 +34,8 @@ export function DossierLegalCheck({
   const { t, legalStatusLabel } = useLocale();
   const reasonLabel = (reason: string): string => {
     switch (reason) {
+      case 'sub_article_locator_not_checked_in_corpus':
+        return t('lawLocatorUnchecked');
       case 'draft_version_not_resolved':
         return t('dossierLegalVersionUnresolved');
       case 'several_declared_versions_none_chosen':
@@ -45,11 +50,12 @@ export function DossierLegalCheck({
   const [inspected, setInspected] = useState(false);
   const review = findings.find((finding) => finding.reference_id === selected);
   if (!check) return null;
+  const priority = { FAIL: 0, UNVERIFIED: 1, UNDETERMINED: 1, PASS: 2 };
   const rows = [...check.rows].sort(
     (a, b) =>
+      priority[a.status] - priority[b.status] ||
       Number(Boolean(b.semantic_advisory)) -
-        Number(Boolean(a.semantic_advisory)) ||
-      Number(a.status === 'PASS') - Number(b.status === 'PASS'),
+        Number(Boolean(a.semantic_advisory)),
   );
   return (
     <section className="draft-context" aria-labelledby="dossier-legal-heading">
@@ -58,6 +64,48 @@ export function DossierLegalCheck({
       {check.dataset_scope === 'synthetic_fixture_not_authority' && (
         <Notice>{t('dossierLegalSyntheticFixture')}</Notice>
       )}
+      {check.document_article_routes &&
+        check.document_article_routes.locations.length > 0 && (
+          <section aria-label={t('lawNamedDocuments')}>
+            <p>{t('lawNamedDocuments')}</p>
+            <ul>
+              {check.document_article_routes.locations.map((loc) => (
+                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
+                  {t(
+                    loc.instrument === 'contract'
+                      ? 'lawDraftContract'
+                      : 'lawDraftInternalRules',
+                  )}{' '}
+                  · Art. {loc.article}
+                </li>
+              ))}
+            </ul>
+            {check.document_article_routes.omitted_locations > 0 && (
+              <Notice>{t('dossierLegalPartial')}</Notice>
+            )}
+          </section>
+        )}
+      {check.unassessed_article_inventory &&
+        (check.unassessed_article_inventory.locations.length > 0 ||
+          check.unassessed_article_inventory.omitted_locations > 0 ||
+          check.unassessed_article_inventory.skipped_regions.length > 0) &&
+        (check.status === 'not_configured' ||
+          check.status === 'corpus_unavailable') && (
+          <section aria-label={t('lawDraftLocationsOnly')}>
+            <p>{t('lawDraftLocationsOnly')}</p>
+            <ul>
+              {check.unassessed_article_inventory.locations.map((loc) => (
+                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
+                  Art. {loc.article} ({loc.language.toUpperCase()}) ·{' '}
+                  {loc.region} [{loc.start}, {loc.end})
+                </li>
+              ))}
+            </ul>
+            {(check.unassessed_article_inventory.omitted_locations > 0 ||
+              check.unassessed_article_inventory.skipped_regions.length >
+                0) && <Notice>{t('dossierLegalPartial')}</Notice>}
+          </section>
+        )}
       {check.status === 'not_configured' ? (
         <Notice>{t('legalNoCorpus')}</Notice>
       ) : check.status === 'corpus_unavailable' ? (
@@ -83,8 +131,43 @@ export function DossierLegalCheck({
                   ? ` · ${t('dossierPossibleOverstatement')}`
                   : ''}
               </summary>
-              <p>{row.draft_context}</p>
               <p>{reasonLabel(row.reason)}</p>
+              <div className="legal-compare">
+                <section
+                  className="legal-compare-pane"
+                  aria-label={t('legalDraft')}
+                >
+                  <h3>{t('legalDraft')}</h3>
+                  <blockquote>{row.draft_context}</blockquote>
+                </section>
+                <FrozenStatutorySource
+                  row={row}
+                  pack={check.corpus_pack_sha256}
+                />
+                {row.reviewed_provenance && (
+                  <OriginalPublicationSource
+                    key={scope.snapshot + row.reference_id}
+                    api={api}
+                    scope={scope}
+                    reference={row.reference_id}
+                    provenance={row.reviewed_provenance}
+                    articleSha256={row.source_sha256}
+                  />
+                )}
+              </div>
+              {!historical &&
+                row.edition_resolution?.reason === 'edition_choice_required' &&
+                row.edition_resolution.candidate_ids.length === 1 &&
+                row.edition_resolution.candidate_ids[0] && (
+                  <ReviewedEditionChoice
+                    api={api}
+                    scope={scope}
+                    referenceId={row.reference_id}
+                    catalog={row.edition_resolution.catalog_sha256}
+                    edition={row.edition_resolution.candidate_ids[0]}
+                    requestedDate={row.edition_resolution.requested_date}
+                  />
+                )}
               {row.semantic_advisory && (
                 <Notice>
                   <strong>{t('dossierPossibleOverstatement')}</strong>
@@ -104,17 +187,6 @@ export function DossierLegalCheck({
                     {row.semantic_advisory.source_passage}
                   </blockquote>
                 </Notice>
-              )}
-              {row.article_excerpt && (
-                <div>
-                  <h3>{t('legalStored')}</h3>
-                  <p>{row.article_excerpt}</p>
-                  {row.article_excerpt_truncated && (
-                    <small>{t('dossierLegalExcerpt')}</small>
-                  )}
-                  <p>{row.corpus_version}</p>
-                  <small>{row.source_uri}</small>
-                </div>
               )}
               {findings.some(
                 (finding) => finding.reference_id === row.reference_id,

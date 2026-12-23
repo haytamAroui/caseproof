@@ -26,6 +26,7 @@ from application.litigation.reviewed_corpus_pack import (
     RegistryResource,
     ReviewedCandidate,
     canonical,
+    check_pack_declarations,
     digest,
     read_candidate_manifest,
 )
@@ -96,6 +97,7 @@ def bind_reviewed_candidate(
     if manifest["serialized_pack_sha256"] != digest(candidate.pack_bytes):
         raise CorpusError("candidate transport mismatch")
     config = decode_corpus_pack(candidate.pack_bytes)
+    check_pack_declarations(manifest, config)
     if catalog.corpus_pack_sha256 != config.pack_sha256 or config.failures:
         raise CorpusError("reviewed selections disagree about corpus")
     records = {(r.act, r.language, r.article, r.version): r for r in config.records}

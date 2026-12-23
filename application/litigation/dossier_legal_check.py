@@ -14,9 +14,13 @@ from application.litigation.legal_semantic_advisory import (
     quoted_burden_modality_advisory,
     quoted_scope_advisory,
 )
+from application.litigation.statutory_occurrence import (
+    MAX_CHARS,
+    MAX_ROWS,
+    document_article_routes,
+    scan_without_source,
+)
 
-_MAX_ROWS = 200
-_MAX_CHARS = 300_000
 _ARTICLE_PREVIEW = 1800
 # A version/date asserted in the draft is not equivalent to the corpus owner's
 # chosen edition. This bounded cue does not resolve temporal applicability.
@@ -80,9 +84,11 @@ def _attached_legal_date(text: str, *, start: int, end: int, has_bound_quote: bo
 def build_dossier_legal_check(
     regions: Mapping[str, str],
     config: LegalCorpusConfig | None,
+    *, edition_override: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "status": "not_configured",
+        "edition_evidence_schema": 1,
         "corpus_pack_sha256": None,
         "rows": [],
         "omitted_rows": 0,
@@ -90,10 +96,16 @@ def build_dossier_legal_check(
         "skipped_regions": [],
         "claim_support": "not_assessed",
     }
+    document_routes, scoped_starts = document_article_routes(regions)
+    if document_routes.locations:
+        result["document_article_routes"] = document_routes.model_dump(mode="json")
     if config is None:
+        result["unassessed_article_inventory"] = scan_without_source(regions).model_dump(mode="json")
         return result
     if config.reviewed_manifest_sha256:
         result["reviewed_manifest_sha256"] = config.reviewed_manifest_sha256
+        if config.reviewed_provisions is not None:
+            result["reviewed_release_sha256"] = config.reviewed_provisions.release_sha256
     if config.synthetic_test_dataset:
         result["dataset_scope"] = "synthetic_fixture_not_authority"
     result["corpus_pack_sha256"] = config.pack_sha256
@@ -101,10 +113,11 @@ def build_dossier_legal_check(
         config.edition_catalog is not None and config.edition_catalog.corpus_pack_sha256 != result["corpus_pack_sha256"]
     ):
         result["status"] = "corpus_unavailable"
+        result["unassessed_article_inventory"] = scan_without_source(regions).model_dump(mode="json")
         return result
     result["status"] = "checked_scope"
     records = {record.key: record for record in config.records}
-    remaining = _MAX_CHARS
+    remaining = MAX_CHARS
     for part, text in regions.items():
         # No clipped text is passed to the citation checker as a complete region.
         if len(text) > remaining:
@@ -116,13 +129,15 @@ def build_dossier_legal_check(
             text,
             config.records,
             config.act_aliases,
-            chosen_versions=config.chosen_versions,
+            chosen_versions=(dict(config.chosen_versions) | {edition_override[0]: edition_override[1]}
+                             if edition_override else config.chosen_versions),
             strict=True,
             v3=True,
             authority=True,
             require_consistent_edition=True,
+            document_scoped_starts=scoped_starts[part],
         ):
-            if len(result["rows"]) >= _MAX_ROWS:
+            if len(result["rows"]) >= MAX_ROWS:
                 result["omitted_rows"] += 1
                 continue
             start = text.rfind("\n", 0, obs.start) + 1
@@ -171,6 +186,11 @@ def build_dossier_legal_check(
                     advisory = quoted_scope_advisory(
                         text, start=obs.start, end=obs.end, article_text=record.derived_text, quote=obs.quote,
                     )
+            provenance = config.reviewed_provisions.by_record[record.key] if record and config.reviewed_provisions else None
+            # A corpus release permits checking; it is not permission to serve/transfer a passage.
+            # Frozen views retain only identifiers. Recheck display rights at the time of each read.
+            if provenance:
+                advisory = None
             result["rows"].append(
                 {
                     "region": part,
@@ -191,7 +211,20 @@ def build_dossier_legal_check(
                     "corpus_version": record.version if record else None,
                     "source_uri": record.source_uri if record else None,
                     "source_sha256": record.derived_sha256 if record else None,
-                    "article_excerpt": record.derived_text[:_ARTICLE_PREVIEW] if record else None,
+                    # Immutable metadata only. An official-looking URL or matching digest
+                    # does not establish publication authority, permissions, or applicability.
+                    "edition_source": {
+                        "act": record.act, "article": record.article, "language": record.language,
+                        "edition": record.version,
+                        # Old bundled demonstrations declare their fixture status in the preserved source notice.
+                        # Neither an ELI URL nor an acquisition kind promotes a capture to official verification.
+                        "source_kind": "synthetic" if record.source_notes.startswith("OFFLINE VERIFICATION FIXTURE")
+                        else record.source_artifact_kind,
+                        "acquired_at": record.acquired_at, "consolidated": record.consolidated,
+                        "original_sha256": record.original_sha256, "derived_sha256": record.derived_sha256,
+                    } if record else None,
+                    **({"reviewed_provenance": provenance.model_dump(mode="json")} if provenance else {}),
+                    "article_excerpt": record.derived_text[:_ARTICLE_PREVIEW] if record and not provenance else None,
                     "article_excerpt_truncated": bool(record and len(record.derived_text) > _ARTICLE_PREVIEW),
                     "semantic_advisory": advisory,
                 }

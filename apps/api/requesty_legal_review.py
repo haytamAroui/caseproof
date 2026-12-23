@@ -11,6 +11,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from application.litigation.legal_decision_contract import (
     RUBRIC_VERSION,
+    SUPPORTED_RUBRICS,
     legal_decision_questions,
     parse_legal_decision_answers,
 )
@@ -115,6 +116,8 @@ def provider_ports(
     post: Post = _transport,
     rubric_version: str = RUBRIC_VERSION,
 ) -> tuple[ProviderCall, ProviderCall]:
+    if rubric_version not in SUPPORTED_RUBRICS:
+        raise ValueError("unsupported Decision-1 rubric")
     if (
         not isinstance(api_key, str)
         or not 1 <= len(api_key) <= 512
@@ -185,9 +188,10 @@ def make_requesty_dossier_advisor(
     issue_release: ReleaseIssuer,
     reserve_call: CallReservation,
     post: Post = _transport,
+    rubric_version: str = RUBRIC_VERSION,
 ) -> DossierModelAdvisor:
     """Explicit trusted-host composition; never reads environment or enables itself."""
     if not callable(issue_release) or not callable(reserve_call):
         raise ValueError("trusted release and atomic budget ports are required")
-    extract, decide = provider_ports(api_key, DOSSIER_EXTRACTOR_MODEL, post=post)
-    return DossierModelAdvisor(DOSSIER_REQUESTY_DESTINATION, issue_release, extract, decide, reserve_call)
+    extract, decide = provider_ports(api_key, DOSSIER_EXTRACTOR_MODEL, post=post, rubric_version=rubric_version)
+    return DossierModelAdvisor(DOSSIER_REQUESTY_DESTINATION, issue_release, extract, decide, reserve_call, rubric_version)

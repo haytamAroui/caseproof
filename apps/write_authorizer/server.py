@@ -3,7 +3,8 @@
 Holds the Supabase service-role credential outside the API container. Verifies
 request HMAC + timestamp + nonce replay cache, fresh Supabase Auth identity,
 fresh matter permissions, fresh document rights, Storage readback / manifest
-integrity, and idempotency before invoking strictly one of two allowlisted RPCs:
+integrity, and idempotency before invoking a purpose-specific allowlisted RPC:
+- ``caseproof_reviewed_edition_commit`` (new review snapshot only)
 - ``caseproof_dossier_draft_activate``
 - ``caseproof_dossier_export_release`` (``p_action == "release"`` only)
 
@@ -117,6 +118,21 @@ class DraftActivateRequest(BaseModel):
     byte_length: int = Field(ge=1, le=MAX_DOCX_BYTES)
 
     @field_validator("case_id", "request_id")
+    @classmethod
+    def check_uuid(cls, value: str) -> str:
+        return _canonical_uuid_str(value)
+
+
+class ReviewedEditionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    case_id: str
+    brief_id: str
+    request_id: str
+    parent_snapshot_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    snapshot_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    serialized: str = Field(min_length=1, max_length=7_500_000)
+
+    @field_validator("case_id", "brief_id", "request_id")
     @classmethod
     def check_uuid(cls, value: str) -> str:
         return _canonical_uuid_str(value)
@@ -519,6 +535,43 @@ def create_write_authorizer_app(
                 payload_sha256=body_sha,
             )
         return verified.subject_id, None
+
+    @app.post("/v1/writes/reviewed-edition-choice")
+    async def edition_choose(request: Request) -> Response:
+        op, rpc = "reviewed_edition_choice", "caseproof_reviewed_edition_commit"
+        wire = await _read_bounded_body(request, 16_000_000)
+        def report(code: int, reason: str, result: dict[str, Any] | None = None) -> JSONResponse:
+            return _audit_response(audit, status_code=code, body=result or {"error": reason}, operation=op,
+                                   rpc_name=rpc, decision="allow" if code == 200 else "deny", reason=reason)
+        if wire is None:
+            return report(413, "payload_too_large")
+        bearer, nonce, body_sha, failure = _authenticate_wire(request, wire, operation=op, rpc_name=rpc)
+        if failure is not None or not bearer or not nonce or not body_sha:
+            return failure or report(403, "invalid_signed_request")
+        try:
+            req = ReviewedEditionRequest.model_validate_json(wire)
+            if _sha256_hex(req.serialized.encode()) != req.snapshot_hash or len(req.serialized.encode()) > 7_500_000:
+                raise ValueError
+        except ValueError:
+            return report(422, "invalid_edition_choice")
+        actor, failure = _verify_identity(bearer, operation=op, rpc_name=rpc, nonce=nonce, body_sha=body_sha,
+                                          case_id=req.case_id, operation_id=req.request_id)
+        if failure is not None or not actor:
+            return failure or report(403, "invalid_actor")
+        try:
+            status, raw = active_gateway.call_privileged_rpc(rpc, {
+                "p_actor": actor, "p_case": req.case_id, "p_brief": req.brief_id, "p_request": req.request_id,
+                "p_parent": req.parent_snapshot_hash, "p_child": req.snapshot_hash, "p_serial": req.serialized,
+            })
+        except (OSError, TimeoutError, http.client.HTTPException):
+            return report(503, "write_outcome_unknown")
+        if status != 200:
+            return report(412 if status == 409 and stale_snapshot_conflict(raw) else
+                          409 if status == 409 else 403 if status in (400, 401, 403, 404) else 503, "edition_refused")
+        result = _parse_json_dict(raw)
+        if not result or result.get("snapshot_hash") != req.snapshot_hash or result.get("actor_id") != actor:
+            return report(503, "write_outcome_unknown")
+        return report(200, "edition_selected", result)
 
     @app.post(DRAFT_ACTIVATE_PATH)
     async def draft_activate(request: Request) -> Response:

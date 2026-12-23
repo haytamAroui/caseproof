@@ -29,6 +29,7 @@ from application.litigation.release_completeness import (
 )
 from application.litigation.report_projection import canonical as canonical_report
 from application.litigation.report_projection import render_dossier_export
+from application.litigation.statutory_release import statutory_evidence
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.export_rights_manifest import (
     attest_export_rights,
@@ -202,6 +203,10 @@ def release_manifest(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         if release_scope != expected:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+    try:
+        frozen_law = statutory_evidence(report)
+    except ValueError:
+        raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
     sources = report["sources"]
     if rights_attestation is not None:
         validate_export_rights(rights_attestation, sources)
@@ -257,6 +262,7 @@ def release_manifest(
         )
     return {
         "schema": "caseproof-reviewed-release-v1",
+        **({"statutory_evidence": frozen_law} if frozen_law is not None else {}),
         "case_id": report["case_id"],
         "brief_id": report["brief_id"],
         "snapshot_hash": report["snapshot_hash"],
@@ -302,6 +308,7 @@ def verify_signed_export_artifact(
     expected_source_sha256: str | None = None,
     expected_review_request_ids: list[str] | None = None,
     expected_review_sha256: str | None = None,
+    expected_statutory_evidence: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Independently verify a downloaded signed export artifact against its manifest.
 
@@ -345,6 +352,9 @@ def verify_signed_export_artifact(
     if expected_review_sha256 is not None and manifest.get("review_sha256") != expected_review_sha256:
         raise ValueError("REVIEW_DIGEST_MISMATCH")
 
+    if expected_statutory_evidence is not None and manifest.get("statutory_evidence") != expected_statutory_evidence:
+        raise ValueError("STATUTORY_EVIDENCE_BINDING_MISMATCH")
+
     receipt = manifest.get("server_receipt")
     unsigned = {key: value for key, value in manifest.items() if key != "server_receipt"}
     claimed_hash = unsigned.get("manifest_sha256")
@@ -377,6 +387,33 @@ def verify_signed_export_artifact(
         "snapshot_hash": expected_snapshot_hash,
         "release_id": expected_release_id,
     }
+
+
+def require_citation_export(store: Any, case: str, law: Any, *, historical: bool = False) -> None:
+    # This is a separate, revocable right. The lawyer's grant on the Word
+    # does not license a publisher's citations, excerpts or originals.
+    if not isinstance(law, dict) or "reviewed_manifest_sha256" not in law:
+        return  # Pre-governance formats keep their own signed, historical contract.
+    library = getattr(store, "reviewed_law_library", None)
+    if library is None:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+    try:
+        # The very same check accepts frozen report rows before signing and the citation-only
+        # rows in a verified release receipt afterwards. Do not query today's article as a replacement.
+        releases = {row["reviewed_provenance"]["release_sha256"] for row in law["rows"] if row.get("reviewed_provenance")}
+        if law.get("reviewed_release_sha256") is not None:
+            releases.add(law["reviewed_release_sha256"])
+        catalogs = {row["edition_resolution"]["catalog_sha256"] for row in law["rows"] if row.get("edition_resolution")}
+        if len(releases) > 1 or len(catalogs) > 1:
+            raise ValueError("inconsistent signed statutory selection")
+        library.require_citation_export(
+            case, manifest_sha256=law["reviewed_manifest_sha256"],
+            frozen_release_sha256=next(iter(releases), None), frozen_catalog_sha256=next(iter(catalogs), None),
+            logical_pack_sha256=law["corpus_pack_sha256"], historical=historical,
+        )
+    except (ValueError, KeyError) as exc:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED) from exc
+
 
 
 def create_release_router(store: Any) -> APIRouter:
@@ -444,6 +481,7 @@ def create_release_router(store: Any) -> APIRouter:
             or not receipt_valid
         ):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        require_citation_export(store, case, raw.get("statutory_evidence"), historical=True)
         return raw
 
     @router.get(base + "/preview")
@@ -457,6 +495,7 @@ def create_release_router(store: Any) -> APIRouter:
             raise HTTPException(409, "historical draft cannot be released as current")
         report, _ = read_dossier_report(store, bearer, case_id, brief_id, snapshot_hash, decisions=True)
         _validate_frozen_report(report)
+        require_citation_export(store, case_id, report.get("legal_check"))
         gate = getattr(store, "rights_gate", None)
         if gate is not None:
             attest_export_rights(
@@ -524,6 +563,7 @@ def create_release_router(store: Any) -> APIRouter:
             store, bearer, case_id, brief_id, body.snapshot_hash, decisions=True
         )
         _validate_frozen_report(report)
+        require_citation_export(store, case_id, report.get("legal_check"))
         policy = release_completeness(report)
         try:
             scope = select_release_scope(policy, body.release_type, body.partial_acknowledged)
@@ -582,6 +622,7 @@ def create_release_router(store: Any) -> APIRouter:
             )
             if latest != rights:
                 raise HTTPException(409, "source rights changed before release")
+        require_citation_export(store, case_id, manifest.get("statutory_evidence"))
         result = store.export_rpc(bearer, case_id, "release", str(body.release_id), payload)
         if result.get("state") != "released" or result.get("manifest") != manifest:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)

@@ -672,3 +672,41 @@ def test_pr204_replay_requires_same_authenticated_actor():
     store.release_actor = lambda bearer: {**original(bearer), "actor_id": str(uuid4())}
     assert api.post(base(), json=command, headers=header()).status_code == 409
     assert len(store.saved) == 1
+
+def test_current_publisher_citation_permission_checked_for_all_export_paths():
+    from tests.test_statutory_review_bindings import _frozen
+
+    api, store = client()
+    frozen = _frozen("fr")
+    pin = "f" * 64
+    store.report.update(frozen)
+    store.report["legal_check"]["reviewed_manifest_sha256"] = pin
+    store.decisions[0]["reference_id"] = frozen["findings"][0]["reference_id"]
+
+    class Policy:
+        permitted = True
+        checks = []
+
+        def require_citation_export(self, case, *, manifest_sha256, **frozen):
+            assert (case, manifest_sha256) == (CASE, pin)
+            assert frozen["logical_pack_sha256"] == store.report["legal_check"]["corpus_pack_sha256"]
+            self.checks.append(self.permitted)
+            if not self.permitted:
+                raise ValueError("policy withdrawn")
+
+    policy = Policy()
+    store.reviewed_law_library = policy
+    rid = str(uuid4())
+    released = api.post(base(), headers=header(), json={"snapshot_hash": SNAPSHOT, "release_id": rid})
+    assert released.status_code == 200 and policy.checks == [True, True]
+    assert api.get(base() + f"/{rid}/artifacts/docx", headers=header()).status_code == 200
+    policy.permitted = False
+    for sub in (f"/{rid}/artifacts/docx", f"/{rid}", ""):
+        assert api.get(base() + sub, headers=header()).status_code == 404
+    dossier = base().rsplit("/", 1)[0]
+    for fmt in ("json", "markdown", "docx"):
+        assert api.get(dossier + "/export", headers=header(), params={
+            "snapshot_hash": SNAPSHOT, "format": fmt,
+        }).status_code == 404
+    assert api.post(base(), headers=header(), json={"snapshot_hash": SNAPSHOT, "release_id": str(uuid4())}).status_code == 404
+    assert set(store.saved) == {rid}

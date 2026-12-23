@@ -71,6 +71,9 @@ def _section(title: str, value: object) -> str:
 
 def render_dossier_export(report: dict[str, Any], format: str) -> str:
     """Single serializer; user-controlled fields never become active Markdown."""
+    from application.litigation.statutory_release import citation_only_export
+
+    report = citation_only_export(report)
     if format == "json":
         return canonical(report)
     if format != "markdown":
@@ -84,6 +87,8 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
     text += AUTOMATED_COVERAGE_SCOPE + "\n\n"
     text += _section("Verification contract", report.get("verification_contract", {}))
     text += _section("Abstentions", report.get("abstentions", []))
+    if "statutory_export" in report:
+        text += _section("Statutory evidence (citation metadata only)", report["statutory_export"])
     if "legal_check" in report:
         text += _section("Cited legal sources (claim support not assessed)", report["legal_check"])
     text += _section(

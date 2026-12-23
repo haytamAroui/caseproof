@@ -33,9 +33,11 @@ from application.litigation.corpus import (
     is_structural_title,
     strip_footers,
 )
+from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.local_corpus_library import decode_corpus_pack
 
 ALGORITHM = "caseproof-reviewed-pack-v1"
+MULTI_ERA = "caseproof-reviewed-pack-v2"
 _D = re.compile(r"[a-f0-9]{64}")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9.:_/-]{0,255}")
 _ART = re.compile(r"(?:[IVXLCDM]+\.|[0-9]+\.)?[0-9]+(?:/[0-9]+)?(?:bis|ter|quater)?")
@@ -185,11 +187,14 @@ def build_reviewed_candidate(
     if digest(plan_bytes) != _sha(expected_plan_sha256):
         raise CorpusError("independent reviewed plan digest mismatch")
     plan = _parse(plan_bytes)
-    if (
-        set(plan) != {"schema", "pack_version", "components"}
-        or plan["schema"] != "caseproof-reviewed-input-v1"
-    ):
+    multiera = plan.get("schema") == "caseproof-reviewed-input-v2"
+    fields = {"schema", "pack_version", "components"} | ({"chosen_versions"} if multiera else set())
+    if set(plan) != fields or (not multiera and plan["schema"] != "caseproof-reviewed-input-v1"):
         raise CorpusError("unknown reviewed input schema")
+    chosen = plan.get("chosen_versions", {})
+    if not isinstance(chosen, dict) or (multiera and not chosen):
+        raise CorpusError("explicit act edition required")
+    defaults = {_id(act): _id(version) for act, version in chosen.items()}
     pack_version = _id(plan["pack_version"])
     components = plan["components"]
     if not isinstance(components, list) or not 1 <= len(components) <= _MAX_COMPONENTS:
@@ -227,24 +232,36 @@ def build_reviewed_candidate(
     coverage: list[dict[str, Any]] = []
     verified: list[dict[str, Any]] = []
     pins: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, str]] = set()
-    langs_by_resource: dict[str, str] = {}
+    seen: set[tuple[str, str, str, str]] = set()
+    editions_seen: set[tuple[str, str, str, str]] = set()
+    scopes_by_resource: dict[str, tuple[str, str, str]] = {}
+    bilingual: dict[tuple[str, str, str], dict[str, set[str]]] = {}
     identity_ids: dict[tuple[str, str, str], str] = {}
     keys_by_pid: dict[str, tuple[str, str, str]] = {}
-    seen_id_by_lang: set[tuple[str, str]] = set()
+    seen_id_by_lang: set[tuple[str, str, str]] = set()
     original_langs: dict[str, str] = {}
     known_blobs, known_articles = _fixture_digests()
     total = 0
     for c in components:
-        if not isinstance(c, dict) or set(c) != _FIELDS:
+        if not isinstance(c, dict) or set(c) != (_FIELDS | ({"record_version"} if multiera else set())):
             raise CorpusError("invalid component plan")
         act, sub, lang, edition, resource = (
             _id(c[k]) for k in ("act", "subdivision", "language", "edition_id", "resource_id")
         )
-        if lang not in ("fr", "nl") or (act, sub, lang) in seen or resource in langs_by_resource:
+        version = _id(c["record_version"]) if multiera else pack_version
+        component_key = (act, sub, lang, version)
+        edition_key = (act, sub, lang, edition)
+        if (
+            lang not in ("fr", "nl")
+            or component_key in seen
+            or edition_key in editions_seen
+            or resource in scopes_by_resource
+            and (not multiera or scopes_by_resource[resource] != (act, sub, lang))
+        ):
             raise CorpusError("ambiguous or duplicate source component")
-        seen.add((act, sub, lang))
-        langs_by_resource[resource] = lang
+        seen.add(component_key)
+        editions_seen.add(edition_key)
+        scopes_by_resource[resource] = (act, sub, lang)
         b = sources.pop((act, sub, lang, edition), None)
         provisions = c["provisions"]
         if (
@@ -382,11 +399,12 @@ def build_reviewed_candidate(
             a, pid = p["article"], _id(p["provision_id"])
             if (
                 identity_ids.setdefault((act, sub, a), pid) != pid
-                or (pid, lang) in seen_id_by_lang
+                or (pid, lang, version) in seen_id_by_lang
                 or keys_by_pid.setdefault(pid, (act, sub, a)) != (act, sub, a)
             ):
                 raise CorpusError("ambiguous bilingual provision identity")
-            seen_id_by_lang.add((pid, lang))
+            seen_id_by_lang.add((pid, lang, version))
+            bilingual.setdefault((act, sub, version), {}).setdefault(lang, set()).add(pid)
             counts[state] += 1
             if state != "include":
                 if set(p) != _SKIPPED:
@@ -441,7 +459,8 @@ def build_reviewed_candidate(
             verified.append(
                 {
                     **locator,
-                    "pack_version": pack_version,
+                    "pack_version": version,  # Record key; for v1 this was the common pack label.
+                    **({"record_version": version} if multiera else {}),
                     "article": a,
                     "provision_id": pid,
                     "original_sha256": c["original_sha256"],
@@ -459,11 +478,12 @@ def build_reviewed_candidate(
                 }
             )
         if b is not None:
-            selected.append(replace(b, version=pack_version, included_articles=tuple(sorted(included))))
+            selected.append(replace(b, version=version, included_articles=tuple(sorted(included))))
         pins.append({k: c[k] for k in c if k != "provisions"})
         coverage.append(
             {
                 **locator,
+                **({"record_version": version} if multiera else {}),
                 "expected": len(expected),
                 "loaded": counts["include"],
                 "excluded": counts["excluded"],
@@ -474,7 +494,19 @@ def build_reviewed_candidate(
         )
     if sources or not selected:
         raise CorpusError("unplanned source or empty candidate")
-    packed = ingest_belgian_sources_to_pack(selected)
+    if multiera:
+        # Never choose "latest". Every known book has an explicit default inventory in both languages;
+        # a missing translation is a declared pending/excluded row, never a sibling-language fallback.
+        if set(defaults) != {a for a, _, _ in bilingual} or set(defaults.items()) - {
+            (b.act, b.version) for b in selected
+        }:
+            raise CorpusError("act default absent from acquired editions")
+        for (act, sub, _), pair in bilingual.items():
+            if pair.keys() != {"fr", "nl"} or pair["fr"] != pair["nl"]:
+                raise CorpusError("explicit bilingual provision inventory required for each edition")
+            if (act, sub, defaults[act]) not in bilingual:
+                raise CorpusError("act default does not account for every subdivision")
+    packed = ingest_belgian_sources_to_pack(selected, chosen_versions=defaults)
     actual = {(r.act, r.language, r.article, r.version): r.derived_sha256 for r in packed.config.records}
     expected_hashes = {
         (r["act"], r["language"], r["article"], r["pack_version"]): r["article_sha256"] for r in verified
@@ -482,7 +514,8 @@ def build_reviewed_candidate(
     if len(expected_hashes) != len(verified) or actual != expected_hashes:
         raise CorpusError("serialized corpus changed reviewed coverage")
     manifest = {
-        "schema": ALGORITHM,
+        "schema": MULTI_ERA if multiera else ALGORITHM,
+        **({"chosen_versions": defaults} if multiera else {}),
         "state": "unpublished_candidate",
         "pack_version": pack_version,
         "reviewed_input_sha256": expected_plan_sha256,
@@ -502,7 +535,7 @@ def read_candidate_manifest(candidate: ReviewedCandidate, *, trusted_manifest_sh
         raise CorpusError("candidate manifest does not match external pin")
     m = _parse(candidate.manifest_bytes, 16 * 1024 * 1024)
     if (
-        m.get("schema") != ALGORITHM
+        m.get("schema") not in (ALGORITHM, MULTI_ERA)
         or m.get("state") != "unpublished_candidate"
         or not isinstance(m.get("provisions"), list)
         or not m["provisions"]
@@ -511,13 +544,23 @@ def read_candidate_manifest(candidate: ReviewedCandidate, *, trusted_manifest_sh
     return m
 
 
+def check_pack_declarations(manifest: dict[str, Any], config: LegalCorpusConfig) -> None:
+    """The reviewed choice must describe exactly what the frozen verifier will use."""
+    if manifest.get("schema") == MULTI_ERA and (
+        manifest.get("chosen_versions") != dict(config.chosen_versions)
+        or any(p.get("record_version") != p.get("pack_version") for p in manifest["provisions"])
+    ):
+        raise CorpusError("multi-era default or reviewed record not bound to transport")
+
+
 def reopen_reviewed_candidate(
     candidate: ReviewedCandidate, *, trusted_manifest_sha256: str
 ) -> dict[str, Any]:
     m = read_candidate_manifest(candidate, trusted_manifest_sha256=trusted_manifest_sha256)
-    if (
-        m.get("serialized_pack_sha256") != digest(candidate.pack_bytes)
-        or m.get("logical_pack_sha256") != decode_corpus_pack(candidate.pack_bytes).pack_sha256
-    ):
+    if m.get("serialized_pack_sha256") != digest(candidate.pack_bytes):
         raise CorpusError("candidate transport or logical identity mismatch")
+    config = decode_corpus_pack(candidate.pack_bytes)
+    if m.get("logical_pack_sha256") != config.pack_sha256:
+        raise CorpusError("candidate transport or logical identity mismatch")
+    check_pack_declarations(m, config)
     return m

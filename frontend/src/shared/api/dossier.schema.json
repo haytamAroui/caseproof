@@ -1,5 +1,86 @@
 {
   "$defs": {
+    "DocumentArticleLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "pattern": "^[0-9IVX][0-9IVX./a-z]{0,63}$",
+          "title": "Article",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "maximum": 300000,
+          "title": "End",
+          "type": "integer"
+        },
+        "instrument": {
+          "enum": [
+            "contract",
+            "internal_rules"
+          ],
+          "title": "Instrument",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "start": {
+          "maximum": 300000,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "region",
+        "start",
+        "end",
+        "article",
+        "instrument"
+      ],
+      "title": "DocumentArticleLocation",
+      "type": "object"
+    },
+    "DocumentArticleRoutes": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "draft_names_document",
+          "title": "Basis",
+          "type": "string"
+        },
+        "check": {
+          "const": "compare_with_named_document",
+          "title": "Check",
+          "type": "string"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/DocumentArticleLocation"
+          },
+          "maxItems": 200,
+          "title": "Locations",
+          "type": "array"
+        },
+        "omitted_locations": {
+          "minimum": 0,
+          "title": "Omitted Locations",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "basis",
+        "check",
+        "locations",
+        "omitted_locations"
+      ],
+      "title": "DocumentArticleRoutes",
+      "type": "object"
+    },
     "DossierLegalCheckView": {
       "additionalProperties": false,
       "properties": {
@@ -32,6 +113,30 @@
           "default": null,
           "title": "Dataset Scope"
         },
+        "document_article_routes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentArticleRoutes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "edition_evidence_schema": {
+          "anyOf": [
+            {
+              "const": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edition Evidence Schema"
+        },
         "omitted_rows": {
           "minimum": 0,
           "title": "Omitted Rows",
@@ -49,6 +154,19 @@
           ],
           "default": null,
           "title": "Reviewed Manifest Sha256"
+        },
+        "reviewed_release_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed Release Sha256"
         },
         "rows": {
           "items": {
@@ -81,6 +199,17 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "unassessed_article_inventory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnassessedArticleInventory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -159,6 +288,17 @@
           ],
           "default": null
         },
+        "edition_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatutoryEditionSourceView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "end": {
           "minimum": 0,
           "title": "End",
@@ -186,6 +326,17 @@
         "region": {
           "title": "Region",
           "type": "string"
+        },
+        "reviewed_provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StatutoryProvenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "semantic_advisory": {
           "anyOf": [
@@ -549,6 +700,266 @@
         "source_passage"
       ],
       "title": "LegalSemanticAdvisoryView",
+      "type": "object"
+    },
+    "StatutoryEditionSourceView": {
+      "additionalProperties": false,
+      "description": "Identity of the local capture, never proof of authority or rights.",
+      "properties": {
+        "acquired_at": {
+          "title": "Acquired At",
+          "type": "string"
+        },
+        "act": {
+          "title": "Act",
+          "type": "string"
+        },
+        "article": {
+          "title": "Article",
+          "type": "string"
+        },
+        "consolidated": {
+          "title": "Consolidated",
+          "type": "boolean"
+        },
+        "derived_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Derived Sha256",
+          "type": "string"
+        },
+        "edition": {
+          "title": "Edition",
+          "type": "string"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "original_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Original Sha256",
+          "type": "string"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "act",
+        "article",
+        "language",
+        "edition",
+        "original_sha256",
+        "derived_sha256",
+        "source_kind",
+        "acquired_at",
+        "consolidated"
+      ],
+      "title": "StatutoryEditionSourceView",
+      "type": "object"
+    },
+    "StatutoryProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "const": "consolidation_only",
+          "title": "Basis",
+          "type": "string"
+        },
+        "edition_id": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Edition Id",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "manifest_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Manifest Sha256",
+          "type": "string"
+        },
+        "provision_id": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Provision Id",
+          "type": "string"
+        },
+        "publication_digests": {
+          "items": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Publication Digests",
+          "type": "array"
+        },
+        "release_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Release Sha256",
+          "type": "string"
+        },
+        "resource_id": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "review_receipt_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Review Receipt Sha256",
+          "type": "string"
+        },
+        "rights_receipt_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Rights Receipt Sha256",
+          "type": "string"
+        },
+        "span_basis": {
+          "enum": [
+            "static_html_layer",
+            "pdf_layout_layer",
+            "utf8_capture"
+          ],
+          "title": "Span Basis",
+          "type": "string"
+        },
+        "span_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Span Sha256",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "subdivision": {
+          "pattern": "^[A-Za-z0-9_.:/-]{1,160}$",
+          "title": "Subdivision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_sha256",
+        "manifest_sha256",
+        "resource_id",
+        "provision_id",
+        "subdivision",
+        "edition_id",
+        "span_basis",
+        "span_sha256",
+        "start",
+        "end",
+        "review_receipt_sha256",
+        "rights_receipt_sha256",
+        "basis",
+        "publication_digests"
+      ],
+      "title": "StatutoryProvenance",
+      "type": "object"
+    },
+    "UnassessedArticleInventory": {
+      "additionalProperties": false,
+      "description": "No law text, finding, verdict, URI, source identity, or provider data in this projection.",
+      "properties": {
+        "basis": {
+          "const": "draft_syntax_only",
+          "title": "Basis",
+          "type": "string"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/UnassessedArticleLocation"
+          },
+          "maxItems": 200,
+          "title": "Locations",
+          "type": "array"
+        },
+        "omitted_locations": {
+          "minimum": 0,
+          "title": "Omitted Locations",
+          "type": "integer"
+        },
+        "scanned_regions": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Scanned Regions",
+          "type": "array"
+        },
+        "skipped_regions": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Skipped Regions",
+          "type": "array"
+        },
+        "source_check": {
+          "const": "not_performed",
+          "title": "Source Check",
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis",
+        "source_check",
+        "locations",
+        "omitted_locations",
+        "scanned_regions",
+        "skipped_regions"
+      ],
+      "title": "UnassessedArticleInventory",
+      "type": "object"
+    },
+    "UnassessedArticleLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "pattern": "^[0-9IVX][0-9IVX./a-z]{0,63}$",
+          "title": "Article",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "maximum": 300000,
+          "title": "End",
+          "type": "integer"
+        },
+        "language": {
+          "enum": [
+            "fr",
+            "nl"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "start": {
+          "maximum": 300000,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "region",
+        "start",
+        "end",
+        "article",
+        "language"
+      ],
+      "title": "UnassessedArticleLocation",
       "type": "object"
     }
   },

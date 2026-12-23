@@ -133,13 +133,19 @@ def _decision1_response(body: dict[str, Any]) -> dict[str, Any]:
     # Trigger a real Tier-1 FAIL vs Decision-1 disagreement probe on Art. 8.5,
     # and a grounded warning on the exhibit claim.
     finding = "no_issue_suggested" if "Article 8.5" in serialized else "possibly_unsupported"
-    return {
-        "answers": {
-            "finding": {"type": "choice", "choice": finding},
-            "anchor": {"type": "choice", "choice": anchor_key},
-            "direct_evidence": {"type": "choice", "choice": anchor_key},
-        }
+    if anchor_key == "none":
+        finding = "insufficient_context"
+    answers = {
+        "finding": {"type": "choice", "choice": finding},
+        "anchor": {"type": "choice", "choice": anchor_key},
+        "direct_evidence": {"type": "choice", "choice": anchor_key},
     }
+    # Answer only the rubric actually requested. In v6 a missing category
+    # invalidates the response; a clear or an abstention is not an adverse risk.
+    if "semantic_risk_category" in body["questions"]:
+        category = "other_mismatch" if finding == "possibly_unsupported" else "none_detected"
+        answers["semantic_risk_category"] = {"type": "choice", "choice": category}
+    return {"answers": answers}
 
 
 class StubHandler(BaseHTTPRequestHandler):

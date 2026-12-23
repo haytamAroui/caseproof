@@ -1,7 +1,8 @@
 """Dedicated trusted write authorization service for CaseProof pilot packaging (PR #284).
 
 Isolates the Supabase service-role credential outside the API container behind
-a signed internal HTTP boundary restricted to exactly two allowlisted RPCs:
+a signed internal HTTP boundary restricted to purpose-specific allowlisted RPCs:
+- ``caseproof_reviewed_edition_commit`` (new review snapshot only)
 - ``caseproof_dossier_draft_activate``
 - ``caseproof_dossier_export_release`` (``p_action == "release"`` only)
 
