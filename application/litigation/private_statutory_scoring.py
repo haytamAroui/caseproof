@@ -17,7 +17,16 @@ class CurrentReviewedSources(Protocol):
     """Production wiring is the signed operator store. Never construct from observation JSON."""
 
     def select(self, case: str) -> LegalCorpusConfig: ...
-    def require_citation_export(self, case: str, *, manifest_sha256: str) -> None: ...
+    def require_citation_export(
+        self,
+        case: str,
+        *,
+        manifest_sha256: str,
+        frozen_release_sha256: str,
+        frozen_catalog_sha256: str,
+        logical_pack_sha256: str,
+        historical: bool,
+    ) -> None: ...
 
 
 def private_target(
@@ -73,6 +82,7 @@ def has_current_source(
             or row.get("reviewed_provenance") != p.model_dump(mode="json")
             or row.get("edition_resolution") != d.model_dump(mode="json")
             or check.get("reviewed_manifest_sha256") != p.manifest_sha256
+            or check.get("reviewed_release_sha256") != p.release_sha256
         ):
             return False
         config = library.select(matter)  # Reopens exact release + checks active approval, expiry and scope.
@@ -131,7 +141,14 @@ def has_current_source(
         ):
             return False
         # The right to check is distinct from permission to publish citation metadata.
-        library.require_citation_export(matter, manifest_sha256=p.manifest_sha256)
+        library.require_citation_export(
+            matter,
+            manifest_sha256=p.manifest_sha256,
+            frozen_release_sha256=p.release_sha256,
+            frozen_catalog_sha256=d.catalog_sha256,
+            logical_pack_sha256=config.pack_sha256,
+            historical=False,
+        )
         return True
     except (ValueError, KeyError, OSError):
         # Denials, unreadable installs and stale policy all mean NO private decisive credit.

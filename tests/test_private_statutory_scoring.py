@@ -141,6 +141,7 @@ def test_private_positive_current_operator_scope_not_release_authority(sample):
         "forged_matching_gold",
         "date_changed",
         "date_dropped",
+        "foreign_top_level_release",
         "decision_edition",
         "wrong_version",
         "other_matter",
@@ -173,6 +174,8 @@ def test_private_false_positive_never_earns_grounding_credit(sample, problem):
         row["edition_resolution"]["requested_date"] = "2024-07-14"
     elif problem == "date_dropped":
         row.pop("edition_resolution")
+    elif problem == "foreign_top_level_release":
+        result["reviewed_release_sha256"] = "b" * 64
     elif problem == "decision_edition":
         row["edition_resolution"]["selected_edition_id"] = "other-id"
     elif problem == "wrong_version":
@@ -206,6 +209,31 @@ def test_private_false_positive_never_earns_grounding_credit(sample, problem):
     assert m["decisive_source_authority_unproven_ids"] == ["T-fr"]
     if problem in {"wrong_version", "date_changed", "decision_edition", "synthetic_row"}:
         assert m["source_edition_substitution_ids"] == ["T-fr"]
+
+
+def test_current_catalogue_replaced_after_reopen_before_export_no_credit(sample, monkeypatch):
+    _, _, _, lib, policy, _, root, release, _ = sample
+    select = lib.select
+
+    def select_then_replace(case):
+        old = select(case)
+        pin = policy["releases"][release]
+        # Same legal text, release and manifest. Only the operator's reviewed catalogue changed.
+        catalog = json.loads((root / "objects" / pin["catalog_sha256"]).read_bytes())
+        catalog["histories"][0]["intervals"][0]["review_flags"] = ["correction_pending"]
+        from application.litigation.reviewed_corpus_pack import canonical
+
+        raw = canonical(catalog)
+        new = hashlib.sha256(raw).hexdigest()
+        (root / "objects" / new).write_bytes(raw)
+        pin["catalog_sha256"] = new
+        approve(root, policy)
+        return old
+
+    monkeypatch.setattr(lib, "select", select_then_replace)
+    m = summary(sample)
+    assert m["exact_decisive_source_outcome_all_decisive_targets"]["numerator"] == 0
+    assert m["critical_false_clear_ids"] == m["decisive_source_authority_unproven_ids"] == ["T-fr"]
 
 
 def test_checked_failure_requires_rights_too_but_is_not_a_false_clear(sample):
