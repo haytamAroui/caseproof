@@ -7,6 +7,7 @@ import http.client
 import io
 import json
 import os
+import re
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -68,6 +69,23 @@ def json_request(token, method, path, payload=None):
     if status != 200:
         raise RuntimeError(f'DOSSIER_HTTP_FAILURE:{status}:{method}:{path.rsplit("/", 1)[-1]}')
     return json.loads(raw)
+
+
+def correction_export(token, base, expected, *, decisions):
+    """Reopen the known revision with current export rights and its actual decision ledger."""
+    snapshot = expected["snapshot_hash"]
+    if not isinstance(snapshot, str) or re.fullmatch(r"[a-f0-9]{64}", snapshot) is None:
+        raise RuntimeError("CORRECTION_INVALID_EXPECTED_SNAPSHOT")
+    report = json_request(token, "GET", base + "/export?snapshot_hash=" + snapshot)
+    if (not isinstance(report, dict)
+            or any(report.get(k) != expected[k] for k in ("case_id", "brief_id", "snapshot_hash"))
+            or report.get("confirmation_id") != expected.get("confirmation_id")):
+        raise RuntimeError("CORRECTION_EXPORT_WRONG_REVISION")
+    rows = report.get("human_decisions")
+    if (not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows)
+            or [(row.get("request_id"), row.get("reference_id")) for row in rows] != decisions):
+        raise RuntimeError("CORRECTION_EXPORT_WRONG_DECISIONS")
+    return report
 
 
 def verify_protected_signed_release(token, sessions, base, report, *, label: str | None = None,
@@ -270,12 +288,11 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
     assert_fixture_correction_rights(case, reserved, brief, sessions, os.environ['CASEPROOF_DEV_PUBLISHABLE_KEY'])
     mark("WORD_RECHECK")
     rechecked = json_request(token, 'POST', new_base + '/recheck')
-    if rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0:
+    if (rechecked.get('case_id') != case or rechecked.get('brief_id') != committed['version_id']
+            or rechecked['snapshot_hash'] == current['snapshot_hash'] or rechecked['coverage']['checked'] != 0):
         raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_CONFIRMATION')
     mark("WORD_EXPORT")
-    exported = json_request(token, 'GET', new_base + '/export')
-    if exported['human_decisions']:
-        raise RuntimeError('CORRECTION_RECHECK_INHERITED_OLD_DECISIONS')
+    exported = correction_export(token, new_base, rechecked, decisions=[])
     # Originals and every exhibit retain the exact bytes supplied before correction.
     mark("EXHIBIT_VERIFY")
     for source, row in zip(bundle[1:], registered[1:], strict=True):
@@ -311,7 +328,7 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
             json_request(fresh, 'POST', new_base + '/confirmation', reconfirm_body)
             mark("FINAL_REPORT")
             confirmed_final = json_request(fresh, 'GET', new_base)
-            if (confirmed_final.get('brief_id') != committed['version_id']
+            if (confirmed_final.get('case_id') != case or confirmed_final.get('brief_id') != committed['version_id']
                     or not confirmed_final.get('confirmation_id')
                     or confirmed_final.get('snapshot_hash') == reopened['snapshot_hash']
                     or not confirmed_final.get('findings')):
@@ -325,21 +342,19 @@ def correction_acceptance(token, sessions, signin, credentials, case, base, curr
                 final_first = next(f for f in reversed(confirmed_final['findings'])
                                    if f.get('technical_check') == 'checked' and f.get('version_id') is not None)
             mark("FINAL_REVIEW")
+            review_request = str(uuid4())
             json_request(fresh, 'POST', new_base + '/reviews', {
                 'snapshot_hash': confirmed_final['snapshot_hash'],
                 'reference_id': final_first['reference_id'],
-                'request_id': str(uuid4()),
+                'request_id': review_request,
                 'decision': 'CONFIRMED_QUALIFIED',
                 'rationale': 'Synthetic reviewer verified corrected final revision prior to signed release',
                 'reviewed_region_ids': [r['region_id'] for r in final_first.get('visual_assessment', {}).get('regions', [])],
             })
             mark("FINAL_REPORT")
-            final_report = json_request(fresh, 'GET', new_base + '/export')
-            if (final_report.get('brief_id') != committed['version_id']
-                    or final_report.get('snapshot_hash') != confirmed_final['snapshot_hash']
-                    or final_report.get('confirmation_id') != confirmed_final['confirmation_id']
-                    or len(final_report.get('human_decisions', [])) != 1):
-                raise RuntimeError('CORRECTION_FINAL_REVIEW_NOT_BOUND')
+            final_report = correction_export(
+                fresh, new_base, confirmed_final, decisions=[(review_request, final_first['reference_id'])],
+            )
             admin_key = os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY']
             run = os.environ['CASEPROOF_P3_RUN_ID']
             owner_id = str(sessions['owner'].user_id)
