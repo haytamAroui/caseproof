@@ -53,8 +53,12 @@ def teardown(run_id: str, key: str) -> None:
             ref = OriginalRef(UUID(parts[0]), UUID(parts[1]), UUID(parts[2]),
                               UUID(parts[3]), parts[4], "application/pdf")
             _remove_original(key, ref)
-            forget(key, run_id, "storage_file", path)
     verify_storage_empty(key, owned_paths)
+    # Keep the exact owned paths durably journalled until independent absence is
+    # confirmed. A failed listing must not make a later recovery silently skip
+    # the very prefix it could not verify.
+    for path in owned_paths:
+        forget(key, run_id, "storage_file", path)
     print("M05_STORAGE_EMPTY_VERIFIED", flush=True)
     # A matter is only deleted through the existing run+owner-checked
     # fixture cleanup RPC. Never issue an unscoped DELETE on cases.

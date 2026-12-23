@@ -79,6 +79,7 @@ def test_evidence_stream_never_echoes_arbitrary_output_and_requires_cleanup(caps
 
     row = dict(verified=True, artifact_kind="docx", artifact_sha256="b"*64, manifest_sha256="c"*64,
                snapshot_hash="d"*64, commit="1"*40, lang="fr", scale="limit", byte_length=6000,
+               review_scope="partial_review", reviewed_findings=1, total_findings=58,
                case_id=str(uuid4()), brief_id=str(uuid4()), release_id=str(uuid4()), unexpected="SENSITIVE")
     raw = ["Error: SENSITIVE", "DEV_SCALE_SIGNED " + json.dumps(row)]
     assert emit(raw) == 1
@@ -173,6 +174,7 @@ def test_evidence_stream_allows_bounded_stage_and_error_tokens_only(capsys):
 
     row = dict(verified=True, artifact_kind="docx", artifact_sha256="b"*64, manifest_sha256="c"*64,
                snapshot_hash="d"*64, commit="1"*40, lang="fr", scale="limit", byte_length=6000,
+               review_scope="partial_review", reviewed_findings=1, total_findings=58,
                case_id=str(uuid4()), brief_id=str(uuid4()), release_id=str(uuid4()))
     lines = [
         "DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED",

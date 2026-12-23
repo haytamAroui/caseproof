@@ -203,8 +203,14 @@ def browser_final_release(ctx, report, release, original_sha):
         if len(frozen_sources) != count + 2 or set(frozen_sources) != expected_sources:
             raise RuntimeError("DEV_SCALE_SIGNED_SOURCE_SCOPE_MISMATCH")
         review = report["human_decisions"]
+        from application.litigation.release_completeness import release_completeness, select_release_scope
         from application.litigation.statutory_release import statutory_evidence
 
+        scope = release_completeness(report)
+        if (scope["reviewed_findings"] != 1 or scope["unreviewed_findings"] < 1
+                or scope["text_coverage_complete"]
+                or manifest.get("review_completeness") != select_release_scope(scope, "partial_review", True)):
+            raise RuntimeError("DEV_SCALE_PARTIAL_SCOPE_MISMATCH")
         evidence = verify_signed_export_artifact(
             manifest, data, kind="docx", verify_receipt=ctx.verify_receipt,
             expected_case_id=case, expected_brief_id=brief, expected_snapshot_hash=snapshot,
@@ -217,7 +223,9 @@ def browser_final_release(ctx, report, release, original_sha):
         if expected not in Document(io.BytesIO(data)).paragraphs[0].text:
             raise RuntimeError("SCALE_CORRECTED_TEXT_ABSENT")
         print("DEV_SCALE_SIGNED " + json.dumps({**evidence, "lang": os.environ["CASEPROOF_DEV_SCALE_LANG"],
-              "scale": os.environ["CASEPROOF_DEV_SCALE_SIZE"], "commit": os.environ["GITHUB_SHA"]}), flush=True)
+              "scale": os.environ["CASEPROOF_DEV_SCALE_SIZE"], "commit": os.environ["GITHUB_SHA"],
+              "review_scope": "partial_review", "reviewed_findings": scope["reviewed_findings"],
+              "total_findings": scope["total_findings"]}), flush=True)
     finally:
         browser.close()
 
