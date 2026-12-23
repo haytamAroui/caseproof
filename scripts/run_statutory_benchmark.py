@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -80,7 +81,15 @@ def main(argv: list[str] | None = None) -> None:
             obs = json.loads(args.score.read_text(encoding="utf-8"))
             if not isinstance(obs, list):
                 raise ValueError("expected observation list")
-        result = evaluate(cases, gold, obs, origin=inputs["origin"])
+        current_sources = None
+        if inputs["origin"] == "private_for_review" and any(
+            row.get("lane") == "engine" and row.get("state") == "evaluated" for row in obs
+        ):
+            # Use only out-of-band operator configuration: never a directory, key or "rights=true" from a prediction.
+            from infrastructure.legal_sources.reviewed_access import from_environ
+
+            current_sources = from_environ(os.environ)
+        result = evaluate(cases, gold, obs, origin=inputs["origin"], current_sources=current_sources)
         result.update({"inputs_sha256": args.case_pin, "labels_sha256": args.label_pin,
                        "observations_sha256": digest(obs), "new_provider_calls": 0})
     output = json.dumps(result, indent=2, ensure_ascii=False) + "\n"

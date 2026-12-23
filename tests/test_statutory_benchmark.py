@@ -134,13 +134,8 @@ def test_private_grounded_label_requires_both_digests_and_full_frozen_source_pro
                "original_sha256": "b"*64, "derived_sha256": tgt["derived_sha256"], "source_kind": "fixture",
                "consolidated": False, "acquired_at": "2000-01-01"}
     tgt["edition_source"] = binding
-    cases, gold = freeze(inp, lab)
-    c = cases[0]
-    ref = engine_observations([c])[0]
-    row = ref["result"]["rows"][0]
-    row["edition_source"] = {**binding, "original_sha256": "c"*64}
-    report = evaluate([c], gold, [ref], origin="private_for_review")["lanes"]["engine"]["fr"]
-    assert c["id"] in report["source_edition_substitution_ids"]
+    with pytest.raises(ValueError, match="identity"):
+        freeze(inp, lab)  # A fixture and two hash strings are not a reviewed legal source.
 
 
 def test_foreign_corpus_pack_or_semantic_engine_upgrade_refused():

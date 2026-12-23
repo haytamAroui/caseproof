@@ -15,6 +15,11 @@ from application.litigation.legal_decision_contract import (
     SourceRelevanceUnclear,
     parse_legal_decision_answers,
 )
+from application.litigation.private_statutory_scoring import (
+    CurrentReviewedSources,
+    has_current_source,
+    private_target,
+)
 from application.litigation.semantic_reliability_benchmark import WARN_DISPOSITIONS, model_input
 from application.litigation.statutory_occurrence import UnassessedArticleInventory
 
@@ -115,13 +120,9 @@ def freeze(inputs: dict[str, Any], labels: dict[str, Any]) -> tuple[list[dict[st
                     or not _HEX.fullmatch(row["derived_sha256"]) or not row.get("edition")):
                 raise ValueError("missing expected source identity")
             if origin == "private_for_review" and lab["review_status"] == "adjudicated" and row["target"] in {"PASS", "FAIL"}:
-                source = row.get("edition_source")
-                if not (isinstance(source, dict) and isinstance(source.get("act"), str) and source["act"]
-                        and source.get("article") == row["article"] and source.get("edition") == row["edition"]
-                        and source.get("language") == c["language"] and source.get("derived_sha256") == row["derived_sha256"]
-                        and isinstance(source.get("original_sha256"), str) and _HEX.fullmatch(source["original_sha256"])
-                        and isinstance(source.get("source_kind"), str) and source["source_kind"]):
-                    raise ValueError("adjudicated grounded targets require exact native edition/source identity")
+                private_target(row, c["language"])
+                if not isinstance(lab.get("matter_id"), str) or not _ID.fullmatch(lab["matter_id"]):
+                    raise ValueError("adjudicated private matter identity required")
             spans.add(span)
     if any(sorted(languages) != ["fr", "nl"] for languages in pairs.values()):
         raise ValueError("exactly one FR and one NL required per pair")
@@ -175,7 +176,10 @@ def _raw(case: dict[str, Any], record: dict[str, Any]) -> str:
     raise ValueError("unsupported Decision-1 disposition")
 
 
-def _engine(lab: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+def _engine(
+    lab: dict[str, Any], result: dict[str, Any], *, private: bool, language: str,
+    library: CurrentReviewedSources | None, observed_matter: str | None,
+) -> dict[str, Any]:
     if not isinstance(result.get("rows"), list) or result.get("status") not in {
         "checked_scope", "partial_scope", "not_configured", "corpus_unavailable"
     }:
@@ -213,12 +217,19 @@ def _engine(lab: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
         observed[k].get("source_sha256") != expected[k]["derived_sha256"]
         or observed[k].get("corpus_version") != expected[k]["edition"] or (
             expected[k].get("edition_source") is not None
-            and expected[k]["edition_source"] != observed[k].get("edition_source")))}
-    correct = {k for k in matches if observed[k]["status"] == expected[k]["target"]} - substitutions
+            and expected[k]["edition_source"] != observed[k].get("edition_source")) or (
+            private and observed[k].get("edition_resolution") is not None
+            and expected[k].get("edition_resolution") != observed[k]["edition_resolution"]))}
+    untrusted = {k for k in checked & decisive if private and not has_current_source(
+        library=library, matter=lab.get("matter_id"), observed_matter=observed_matter,
+        target=expected[k], row=observed[k], check=result, language=language,
+    )}
+    correct = {k for k in matches if observed[k]["status"] == expected[k]["target"]} - substitutions - untrusted
     # The inventory confirms only draft syntax. Refusal credit requires an expected,
     # explicit, anchored occurrence: an empty/legacy unavailable header alone is not enough.
     return {"tp": len(matches), "detected": len(observed), "expected": len(expected), "matched": len(correct),
-            "false_clear": bool(clear - {k for k in matches if expected[k]["target"] == "PASS"} or clear & substitutions),
+            "false_clear": bool(clear - {k for k in matches if expected[k]["target"] == "PASS"} or clear & (substitutions | untrusted)),
+            "authority_unproven": bool(untrusted),
             "substitution": bool(substitutions), "scope_unavailable": unavailable,
             "correct_source_abstentions": len(correct & unassessed), "located_without_source": len(unassessed),
             "correct_decisive": len(correct & decisive), "missed": len(expected) - len(matches),
@@ -228,8 +239,12 @@ def _engine(lab: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
 
 def evaluate(
     cases: Sequence[dict[str, Any]], gold: Mapping[str, dict[str, Any]], observations: Sequence[dict[str, Any]],
-    *, origin: str,
+    *, origin: str, current_sources: CurrentReviewedSources | None = None,
 ) -> dict[str, Any]:
+    cohort_statuses = {"development_synthetic": {"developer_synthetic"},
+                       "private_for_review": {"adjudicated", "pending", "disputed"}}
+    if origin not in cohort_statuses or any(gold[c["id"]]["review_status"] not in cohort_statuses[origin] for c in cases):
+        raise ValueError("unapproved score cohort or mismatched label provenance")
     index = {c["id"]: c for c in cases}
     seen: dict[tuple[str, str], dict[str, Any]] = {}
     for row in observations:
@@ -250,6 +265,7 @@ def evaluate(
             count: Counter[str] = Counter()
             false_clears: list[str] = []
             substitutions: list[str] = []
+            unproven: list[str] = []
             missed: list[str] = []
             extra: list[str] = []
             pairs: dict[str, bool] = {}
@@ -284,7 +300,10 @@ def evaluate(
                         obs["result"].get("corpus_pack_sha256") != c["input"]["pack_sha256"]
                     ):
                         raise ValueError("engine observed a different pack from the pinned input")
-                    result = _engine(label, obs["result"])
+                    result = _engine(label, obs["result"], private=origin == "private_for_review",
+                                     language=lang, library=current_sources, observed_matter=obs.get("matter_id"))
+                    if result["authority_unproven"]:
+                        unproven.append(cid)
                     count["critical_evaluated"] += not label["targets"] or any(r["target"] != "PASS" for r in label["targets"])
                     for name in ("tp", "detected", "expected", "matched", "scope_unavailable", "scope_partial",
                                  "correct_source_abstentions", "located_without_source", "correct_decisive"):
@@ -330,6 +349,8 @@ def evaluate(
                     "locations_identified_without_source": count["located_without_source"],
                     "source_edition_substitution_ids": substitutions, "unavailable_scope_count": count["scope_unavailable"],
                     "partial_scope_count": count["scope_partial"]})
+                if origin == "private_for_review":
+                    item["decisive_source_authority_unproven_ids"] = unproven
             else:
                 item.update({"evaluated_outcome_accuracy": _rate(count["correct"], count["scored"]),
                     "warning_recall_evaluated": _rate(count["warning_hit"], count["expected_warning"]),
