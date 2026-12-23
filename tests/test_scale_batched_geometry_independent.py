@@ -160,7 +160,7 @@ def test_whole_batch_denial_is_not_a_valid_authorized_absence(monkeypatch, statu
 
 @pytest.mark.parametrize('kind', ['missing', 'duplicate', 'extra', 'wrong-page', 'wrong-version', 'wrong-original',
                                  'forged-digest', 'words-count', 'wrong-basis', 'payload-page', 'absent-payload',
-                                 'bad-present', 'wrong-schema', 'invalid-state', 'reordered', 'negative-left', 'zero-width', 'boolean-height', 'missing-top'])
+                                 'bad-present', 'wrong-schema', 'invalid-state', 'reordered', 'negative-left', 'zero-width', 'boolean-height', 'missing-top', 'outside-raster'])
 def test_unverified_batch_response_cannot_fabricate_or_silently_drop_evidence(monkeypatch, kind):
     def mutate(result, group, attempt):
         if group[0] != 0:
@@ -189,11 +189,13 @@ def test_unverified_batch_response_cannot_fabricate_or_silently_drop_evidence(mo
             obj['page_number'] = 250
             rows[0]['payload'] = dumps(obj)
             rows[0]['geometry_sha256_hex'] = sha256(rows[0]['payload'].encode()).hexdigest()
-        elif kind in {'negative-left', 'zero-width', 'boolean-height', 'missing-top'}:
+        elif kind in {'negative-left', 'zero-width', 'boolean-height', 'missing-top', 'outside-raster'}:
             obj = loads(rows[0]['payload'])
             word = obj['words'][0]
             if kind == 'missing-top':
                 word.pop('top')
+            elif kind == 'outside-raster':
+                obj['image_width_px'] = obj['image_height_px'] = 1
             else:
                 key, value = {'negative-left': ('left', -1), 'zero-width': ('width', 0),
                               'boolean-height': ('height', True)}[kind]
@@ -287,3 +289,28 @@ def test_recovery_admission_budget_refuses_retries_after_first_wave_deadline(mon
         wire.run()
     assert error.value.http_status == 503 and len(wire.groups) == 7 and max(wire.calls.values()) == 1
     assert wire.legacy == 0
+
+def test_total_page_plan_over_disclosed_capacity_is_refused_before_any_network(monkeypatch):
+    wire = BatchWire(monkeypatch, n=1001)
+    with pytest.raises(AccessRejected):
+        wire.run()
+    assert wire.groups == [] and wire.legacy == 0
+
+
+def test_queued_split_batches_do_not_start_after_elapsed_budget(monkeypatch):
+    now = [900.0]
+    monkeypatch.setattr(dossier_journey, 'perf_counter', lambda: now[0])
+    wire = BatchWire(monkeypatch, split_at=1)
+
+    def cross_deadline(group, attempt):
+        if len(group) < 8 and len(wire.groups) > 7:
+            now[0] = 1020.0
+
+    wire.on_read = cross_deadline
+    with pytest.raises(AccessRejected) as error:
+        wire.run()
+    assert error.value.http_status == 503 and wire.legacy == 0
+    # Initial wave 7 chunks; at most the four already-admitted split workers
+    # can reach the wire. No queued child or later wave may begin.
+    assert 8 <= len(wire.groups) <= 11
+    assert all(len(group) >= 2 for group in wire.groups)
