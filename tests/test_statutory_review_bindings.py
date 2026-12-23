@@ -151,3 +151,29 @@ def test_pack_changed_during_verification_does_not_save_snapshot() -> None:
     with pytest.raises(HTTPException, match="statutory sources changed") as exc:
         ChangingStore().load("signed", "case", "draft")
     assert exc.value.status_code == 412 and writes == []
+
+
+@pytest.mark.parametrize("language", ["fr", "nl"])
+def test_exports_do_not_copy_publisher_text_and_do_not_mutate_historical_report(language: str) -> None:
+    import io
+    import json
+    from zipfile import ZipFile
+
+    from application.litigation.report_projection import render_dossier_export
+    from infrastructure.parsers.dossier_docx_export import annotated_docx
+    from tests.test_signed_export_integrity import _minimal_docx
+
+    report = _frozen(language)
+    report.update(case_id="synthetic", brief_id="fixture", snapshot_hash="0"*64,
+                  coverage={}, human_decisions=[], abstentions=[])
+    draft = _minimal_docx("Synthetic Word paragraph.")
+    before = deepcopy(report)
+    projected = json.loads(render_dossier_export(report, "json"))
+    assert projected["legal_check"]["rows"][0]["article_excerpt"] is None
+    assert QUOTES[language][1] not in json.dumps(projected, ensure_ascii=False)
+    assert QUOTES[language][1] not in render_dossier_export(report, "markdown")
+    with ZipFile(io.BytesIO(annotated_docx(draft, report))) as archive:
+        text = archive.read("word/document.xml").decode("utf-8")
+    assert QUOTES[language][1] not in text
+    assert report["legal_check"]["rows"][0]["edition_source"]["original_sha256"] in text
+    assert report == before

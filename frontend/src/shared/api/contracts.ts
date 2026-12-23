@@ -14,6 +14,25 @@ export function parseDossier(value: unknown): DossierView {
   if (!validate(value)) throw new ContractError();
   const ids = value.findings.map((f) => f.reference_id);
   if (new Set(ids).size !== ids.length) throw new ContractError();
+  const legal = value.legal_check;
+  if (legal) {
+    for (const row of legal.rows) {
+      const edition = row.edition_source;
+      if (
+        edition &&
+        (edition.edition !== row.corpus_version ||
+          edition.article !== row.article ||
+          edition.derived_sha256 !== row.source_sha256)
+      )
+        throw new ContractError();
+      if (
+        legal.edition_evidence_schema === 1 &&
+        !edition &&
+        (row.corpus_version !== null || row.source_sha256 !== null)
+      )
+        throw new ContractError();
+    }
+  }
   for (const finding of value.findings) {
     const spaces = finding.page_spaces;
     if (spaces === undefined || spaces === null) continue;

@@ -32,7 +32,7 @@ export function FrozenStatutorySource({
       ? uniqueMatch(row.article_excerpt ?? '', row.quote)
       : null;
   return (
-    <section aria-label={t('legalStored')}>
+    <section className="legal-compare-pane" aria-label={t('legalStored')}>
       <h3>{t('legalStored')}</h3>
       {row.article_excerpt && (
         <blockquote>

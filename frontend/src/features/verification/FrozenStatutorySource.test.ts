@@ -1,3 +1,4 @@
+import { parseDossier } from '../../shared/api/contracts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -54,4 +55,44 @@ describe('inspection of the frozen source', () => {
     );
     expect(html).not.toContain('<mark>');
   });
+});
+
+it('refuses mismatched edition and source digests in a stored report', () => {
+  const snapshot = {
+    schema: 'caseproof-dossier-v1',
+    case_id: 'fixture',
+    brief_id: 'word',
+    snapshot_hash: 'a'.repeat(64),
+    findings: [],
+    coverage: {},
+    legal_check: {
+      status: 'checked_scope',
+      edition_evidence_schema: 1,
+      corpus_pack_sha256: 'b'.repeat(64),
+      rows: [row],
+      omitted_rows: 0,
+      scanned_regions: [],
+      skipped_regions: [],
+      claim_support: 'not_assessed',
+    },
+  };
+  expect(parseDossier(snapshot).legal_check?.rows).toHaveLength(1);
+  expect(() =>
+    parseDossier({
+      ...snapshot,
+      legal_check: {
+        ...snapshot.legal_check,
+        rows: [{ ...row, source_sha256: 'a'.repeat(64) }],
+      },
+    }),
+  ).toThrow();
+  expect(() =>
+    parseDossier({
+      ...snapshot,
+      legal_check: {
+        ...snapshot.legal_check,
+        rows: [{ ...row, edition_source: null }],
+      },
+    }),
+  ).toThrow();
 });

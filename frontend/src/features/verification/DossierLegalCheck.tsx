@@ -48,11 +48,12 @@ export function DossierLegalCheck({
   const [inspected, setInspected] = useState(false);
   const review = findings.find((finding) => finding.reference_id === selected);
   if (!check) return null;
+  const priority = { FAIL: 0, UNVERIFIED: 1, UNDETERMINED: 1, PASS: 2 };
   const rows = [...check.rows].sort(
     (a, b) =>
+      priority[a.status] - priority[b.status] ||
       Number(Boolean(b.semantic_advisory)) -
-        Number(Boolean(a.semantic_advisory)) ||
-      Number(a.status === 'PASS') - Number(b.status === 'PASS'),
+        Number(Boolean(a.semantic_advisory)),
   );
   return (
     <section className="draft-context" aria-labelledby="dossier-legal-heading">
@@ -86,8 +87,20 @@ export function DossierLegalCheck({
                   ? ` · ${t('dossierPossibleOverstatement')}`
                   : ''}
               </summary>
-              <p>{row.draft_context}</p>
               <p>{reasonLabel(row.reason)}</p>
+              <div className="legal-compare">
+                <section
+                  className="legal-compare-pane"
+                  aria-label={t('legalDraft')}
+                >
+                  <h3>{t('legalDraft')}</h3>
+                  <blockquote>{row.draft_context}</blockquote>
+                </section>
+                <FrozenStatutorySource
+                  row={row}
+                  pack={check.corpus_pack_sha256}
+                />
+              </div>
               {row.semantic_advisory && (
                 <Notice>
                   <strong>{t('dossierPossibleOverstatement')}</strong>
@@ -108,10 +121,6 @@ export function DossierLegalCheck({
                   </blockquote>
                 </Notice>
               )}
-              <FrozenStatutorySource
-                row={row}
-                pack={check.corpus_pack_sha256}
-              />
               {findings.some(
                 (finding) => finding.reference_id === row.reference_id,
               ) &&

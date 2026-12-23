@@ -125,6 +125,9 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
     Unrepresentable XML characters cause refusal, not silent sanitization. All
     user-supplied content is inserted as inert XML text, never markup.
     """
+    from application.litigation.statutory_release import citation_only_export
+
+    report = citation_only_export(report)
     _validate_derivative_package(original)
     extracted = extract_docx_text_regions(original)
     if not any(r.part == "word/document.xml" for r in extracted.regions):
@@ -307,6 +310,17 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
         if not isinstance(abstentions, list):
             raise ValueError("invalid abstentions structure")
         details("Abstentions / onthoudingen / abstentions", abstentions)
+        if "statutory_export" in report:
+            line("Cited legislation: frozen edition metadata only (not legal applicability).", heading=True)
+            law = report["statutory_export"]["evidence"]
+            line("Law corpus SHA-256", law["corpus_pack_sha256"])
+            for bound in law["rows"]:
+                edition = bound["edition_source"]
+                scope = (f'{edition["act"]} / {edition["article"]} / {edition["language"]} / {edition["edition"]}; '
+                         f'capture {edition["original_sha256"]}; article {edition["derived_sha256"]}'
+                         if edition else "edition unresolved")
+                line("Statutory reference", f'{bound["reference_id"]}, {bound["region"]}:{bound["start"]}-{bound["end"]}; {scope}')
+            line("Omitted legal observations", law["omitted_rows"])
         findings = report["findings"]
         decisions = report["human_decisions"]
         if not isinstance(findings, list) or not isinstance(decisions, list):

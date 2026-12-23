@@ -77,3 +77,31 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
         raise ValueError("frozen statutory reference set mismatch")
     return {"schema": "caseproof-statutory-evidence-v1", "status": check["status"], "corpus_pack_sha256": pack,
             "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}
+
+
+def citation_only_export(report: dict[str, Any]) -> dict[str, Any]:
+    """The dossier export grant is not a law publisher's reproduction grant.
+
+    Never mutate the signed input. Pre-extension releases remain reproducible.
+    This conservative export copies identities and outcomes, not external law excerpts.
+    The lawyer's own supplied Word document is of course retained in the derivative.
+    """
+    law = statutory_evidence(report)
+    if law is None or not law["rows"]:
+        return report
+    check = report["legal_check"]
+    # Preserve the frozen scope and citation offsets so readers can find the row again.
+    legal = {key: check[key] for key in ("status", "edition_evidence_schema", "corpus_pack_sha256", "claim_support",
+                                         "scanned_regions", "skipped_regions", "omitted_rows")}
+    safe_rows = []
+    for row in check["rows"]:
+        safe = {key: row.get(key) for key in ("region", "reference_id", "start", "end", "citation", "status",
+                "reason", "article", "corpus_version", "source_uri", "source_sha256", "edition_source")}
+        safe.update(draft_context="", draft_context_truncated=True, quote=None, article_excerpt=None,
+                    article_excerpt_truncated=True, semantic_advisory=None)
+        safe_rows.append(safe)
+    legal["rows"] = safe_rows
+    return {**report, "legal_check": legal,
+            "statutory_export": {"mode": "citation_metadata_only", "source_text_reproduced": False, "evidence": law},
+            "findings": [{**f, "legal_semantic_advisory": None} if f.get("finding_kind") == "legal" else f
+                         for f in report["findings"]]}

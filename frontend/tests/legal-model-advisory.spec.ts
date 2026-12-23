@@ -340,7 +340,12 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
       await expect(row).toContainText(leadLabel);
       await row.click();
       const evidence = row.locator('..').locator('blockquote');
-      await expect(evidence).toHaveText([conclusion, preservedPassage]);
+      await expect(evidence).toHaveText([
+        legalRow.draft_context,
+        preservedPassage,
+        conclusion,
+        preservedPassage,
+      ]);
       if (help) await expect(row.locator('..')).toContainText(help);
     }
   });
@@ -463,6 +468,7 @@ for (const [locale, reason, label] of [
               ...row,
               reason,
               article_excerpt: null,
+              edition_source: null,
               corpus_version: null,
               source_sha256: null,
             })),
