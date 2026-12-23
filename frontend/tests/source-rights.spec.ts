@@ -32,7 +32,7 @@ function intakePayload() {
     case_id: caseId,
     brief_id: versionIds[0]!,
     bundle_signature: 'b'.repeat(64),
-    sources,
+    sources: sources.map((s) => ({ ...s, readback: 'verified' })),
     entries: [
       { label: 'stuk', number: '1', source_version_id: null, pages: [] },
     ],

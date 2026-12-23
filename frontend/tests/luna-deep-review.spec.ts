@@ -739,6 +739,7 @@ for (const lang of ['fr', 'nl'] as const) {
                 document_id: id,
                 sha256: draftHash,
                 processing: 'preserved',
+                readback: 'verified',
                 byte_length: 120,
                 page_count: index > 1 ? 1 : null,
               };

@@ -17,6 +17,7 @@ from uuid import UUID
 
 from application.capacity_envelope import MAX_SOURCE_COUNT
 from apps.api.data_rights_shadow import observe_authorized_read
+from apps.api.intake_diagnostics import PreserveStage, preserve_stage
 from apps.api.signed_supabase_originals import (
     MAX_BYTES,
     MIME,
@@ -258,16 +259,19 @@ class SignedSourceLibrary:
         self, *, bearer: str, case_id: str, document_id: str,
         version_id: str, data: bytes,
     ) -> None:
-        ref, length = self.source(
-            bearer=bearer, case_id=case_id,
-            document_id=document_id, version_id=version_id,
-        )
-        if not isinstance(data, bytes) or len(data) != length:
-            raise PrivateStorageIntegrityError("Original length mismatch") from None
-        self.storage.put_once(ref, bearer, data)
+        with preserve_stage(PreserveStage.CREATE_METADATA):
+            ref, length = self.source(
+                bearer=bearer, case_id=case_id,
+                document_id=document_id, version_id=version_id,
+            )
+            if not isinstance(data, bytes) or len(data) != length:
+                raise PrivateStorageIntegrityError("Original length mismatch") from None
+        with preserve_stage(PreserveStage.POST):
+            self.storage.put_once(ref, bearer, data)
         # Always verify real bytes after writing, not just the Storage 200.
-        if self.read(
-            bearer=bearer, case_id=case_id,
-            document_id=document_id, version_id=version_id,
-        ) != data:
-            raise PrivateStorageIntegrityError("Original readback mismatch") from None
+        with preserve_stage(PreserveStage.POST_READBACK):
+            if self.read(
+                bearer=bearer, case_id=case_id,
+                document_id=document_id, version_id=version_id,
+            ) != data:
+                raise PrivateStorageIntegrityError("Original readback mismatch") from None

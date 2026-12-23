@@ -155,6 +155,8 @@ def test_original_and_restarted_scale_processes_each_drain_only_safe_phase_timin
     def start(*, phase_trace):
         starts.append(phase_trace)
         stdout = io.BytesIO(b'DEV_SCALE_LOAD SNAP_BOUND 42\nBearer PRIVATE\n'
+                            b'DEV_SCALE_PRESERVE POST_READBACK TRANSIENT 33\n'
+                            b'DEV_SCALE_PRESERVE REBIND PRIVATE 12\n'
                             b'DEV_SCALE_LOAD VISUAL 11 PRIVATE\nDEV_SCALE_LOAD FINAL_RIGHTS 80\n')
         return SimpleNamespace(stdout=stdout)
 
@@ -169,6 +171,7 @@ def test_original_and_restarted_scale_processes_each_drain_only_safe_phase_timin
     assert starts == [True, True, False] and stops == [first, second, ordinary]
     assert first is not second and relay is not restarted_relay and silent is None
     assert capsys.readouterr().out.splitlines() == ['DEV_SCALE_LOAD SNAP_BOUND 42',
+                                                   'DEV_SCALE_PRESERVE POST_READBACK TRANSIENT 33',
                                                    'DEV_SCALE_LOAD FINAL_RIGHTS 80'] * 2
 
 

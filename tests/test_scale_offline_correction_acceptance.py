@@ -31,7 +31,7 @@ from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import DossierStore, canonical, create_dossier_router
 from apps.api.litigation_live_journey import JourneyClient
 from apps.api.signed_document_parse import parse_verified_original
-from apps.api.signed_supabase_originals import PrivateReadTemporarilyUnavailable, PrivateStorageDenied
+from apps.api.signed_supabase_originals import PrivateObjectNotVisible, PrivateReadTemporarilyUnavailable
 from infrastructure.parsers.engines import parse_pdf
 from infrastructure.parsers.pdf_ocr import OCRUnavailable
 from scripts.dossier_live_acceptance import fixture_correction_command
@@ -112,7 +112,7 @@ class OfflineStore(DossierStore):
             self.fail_once.remove(version_id)
             raise PrivateReadTemporarilyUnavailable('synthetic interrupted GET')
         if not self.get_row(document_id, version_id) or version_id not in self.originals:
-            raise PrivateStorageDenied('synthetic scoped source absent')
+            raise PrivateObjectNotVisible('synthetic scoped source absent')
         return self.originals[version_id]
 
     def put(self, *, bearer, case_id, document_id, version_id, data):

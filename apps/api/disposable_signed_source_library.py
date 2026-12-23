@@ -44,6 +44,7 @@ from apps.api.private_filesystem_byte_store import PrivateFilesystemByteStore
 from apps.api.signed_supabase_originals import (
     MAX_BYTES,
     MIME,
+    PrivateObjectNotVisible,
     PrivateStorageDenied,
     PrivateStorageExists,
     PrivateStorageFailure,
@@ -190,7 +191,9 @@ class DisposableSignedSourceLibrary:
         intent = version_intent(version_id, digest)
         try:
             data = vault.read(scope=VaultScope(UUID(scope.org_id), UUID(case_id)), intent_id=intent)
-        except (VaultMissing, VaultUnavailable):
+        except VaultMissing:
+            raise PrivateObjectNotVisible("Original unavailable to signed user") from None
+        except VaultUnavailable:
             raise PrivateStorageDenied("Original unavailable to signed user") from None
         except VaultError:
             raise PrivateStorageOutcomeUnknown("Storage read outcome unverified") from None

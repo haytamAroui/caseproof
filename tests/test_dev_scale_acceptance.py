@@ -151,22 +151,47 @@ def test_batch_timeout_scales_but_ui_failure_is_immediately_terminal():
 def test_progress_only_counts_genuine_local_source_upload_responses(capsys):
     from types import SimpleNamespace
 
+    from scripts.dev_scale_evidence import emit, public_error
     from scripts.dev_scale_live import ORIGIN, IntakeProgress
 
     state = IntakeProgress(52)
-    state.set("PRESERVE")
+    case = str(uuid4())
+    rows = [dict(document_id=str(uuid4()), version_id=str(uuid4())) for _ in range(3)]
+    state.begin_preserve(case, rows)
+    urls = [f"{ORIGIN}/v2/workspace/intake/matters/{case}/sources/{r['document_id']}/{r['version_id']}/bytes"
+            for r in rows]
+
     def response(url, code, method="POST"):
         state.response(SimpleNamespace(url=url, status=code, request=SimpleNamespace(method=method)))
-    response("https://external.invalid/v2/sources/bytes", 200)
-    response(ORIGIN + "/v2/test-preflight", 200)
-    response(ORIGIN + "/v2/sources/bytes", 200, "GET")
-    assert state.count == 0
-    response(ORIGIN + "/v2/workspace/intake/matters/synthetic/sources/id/id/bytes", 200)
-    assert state.count == 1
-    response(ORIGIN + "/v2/workspace/intake/matters/synthetic/sources/id/id/bytes", 403)
-    assert state.count == 1 and state.status == 403
-    assert "synthetic" not in capsys.readouterr().out
 
+    response(urls[0].replace(ORIGIN, "https://external.invalid"), 200)
+    response(ORIGIN + "/v2/test-preflight", 503)
+    response(urls[0].replace(case, str(uuid4())), 503)
+    response(urls[0], 503, "GET")
+    assert state.count == state.status == 0 and not state.upload_status_counts
+    response(urls[0], 200)
+    response(urls[1], 503)
+    response(ORIGIN + "/v2/test-preflight", 500)
+    response(urls[2], 200)
+    response(urls[0], 200)  # count a repeated response, not a second preserved source
+    state.note("UI_REJECTED")
+    assert state.count == 2 and state.status == 503
+    assert state.upload_status_counts == {200: 3, 503: 1}
+    lines = capsys.readouterr().out.splitlines()
+    assert emit([*lines, "DEV_SCALE_ERROR " + public_error("UI_REJECTED"),
+                 "DEV_SCALE_UPLOAD_RESPONSES 503 1 private",
+                 "DEV_SCALE_UPLOAD_RESPONSES 503 0"]) == 1  # diagnostics never pass acceptance
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-7:] == [
+        "DEV_SCALE_STEP PRESERVE PROGRESS 1/52 200",
+        "DEV_SCALE_UPLOAD_RESPONSES 503 1",
+        "DEV_SCALE_UPLOAD_RESPONSES 200 2",
+        "DEV_SCALE_STEP PRESERVE PROGRESS 2/52 200",
+        "DEV_SCALE_UPLOAD_RESPONSES 200 3",
+        "DEV_SCALE_STEP PRESERVE UI_REJECTED 2/52 503",
+        "DEV_SCALE_ERROR UI_REJECTED",
+    ]
+    assert not any(case in line or "private" in line for line in lines)
 
 
 def test_evidence_stream_allows_bounded_stage_and_error_tokens_only(capsys):
@@ -212,3 +237,19 @@ def test_scale_stage_and_backend_timing_markers_are_bounded_and_allowlisted(caps
     ]
     assert emit([*bad, *safe]) == 1
     assert capsys.readouterr().out.splitlines() == safe
+
+
+def test_plain_python_public_relay_accepts_only_exact_redacted_preservation_markers():
+    import subprocess
+    import sys
+
+    safe = ["DEV_SCALE_PRESERVE ATTEMPT UNAVAILABLE 600000", "DEV_SCALE_PRESERVE RECONCILE OK 0"]
+    rejected = ["DEV_SCALE_PRESERVE UNKNOWN OK 3", "DEV_SCALE_PRESERVE RECONCILE PRIVATE 12",
+                "DEV_SCALE_PRESERVE PREWRITE_RIGHTS DENIED 003", "DEV_SCALE_PRESERVE POST OK 600001",
+                "DEV_SCALE_PRESERVE POST OK 2 /private-id"]
+    # dev-scale.yml pipes into plain Python, not uv run. The relay may not import FastAPI.
+    result = subprocess.run([sys.executable, "-S", "-m", "scripts.dev_scale_evidence"], text=True,
+                            input="\n".join([*safe, *rejected]), capture_output=True, check=False)
+    assert result.returncode == 1  # no signed result/cleanup, even with safe diagnostics
+    assert not result.stderr
+    assert result.stdout.splitlines() == safe

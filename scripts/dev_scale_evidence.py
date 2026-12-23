@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from collections.abc import Iterable
@@ -18,8 +19,11 @@ _STAGES.update({
     "DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT",
     "DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
 })
+UI_FAILURES = frozenset({"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"})
 # Preserve actionable failures, but do not relay arbitrary uppercase strings.
 _ERRORS = frozenset({
+    "DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH", "DEV_SCALE_STAGE_READBACK_MISMATCH",
+    "DEV_SCALE_STAGE_RIGHTS_MISMATCH", "DEV_SCALE_STAGE_INVALID",
     "SCALE_MANIFEST_FAILED", "SCALE_RESERVATION_COUNT", "SCALE_RESERVATION_SOURCE_HASH",
     "SCALE_RESERVATION_IDENTITIES_CHANGED", "SCALE_CREATE_FAILED", "SCALE_OWNER_GRANT_FAILED",
     "SCALE_NO_OWNED_MANIFEST", "SCALE_DOWNLOAD_FAILED", "SCALE_CORRECTED_TEXT_ABSENT",
@@ -38,7 +42,7 @@ _ERRORS = frozenset({
     "PROTECTED_RELEASE_DOCX_INTEGRITY_MISMATCH", "PROTECTED_RELEASE_DOCX_CANNOT_REOPEN",
     "PROTECTED_RELEASE_PRIVATE_ACCESS_NOT_MASKED",
     "CORRECTION_PREVIEW_DIGEST_OR_LENGTH_MISMATCH", "PROTECTED_RELEASE_NOT_PERSISTED", "UNEXPECTED",
-})
+}) | UI_FAILURES
 
 
 def public_error(value: str) -> str:
@@ -101,6 +105,15 @@ def summary(value: str) -> str:
 
 
 def load_timing(line: str) -> str | None:
+    if line.startswith("DEV_SCALE_PRESERVE "):
+        # The public workflow relay runs under plain Python, outside the backend venv.
+        from apps.api.intake_diagnostics_contract import MAX_PRESERVE_MS, PreserveOutcome, PreserveStage
+
+        marker = re.fullmatch(r"DEV_SCALE_PRESERVE ([A-Z_]{1,24}) ([A-Z_]{1,24}) (0|[1-9][0-9]{0,5})", line)
+        if (marker and marker[1] in PreserveStage.__members__ and marker[2] in PreserveOutcome.__members__
+                and int(marker[3]) <= MAX_PRESERVE_MS):
+            return line
+        return None
     match = re.fullmatch(
         r"DEV_SCALE_LOAD (START|CONTEXT|FIRST_RIGHTS|FETCH_PARSE|MAPPED_GEOMETRY|VISUAL|RECONCILE|FINAL_RIGHTS"
         r"|SNAPSHOT|SNAP_READ|SNAP_BOUND|BYTES_BOUND|BYTES_MASKED|BYTES_RETRY|BYTES_TRANSIENT|BYTES_INVALID"
@@ -116,16 +129,58 @@ def load_timing(line: str) -> str | None:
     return None
 
 
-def emit(lines: Iterable[str]) -> int:
+def emit(
+    lines: Iterable[str], *, stage: str = "full", lang: str | None = None,
+    scale: str | None = None, commit: str | None = None,
+) -> int:
+    staged = stage in ("preserve", "geometry")
+    invalid_stage = stage != "full" and (
+        not staged or lang not in ("fr", "nl") or scale != "limit"
+        or not isinstance(commit, str) or re.fullmatch("[0-9a-f]{40}", commit) is None
+    )
+    verified_stage = storage_empty = stage_milestone = 0
+    milestones = ["DEV_SCALE_INTAKE_COMPLETE", "DEV_SCALE_STEP READBACK PROGRESS 52/52 0"]
+    if stage == "geometry":
+        milestones += ["DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
+                       "DEV_SCALE_OCR_CHECKED"]
+    expected_stage = f"DEV_SCALE_STAGE_VERIFIED {stage} {lang} {scale} {commit} 52 {1000 if stage == 'geometry' else 0}"
     signed = clean = 0
     invalid_receipt = False
     for raw in lines:
         line = raw.rstrip()
+        if staged and line in milestones:
+            if stage_milestone < len(milestones) and line == milestones[stage_milestone]:
+                stage_milestone += 1
+            else:
+                invalid_stage = True
+        if staged and line == "DOSSIER_COMPLETE_SIGNED_JOURNEY_AND_TEARDOWN_PASSED":
+            invalid_stage = True
         if line in _STAGES or (line.startswith("DEV_SCALE_ERROR ") and
                                line == "DEV_SCALE_ERROR " + public_error(line.removeprefix("DEV_SCALE_ERROR "))):
-            clean += int(line == "ZERO_RESIDUAL_VERIFIED")
+            if staged and (line.startswith(("DEV_SCALE_ERROR ", "DOSSIER_CORRECTED_",
+                                            "DOSSIER_CORRECTION_"))
+                           or (stage == "preserve" and line in {"DEV_SCALE_OCR_CHECKED",
+                               "DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED"})):
+                invalid_stage = True
+            if staged and line == "M05_STORAGE_EMPTY_VERIFIED":
+                storage_empty += 1
+                invalid_stage |= verified_stage != 1
+            if line == "ZERO_RESIDUAL_VERIFIED":
+                if staged:
+                    invalid_stage |= storage_empty != 1 or verified_stage != 1
+                clean += 1
             print(line, flush=True)
+        elif line.startswith("DEV_SCALE_STAGE_VERIFIED "):
+            if (staged and not invalid_stage and line == expected_stage and not clean and not storage_empty
+                    and stage_milestone == len(milestones)):
+                verified_stage += 1
+                print(line, flush=True)
+            else:
+                invalid_stage = True
         elif load_timing(line):
+            print(line, flush=True)
+        elif re.fullmatch(r"DEV_SCALE_UPLOAD_RESPONSES [1-5][0-9]{2} [1-9][0-9]{0,4}", line):
+            # HTTP status plus its cumulative count only. Never log source identity.
             print(line, flush=True)
         elif line.startswith("DEV_SCALE_STEP "):
             try:
@@ -144,8 +199,12 @@ def emit(lines: Iterable[str]) -> int:
                 continue
             print(public, flush=True)
             signed += 1
-    return 0 if not invalid_receipt and signed == clean == 1 else 1
+    if staged:
+        return 0 if not invalid_receipt and not invalid_stage and signed == 0 and verified_stage == storage_empty == clean == 1 else 1
+    return 0 if not invalid_receipt and not invalid_stage and signed == clean == 1 else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(emit(sys.stdin))
+    raise SystemExit(emit(sys.stdin, stage=os.getenv("CASEPROOF_DEV_SCALE_STAGE", "full"),
+                          lang=os.getenv("CASEPROOF_DEV_SCALE_LANG"), scale=os.getenv("CASEPROOF_DEV_SCALE_SIZE"),
+                          commit=os.getenv("GITHUB_SHA")))

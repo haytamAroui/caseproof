@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -16,9 +17,11 @@ from playwright.sync_api import expect
 
 from apps.api.dossier_export_release import verify_signed_export_artifact
 from apps.api.dossier_journey import canonical
+from apps.api.signed_supabase_originals import SignedOriginalsStorage
+from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_config import development_target, resolve_target
 from apps.api.supabase_password_signin import PasswordCredentials, SupabasePasswordSignin
-from scripts.dev_scale_evidence import diagnostic, public_error
+from scripts.dev_scale_evidence import UI_FAILURES, diagnostic, public_error
 from scripts.dossier_live_acceptance import (
     correction_acceptance,
     json_request,
@@ -33,7 +36,18 @@ from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
 from tests.fixtures.dossier_journey import confirmation
 
 
+def selected_stage(env):
+    stage = env.get("CASEPROOF_DEV_SCALE_STAGE", "full")
+    if stage not in {"full", "preserve", "geometry"} or (
+        stage != "full" and (env.get("CASEPROOF_DEV_SCALE_SIZE") != "limit"
+                             or re.fullmatch("[0-9a-f]{40}", env.get("GITHUB_SHA", "")) is None)
+    ):
+        raise RuntimeError("DEV_SCALE_STAGE_INVALID")
+    return stage
+
+
 def settings(env):
+    selected_stage(env)  # Reject unsupported staged dispatches before any provisioning.
     if (env.get("GITHUB_REPOSITORY") != "haytamAroui/caseproof"
             or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
             or env.get("GITHUB_REF") != "refs/heads/main"
@@ -61,7 +75,19 @@ class IntakeProgress:
 
     def set(self, phase):
         self.phase, self.count, self.status = phase, 0, 0
+        self.upload_urls = set()
+        self.upload_successes = set()
+        self.upload_status_counts = {}
         self.note("BEGIN")
+
+    def begin_preserve(self, case, rows):
+        self.set("PRESERVE")
+        # Already validated and journalled by _register_unique_manifest. Private
+        # identifiers are used only for matching in memory, never as log data.
+        self.upload_urls = {
+            f"{ORIGIN}/v2/workspace/intake/matters/{case}/sources/{row['document_id']}/{row['version_id']}/bytes"
+            for row in rows
+        }
 
     def note(self, code):
         print(diagnostic(self.phase, code, self.count, self.total, self.status), flush=True)
@@ -71,15 +97,27 @@ class IntakeProgress:
         self.note("PROGRESS")
 
     def response(self, response):
-        # Only count actual successful source uploads on the resubmission. Never
-        # put a URL, query string, response text or arbitrary HTTP header in CI.
         if not response.url.startswith(ORIGIN + "/v2/"):
             return
-        if response.status >= 400:
+        if self.phase != "PRESERVE":
+            if response.status >= 400:
+                self.status = response.status
+            return
+        if response.request.method != "POST" or response.url not in self.upload_urls:
+            return
+        status = response.status
+        self.upload_status_counts[status] = self.upload_status_counts.get(status, 0) + 1
+        print(f"DEV_SCALE_UPLOAD_RESPONSES {status} {self.upload_status_counts[status]}", flush=True)
+        # This endpoint's expected status is 200. This is HTTP progress only:
+        # a response's body and the final signed readback are checked by the UI.
+        if status == 200:
+            if response.url not in self.upload_successes:
+                self.upload_successes.add(response.url)
+                self.count += 1
+                print(diagnostic(self.phase, "PROGRESS", self.count, self.total, status), flush=True)
+        elif not self.status:
+            # First failing source HTTP response, for the terminal summary.
             self.status = response.status
-        elif (self.phase == "PRESERVE" and response.request.method == "POST"
-              and response.url.endswith("/bytes") and self.count < self.total):
-            self.advance()
 
 
 def _register_unique_manifest(rows, registered, bundle, org, case, run, key):
@@ -103,7 +141,7 @@ def _register_unique_manifest(rows, registered, bundle, org, case, run, key):
 
 
 def _await_transfer(page, total, *, reserve):
-    # The frontend serializes an entire batch of individual requests. A batch
+    # The frontend probes the first source, then uses a bounded worker pool. A batch
     # deadline is not a per-request timeout. Fail immediately on terminal UI
     # errors, without exporting any message text or retrying failed writes.
     result = page.wait_for_function(
@@ -173,7 +211,7 @@ def _browser_intake(browser, bundle, org, run, key, owner, progress):
         _record_all_source_rights_in_ui(page, (source.filename,))
         progress.advance()
     print("DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED", flush=True)
-    progress.set("PRESERVE")
+    progress.begin_preserve(case, rows)
     page.get_by_role("button", name="Preserve or reconcile originals").click()
     print("DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT", flush=True)
     _await_transfer(page, len(bundle), reserve=False)
@@ -182,6 +220,81 @@ def _browser_intake(browser, bundle, org, run, key, owner, progress):
     if len(rows) != len(bundle):
         raise RuntimeError("SCALE_NO_OWNED_MANIFEST")
     return case, rows
+
+
+def _source_scope(rows):
+    fields = ("document_id", "version_id", "filename", "role", "sha256", "byte_length", "media_type")
+    try:
+        scopes = sorted(tuple(row[field] for field in fields) for row in rows)
+        if (len({item[0] for item in scopes}) != len(scopes)
+                or len({item[1] for item in scopes}) != len(scopes)):
+            raise ValueError("duplicate identity")
+        return scopes
+    except (TypeError, ValueError, KeyError):
+        raise RuntimeError("DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH") from None
+
+
+def verify_preserved_stage(token, publish, case, rows, bundle, progress):
+    # Independently open all registered bytes with the actual signed owner, never
+    # a service-role Storage read, browser cache or receipt count. A fresh
+    # signed manifest pins membership without parsing the entire dossier again.
+    # Direct library reads verify all bytes with pre/post metadata fences.
+    if len(rows) != len(bundle) or len(rows) != 52:
+        raise RuntimeError("DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH")
+    expected = _source_scope(rows)
+    for row, source in zip(rows, bundle, strict=True):
+        if any(row.get(k) != v for k, v in source.metadata().items()):
+            raise RuntimeError("DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH")
+    def require_current_manifest():
+        current = json_request(token, "GET", f"/dev/live/matters/{case}/manifest")
+        if current.get("case_id") != case or _source_scope(current.get("sources")) != expected:
+            raise RuntimeError("DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH")
+
+    require_current_manifest()
+    library = SignedSourceLibrary(SignedOriginalsStorage(publish))
+    progress.set("READBACK")
+    for_scope = tuple(zip(rows, bundle, strict=True))
+    with library.authorized_bundle(bearer=token, case_id=case, sources=rows) as read_row:
+        def verify(pair):
+            row, source = pair
+            data = read_row(row)
+            if (len(data) != len(source.content) or hashlib.sha256(data).hexdigest() != source.sha256
+                    or data != source.content):
+                raise RuntimeError("DEV_SCALE_STAGE_READBACK_MISMATCH")
+            scope = (case, row["document_id"], row["version_id"])
+            rights = json_request(token, "GET",
+                f"/v2/matters/{scope[0]}/sources/{scope[1]}/versions/{scope[2]}/rights")
+            if (rights.get("schema") != "caseproof-source-rights-v1"
+                    or tuple(rights.get(k) for k in ("case_id", "document_id", "version_id")) != scope
+                    or rights.get("effective_block_reason") is not None):
+                raise RuntimeError("DEV_SCALE_STAGE_RIGHTS_MISMATCH")
+            for projection in (rights.get("recorded"), rights.get("effective")):
+                if (not isinstance(projection, dict) or projection.get("policy_status") != "present"
+                        or type(projection.get("policy_version")) is not int or projection["policy_version"] != 1
+                        or projection.get("process") is not True or projection.get("export") is not True
+                        or projection.get("authorization_reference_present") is not True
+                        or projection.get("useAcrossMatters") is not False):
+                    raise RuntimeError("DEV_SCALE_STAGE_RIGHTS_MISMATCH")
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for _ in pool.map(verify, for_scope):
+                progress.advance()
+    # Do not publish a success marker until the signed post-read comparison
+    # and a fresh check of the active bundle membership have both succeeded.
+    require_current_manifest()
+
+
+def verify_geometry_stage(case, rows, report, *, confirmation_id):
+    if (report.get("case_id") != case or report.get("brief_id") != rows[0]["version_id"]
+            or report.get("confirmation_id") != confirmation_id
+            or _source_scope(report.get("sources")) != _source_scope(rows)):
+        raise RuntimeError("DEV_SCALE_STAGE_SOURCE_SCOPE_MISMATCH")
+
+
+def stage_verified(stage, language, commit):
+    # No identities or documents are logged. The evidence consumer validates
+    # the exact stage, language, commit, count and later independent teardown.
+    pages = 1000 if stage == "geometry" else 0
+    print(f"DEV_SCALE_STAGE_VERIFIED {stage} {language} limit {commit} 52 {pages}", flush=True)
 
 
 def browser_final_release(ctx, report, release, original_sha):
@@ -235,6 +348,7 @@ def browser_final_release(ctx, report, release, original_sha):
 
 def main():
     lang, size = settings(os.environ)
+    stage = selected_stage(os.environ)
     target = development_target()
     key, publish, run, org = (os.environ[n] for n in ("CASEPROOF_DEV_AUTH_ADMIN_KEY", "CASEPROOF_DEV_PUBLISHABLE_KEY",
                                                        "CASEPROOF_P3_RUN_ID", "CASEPROOF_P3_ORG_ID"))
@@ -256,6 +370,11 @@ def main():
             browser.close()
         print("DEV_SCALE_INTAKE_COMPLETE", flush=True)
         token = owner.access_token
+        if stage != "full":
+            verify_preserved_stage(token, publish, case, rows, bundle, progress)
+            if stage == "preserve":
+                stage_verified(stage, lang, os.environ["GITHUB_SHA"])
+                return
         base = f"/v2/matters/{case}/briefs/{rows[0]['version_id']}/dossier"
         progress.set("OCR")
         scan = rows[3]
@@ -274,13 +393,16 @@ def main():
                 or not report["findings"][1]["ocr_crop"]):
             raise RuntimeError("DEV_SCALE_SCAN_NOT_EXERCISED")
         print("DEV_SCALE_OCR_CHECKED", flush=True)
+        if stage == "geometry":
+            verify_geometry_stage(case, rows, report, confirmation_id=body["request_id"])
+            stage_verified(stage, lang, os.environ["GITHUB_SHA"])
+            return
         progress.set("REVIEW_EXPORT")
         correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
                               fixture=fixture, scale=size, step=progress.set)
     except Exception as exc:
-        fixed_ui = {"UI_REJECTED", "UI_STOPPED", "RIGHTS_REQUIRED", "TARGET_CHANGED"}
         code = ("TIMEOUT" if isinstance(exc, (BrowserTimeout, TimeoutError)) else
-                str(exc) if type(exc) is RuntimeError and str(exc) in fixed_ui else
+                str(exc) if type(exc) is RuntimeError and str(exc) in UI_FAILURES else
                 "NETWORK" if isinstance(exc, ConnectionError) else
                 "REFUSED" if progress.status >= 400 else "UNEXPECTED")
         progress.note(code)

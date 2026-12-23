@@ -67,7 +67,6 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
   const [receipt, setReceipt] = useState<IntakeView | null>(null);
   const abort = useRef<AbortController | null>(null);
   const lock = useRef(false);
-  const verifiedCache = useRef<Map<string, string>>(new Map());
   const preflightCache = useRef<Map<string, unknown>>(new Map());
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -214,15 +213,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           role: item.role,
         });
         updateItem(item.file.name, {
-          status:
-            verifiedCache.current.get(item.file.name) === sha256
-              ? 'verified'
-              : 'ready',
+          status: 'ready',
           sha256,
-          detail:
-            verifiedCache.current.get(item.file.name) === sha256
-              ? 'Already verified'
-              : 'Ready',
+          detail: 'Ready',
         });
       }
 
@@ -236,7 +229,24 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         caseId,
       );
       session.assert(epoch);
-      setReceipt(registered);
+      // A server-side readback must refer to the local bytes actually selected,
+      // including when reconciling an already-uploaded source on a partial retry.
+      if (
+        registered.sources.length !== filesByName.size ||
+        registered.sources.some((source) => {
+          const local = filesByName.get(source.filename);
+          return (
+            !local ||
+            local.sha256 !== source.sha256 ||
+            local.file.size !== source.byte_length ||
+            local.mediaType !== source.media_type ||
+            local.role !== source.role
+          );
+        })
+      )
+        throw Error('Registered source binding changed');
+      // Registration is evidence for individual rows, not the final fresh GET.
+      setReceipt({ ...registered, readback_complete: false });
 
       const pageProofs = registered.capacity_proof ?? undefined;
 
@@ -248,7 +258,6 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       const pendingSources: typeof registered.sources = [];
       for (const source of registered.sources) {
         if (source.readback === 'verified') {
-          verifiedCache.current.set(source.filename, source.sha256);
           updateItem(source.filename, {
             status: 'verified',
             sha256: source.sha256,
@@ -323,10 +332,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               control.signal,
             ),
             caseId,
-            source.version_id,
+            source,
           );
           session.assert(epoch);
-          verifiedCache.current.set(source.filename, source.sha256);
           updateItem(source.filename, {
             status: 'verified',
             sha256: uploadReceipt.source.sha256,
@@ -433,6 +441,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       const finalView = parseIntake(
         await api.get(`/v2/workspace/intake/matters/${caseId}`, control.signal),
         caseId,
+        registered.sources,
       );
       session.assert(epoch);
       if (!finalView.readback_complete) {
@@ -545,9 +554,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               <li key={s.version_id}>
                 <strong>{s.filename}</strong>
                 <p>
-                  {s.role} · registered · readback{' '}
-                  {s.readback ??
-                    (data.readback_complete ? 'verified' : 'unknown')}
+                  {s.role} · registered · readback {s.readback ?? 'unknown'}
                   {' · '}processing {s.processing.replaceAll('_', ' ')}
                   {s.page_count != null ? ` · ${s.page_count} PDF pages` : ''}
                 </p>
