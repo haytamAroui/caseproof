@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import io
+import json
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -31,6 +32,7 @@ from application.litigation.release_completeness import (
 )
 from application.litigation.report_projection import canonical as canonical_report
 from application.litigation.report_projection import render_dossier_export
+from application.litigation.reviewed_release_projection import PROJECTION_NOTICE, project_reviewed_release
 from application.litigation.statutory_release import statutory_evidence
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.export_rights_manifest import (
@@ -131,15 +133,16 @@ def _hash(value: bytes) -> str:
 def _checked_artifacts(report: dict[str, Any], original: bytes) -> dict[str, bytes]:
     """One frozen source report generates all formats without machine reassessment."""
     try:
+        projected, _ = project_reviewed_release(report)
         artifacts = {
-            "json": render_dossier_export(report, "json").encode("utf-8"),
-            "markdown": render_dossier_export(report, "markdown").encode("utf-8"),
+            "json": render_dossier_export(projected, "json").encode("utf-8"),
+            "markdown": render_dossier_export(projected, "markdown").encode("utf-8"),
         }
         # Check cheaper output limits before building the DOCX derivative.
         for kind, raw in artifacts.items():
             if not 0 < len(raw) <= LIMITS[kind]:
                 raise HTTPException(422, "export exceeds supported size; no release created")
-        artifacts["docx"] = annotated_docx(original, report)
+        artifacts["docx"] = annotated_docx(original, projected)
         if not 0 < len(artifacts["docx"]) <= LIMITS["docx"]:
             raise HTTPException(422, "export exceeds supported size; no release created")
     except (ValueError, KeyError, TypeError):
@@ -226,6 +229,15 @@ def release_manifest(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
     try:
         frozen_law = statutory_evidence(report)
+        projection: dict[str, Any] | None = None
+        if "json" in artifacts:
+            _, projection = project_reviewed_release(report)
+            # The signed manifest must describe the actual JSON derivative,
+            # not just the intended omission policy. Legacy single-format
+            # validation helpers need not claim this new projection.
+            derivative = json.loads(artifacts["json"])
+            if not isinstance(derivative, dict) or derivative.get("visual_export_projection") != projection:
+                raise ValueError("reviewed JSON projection mismatch")
     except ValueError:
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
     sources = report["sources"]
@@ -284,6 +296,7 @@ def release_manifest(
     return {
         "schema": "caseproof-reviewed-release-v1",
         **({"statutory_evidence": frozen_law} if frozen_law is not None else {}),
+        **({"visual_export_projection": projection} if projection is not None else {}),
         "case_id": report["case_id"],
         "brief_id": report["brief_id"],
         "snapshot_hash": report["snapshot_hash"],
@@ -312,6 +325,7 @@ def release_manifest(
             "Machine checks are not semantic legal support or filing approval.",
             "Unchecked, incomplete and OCR-unreliable regions remain explicitly unresolved.",
             "This release is a frozen historical artifact, not a statement of currentness.",
+            *([PROJECTION_NOTICE] if projection is not None else []),
         ],
     }
 
@@ -545,6 +559,7 @@ def create_release_router(store: Any) -> APIRouter:
             "limitations": [
                 "Human review is not a legal certificate.",
                 "Scope and abstentions remain visible.",
+                PROJECTION_NOTICE,
             ],
         }
 
