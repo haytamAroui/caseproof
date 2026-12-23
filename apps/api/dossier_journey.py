@@ -82,7 +82,7 @@ from apps.api.dossier_selected_claim import (
 )
 from apps.api.litigation_evidence_app import _token
 from apps.api.litigation_headless_verification import DecisionBody
-from apps.api.litigation_live_journey import HOST, JourneyClient
+from apps.api.litigation_live_journey import HOST, GeometryReadTemporarilyUnavailable, JourneyClient
 from apps.api.luna_run_ledger import digest_key
 from apps.api.requesty_legal_review import DECISION_MODEL
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
@@ -134,17 +134,18 @@ def _load_signed_geometry(
 ) -> dict[str, dict[str, Any]]:
     """Read each unique mapped page under the same signed-user authorization.
 
-    A missing/denied sidecar remains absent; a transport/service failure still
-    aborts the report. Build the projection only after the ordered reads finish.
+    A missing/denied sidecar remains absent. Recover only a bounded subset of
+    explicit transient failures of this read-only RPC; all remaining service
+    failures abort. Build no projection until the ordered reads finish.
     """
-    def read(entry: tuple[str, str, int]) -> dict[str, Any] | None:
+    def read(entry: tuple[str, str, int]) -> tuple[dict[str, Any] | None, AccessRejected | None]:
         version, original_sha256, page = entry
         try:
             ref, payload = client.read_geometry(bearer, version, page)
         except AccessRejected as error:
             if error.http_status == 503:
-                raise
-            return None
+                return None, error
+            return None, None
         words = payload.get("words", [])
         if (
             ref.original_sha256 != original_sha256
@@ -152,23 +153,41 @@ def _load_signed_geometry(
             or not words
             or not isinstance(words[0], dict)
         ):
-            return None
+            return None, None
         word = words[0]
-        return {
+        return ({
             "crop": {
                 "page_number": page,
                 **{k: word[k] for k in ("left", "top", "width", "height")},
                 "geometry_sha256": ref.geometry_sha256,
             },
-        }
+        }, None)
 
+    started = perf_counter()
+    meter = _dev_load_meter()
+    meter("GEOMETRY_START")
     if len(plan) > 1:
         with ThreadPoolExecutor(max_workers=min(MAX_GEOMETRY_READ_WORKERS, len(plan))) as pool:
             outcomes = list(pool.map(read, plan))
     else:
         outcomes = [read(entry) for entry in plan]
+    failed = [i for i, (_, error) in enumerate(outcomes) if error is not None]
+    cap = 4 if len(plan) >= 16 else 1
+    if 0 < len(failed) <= cap and all(
+        isinstance(outcomes[i][1], GeometryReadTemporarilyUnavailable) for i in failed
+    ):
+        for i in failed:
+            if perf_counter() - started >= 120.0:
+                break
+            meter("GEOMETRY_RETRY")
+            outcomes[i] = read(plan[i])
+            if outcomes[i][1] is not None:
+                break
     geometry: dict[str, dict[str, Any]] = {}
-    for (version, _, page), outcome in zip(plan, outcomes, strict=True):
+    for (version, _, page), (outcome, error) in zip(plan, outcomes, strict=True):
+        if error is not None:
+            meter("GEOMETRY_UNAVAILABLE")
+            raise error
         if outcome is not None:
             geometry.setdefault(version, {})[str(page)] = outcome
     return geometry

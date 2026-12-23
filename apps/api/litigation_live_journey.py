@@ -32,6 +32,7 @@ from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.litigation_evidence_app import _token
 from apps.api.signed_document_parse import BINARY_MEDIA, MAX_BINARY_BYTES, parse_verified_original
 from apps.api.signed_supabase_originals import (
+    RETRYABLE_READ_IO,
     PrivateStorageExists,
     PrivateStorageFailure,
     SignedOriginalsStorage,
@@ -51,6 +52,13 @@ HOST = supabase_host()
 MAX_TXT = 1024 * 1024
 MAX_ORIGINAL = MAX_BINARY_BYTES
 MAX_RPC_RESPONSE = 2 * 1024 * 1024
+
+
+class GeometryReadTemporarilyUnavailable(AccessRejected):
+    """Explicit transport failure of the read-only, signed geometry RPC."""
+
+    def __init__(self) -> None:
+        super().__init__(AccessFailure.SERVICE_UNAVAILABLE)
 
 
 def _uuid(value: str) -> str:
@@ -267,18 +275,31 @@ class JourneyClient:
                 },
             )
             response = con.getresponse()
-            status, raw = response.status, response.read(8 * 1024 * 1024 + 2048)
-        except (OSError, TimeoutError, http.client.HTTPException):
+            status = response.status
+            # A definitive HTTP denial remains a denial even if its error
+            # body subsequently fails. No non-200 body can carry geometry.
+            raw = response.read(8 * 1024 * 1024 + 2048) if status == 200 else b""
+        except (OSError, http.client.HTTPException) as exc:
+            if isinstance(exc, RETRYABLE_READ_IO):
+                raise GeometryReadTemporarilyUnavailable() from None
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         finally:
             con.close()
-        if status != 200 or len(raw) > 8 * 1024 * 1024 + 1024:
+        if status in (400, 401, 403, 404):
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+        if status in (502, 503, 504):
+            raise GeometryReadTemporarilyUnavailable() from None
+        if status != 200:
+            raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        if len(raw) > 8 * 1024 * 1024 + 1024:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         try:
             rows = json.loads(raw)
             if not isinstance(rows, list) or len(rows) != 1:
                 raise ValueError("missing sidecar")
             row = rows[0]
+            if type(row["page_number"]) is not int or row["page_number"] != page_number:
+                raise ValueError("unexpected geometry page")
             reference = GeometryReference(
                 original_sha256=row["original_sha256_hex"],
                 geometry_sha256=row["geometry_sha256_hex"],
