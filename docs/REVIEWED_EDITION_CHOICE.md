@@ -27,7 +27,7 @@ For each language the first test builds independent synthetic FR and NL source o
 
 The SQLite operator ledger, source/edition parsers, signed scope/receipt checks, Word and PDF formats, API handlers and artifact verification run locally. Identity, document Storage and the application SQL write transport are disposable fixtures; these tests do **not** prove hosted authentication, production publication permissions, the content of Belgian law or real lawyer approval. Use the independent PostgreSQL tests for SQL scope/transaction checks, and an authorized DEV scenario before making a hosted end-to-end claim.
 
-### Reproduce the 83-migration database regression
+### Reproduce the 84-migration database regression
 
 From the repository root, as a normal Linux/WSL user with PostgreSQL server tools and `pgcrypto` installed locally and the project test dependencies (including `psycopg`) available:
 
@@ -35,6 +35,6 @@ From the repository root, as a normal Linux/WSL user with PostgreSQL server tool
 python -m scripts.run_reviewed_edition_postgres
 ```
 
-This creates a private, temporary PostgreSQL cluster listening **only on its own Unix socket**, loads the synthetic Auth/Storage bootstrap, compares the 83 version receipts against the exact tracked filename order, and runs all three non-skipped PostgreSQL choice/release tests. It checks SQL privileges, transaction rollback, a real two-reviewer race, and the continued validity of a signed file after an edition change. It stops and removes the private cluster before reporting success. It does not use a DSN, existing database, application secrets, Supabase cloud, the paid AI service, or client files. A changed migration inventory requires deliberate review; this is not a Supabase upgrade test.
+This creates a private, temporary PostgreSQL cluster listening **only on its own Unix socket**, loads the synthetic Auth/Storage bootstrap, compares the 84 version receipts against the exact tracked filename order, and runs all six non-skipped PostgreSQL choice/release and signed geometry tests. It checks SQL privileges, transaction rollback, a real two-reviewer race, and the continued validity of a signed file after an edition change, and exact signed geometry order, scope, PROCESS rights, payload integrity and budget behavior. It stops and removes the private cluster before reporting success. It does not use a DSN, existing database, application secrets, Supabase cloud, the paid AI service, or client files. A changed migration inventory requires deliberate review; this is not a Supabase upgrade test.
 
 If PostgreSQL is not on `PATH`, provide `--pg-bindir /path/to/postgresql/bin`; for an unpacked local installation, `--pg-libdir /path/to/its/libraries` is optional. The runner was exercised on local PostgreSQL 16.16.

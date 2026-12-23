@@ -76,6 +76,7 @@ def test_no_installed_migration_or_prod_route() -> None:
         "20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
         "20261223120000_caseproof_bundle_manifest_reader_capacity.sql",
         "20261223140000_caseproof_reviewed_edition_choices.sql",
+        "20261223150000_caseproof_signed_ocr_geometry_batch.sql",
         "20261031112127_signed_page_worker.sql",
         "20261031234906_dossier_draft_revisions.sql",
         "20261031235117_dossier_draft_revision_fk_indexes.sql",

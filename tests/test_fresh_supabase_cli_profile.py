@@ -15,17 +15,18 @@ from scripts.fresh_supabase_cli_profile import (
 
 def test_all_sources_preserve_canonical_filenames_without_aliases() -> None:
     pairs = temporary_aliases()
-    assert len(pairs) == 83
-    assert len(set(alias for _, alias in pairs)) == 83
+    assert len(pairs) == 84
+    assert len(set(alias for _, alias in pairs)) == 84
     assert [name for _, name in pairs] == sorted(name for _, name in pairs)
     originals = [original.name for original, _ in pairs]
     assert originals.index("20261030140000_caseproof_phase3_private_ocr_geometry.sql") < (
         originals.index("20261030140500_m05_ocr_sidecar_cleanup_fk.sql")
     )
-    assert originals[-3:] == ["20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
+    assert originals[-4:] == ["20261223110000_caseproof_scalable_ocr_cache_and_jobs.sql",
                              "20261223120000_caseproof_bundle_manifest_reader_capacity.sql",
-                             "20261223140000_caseproof_reviewed_edition_choices.sql"]
-    assert sum(old.name == new for old, new in pairs) == 83
+                             "20261223140000_caseproof_reviewed_edition_choices.sql",
+                             "20261223150000_caseproof_signed_ocr_geometry_batch.sql"]
+    assert sum(old.name == new for old, new in pairs) == 84
     assert sum(old.name != new for old, new in pairs) == 0
     assert pairs[1][0].name == pairs[1][1]  # preserve the M1 version gate
 
@@ -34,7 +35,7 @@ def test_sql_bytes_are_not_rewritten_and_aliases_are_immutable(tmp_path: Path) -
     pairs = temporary_aliases()
     digest = copy_exact_sources(tmp_path, pairs)
     assert len(digest) == 64
-    assert len(list(tmp_path.glob("*.sql"))) == 83
+    assert len(list(tmp_path.glob("*.sql"))) == 84
     for source, alias in pairs:
         assert (tmp_path / alias).read_bytes() == source.read_bytes()
         assert len(hashlib.sha256(source.read_bytes()).hexdigest()) == 64
