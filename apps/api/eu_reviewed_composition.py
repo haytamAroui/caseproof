@@ -19,7 +19,7 @@ def enabled(environ: Mapping[str, str]) -> bool:
     return any(key.startswith(PREFIX) for key in environ)
 
 
-def from_environ(environ: Mapping[str, str]):
+def from_environ(environ: Mapping[str, str]) -> EUReviewedDossierService | None:
     if not enabled(environ):
         return None
     if (

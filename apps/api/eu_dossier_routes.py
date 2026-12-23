@@ -63,7 +63,7 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
     def check_reviewed_eu_dossier(
         case_id: str, brief_id: str, snapshot_hash: str, response: Response,
         authorization: str | None = Header(default=None),
-    ) -> dict:
+    ) -> dict[str, object]:
         if not re.fullmatch(r"[a-f0-9]{64}", snapshot_hash):
             raise HTTPException(422, "invalid snapshot identity")
         bearer = _token(authorization)
@@ -75,8 +75,9 @@ def create_eu_dossier_router(store: DossierStore | None, service: EUReviewedDoss
         scope = configured.operator_for(case_id, now)
         if scope is None:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        def resolve(anchor: AnchoredEUQuote) -> EUQuoteResult:
+        def default_resolver(anchor: AnchoredEUQuote) -> EUQuoteResult:
             return configured.check(scope, anchor, now)
+        resolve: Callable[[AnchoredEUQuote], EUQuoteResult] = default_resolver
         validate_approval = None
         if configured.prepare is not None:
             prepared = configured.prepare(scope, now)

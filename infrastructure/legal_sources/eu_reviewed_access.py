@@ -4,10 +4,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeVar
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -15,7 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from application.litigation.edition_resolution import MAX_CATALOG_BYTES, decode_reviewed_editions
 from application.litigation.eu_citations import EUEdition, EUInstrument, Representation, parse_locator
+from application.litigation.eu_dossier_citations import AnchoredEUQuote
 from application.litigation.eu_reviewed_handoff import EUOperatorScope, EUQuoteResult, check_reviewed_eu_quote
+from application.litigation.legal_references import LegalCorpusConfig
 from application.litigation.local_corpus_library import MAX_PACK_BYTES, decode_corpus_pack
 from application.litigation.publication_evidence import (
     EditionRightsRegistry,
@@ -34,6 +37,8 @@ Case = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9:_-]{0,159}$")]
 
 
 Resource = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,159}$")]
+_Model = TypeVar("_Model", bound=BaseModel)
+PreparedCheck = tuple[Callable[[AnchoredEUQuote], EUQuoteResult], Callable[[], bool]]
 
 
 class EULibraryUnavailable(ValueError):
@@ -96,8 +101,8 @@ class Receipt(_Strict):
     checks: tuple[Case, ...]
 
 
-def _strict_pairs(pairs: list[tuple]) -> dict:
-    result: dict = {}
+def _strict_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
             raise EULibraryUnavailable("duplicate EU metadata")
@@ -119,7 +124,7 @@ def _read(path: Path, limit: int) -> bytes:
     return raw
 
 
-def _json(model, raw: bytes):
+def _json(model: type[_Model], raw: bytes) -> _Model:
     json.loads(raw, object_pairs_hook=_strict_pairs)
     return model.model_validate_json(raw)
 
@@ -165,7 +170,9 @@ class ReviewedEULibrary:
             release.edition_catalog_sha256, release_sha,
         ), release
 
-    def _load(self, scope: EUOperatorScope, release: Release, policy: Policy, now: datetime):
+    def _load(
+        self, scope: EUOperatorScope, release: Release, policy: Policy, now: datetime,
+    ) -> tuple[EURLexCatalog, LegalCorpusConfig, dict[str, str], dict[str, PublicationBinding]]:
         act = EUInstrument(scope.celex)
         editions = {
             row.resource_id: EUEdition(
@@ -212,7 +219,7 @@ class ReviewedEULibrary:
                 raise EULibraryUnavailable("independent EU provenance unavailable")
             link, artifact = held.link, held.artifact
 
-            def read_original(digest: str, expected=artifact.sha256) -> bytes:
+            def read_original(digest: str, expected: str = artifact.sha256) -> bytes:
                 if digest != expected:
                     raise EULibraryUnavailable("unbound original")
                 raw = self._object(digest, MAX_PACK_BYTES)
@@ -220,19 +227,22 @@ class ReviewedEULibrary:
                     raise EULibraryUnavailable("EU original is not a PDF")
                 return raw
 
-            def read_layer(digest: str, page: int, expected=link) -> bytes:
+            def read_layer(digest: str, page: int, expected: PublicationEvidence = link) -> bytes:
                 if digest != expected.original_sha256 or page != expected.physical_pdf_page or not expected.layer_sha256:
                     raise EULibraryUnavailable("unbound EU page layer")
                 return self._object(expected.layer_sha256)
 
             approval = ProvenanceApproval(trusted.reviewer_id, link, trusted.receipt_reference, trusted_checks)
+            def find_approval(_: EUProvision, approved: ProvenanceApproval = approval) -> ProvenanceApproval:
+                return approved
+
             binding = PublicationBinding(link, artifact, approval, rights, read_original, read_layer)
             if _digest(binding.receipt_bytes()) != p.receipt:
                 raise EULibraryUnavailable("EU receipt does not bind independent approval")
             provision = EUProvision(e, locator, link)
             evidence = inspect_eurlex_provision(
                 provision, artifact=artifact, registered_uri=urls.get, read_object=read_original,
-                rights=rights, scope=scope.scope, now=now, find_approval=lambda _, approved=approval: approved,
+                rights=rights, scope=scope.scope, now=now, find_approval=find_approval,
                 read_page_layer=read_layer,
             )
             rec = records.pop((f"eu:celex:{act.celex}", e.edition_celex, e.language, locator.key))
@@ -276,7 +286,7 @@ class ReviewedEULibrary:
         except (OSError, ValueError, LookupError, TypeError):
             return None
 
-    def prepare(self, scope: EUOperatorScope, now: datetime):
+    def prepare(self, scope: EUOperatorScope, now: datetime) -> PreparedCheck | None:
         """One immutable pack projection per request; never cache across actors or requests."""
         try:
             active, policy = self._policy(now)
@@ -287,7 +297,7 @@ class ReviewedEULibrary:
         except (OSError, ValueError, LookupError, TypeError):
             return None
 
-        def check(anchor):
+        def check(anchor: AnchoredEUQuote) -> EUQuoteResult:
             return check_reviewed_eu_quote(
                 operator=scope, catalog=cat, released_selection_for=lambda *_: cfg,
                 registered_uri=urls.get, publication_for=bindings.__getitem__, scope=scope.scope, now=now,
@@ -311,7 +321,7 @@ class ReviewedEULibrary:
 
         return (check, still_current) if still_current() else None
 
-    def check(self, scope, anchor, now):
+    def check(self, scope: EUOperatorScope, anchor: AnchoredEUQuote, now: datetime) -> EUQuoteResult:
         result = self.prepare(scope, now)
         if result is not None:
             check, still_current = result

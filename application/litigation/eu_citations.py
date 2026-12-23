@@ -137,7 +137,9 @@ class EUEdition:
                 except ValueError as exc:
                     raise EUReferenceError("invalid consolidation date") from exc
         elif self.representation == Representation.CORRIGENDUM:
-            valid = self.corrects_edition_celex == base and re.fullmatch(re.escape(base) + r"R\([0-9]{2}\)", self.edition_celex)
+            valid = self.corrects_edition_celex == base and re.fullmatch(
+                re.escape(base) + r"R\([0-9]{2}\)", self.edition_celex
+            ) is not None
         else:
             valid = False
         if not valid:
