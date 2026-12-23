@@ -687,8 +687,9 @@ def test_current_publisher_citation_permission_checked_for_all_export_paths():
         permitted = True
         checks = []
 
-        def require_citation_export(self, case, *, manifest_sha256):
+        def require_citation_export(self, case, *, manifest_sha256, **frozen):
             assert (case, manifest_sha256) == (CASE, pin)
+            assert frozen["logical_pack_sha256"] == store.report["legal_check"]["corpus_pack_sha256"]
             self.checks.append(self.permitted)
             if not self.permitted:
                 raise ValueError("policy withdrawn")

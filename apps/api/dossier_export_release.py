@@ -389,7 +389,7 @@ def verify_signed_export_artifact(
     }
 
 
-def require_citation_export(store: Any, case: str, law: Any) -> None:
+def require_citation_export(store: Any, case: str, law: Any, *, historical: bool = False) -> None:
     # This is a separate, revocable right. The lawyer's grant on the Word
     # does not license a publisher's citations, excerpts or originals.
     if not isinstance(law, dict) or "reviewed_manifest_sha256" not in law:
@@ -398,7 +398,19 @@ def require_citation_export(store: Any, case: str, law: Any) -> None:
     if library is None:
         raise AccessRejected(AccessFailure.RESOURCE_MASKED)
     try:
-        library.require_citation_export(case, manifest_sha256=law["reviewed_manifest_sha256"])
+        # The very same check accepts frozen report rows before signing and the citation-only
+        # rows in a verified release receipt afterwards. Do not query today's article as a replacement.
+        releases = {row["reviewed_provenance"]["release_sha256"] for row in law["rows"] if row.get("reviewed_provenance")}
+        if law.get("reviewed_release_sha256") is not None:
+            releases.add(law["reviewed_release_sha256"])
+        catalogs = {row["edition_resolution"]["catalog_sha256"] for row in law["rows"] if row.get("edition_resolution")}
+        if len(releases) > 1 or len(catalogs) > 1:
+            raise ValueError("inconsistent signed statutory selection")
+        library.require_citation_export(
+            case, manifest_sha256=law["reviewed_manifest_sha256"],
+            frozen_release_sha256=next(iter(releases), None), frozen_catalog_sha256=next(iter(catalogs), None),
+            logical_pack_sha256=law["corpus_pack_sha256"], historical=historical,
+        )
     except (ValueError, KeyError) as exc:
         raise AccessRejected(AccessFailure.RESOURCE_MASKED) from exc
 
@@ -469,7 +481,7 @@ def create_release_router(store: Any) -> APIRouter:
             or not receipt_valid
         ):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
-        require_citation_export(store, case, raw.get("statutory_evidence"))
+        require_citation_export(store, case, raw.get("statutory_evidence"), historical=True)
         return raw
 
     @router.get(base + "/preview")
@@ -483,6 +495,7 @@ def create_release_router(store: Any) -> APIRouter:
             raise HTTPException(409, "historical draft cannot be released as current")
         report, _ = read_dossier_report(store, bearer, case_id, brief_id, snapshot_hash, decisions=True)
         _validate_frozen_report(report)
+        require_citation_export(store, case_id, report.get("legal_check"))
         gate = getattr(store, "rights_gate", None)
         if gate is not None:
             attest_export_rights(

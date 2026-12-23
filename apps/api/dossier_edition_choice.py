@@ -43,6 +43,8 @@ def selected_projection(
     if (config is None or config.failures or catalog is None or catalog.sha256 != body.catalog_sha256
             or catalog.corpus_pack_sha256 != config.pack_sha256 or lc.get("corpus_pack_sha256") != config.pack_sha256
             or lc.get("reviewed_manifest_sha256") != config.reviewed_manifest_sha256
+            or (lc.get("reviewed_release_sha256") is not None
+                and lc["reviewed_release_sha256"] != getattr(config.reviewed_provisions, "release_sha256", None))
             or (lc.get("dataset_scope") == "synthetic_fixture_not_authority") != config.synthetic_test_dataset):
         raise HTTPException(409, "reviewed edition approval changed")
     old_row = _one([row for row in lc["rows"] if row["reference_id"] == body.reference_id])
@@ -80,6 +82,8 @@ def require_fresh_choices(report: dict[str, Any], config: LegalCorpusConfig | No
         raise HTTPException(412, "edition approval no longer current")
     check = report["legal_check"]
     if (check.get("reviewed_manifest_sha256") != config.reviewed_manifest_sha256
+            or (check.get("reviewed_release_sha256") is not None
+                and check["reviewed_release_sha256"] != getattr(config.reviewed_provisions, "release_sha256", None))
             or (check.get("dataset_scope") == "synthetic_fixture_not_authority") != config.synthetic_test_dataset):
         raise HTTPException(412, "edition approval no longer current")
     for reference, choice in report["legal_edition_bindings"].items():

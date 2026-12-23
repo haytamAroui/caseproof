@@ -43,6 +43,10 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
         if not _digest(check["reviewed_manifest_sha256"]):
             raise ValueError("invalid reviewed corpus manifest")
         selection["reviewed_manifest_sha256"] = check["reviewed_manifest_sha256"]
+    if "reviewed_release_sha256" in check:
+        if not _digest(check["reviewed_release_sha256"]) or "reviewed_manifest_sha256" not in selection:
+            raise ValueError("invalid frozen statutory release")
+        selection["reviewed_release_sha256"] = check["reviewed_release_sha256"]
     if "dataset_scope" in check:
         if check["dataset_scope"] != "synthetic_fixture_not_authority":
             raise ValueError("invalid statutory dataset scope")
@@ -96,6 +100,8 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
             "reviewed_manifest_sha256" in selection and prov["manifest_sha256"] != selection["reviewed_manifest_sha256"]
         ):
             raise ValueError("frozen provision differs from the reviewed manifest")
+        if prov and "reviewed_release_sha256" in selection and prov["release_sha256"] != selection["reviewed_release_sha256"]:
+            raise ValueError("frozen provision differs from the reviewed release")
         if ref in choices:
             choice = choices[ref]
             resolution = metadata.get("edition_resolution")
@@ -145,7 +151,7 @@ def citation_only_export(report: dict[str, Any]) -> dict[str, Any]:
     # Preserve the frozen scope and citation offsets so readers can find the row again.
     legal = {key: check[key] for key in ("status", "edition_evidence_schema", "corpus_pack_sha256", "claim_support",
                                          "scanned_regions", "skipped_regions", "omitted_rows")}
-    legal.update({k: law[k] for k in ("reviewed_manifest_sha256", "dataset_scope") if k in law})
+    legal.update({k: law[k] for k in ("reviewed_manifest_sha256", "reviewed_release_sha256", "dataset_scope") if k in law})
     if "document_article_routes" in law:
         legal["document_article_routes"] = law["document_article_routes"]
     safe_rows = []

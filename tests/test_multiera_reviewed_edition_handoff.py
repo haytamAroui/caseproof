@@ -5,6 +5,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
 from application.litigation.corpus_release import Candidate, ReleaseRefused, bind_reviewed_manifest, observe
 from application.litigation.dossier_legal_check import build_dossier_legal_check
@@ -75,7 +76,12 @@ def test_reviewed_old_source_is_actually_selectable_without_weakening_citation(l
     refs = bind_provisions(
         cfg.records, manifest, release_sha256=released.digest, manifest_sha256=out.manifest_sha256
     )
-    cfg = replace(cfg, reviewed_provisions=refs, synthetic_test_dataset=True)
+    cfg = replace(
+        cfg,
+        reviewed_provisions=refs,
+        reviewed_manifest_sha256=out.manifest_sha256,
+        synthetic_test_dataset=True,
+    )
     records = sorted(
         [r for r in cfg.records if r.article == "8.5" and r.language == lang], key=lambda r: r.version
     )
@@ -100,6 +106,20 @@ def test_reviewed_old_source_is_actually_selectable_without_weakening_citation(l
                 edition_id="book-8-only-2020",
             ),
         )
+        assert checked["reviewed_release_sha256"] == released.digest
+        repinned = replace(cfg, reviewed_provisions=replace(refs, release_sha256="b" * 64))
+        with pytest.raises(HTTPException, match="reviewed edition approval changed"):
+            selected_projection(
+                parent,
+                raw,
+                repinned,
+                EditionChoice(
+                    request_id=uuid4(),
+                    reference_id=offered["reference_id"],
+                    catalog_sha256=cfg.edition_catalog.sha256,
+                    edition_id="book-8-only-2020",
+                ),
+            )
         assert selected["status"] == expected and selected["source_sha256"] == old.derived_sha256
         assert selected["reviewed_provenance"] == refs.by_record[old.key].model_dump(mode="json")
         assert selected["edition_resolution"]["applicability"] == "human_review_required"

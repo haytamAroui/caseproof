@@ -352,12 +352,25 @@ class ReviewedLawLibrary:
                 raise Unavailable("operation expired")
             rights.require(digest, case, operation, now=now)
 
-    def require_citation_export(self, case: str, *, manifest_sha256: str) -> None:
-        """Authorize metadata-only export for the current release; never open a source/pack or deliver a byte."""
+    def require_citation_export(
+        self, case: str, *, manifest_sha256: str, frozen_release_sha256: str | None = None,
+        frozen_catalog_sha256: str | None = None, logical_pack_sha256: str | None = None,
+        historical: bool = False,
+    ) -> None:
+        """Check today's rights on the exact signed selection; only new exports require it to be current.
+
+        Historical identifiers can only come from verified, matter-scoped server receipts, not from a
+        browser argument. Older receipts lacking the release ID can use their matching current pin only.
+        """
         try:
-            release = self.pins[case]
+            current = self.pins[case]  # Removing a matter from the governed source policy denies access.
+            release = frozen_release_sha256 or current
             policy = self._policy()
             pin = policy.releases[release]
+            if not historical and (release != current or (
+                frozen_catalog_sha256 is not None and frozen_catalog_sha256 != pin.catalog_sha256
+            )):
+                raise Unavailable("corpus selection changed; recheck before release")
             if pin.manifest_sha256 != manifest_sha256 or (
                 pin.dataset_scope == "synthetic_rehearsal" and not self._allow_synthetic
             ):
@@ -366,7 +379,9 @@ class ReviewedLawLibrary:
             self._released(release, policy, self.clock())
             blob = self._object(manifest_sha256, 16 * 1024 * 1024)
             m = read_candidate_manifest(ReviewedCandidate(b"", blob), trusted_manifest_sha256=manifest_sha256)
-            if m["serialized_pack_sha256"] != pin.serialized_pack_sha256:
+            if m["serialized_pack_sha256"] != pin.serialized_pack_sha256 or (
+                logical_pack_sha256 is not None and m["logical_pack_sha256"] != logical_pack_sha256
+            ):
                 raise Unavailable("release and manifest transport disagree")
             at = self.clock()
             # Stronger than checking just the rows quoted in the Word: require all loaded materials.

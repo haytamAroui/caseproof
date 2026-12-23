@@ -117,6 +117,7 @@ class DossierLegalCheckView(BaseModel):
     corpus_pack_sha256: str | None
     dataset_scope: Literal["synthetic_fixture_not_authority"] | None = None
     reviewed_manifest_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    reviewed_release_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     rows: list[DossierLegalRowView] = Field(max_length=200)
     unassessed_article_inventory: UnassessedArticleInventory | None = None
     document_article_routes: DocumentArticleRoutes | None = None
