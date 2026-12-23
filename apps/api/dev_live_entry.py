@@ -9,6 +9,7 @@ from apps.api.signed_live_composition import legal_corpus_provider, signed_dev_a
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
 from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from apps.api.supabase_headless_matter_store import SupabaseHeadlessMatterStore
+from infrastructure.legal_sources.regional.signed_vlaamse import regional_from_env
 from infrastructure.legal_sources.reviewed_access import from_environ as reviewed_law_library
 from infrastructure.parsers.pdf_ocr import LocalPDFOCR
 
@@ -33,6 +34,7 @@ app = create_litigation_development_app(
                            if os.environ.get('CASEPROOF_SELECTED_JUDGMENT_ROOT') else None),
     legal_corpus_for=legal_corpus_provider(os.environ) if key else None,
     reviewed_law_library=reviewed_law_library(os.environ) if key else None,
+    regional_law=regional_from_env(os.environ) if key else None,
     rights_gate=SignedRightsGate(SignedRightsPolicyReader(key))
     if key and enforce_rights else None,
     signed_originals=_originals,

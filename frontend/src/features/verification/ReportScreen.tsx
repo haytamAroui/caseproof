@@ -42,6 +42,7 @@ import { JudgmentEvidencePanel } from './JudgmentEvidencePanel';
 import { DossierLegalCheck } from './DossierLegalCheck';
 import { ReviewedEuCheck } from './ReviewedEuCheck';
 import { LunaDeepReview } from './LunaDeepReview';
+import { RegionalClause } from './RegionalClause';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
@@ -318,6 +319,13 @@ export function ReportScreen({
           scope={{ caseId, briefId, snapshot }}
         />
       )}
+      <RegionalClause
+        key={session.epoch + ':' + snapshot}
+        api={api}
+        scope={{ caseId, briefId, snapshot }}
+        binding={report.coverage.reviewed_vlaamse_codex}
+        history={historical}
+      />
       {exhibitFindings.length > 0 && (
         <div
           className="legal-kpi-strip report-triage-strip"
