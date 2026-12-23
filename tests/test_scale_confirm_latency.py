@@ -148,7 +148,10 @@ def test_geometry_masks_missing_wrong_digest_but_keeps_service_failure_terminal(
     client = TimedGeometry(rows)
     assert dossier_journey._load_signed_geometry(
         client, "synthetic-actor", [("expected", "a" * 64, 1), ("missing", "a" * 64, 1), ("missing", "f" * 64, 2)],
-    ).keys() == {"expected"}
+    ) == {"expected": {"1": {"crop": {
+        "page_number": 1, "left": 1, "top": 2, "width": 3, "height": 4,
+        "geometry_sha256": "b" * 64,
+    }}}}
     with pytest.raises(AccessRejected) as failure:
         dossier_journey._load_signed_geometry(
             TimedGeometry(rows, fatal="missing"), "synthetic-actor",

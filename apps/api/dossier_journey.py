@@ -153,8 +153,8 @@ def _load_signed_geometry(
             "crop": {
                 "page_number": page,
                 **{k: word[k] for k in ("left", "top", "width", "height")},
+                "geometry_sha256": ref.geometry_sha256,
             },
-            "geometry_sha256": ref.geometry_sha256,
         }
 
     if len(plan) > 1:
