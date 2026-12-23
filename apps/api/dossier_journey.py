@@ -2081,10 +2081,13 @@ def read_dossier_report(
     ):
         raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
     if decisions:
+        meter = _dev_load_meter()
+        meter("DECISIONS_READ")
         rows = store.rpc(bearer, case, "decisions", {"snapshot_hash": report["snapshot_hash"]})
         if not isinstance(rows.get("decisions"), list):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         report = {**report, "human_decisions": rows["decisions"]}
+        meter("DECISIONS_BOUND")
     return report, original
 
 
@@ -3341,22 +3344,30 @@ def create_dossier_router(
         authorization: str | None = Header(default=None),
     ) -> Response:
         s, bearer = active(authorization)
+        meter = _dev_load_meter()
+        meter("EXPORT_REPORT_READ")
         report, original = read_dossier_report(s, bearer, case_id, brief_id, snapshot_hash, decisions=True)
+        meter("EXPORT_REPORT_BOUND")
         gate = getattr(s, "rights_gate", None)
         if gate is not None:
+            meter("EXPORT_RIGHTS_READ")
             gate.require_bundle(
                 bearer=bearer, case_id=case_id,
                 sources=report.get("sources", []), action=Action.EXPORT,
             )
+            meter("EXPORT_RIGHTS_BOUND")
         from apps.api.dossier_export_release import require_citation_export
 
+        meter("EXPORT_CITATION_CHECK")
         require_citation_export(s, case_id, report.get("legal_check"))
+        meter("EXPORT_CITATION_DONE")
         headers = {"X-CaseProof-Snapshot": report["snapshot_hash"], "Cache-Control": "no-store"}
         if format == "docx":
             try:
                 data = annotated_docx(original, report)
             except ValueError:
                 raise HTTPException(422, "draft cannot be annotated") from None
+            meter("EXPORT_RENDERED")
             return Response(
                 data,
                 media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -3368,6 +3379,7 @@ def create_dossier_router(
                 },
             )
         content = render_dossier_export(report, format)
+        meter("EXPORT_RENDERED")
         headers.update(
             {
                 "X-CaseProof-Export-SHA256": hashlib.sha256(content.encode()).hexdigest(),

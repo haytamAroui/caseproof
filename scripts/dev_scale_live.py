@@ -94,6 +94,23 @@ class IntakeProgress:
     def note(self, code):
         print(diagnostic(self.phase, code, self.count, self.total, self.status), flush=True)
 
+    def note_failure(self, exc: BaseException) -> None:
+        safe = public_error(str(exc))
+        # Python's signed journey HTTP client is separate from Playwright's
+        # response observer. Preserve its bounded status/method diagnostics,
+        # without retaining the last path segment or the server response body.
+        http = re.fullmatch(r"DOSSIER_HTTP_FAILURE:([1-5][0-9]{2}):(GET|POST)", safe)
+        if type(exc) is RuntimeError and http:
+            self.status = int(http[1])
+            code = "HTTP_FAILED"
+        else:
+            code = ("TIMEOUT" if isinstance(exc, (BrowserTimeout, TimeoutError)) else
+                    safe if type(exc) is RuntimeError and safe in UI_FAILURES else
+                    "NETWORK" if isinstance(exc, ConnectionError) else
+                    "REFUSED" if self.status >= 400 else "UNEXPECTED")
+        self.note(code)
+        print("DEV_SCALE_ERROR " + safe, flush=True)
+
     def advance(self):
         self.count += 1
         self.note("PROGRESS")
@@ -409,12 +426,7 @@ def main():
         correction_acceptance(token, sessions, signin, credentials, case, base, report, bundle, rows, proc,
                               fixture=fixture, scale=size, step=progress.set)
     except Exception as exc:
-        code = ("TIMEOUT" if isinstance(exc, (BrowserTimeout, TimeoutError)) else
-                str(exc) if type(exc) is RuntimeError and str(exc) in UI_FAILURES else
-                "NETWORK" if isinstance(exc, ConnectionError) else
-                "REFUSED" if progress.status >= 400 else "UNEXPECTED")
-        progress.note(code)
-        print("DEV_SCALE_ERROR " + public_error(str(exc)), flush=True)
+        progress.note_failure(exc)
         raise RuntimeError("DEV_SCALE_FAILED_SEE_BOUNDED_STAGE") from None
     finally:
         stop_acceptance_server(proc, trace)

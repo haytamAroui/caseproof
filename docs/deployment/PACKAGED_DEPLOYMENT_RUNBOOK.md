@@ -44,6 +44,18 @@ Copy [docker/.env.example](../../docker/.env.example) outside version control an
 
 ## Launch & Automated Verification
 
+**Schema compatibility prerequisite:** the signed API and isolated write
+authorizer require `20261223160000_caseproof_signed_rights_bundle_snapshot.sql`
+for multi-source rights gates. Before deploying a runtime revision that uses
+it, independently verify this additive migration on the explicitly authorized
+target project: the function is `STABLE SECURITY INVOKER`, with an empty
+`search_path` and execution granted only to `authenticated` (besides the
+owner), and the previous migration receipts remain intact. Each gate requests
+one fresh signed policy snapshot and never falls back to individual calls if
+the batch is unavailable. Existing mutation and signed-release fences remain
+mandatory. Deployment to development does not authorize applying this
+migration or processing confidential dossiers in production.
+
 ```bash
 # Manual start (outside CI, requires valid TLS cert/key and secret-managed env)
 docker compose -f docker/docker-compose.prod.yml --env-file /path/to/caseproof.env up --build -d --wait

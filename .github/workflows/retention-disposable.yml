@@ -107,7 +107,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
-      - name: Replay all 84 tracked SQL files in canonical filename order
+      - name: Replay all 85 tracked SQL files in canonical filename order
         run: uv run --locked python -m scripts.disposable_replay_candidate --output /tmp/caseproof-replay-candidate.json
       - name: Signed geometry batch actor, rights and bound checks on replay
         env:
@@ -115,6 +115,12 @@ jobs:
         run: |
           uv run --locked pytest -q -s tests/test_signed_geometry_batch_postgres.py --junitxml=/tmp/caseproof-geometry.xml
           uv run --locked python -c "from pathlib import Path; from scripts.run_reviewed_edition_postgres import assert_tests_ran, GEOMETRY_TESTS; assert_tests_ran(Path('/tmp/caseproof-geometry.xml'), GEOMETRY_TESTS)"
+      - name: Signed rights bundle scope, parity and atomic snapshot on replay
+        env:
+          CASEPROOF_GEOMETRY_BATCH_DISPOSABLE: "YES"
+        run: |
+          uv run --locked pytest -q -s tests/test_signed_rights_bundle_postgres.py --junitxml=/tmp/caseproof-rights-bundle.xml
+          uv run --locked python -c "from pathlib import Path; from scripts.run_reviewed_edition_postgres import assert_tests_ran, RIGHTS_TESTS; assert_tests_ran(Path('/tmp/caseproof-rights-bundle.xml'), RIGHTS_TESTS)"
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:

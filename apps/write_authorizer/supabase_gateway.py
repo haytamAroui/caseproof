@@ -6,13 +6,18 @@ import binascii
 import http.client
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
 from application.data_rights import RightsPolicy
 from apps.api.access_control import VerifiedSubject
-from apps.api.data_rights_signed import ShadowLookupUnavailable
+from apps.api.data_rights_signed import (
+    MAX_BUNDLE_RESPONSE,
+    RightsBundleScope,
+    ShadowLookupUnavailable,
+)
 from apps.api.signed_supabase_originals import OriginalRef, SignedOriginalsStorage
 from apps.api.signed_supabase_rpc import API_KEY
 from apps.api.supabase_auth_verifier import (
@@ -30,6 +35,7 @@ ALLOWED_USER_RPCS = frozenset({
     "caseproof_dossier_draft_reserve",
     "caseproof_dossier_export_release",
     "caseproof_rights_current",
+    "caseproof_rights_bundle_snapshot",
 })
 
 _DRAFT_ACTIVATE_KEYS = frozenset({"p_actor", "p_case", "p_request", "p_sha256", "p_length"})
@@ -203,6 +209,24 @@ class SupabaseWriteGateway:
             classification=data["classification"],
             origin=data["origin"],
         )
+
+    def read_rights_bundle(
+        self, *, bearer: str, case_id: str, sources: Sequence[tuple[str, str]],
+    ) -> tuple[RightsPolicy | None, ...]:
+        """One fresh authenticated policy snapshot, never a service-role read."""
+        scope = RightsBundleScope.bind(case_id, sources)
+        if not isinstance(bearer, str) or not 0 < len(bearer) <= 8192 or "\r" in bearer or "\n" in bearer:
+            raise ShadowLookupUnavailable("Invalid signed identity")
+        try:
+            status, raw = self.call_user_rpc(
+                "caseproof_rights_bundle_snapshot", bearer, scope.payload(),
+                max_response=MAX_BUNDLE_RESPONSE, timeout=5.0,
+            )
+        except (OSError, TimeoutError, http.client.HTTPException):
+            raise ShadowLookupUnavailable("Policy lookup unavailable") from None
+        if status != 200:
+            raise ShadowLookupUnavailable("Policy lookup not confirmed")
+        return scope.decode(raw)
 
     def verify_storage_readback(
         self,

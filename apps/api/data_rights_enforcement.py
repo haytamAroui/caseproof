@@ -10,7 +10,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from application.capacity_envelope import MAX_SOURCE_COUNT
 from application.data_rights import Action, Decision, Evaluation, RightsPolicy, evaluate_detail
@@ -25,6 +25,23 @@ class RightsPolicyReader(Protocol):
     def read(
         self, *, bearer: str, case_id: str, document_id: str, version_id: str,
     ) -> RightsPolicy | None: ...
+
+
+@runtime_checkable
+class BundleRightsPolicyReader(RightsPolicyReader, Protocol):
+    def read_bundle(
+        self, *, bearer: str, case_id: str, sources: Sequence[tuple[str, str]],
+    ) -> tuple[RightsPolicy | None, ...]: ...
+
+
+def _require_allow(result: Evaluation, action: Action) -> Evaluation:
+    LOGGER.info(
+        "rights_enforce action=%s decision=%s reason=%s policy_version=%s",
+        action.value, result.decision.value, result.reason, result.policy_version,
+    )
+    if result.decision != Decision.ALLOW:
+        raise AccessRejected(AccessFailure.RESOURCE_MASKED)
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,13 +68,7 @@ class SignedRightsGate:
             # An adapter bug must never silently allow processing or release.
             LOGGER.warning("rights_enforce action=%s decision=unavailable", action.value)
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
-        LOGGER.info(
-            "rights_enforce action=%s decision=%s reason=%s policy_version=%s",
-            action.value, result.decision.value, result.reason, result.policy_version,
-        )
-        if result.decision != Decision.ALLOW:
-            raise AccessRejected(AccessFailure.RESOURCE_MASKED)
-        return result
+        return _require_allow(result, action)
 
     def require_bundle(
         self, *, bearer: str, case_id: str,
@@ -65,6 +76,8 @@ class SignedRightsGate:
         same_matter: bool = True,
     ) -> tuple[Evaluation, ...]:
         """The caller supplies SERVER-RESOLVED source identities, never client metadata."""
+        if not isinstance(action, Action) or type(same_matter) is not bool:
+            raise ValueError("A typed action and explicit scope are mandatory")
         if not sources or len(sources) > MAX_BUNDLE_SOURCES:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         found: set[str] = set()
@@ -89,6 +102,27 @@ class SignedRightsGate:
                 version_id=version_id, action=action, same_matter=same_matter,
             ),)
 
+        if isinstance(self.reader, BundleRightsPolicyReader):
+            # The signed deployment reader evaluates one authenticated DB
+            # snapshot, preserving all fresh per-source decisions. A failed
+            # batch must never trigger the legacy per-source path below.
+            try:
+                policies = self.reader.read_bundle(bearer=bearer, case_id=case_id, sources=validated)
+                if len(policies) != len(validated):
+                    raise ShadowLookupUnavailable("Incomplete rights bundle")
+                evaluations = tuple(
+                    evaluate_detail(policy, action.value, same_matter=same_matter)
+                    for policy in policies
+                )
+            except Exception:
+                LOGGER.warning("rights_enforce action=%s decision=unavailable batch_size=%d",
+                               action.value, len(validated))
+                raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
+            return tuple(_require_allow(result, action) for result in evaluations)
+
+        # Compatibility for explicitly injected single-source adapters (e.g.
+        # deterministic fixtures). Actual signed deployment readers always
+        # implement read_bundle above; never fall back following a read error.
         def _check(item: tuple[str, str]) -> tuple[Evaluation | None, BaseException | None]:
             doc_id, ver_id = item
             try:
