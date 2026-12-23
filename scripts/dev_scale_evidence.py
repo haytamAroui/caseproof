@@ -105,6 +105,16 @@ def summary(value: str) -> str:
 
 
 def load_timing(line: str) -> str | None:
+    if line.startswith("DEV_SCALE_BUNDLE "):
+        from apps.api.intake_diagnostics_contract import BundleReadResult
+
+        marker = re.fullmatch(r"DEV_SCALE_BUNDLE ([A-Z_]{1,24})" + r" (0|[1-9][0-9]?)" * 5, line)
+        if marker and marker[1] in BundleReadResult.__members__:
+            observed, transient, masked, invalid, repeats = map(int, marker.groups()[1:])
+            if (observed <= 52 and transient + masked + invalid <= observed
+                    and repeats <= min(12, transient)):
+                return line
+        return None
     if line.startswith("DEV_SCALE_PRESERVE "):
         # The public workflow relay runs under plain Python, outside the backend venv.
         from apps.api.intake_diagnostics_contract import MAX_PRESERVE_MS, PreserveOutcome, PreserveStage

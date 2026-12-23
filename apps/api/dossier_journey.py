@@ -93,6 +93,9 @@ from apps.api.litigation_live_journey import (
 from apps.api.luna_run_ledger import digest_key
 from apps.api.requesty_legal_review import DECISION_MODEL
 from apps.api.requesty_multipass_adapter import LunaMultipassAdvisor
+from apps.api.signed_bundle_read import ADMISSION_SECONDS, SourceRead, read_signed_bundle
+from apps.api.signed_bundle_read import BundleReadTransientExhausted as BundleReadTransientExhausted
+from apps.api.signed_bundle_read import BundleReadUnavailable as BundleReadUnavailable
 from apps.api.signed_document_parse import parse_verified_original
 from apps.api.signed_supabase_originals import (
     PrivateReadTemporarilyUnavailable,
@@ -1239,10 +1242,14 @@ class DossierStore:
             baseline = self._source_bindings(manifest)
             meter = _dev_load_meter()
             try:
+                deadline = perf_counter() + ADMISSION_SECONDS
                 meter("BUNDLE_PRE")
                 with library.authorized_bundle(bearer=bearer, case_id=case, sources=manifest) as read_row:
                     meter("BUNDLE_OBJECTS")
-                    verified = self._fetch_sources(manifest, read_row, inspect_pdf)
+                    verified = self._fetch_sources(
+                        manifest, read_row, inspect_pdf,
+                        signed_budget=(deadline, library.storage.timeout_seconds),
+                    )
                     meter("BUNDLE_POST")
             except PrivateStorageDenied:
                 raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
@@ -1333,12 +1340,11 @@ class DossierStore:
     @staticmethod
     def _fetch_sources(
         manifest: list[dict[str, Any]], read_row: Callable[[Mapping[str, Any]], bytes], inspect_pdf: bool,
+        *, signed_budget: tuple[float, float] | None = None,
     ) -> tuple[list[dict[str, Any]], dict[str, bytes]]:
         originals = _ParsedOriginals()
 
-        def _fetch_one(
-            item: Mapping[str, Any],
-        ) -> tuple[dict[str, Any] | None, bytes | None, tuple[Any, Any] | None, BaseException | None]:
+        def _fetch_one(item: Mapping[str, Any]) -> SourceRead:
             row = dict(item)
             try:
                 raw = read_row(row)
@@ -1372,28 +1378,35 @@ class DossierStore:
                     row["parse_error"] = "unreadable_or_unsupported_pdf"
             return (row, raw, parsed_entry, None)
 
-        started = perf_counter()
-        if len(manifest) > 1:
-            with ThreadPoolExecutor(max_workers=min(8, len(manifest))) as pool:
-                outcomes = list(pool.map(_fetch_one, manifest))
-        else:
-            outcomes = [_fetch_one(item) for item in manifest]
-        # Large bundles may experience more than one interrupted independent GET.
-        # Recover only a small all-transient subset, once per failed object,
-        # sequentially, with a limit on when another recovery may start.
-        failed = [i for i, outcome in enumerate(outcomes) if outcome[3] is not None]
         meter = _dev_load_meter()
-        cap = 4 if len(manifest) >= 16 else 1
-        if 0 < len(failed) <= cap and all(
-            isinstance(outcomes[i][3], PrivateReadTemporarilyUnavailable) for i in failed
-        ):
-            for i in failed:
-                if perf_counter() - started >= 120.0:
-                    break
-                meter("BYTES_RETRY")
-                outcomes[i] = _fetch_one(manifest[i])
-                if outcomes[i][3] is not None:
-                    break
+        if signed_budget is not None:
+            deadline, socket_seconds = signed_budget
+            outcomes = read_signed_bundle(
+                manifest, _fetch_one, deadline=deadline, socket_seconds=socket_seconds, meter=meter,
+            )
+        else:
+            # Small dossiers and legacy per-object transports keep their previous policy.
+            started = perf_counter()
+            if len(manifest) > 1:
+                with ThreadPoolExecutor(max_workers=min(8, len(manifest))) as pool:
+                    outcomes = list(pool.map(_fetch_one, manifest))
+            else:
+                outcomes = [_fetch_one(item) for item in manifest]
+            # Large bundles may experience more than one interrupted independent GET.
+            # Recover only a small all-transient subset, once per failed object,
+            # sequentially, with a limit on when another recovery may start.
+            failed = [i for i, outcome in enumerate(outcomes) if outcome[3] is not None]
+            cap = 4 if len(manifest) >= 16 else 1
+            if 0 < len(failed) <= cap and all(
+                isinstance(outcomes[i][3], PrivateReadTemporarilyUnavailable) for i in failed
+            ):
+                for i in failed:
+                    if perf_counter() - started >= 120.0:
+                        break
+                    meter("BYTES_RETRY")
+                    outcomes[i] = _fetch_one(manifest[i])
+                    if outcomes[i][3] is not None:
+                        break
         if any(isinstance(err, AccessRejected) and err.code == AccessFailure.RESOURCE_MASKED
                for *_, err in outcomes):
             meter("BYTES_MASKED")
