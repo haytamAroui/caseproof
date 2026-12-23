@@ -14,7 +14,12 @@ from application.litigation.legal_semantic_advisory import (
     quoted_burden_modality_advisory,
     quoted_scope_advisory,
 )
-from application.litigation.statutory_occurrence import MAX_CHARS, MAX_ROWS, scan_without_source
+from application.litigation.statutory_occurrence import (
+    MAX_CHARS,
+    MAX_ROWS,
+    document_article_routes,
+    scan_without_source,
+)
 
 _ARTICLE_PREVIEW = 1800
 # A version/date asserted in the draft is not equivalent to the corpus owner's
@@ -91,6 +96,9 @@ def build_dossier_legal_check(
         "skipped_regions": [],
         "claim_support": "not_assessed",
     }
+    document_routes, scoped_starts = document_article_routes(regions)
+    if document_routes.locations:
+        result["document_article_routes"] = document_routes.model_dump(mode="json")
     if config is None:
         result["unassessed_article_inventory"] = scan_without_source(regions).model_dump(mode="json")
         return result
@@ -125,6 +133,7 @@ def build_dossier_legal_check(
             v3=True,
             authority=True,
             require_consistent_edition=True,
+            document_scoped_starts=scoped_starts[part],
         ):
             if len(result["rows"]) >= MAX_ROWS:
                 result["omitted_rows"] += 1

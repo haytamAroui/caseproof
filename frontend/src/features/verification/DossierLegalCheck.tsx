@@ -64,6 +64,27 @@ export function DossierLegalCheck({
       {check.dataset_scope === 'synthetic_fixture_not_authority' && (
         <Notice>{t('dossierLegalSyntheticFixture')}</Notice>
       )}
+      {check.document_article_routes &&
+        check.document_article_routes.locations.length > 0 && (
+          <section aria-label={t('lawNamedDocuments')}>
+            <p>{t('lawNamedDocuments')}</p>
+            <ul>
+              {check.document_article_routes.locations.map((loc) => (
+                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
+                  {t(
+                    loc.instrument === 'contract'
+                      ? 'lawDraftContract'
+                      : 'lawDraftInternalRules',
+                  )}{' '}
+                  · Art. {loc.article}
+                </li>
+              ))}
+            </ul>
+            {check.document_article_routes.omitted_locations > 0 && (
+              <Notice>{t('dossierLegalPartial')}</Notice>
+            )}
+          </section>
+        )}
       {check.unassessed_article_inventory &&
         (check.unassessed_article_inventory.locations.length > 0 ||
           check.unassessed_article_inventory.omitted_locations > 0 ||

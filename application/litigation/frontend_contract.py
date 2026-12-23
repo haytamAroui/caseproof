@@ -6,7 +6,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from application.litigation.edition_resolution import EditionResolutionView
-from application.litigation.statutory_occurrence import UnassessedArticleInventory
+from application.litigation.statutory_occurrence import DocumentArticleRoutes, UnassessedArticleInventory
 from application.litigation.statutory_provenance import StatutoryProvenance
 from domains.disputes.page_labels import PAGE_LABEL_PATTERN
 
@@ -119,6 +119,7 @@ class DossierLegalCheckView(BaseModel):
     reviewed_manifest_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     rows: list[DossierLegalRowView] = Field(max_length=200)
     unassessed_article_inventory: UnassessedArticleInventory | None = None
+    document_article_routes: DocumentArticleRoutes | None = None
     omitted_rows: int = Field(ge=0)
     scanned_regions: list[str]
     skipped_regions: list[str]

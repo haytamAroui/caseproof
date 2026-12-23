@@ -8,7 +8,7 @@ from uuid import UUID
 
 from application.litigation.dossier_legal_findings import legal_row_basis
 from application.litigation.edition_resolution import EditionResolutionView
-from application.litigation.statutory_occurrence import UnassessedArticleInventory
+from application.litigation.statutory_occurrence import DocumentArticleRoutes, UnassessedArticleInventory
 from application.litigation.statutory_provenance import StatutoryProvenance
 
 _HEX = re.compile(r"[a-f0-9]{64}\Z")
@@ -124,6 +124,9 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
         # locations in older signed manifests using the current parser.
         inventory = UnassessedArticleInventory.model_validate(check["unassessed_article_inventory"])
         source_less["unassessed_article_inventory"] = inventory.model_dump(mode="json")
+    if check.get("document_article_routes") is not None:
+        routes = DocumentArticleRoutes.model_validate(check["document_article_routes"])
+        source_less["document_article_routes"] = routes.model_dump(mode="json")
     return {"schema": "caseproof-statutory-evidence-v1", "status": check["status"], "corpus_pack_sha256": pack,
             **selection, **source_less, "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}
 
@@ -143,6 +146,8 @@ def citation_only_export(report: dict[str, Any]) -> dict[str, Any]:
     legal = {key: check[key] for key in ("status", "edition_evidence_schema", "corpus_pack_sha256", "claim_support",
                                          "scanned_regions", "skipped_regions", "omitted_rows")}
     legal.update({k: law[k] for k in ("reviewed_manifest_sha256", "dataset_scope") if k in law})
+    if "document_article_routes" in law:
+        legal["document_article_routes"] = law["document_article_routes"]
     safe_rows = []
     for row in check["rows"]:
         safe = {key: row.get(key) for key in ("region", "reference_id", "start", "end", "citation", "status",

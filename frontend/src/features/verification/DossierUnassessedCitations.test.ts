@@ -19,6 +19,20 @@ for (const [locale, message] of [
       scanned_regions: [],
       skipped_regions: [],
       claim_support: 'not_assessed',
+      document_article_routes: {
+        basis: 'draft_names_document',
+        check: 'compare_with_named_document',
+        omitted_locations: 0,
+        locations: [
+          {
+            region: 'word/document.xml',
+            article: '12',
+            instrument: 'contract',
+            start: 41,
+            end: 52,
+          },
+        ],
+      },
       unassessed_article_inventory: {
         basis: 'draft_syntax_only',
         source_check: 'not_performed',
@@ -50,6 +64,10 @@ for (const [locale, message] of [
     );
     expect(html).toContain(message);
     expect(html).toContain('8.999');
+    expect(html).toContain(locale === 'fr' ? 'Contrat' : 'Overeenkomst');
+    expect(html).toContain(
+      locale === 'fr' ? 'ne vérifie aucune pièce' : 'controleert geen stuk',
+    );
     expect(html).not.toContain('<button');
     expect(html).not.toContain('<mark>');
   });

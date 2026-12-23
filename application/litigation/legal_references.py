@@ -39,6 +39,7 @@ from application.litigation.rule_results import RuleStatus
 from application.litigation.statutory_provenance import ReviewedProvisions
 from application.litigation.suitability_rules import article_key
 from application.litigation.unified_review import LegalObservation
+from domains.disputes.document_article_scope import echoed_heading
 from domains.disputes.statute_parser import (
     AnchoredStatuteCitation,
     extract_anchored_statute_citations,
@@ -217,6 +218,7 @@ def check_legal_references(
     v3: bool = False,
     authority: bool = False,
     require_consistent_edition: bool = False,
+    document_scoped_starts: frozenset[int] | None = None,
 ) -> tuple[LegalReferenceObservation, ...]:
     """Check every cited article of ``text`` against the chosen corpus.
 
@@ -240,6 +242,8 @@ def check_legal_references(
     out: list[LegalReferenceObservation] = []
     covered: list[tuple[int, int]] = []
     bound_spans: list[tuple[int, int]] = []
+    quote_bindings: dict[tuple[int, int], int] = {}
+    headings: dict[tuple[int, int], int] = {}
     for index, cite in enumerate(article_cites, start=1):
         c = cite.citation
         covered.append((cite.span.start, cite.span.end))
@@ -251,6 +255,13 @@ def check_legal_references(
         if strict:
             early = _bound_quote_matches(text, cite, article_cites, qre)
             bound_spans.extend(m.span() for m in early)
+            if document_scoped_starts is not None:  # Opt-in only on new dossier reports; legacy replay is unchanged.
+                for matched_quote in early:
+                    span = matched_quote.span()
+                    quote_bindings[span] = quote_bindings.get(span, 0) + 1
+                    heading = echoed_heading(text, matched_quote, c.article)
+                    if heading is not None:
+                        headings[span] = heading
             if early:
                 qk = {"quote": _qtext(early[0])[:_QUOTE_MAX]}
         # A locator must belong to the citation, so only the same line counts. A
@@ -367,9 +378,11 @@ def check_legal_references(
                 reference_id=f"legal-ref-{n:02d}", raw_text=text[om.start():om.start() + 60], start=om.start(),
                 end=min(len(text), om.start() + 60), act_code=None, article=None, language=None,
                 status=RuleStatus.UNDETERMINED, reason="quotation_delimiter_not_recognised_text_not_checked"))
+    unique_headers = {pos for span, pos in headings.items() if quote_bindings[span] == 1}
+    scoped = document_scoped_starts or frozenset()
     mention_spans: list[tuple[int, int]] = []
     for m in (_MENTION_STRICT if strict else _MENTION).finditer(text):
-        if _CONTRACT_MENTION.match(text, m.start()):
+        if _CONTRACT_MENTION.match(text, m.start()) or m.start() in scoped or m.start() in unique_headers:
             continue
         if any(s <= m.start() < e for s, e in covered):
             continue
@@ -396,7 +409,7 @@ def check_legal_references(
                 "en vertu de", "conformément à", "conformement à", "krachtens", "overeenkomstig",
             }:
                 link = _CONTRACT_LINK.match(text, am.end(), line_end)
-                if link and _CONTRACT_MENTION.match(text, link.end(), line_end):
+                if link and (_CONTRACT_MENTION.match(text, link.end(), line_end) or link.end() in scoped):
                     continue
             if any(line_start <= a and b <= line_end and abs(a - am.start()) <= _AUTHORITY_WINDOW for a, b in known):
                 continue
