@@ -77,3 +77,45 @@ def test_signed_docx_checks_frozen_statute_independently_of_manifest(lang: str) 
     other = statutory_evidence(_frozen("nl" if lang == "fr" else "fr"))
     with pytest.raises(ValueError, match="STATUTORY_EVIDENCE_BINDING_MISMATCH"):
         verify_signed_export_artifact(manifest, artifact, expected_statutory_evidence=other, **verifier)
+
+
+def test_real_source_routes_bind_each_snapshot_before_comparing_and_never_serve_text() -> None:
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    from apps.api.dossier_journey import DossierStore, create_dossier_router
+
+    fr, nl = _frozen("fr"), _frozen("nl")
+    a, b, c = ("a" * 64, "b" * 64, "c" * 64)
+    refs = {a: fr, b: fr, c: nl}
+    reads: list[str] = []
+
+    class Reader(DossierStore):
+        def __init__(self) -> None:
+            pass
+
+        def frozen_report(self, bearer: str, case: str, brief: str, snapshot: str, *, historical: bool = False) -> dict[str, Any]:
+            assert historical
+            reads.append(snapshot)
+            if case != "own" or bearer != "signed" or snapshot not in refs or brief != snapshot[:1]:
+                raise HTTPException(404)
+            return {**refs[snapshot], "case_id": case, "brief_id": brief, "snapshot_hash": snapshot}
+
+    app = FastAPI()
+    app.include_router(create_dossier_router(Reader()))
+    client = TestClient(app)
+    auth = {"Authorization": "Bearer signed"}
+    ref = fr["findings"][0]["reference_id"]
+    base = f"/v2/matters/own/briefs/a/dossier/snapshots/{a}/legal/{ref}"
+    meta = client.get(base + "/source", headers=auth)
+    assert meta.status_code == 200 and "no-store" in meta.headers["cache-control"]
+    assert meta.json()["edition_source"]["derived_sha256"] == fr["legal_check"]["rows"][0]["source_sha256"]
+    assert QUOTES["fr"][1] not in meta.text and meta.json()["mode"] == "metadata_only"
+    params = {"other_brief_id": "b", "other_snapshot_hash": b, "other_reference_id": ref}
+    compare = client.get(base + "/compare", params=params, headers=auth)
+    assert reads[-2:] == [a, b]
+    assert compare.status_code == 200 and compare.json()["same_text"] and not compare.json()["pin_changed"]
+    assert client.get(base + "/compare", params={**params, "other_brief_id": "not-granted"}, headers=auth).status_code == 404
+    assert client.get(base.replace("/own/", "/foreign/") + "/source", headers=auth).status_code == 404
+    other = {**params, "other_brief_id": "c", "other_snapshot_hash": c, "other_reference_id": nl["findings"][0]["reference_id"]}
+    assert client.get(base + "/compare", params=other, headers=auth).status_code == 409

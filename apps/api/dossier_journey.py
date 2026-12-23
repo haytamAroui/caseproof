@@ -1644,6 +1644,10 @@ def create_dossier_router(
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         return store, _token(header)
 
+    from apps.api.dossier_statutory_sources import bind_statutory_source_reads
+
+    bind_statutory_source_reads(router, base, active)
+
     def frozen_draft_bytes(
         s: DossierStore, bearer: str, case_id: str, version: str, report: dict[str, Any],
     ) -> bytes:
