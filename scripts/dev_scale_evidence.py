@@ -15,6 +15,7 @@ _STAGES.update({
     "DEV_SCALE_STAGE INTAKE_MANIFEST_REGISTERED",
     "DEV_SCALE_STAGE INTAKE_RIGHTS_RECORDED",
     "DEV_SCALE_STAGE INTAKE_UPLOAD_WAIT",
+    "DEV_SCALE_STAGE INTAKE_OCR_INGESTED", "DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED",
 })
 # Preserve actionable failures, but do not relay arbitrary uppercase strings.
 _ERRORS = frozenset({

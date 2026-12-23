@@ -235,7 +235,7 @@ export class ApiClient {
   async uploadSourceBytes(
     path: string,
     bytes: Uint8Array,
-    binding: { sha256: string; mediaType: string },
+    binding: { sha256: string; mediaType: string; pageProofs?: string },
     signal: AbortSignal,
   ): Promise<unknown> {
     if (
@@ -245,6 +245,12 @@ export class ApiClient {
       path.includes('://') ||
       /[\\\r\n?#]/.test(path) ||
       !/^[0-9a-f]{64}$/.test(binding.sha256) ||
+      (binding.pageProofs !== undefined &&
+        (!path.endsWith('/bytes') ||
+          binding.pageProofs.length > 400 ||
+          !/^[0-9]{10}:[1-9][0-9]{0,2}(,[1-9][0-9]{0,2}){0,49}:[0-9a-f]{64}$/.test(
+            binding.pageProofs,
+          ))) ||
       bytes.byteLength < 1 ||
       bytes.byteLength > 52_428_800
     )
@@ -266,6 +272,9 @@ export class ApiClient {
           Authorization: `Bearer ${token}`,
           'Content-Type': binding.mediaType,
           'X-CaseProof-SHA256': binding.sha256,
+          ...(binding.pageProofs
+            ? { 'X-CaseProof-Page-Proofs': binding.pageProofs }
+            : {}),
           'Cache-Control': 'no-store',
         },
         body: new Uint8Array(bytes),

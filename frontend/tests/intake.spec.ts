@@ -925,3 +925,211 @@ test('rights-enforced staged upload reveals source rights panels without signing
   ).toBeVisible();
   expect(byteCalls).toBe(5);
 });
+
+for (const mode of ['complete', 'rights-lost'] as const) {
+  test(`staged upload runs bounded concurrency after single-probe rights check: ${mode}`, async ({
+    page,
+  }) => {
+    const twelveSources = [
+      sources[0]!,
+      sources[1]!,
+      ...Array.from({ length: 10 }, (_, idx) => ({
+        filename: `concurrent_${idx + 1}.pdf`,
+        role: 'exhibit' as const,
+        document_id: mkId(30 + idx),
+        version_id: mkId(30 + idx),
+        sha256: String(idx % 10).repeat(64),
+        byte_length: 20,
+        media_type: 'application/pdf',
+        page_count: 1,
+        processing: 'text_extracted' as const,
+      })),
+    ];
+    const capacityProof =
+      '1700000000:' + Array(10).fill('1').join(',') + ':' + 'a'.repeat(64);
+    let rightsReady = false;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let byteCalls = 0;
+    const uploaded = new Set<string>();
+
+    await page.route(`**/intake/matters/${caseId}`, (route) =>
+      route.fulfill({
+        json: intake(uploaded.size === twelveSources.length, twelveSources),
+      }),
+    );
+    await page.route(`**/intake/matters/${caseId}/manifests`, (route) => {
+      const req = route.request().postDataJSON() as {
+        files: { filename: string; sha256: string; byte_length: number }[];
+      };
+      return route.fulfill({
+        json: {
+          ...intake(false, twelveSources),
+          capacity_proof: capacityProof,
+          sources: twelveSources.map((s) => {
+            const sent = req.files.find((f) => f.filename === s.filename);
+            return {
+              ...s,
+              sha256: sent?.sha256 ?? s.sha256,
+              byte_length: sent?.byte_length ?? s.byte_length,
+              readback: 'unknown',
+              processing: 'unavailable',
+            };
+          }),
+        },
+      });
+    });
+    await page.route(
+      `**/intake/matters/${caseId}/sources/*/*/bytes`,
+      async (route) => {
+        byteCalls++;
+        if (!rightsReady) {
+          await route.fulfill({
+            status: 403,
+            json: { error: 'rights_missing' },
+          });
+          return;
+        }
+        const requestNumber = byteCalls;
+        const isExhibit = twelveSources.some(
+          (s) =>
+            s.role === 'exhibit' &&
+            route.request().url().includes(s.version_id),
+        );
+        if (isExhibit) {
+          expect(route.request().headers()['x-caseproof-page-proofs']).toBe(
+            capacityProof,
+          );
+        }
+        inFlight++;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        if (mode === 'rights-lost' && requestNumber === 3) {
+          inFlight--;
+          await route.fulfill({
+            status: 403,
+            json: { error: 'rights_revoked' },
+          });
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const match = route
+          .request()
+          .url()
+          .match(/\/sources\/([^/]+)\/([^/]+)\/bytes$/);
+        const vid = match?.[2] ?? '';
+        uploaded.add(vid);
+        const src = twelveSources.find((s) => s.version_id === vid)!;
+        inFlight--;
+        await route.fulfill({
+          json: {
+            schema: 'caseproof-workspace-source-upload-v1',
+            case_id: caseId,
+            source: { ...src, readback: 'verified' },
+            total_pdf_pages: uploaded.size,
+            readback_complete: uploaded.size === twelveSources.length,
+          },
+        });
+      },
+    );
+    await page.route('**/rights', (route) => {
+      const match = route
+        .request()
+        .url()
+        .match(/versions\/([^/]+)\/rights$/);
+      const versionId = match?.[1] ?? '';
+      return route.fulfill({
+        json: {
+          schema: 'caseproof-source-rights-v1',
+          case_id: caseId,
+          document_id:
+            twelveSources.find((s) => s.version_id === versionId)
+              ?.document_id ?? '',
+          version_id: versionId,
+          recorded: {
+            policy_status: 'missing',
+            policy_version: 0,
+            authorization_reference_present: false,
+            process: false,
+            export: false,
+            indexForSearch: false,
+            useAcrossMatters: false,
+          },
+          effective: {
+            policy_status: 'missing',
+            policy_version: 0,
+            authorization_reference_present: false,
+            process: false,
+            export: false,
+            indexForSearch: false,
+            useAcrossMatters: false,
+          },
+          effective_parent_policy_versions: [],
+          effective_block_reason: null,
+          inherited_from_version_id: null,
+          recorded_by_user_id: null,
+          recorded_at: null,
+        },
+      });
+    });
+
+    await connect(page, `/workspace/matters/${caseId}/sources`);
+    await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+      name: 'draft.docx',
+      mimeType: docx,
+      buffer: Buffer.from('synthetic draft'),
+    });
+    await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+      name: 'inventory.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Piece 1'),
+    });
+    await page.locator('input[name="exhibits"]').setInputFiles(
+      twelveSources.slice(2).map((s) => ({
+        name: s.filename,
+        mimeType: 'application/pdf',
+        buffer: Buffer.from(`synthetic ${s.filename}`),
+      })),
+    );
+    await page
+      .getByRole('button', { name: 'Preserve or reconcile originals' })
+      .click();
+    await expect(
+      page.getByText(
+        'Originals are reserved. Record processing and export rights',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    expect(byteCalls).toBe(1);
+
+    rightsReady = true;
+    await page
+      .getByRole('button', { name: 'Preserve or reconcile originals' })
+      .click();
+    if (mode === 'rights-lost') {
+      await expect(
+        page.getByText(
+          'Originals are reserved. Record processing and export rights',
+          { exact: false },
+        ),
+      ).toBeVisible();
+      // One rejected rights probe, one successful probe, at most six in flight;
+      // no new calls once the runtime sees revocation, and no global success banner.
+      expect(byteCalls).toBeGreaterThanOrEqual(3);
+      expect(byteCalls).toBeLessThanOrEqual(8);
+      await expect(
+        page.getByText('All originals passed fresh authorized hash readback.', {
+          exact: false,
+        }),
+      ).toHaveCount(0);
+      return;
+    }
+    await expect(
+      page.getByText('All originals passed fresh authorized hash readback.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    expect(byteCalls).toBe(13);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(6);
+  });
+}

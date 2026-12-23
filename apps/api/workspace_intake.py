@@ -14,6 +14,7 @@ import http.client
 import json
 import re
 import threading
+import time
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
@@ -51,6 +52,7 @@ from apps.api.signed_supabase_originals import (
     PrivateStorageFailure,
     PrivateStorageOutcomeUnknown,
 )
+from apps.api.signed_supabase_source_library import SignedSourceLibrary
 from domains.disputes.reference_detection import detect_exhibit_references
 
 _EXPECTED_MEDIA = {
@@ -176,6 +178,7 @@ class IntakeView(Contract):
     inventory_complete: bool
     readback_complete: bool
     matching: IntakeMatchingSummary | None = None
+    capacity_proof: str | None = Field(default=None, max_length=400)
     total_pdf_pages: int = Field(default=0, ge=0)
     max_total_dossier_pages: int = Field(default=MAX_TOTAL_DOSSIER_PAGES, ge=1)
 
@@ -296,24 +299,92 @@ class WorkspaceIntake:
         self._state_lock = threading.Lock()
         self._verified_pages: dict[tuple[str, str, str, int], int] = {}
         self._known_absent: dict[str, set[str]] = {}
+        # A local speed hint only; cold workers still enforce the same page ceiling.
+        self._preflighted: dict[tuple[str, str], str] = {}
+
+    _PROOF_TTL = 900
+
+    @staticmethod
+    def _session(bearer: str) -> str:
+        # Bind to this exact currently-authenticated session without storing its credential.
+        return hashlib.sha256(bearer.encode()).hexdigest()
+
+    @staticmethod
+    def _scope(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+        fields = ("version_id", "document_id", "filename", "role", "media_type", "sha256", "byte_length")
+        return sorted(tuple(r[k] for k in fields) for r in rows)
+
+    def _capacity_binding(self, bearer: str, case: str, tenant: str, rows: list[dict[str, Any]],
+                          counts: list[int], expires: int) -> dict[str, Any]:
+        return {"scope": "intake-bundle-capacity-v1", "case": case, "tenant": tenant,
+                "session_sha256": self._session(bearer), "sources": self._scope(rows),
+                "counts": counts, "expires": expires}
+
+    def _issue_capacity(self, bearer: str, case: str, rows: list[dict[str, Any]], command: ManifestReservationCommand) -> str:
+        # Issue only AFTER every original preflight receipt passed and the signed
+        # registry returned the exact requested manifest, with immutable server identities.
+        by_name = {s.filename: (s, c) for s, c in zip(command.files, command.checks, strict=True)}
+        if (len(rows) != len(by_name) or {r["filename"] for r in rows} != set(by_name)
+                or len({r["version_id"] for r in rows}) != len(rows)
+                or len({r["document_id"] for r in rows}) != len(rows)
+                or any(any(r.get(k) != v for k, v in by_name[r["filename"]][0].model_dump().items()) for r in rows)):
+            raise HTTPException(409, "bundle_manifest_changed")
+        try:
+            ref, _ = self.client.library.source(bearer=bearer, case_id=case, document_id=rows[0]["document_id"],
+                                                version_id=rows[0]["version_id"])
+        except PrivateStorageFailure:
+            raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
+        counts = [by_name[r["filename"]][1].pages for r in sorted(rows, key=lambda x: x["version_id"])
+                  if r["role"] == "exhibit"]
+        if not all(1 <= n <= MAX_PDF_PAGES for n in counts) or sum(counts) > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
+        expires = int(time.time()) + self._PROOF_TTL
+        stamp = self.store.receipt(self._capacity_binding(bearer, case, str(ref.org_id), rows, counts, expires))
+        return f"{expires}:" + ",".join(map(str, counts)) + ":" + stamp
+
+    def _verify_capacity(self, bearer: str, case: str, tenant: str, rows: list[dict[str, Any]],
+                         target: str, actual_pages: int, proof: str | None) -> bool:
+        if proof is None:
+            with self._state_lock:
+                proof = self._preflighted.get((case, self._session(bearer)))
+        if proof is None:
+            return False
+        m = re.fullmatch(r"([0-9]{10}):([1-9][0-9]{0,2}(?:,[1-9][0-9]{0,2}){0,49}):([0-9a-f]{64})", proof) if len(proof) <= 400 else None
+        if not m:
+            raise HTTPException(422, "invalid_bundle_page_proofs")
+        expires, counts = int(m[1]), list(map(int, m[2].split(",")))
+        ids = sorted(r["version_id"] for r in rows if r["role"] == "exhibit")
+        if (len(ids) != len(counts) or len(set(ids)) != len(ids) or target not in ids
+                or any(n > MAX_PDF_PAGES for n in counts)
+                or not self.store.verify_receipt(self._capacity_binding(bearer, case, tenant, rows, counts, expires), m[3])):
+            raise HTTPException(422, "invalid_bundle_page_proofs")
+        now = int(time.time())
+        if not now < expires <= now + self._PROOF_TTL:
+            raise HTTPException(409, "bundle_page_preflight_required")
+        if counts[ids.index(target)] != actual_pages:
+            raise HTTPException(422, "bundle_target_page_count_changed")
+        if sum(counts) > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
+        return True
+
+    def _observed_status(
+        self, bearer: str, case: str, row: Mapping[str, Any]
+    ) -> tuple[Literal["verified", "unknown", "integrity_mismatch"], bool]:
+        try:
+            raw = self.client.library.read(
+                bearer=bearer, case_id=case, document_id=row["document_id"], version_id=row["version_id"]
+            )
+        except PrivateStorageDenied:
+            return "unknown", True  # missing and masked are indistinguishable
+        except PrivateStorageFailure:
+            return "unknown", False  # an outage is not even a negative observation
+        return ("verified" if len(raw) == row["byte_length"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
+                else "integrity_mismatch"), False
 
     def _read_one_status(
         self, bearer: str, case: str, row: Mapping[str, Any]
     ) -> Literal["verified", "unknown", "integrity_mismatch"]:
-        try:
-            raw = self.client.library.read(
-                bearer=bearer,
-                case_id=case,
-                document_id=row["document_id"],
-                version_id=row["version_id"],
-            )
-        except PrivateStorageFailure:
-            return "unknown"
-        return (
-            "verified"
-            if len(raw) == row["byte_length"] and hashlib.sha256(raw).hexdigest() == row["sha256"]
-            else "integrity_mismatch"
-        )
+        return self._observed_status(bearer, case, row)[0]
 
     def _record_verified_pages(
         self, case: str, version_id: str, sha256: str, byte_length: int, pages: int
@@ -438,22 +509,28 @@ class WorkspaceIntake:
         metadata = [f.model_dump() for f in command.files]
         request = str(uuid5(UUID(case), json.dumps(metadata, sort_keys=True, separators=(",", ":"))))
         rows = self.register(bearer, case, request, metadata)["sources"]
+        proof = self._issue_capacity(bearer, case, rows, command)
+        cache_key = (case, self._session(bearer))
+        with self._state_lock:
+            if cache_key not in self._preflighted and len(self._preflighted) >= self._MAX_TRACKED_CASES:
+                del self._preflighted[next(iter(self._preflighted))]
+            self._preflighted[cache_key] = proof
         if len(rows) > 1:
             with ThreadPoolExecutor(max_workers=min(8, len(rows))) as pool:
-                statuses = list(pool.map(lambda r: self._read_one_status(bearer, case, r), rows))
+                observations = list(pool.map(lambda r: self._observed_status(bearer, case, r), rows))
         else:
-            statuses = [self._read_one_status(bearer, case, r) for r in rows]
+            observations = [self._observed_status(bearer, case, r) for r in rows]
         with self._state_lock:
             if case not in self._known_absent and len(self._known_absent) >= self._MAX_TRACKED_CASES:
                 del self._known_absent[next(iter(self._known_absent))]
             self._known_absent[case] = {
                 row["version_id"]
-                for row, readback in zip(rows, statuses, strict=True)
-                if readback == "unknown"
+                for row, (_, absent_or_masked) in zip(rows, observations, strict=True)
+                if absent_or_masked
             }
         source_views = [
             SourceView(**row, processing="unavailable", readback=readback)
-            for row, readback in zip(rows, statuses, strict=True)
+            for row, (readback, _) in zip(rows, observations, strict=True)
         ]
         if source_views and all(s.readback == "verified" for s in source_views):
             return self.context(bearer, case)
@@ -465,6 +542,7 @@ class WorkspaceIntake:
             schema="caseproof-workspace-intake-v1",
             case_id=case,
             sources=source_views,
+            capacity_proof=proof,
             entries=[],
             inventory_complete=False,
             readback_complete=False,
@@ -482,6 +560,7 @@ class WorkspaceIntake:
         raw: bytes,
         expected_sha256: str,
         media_type: str | None = None,
+        page_proofs: str | None = None,
     ) -> SourceUploadReceipt:
         """Validate, idempotently store, and read back one registered original file."""
         if not _HEX64_RE.fullmatch(expected_sha256):
@@ -542,6 +621,8 @@ class WorkspaceIntake:
                 )
                 if row["role"] == "exhibit":
                     page_count = len(parsed_manifest["pages"])
+                    if not 1 <= page_count <= MAX_PDF_PAGES:
+                        raise HTTPException(422, "CAPACITY_PDF_PAGES")
                     image_only = [p["pdf_page"] for p in parsed_manifest["pages"] if p["status"] == "needs_ocr"]
                     processing = "partial" if image_only else "text_extracted"
         except (ValueError, UnicodeError, ExtractionError) as exc:
@@ -558,6 +639,8 @@ class WorkspaceIntake:
                 },
             ) from None
 
+        # "Unknown" includes revocation and transient failures; it is not proof
+        # of absence. An idempotent upload always reads the target as this actor.
         try:
             existing = self.client.library.read(
                 bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
@@ -571,6 +654,7 @@ class WorkspaceIntake:
         # Reuse verified immutable page counts and register_manifest-observed absences on this worker
         # to avoid O(N^2) remote Storage re-reads and PDF re-parses during 52-file staged intake.
         total_pages = page_count or 0
+        unknown_pdfs = 0
         all_verified = True
         to_probe: list[dict[str, Any]] = []
         cached_siblings: list[dict[str, Any]] = []
@@ -586,10 +670,11 @@ class WorkspaceIntake:
                     cached_siblings.append(other)
                 elif absent_for_case is not None and other["version_id"] in absent_for_case:
                     all_verified = False
+                    unknown_pdfs += int(other["role"] == "exhibit")
                 else:
                     to_probe.append(other)
 
-        def _probe_other(other: dict[str, Any]) -> tuple[dict[str, Any], Literal["verified", "unknown", "integrity_mismatch", "parse_error"], int]:
+        def _probe_other(other: dict[str, Any]) -> tuple[dict[str, Any], Literal["verified", "unknown", "absent_or_masked", "integrity_mismatch", "parse_error"], int]:
             try:
                 other_raw = self.client.library.read(
                     bearer=bearer,
@@ -597,6 +682,8 @@ class WorkspaceIntake:
                     document_id=other["document_id"],
                     version_id=other["version_id"],
                 )
+            except PrivateStorageDenied:
+                return (other, "absent_or_masked", 0)
             except PrivateStorageFailure:
                 return (other, "unknown", 0)
             if len(other_raw) != other["byte_length"] or hashlib.sha256(other_raw).hexdigest() != other["sha256"]:
@@ -627,19 +714,31 @@ class WorkspaceIntake:
                 )
             else:
                 all_verified = False
-                if status == "unknown":
+                unknown_pdfs += int(other["role"] == "exhibit")
+                if status == "absent_or_masked":
                     with self._state_lock:
                         absent = self._known_absent.get(case)
                         if absent is not None:
                             absent.add(other["version_id"])
 
+        if total_pages > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
         if existing is not None:
             if existing != raw:
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         else:
-            if row["role"] == "exhibit" and total_pages > MAX_TOTAL_DOSSIER_PAGES:
-                raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES; no originals written")
+            if row["role"] == "exhibit":
+                # Future/concurrent writers can fill every unknown sibling. Never
+                # spend the same free pages twice, even on different workers or
+                # a metadata-only legacy registration.
+                checked = self._verify_capacity(bearer, case, str(ref.org_id), manifest, version_id, page_count or 0, page_proofs)
+                if not checked and total_pages + unknown_pdfs * MAX_PDF_PAGES > MAX_TOTAL_DOSSIER_PAGES:
+                    raise HTTPException(409, "bundle_page_preflight_required")
+            if gate is not None:
+                gate.require(bearer=bearer, case_id=case, document_id=document_id,
+                             version_id=version_id, action=Action.PROCESS)
             try:
+                put_verified_readback = False
                 try:
                     self.client.library.put_once(
                         bearer=bearer,
@@ -648,13 +747,15 @@ class WorkspaceIntake:
                         version_id=version_id,
                         data=raw,
                     )
+                    put_verified_readback = type(self.client.library) is SignedSourceLibrary
                 except (PrivateStorageDenied, PrivateStorageExists, PrivateStorageOutcomeUnknown):
                     pass
-                readback = self.client.library.read(
-                    bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
-                )
-                if readback != raw:
-                    raise ValueError("readback differs")
+                if not put_verified_readback:
+                    readback = self.client.library.read(
+                        bearer=bearer, case_id=case, document_id=document_id, version_id=version_id
+                    )
+                    if readback != raw:
+                        raise ValueError("readback differs")
             except (PrivateStorageFailure, ValueError):
                 raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
@@ -668,6 +769,9 @@ class WorkspaceIntake:
                 statuses = pool.map(lambda s: self._read_one_status(bearer, case, s), cached_siblings)
                 all_verified = all(status == "verified" for status in statuses)
 
+        if gate is not None:
+            gate.require(bearer=bearer, case_id=case, document_id=document_id,
+                         version_id=version_id, action=Action.PROCESS)
         self._record_verified_pages(
             case, version_id, row["sha256"], int(row["byte_length"]), page_count or 0
         )
@@ -900,6 +1004,8 @@ class WorkspaceIntake:
             sources=[s.model_dump() for s in projected],
             confirmed_entries=entries if confirmation else None,
         )
+        if matching.total_pdf_pages > MAX_TOTAL_DOSSIER_PAGES:
+            raise HTTPException(422, "CAPACITY_TOTAL_DOSSIER_PAGES")
         return IntakeView(
             schema="caseproof-workspace-intake-v1",
             case_id=case,
@@ -1011,6 +1117,7 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
         request: Request,
         authorization: str | None = Header(default=None),
         x_caseproof_sha256: str = Header(default=""),
+        x_caseproof_page_proofs: str | None = Header(default=None),
         content_type: str | None = Header(default=None),
     ) -> SourceUploadReceipt:
         from starlette.concurrency import run_in_threadpool
@@ -1032,6 +1139,7 @@ def create_workspace_intake_router(service: WorkspaceIntake | None) -> APIRouter
             b"".join(chunks),
             x_caseproof_sha256.strip().lower(),
             content_type,
+            x_caseproof_page_proofs,
         )
 
     @router.post("/v2/workspace/intake/matters/{case_id}/reservations")

@@ -25,7 +25,6 @@ from scripts.packaged_dossier_probe import _record_all_source_rights_in_ui
 from scripts.rights_signed_live import request as rights_rpc
 from scripts.synthetic_scale_fixture import SIZES, check_scale_report, complete_bindings, make_bundle
 from scripts.verify_dev_live_review_roundtrip import _server_start, _server_stop
-from scripts.verify_dev_live_txt_journey import success
 from scripts.workspace_browser_live import ORIGIN, WorkspaceBrowserAcceptance
 from tests.fixtures.dossier_journey import confirmation
 
@@ -245,12 +244,14 @@ def main():
         base = f"/v2/matters/{case}/briefs/{rows[0]['version_id']}/dossier"
         progress.set("OCR")
         scan = rows[3]
-        success(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
+        json_request(token, "POST", f"/dev/live/matters/{case}/sources/{scan['document_id']}/{scan['version_id']}/ingest?request_id={uuid4()}")
+        print("DEV_SCALE_STAGE INTAKE_OCR_INGESTED", flush=True)
         progress.set("CONFIRM")
         before = json_request(token, "GET", base)
         body = confirmation(before["bundle_signature"], str(uuid4()), rows[2]["version_id"], scan["version_id"], fixture=fixture)
         json_request(token, "POST", base + "/confirmation", complete_bindings(body, rows, fixture))
         report = json_request(token, "GET", base)
+        print("DEV_SCALE_STAGE INTAKE_CONFIRMATION_SAVED", flush=True)
         check_scale_report(report, rows, size)
         if (report["findings"][1]["ocr_uncertainty"] != "requires_human_confirmation"
                 or not report["findings"][1]["ocr_crop"]):

@@ -662,6 +662,19 @@
       "default": null,
       "title": "Bundle Signature"
     },
+    "capacity_proof": {
+      "anyOf": [
+        {
+          "maxLength": 400,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Capacity Proof"
+    },
     "case_id": {
       "pattern": "^[0-9a-f-]{36}$",
       "title": "Case Id",

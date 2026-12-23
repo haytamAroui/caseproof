@@ -180,6 +180,7 @@ def _in_memory_intake(
     async def _denied(_request: object, exc: AccessRejected) -> JSONResponse:
         return JSONResponse({"error": exc.code.value}, status_code=exc.http_status)
 
+    app.state.intake_fixture = service
     app.include_router(create_workspace_intake_router(service))
     return TestClient(app), rows, storage, calls
 
@@ -829,6 +830,138 @@ def test_fifty_exhibit_one_thousand_page_staged_upload_is_linear_and_single_sour
     assert corrupt.value.code == AccessFailure.SERVICE_UNAVAILABLE
 
 
+def test_signed_source_library_skips_redundant_reads_and_handles_concurrent_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.signed_supabase_originals import PrivateStorageExists, SignedOriginalsStorage
+    from apps.api.signed_supabase_source_library import SignedSourceLibrary
+
+    draft = _make_docx(["Voir Pièce 1, PDF p. 1."])
+    inv = b"Piece 1 - Facture\n"
+    pdf = _make_pdf(1, "Facture")
+    files = [("draft", "draft.docx", draft), ("inventory", "inventory.txt", inv), ("exhibit", "piece_1.pdf", pdf)]
+    rows = [
+        {**_meta(role, name, raw), "document_id": str(uuid4()), "version_id": str(uuid4())}
+        for role, name, raw in files
+    ]
+    by_vid = {str(r["version_id"]): r for r in rows}
+    storage: dict[str, bytes] = {}
+    counts = {"source": 0, "put": 0, "get": 0}
+    simulate_exists: dict[str, bytes | None] = {"payload": None}
+
+    storage_client = SignedOriginalsStorage("sb_publishable_synthetic")
+    library = SignedSourceLibrary(storage_client)
+
+    def fake_source(*_args: object, version_id: str, **_kw: object) -> tuple[OriginalRef, int]:
+        counts["source"] += 1
+        r = by_vid[version_id]
+        return (
+            OriginalRef(
+                UUID(ORG_ID),
+                UUID(CASE_ID),
+                UUID(str(r["document_id"])),
+                UUID(version_id),
+                str(r["sha256"]),
+                str(r["media_type"]),
+            ),
+            int(str(r["byte_length"])),
+        )
+
+    def fake_put_once(_self: object, ref: OriginalRef, _bearer: str, payload: bytes) -> None:
+        counts["put"] += 1
+        if simulate_exists["payload"] is not None:
+            storage[str(ref.version_id)] = simulate_exists["payload"]
+            raise PrivateStorageExists("already uploaded concurrently")
+        storage[str(ref.version_id)] = payload
+
+    def fake_get_verified(_self: object, ref: OriginalRef, _bearer: str) -> bytes:
+        counts["get"] += 1
+        vid = str(ref.version_id)
+        if vid not in storage:
+            raise PrivateStorageDenied("missing")
+        return storage[vid]
+
+    monkeypatch.setattr(SignedSourceLibrary, "source", fake_source)
+    monkeypatch.setattr(SignedOriginalsStorage, "put_once", fake_put_once)
+    monkeypatch.setattr(SignedOriginalsStorage, "get_verified", fake_get_verified)
+
+    client = Mock()
+    client.bundle_manifest.return_value = {"case_id": CASE_ID, "sources": rows}
+    client.library = library
+
+    store = DossierStore.__new__(DossierStore)
+    store.receipt_key = b"test-intake-key"
+    store.client = client
+    store.rights_gate = None
+
+    service = WorkspaceIntake(client, store)
+    service.register = Mock(return_value={"case_id": CASE_ID, "sources": rows})
+
+    # Seed _known_absent via register_manifest (all 3 absent).
+    checks = [
+        {
+            "pages": 1 if r["role"] == "exhibit" else 0,
+            "proof": store.receipt(
+                {
+                    "scope": "intake-preflight-v1",
+                    "case": CASE_ID,
+                    "role": r["role"],
+                    "sha256": r["sha256"],
+                    "size": r["byte_length"],
+                    "pages": 1 if r["role"] == "exhibit" else 0,
+                }
+            ),
+        }
+        for r in rows
+    ]
+    cmd = ManifestReservationCommand(
+        request_id=str(uuid4()),
+        files=[_meta(role, name, raw) for role, name, raw in files],
+        checks=checks,
+    )
+    service.register_manifest("signed", CASE_ID, cmd)
+    assert counts["get"] == 3
+
+    # Case 1: Fresh upload keeps the signed pre-write read but skips duplicate trailing read.
+    counts.update({"source": 0, "put": 0, "get": 0})
+    r0 = rows[0]
+    receipt = service.upload_source_bytes(
+        "signed", CASE_ID, str(r0["document_id"]), str(r0["version_id"]), draft, str(r0["sha256"]), str(r0["media_type"])
+    )
+    assert receipt.source.readback == "verified"
+    assert counts == {"source": 5, "put": 1, "get": 2}
+
+    # Stale negative hint must not trigger a write: a sibling worker has
+    # already committed the target. An exact same-content retry is read-only.
+    service._known_absent[CASE_ID].add(str(r0["version_id"]))
+    counts.update({"source": 0, "put": 0, "get": 0})
+    assert service.upload_source_bytes(
+        "signed", CASE_ID, str(r0["document_id"]), str(r0["version_id"]), draft, str(r0["sha256"])
+    ).source.readback == "verified"
+    assert counts["put"] == 0 and counts["get"] == 1
+
+    # Case 2: Concurrent upload raises PrivateStorageExists; matching bytes pass via fallback read().
+    counts.update({"source": 0, "put": 0, "get": 0})
+    r1 = rows[1]
+    simulate_exists["payload"] = inv
+    receipt1 = service.upload_source_bytes(
+        "signed", CASE_ID, str(r1["document_id"]), str(r1["version_id"]), inv, str(r1["sha256"]), str(r1["media_type"])
+    )
+    assert receipt1.source.readback == "verified"
+    assert counts["put"] == 1 and counts["get"] == 2
+
+    # Case 3: Concurrent upload raises PrivateStorageExists with differing bytes; fails closed.
+    counts.update({"source": 0, "put": 0, "get": 0})
+    r2 = rows[2]
+    simulate_exists["payload"] = b"different-concurrent-bytes"
+    with pytest.raises(AccessRejected) as mismatch:
+        service.upload_source_bytes(
+            "signed", CASE_ID, str(r2["document_id"]), str(r2["version_id"]), pdf, str(r2["sha256"]), str(r2["media_type"])
+        )
+    assert mismatch.value.code == AccessFailure.SERVICE_UNAVAILABLE
+    assert counts["put"] == 1 and counts["get"] == 2
+
+
 @pytest.mark.parametrize("change", ["absent", "digest", "actor_visibility"])
 def test_warm_page_counts_cannot_confirm_current_sibling_readback(
     monkeypatch: pytest.MonkeyPatch, change: str,
@@ -883,3 +1016,119 @@ def test_warm_page_counts_cannot_confirm_current_sibling_readback(
     hidden.clear()
     recovered = upload(2, "second-reviewer")
     assert recovered["source"]["readback"] == "verified" and recovered["readback_complete"] is True
+
+@pytest.mark.parametrize(("pages", "proof_mode", "expected"), [
+    ((2, 2), "none", 409), ((2, 2), "portable", 422),
+    ((1, 2), "portable", 200), ((1, 2), "cross-case", 422),
+])
+def test_two_cold_workers_bound_the_whole_immutable_manifest(monkeypatch, pages, proof_mode, expected):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    import apps.api.workspace_intake as module
+
+    # Small test policy: 3 total; 2+2 cannot fit, 1+2 is the exact boundary.
+    monkeypatch.setattr(module, "MAX_TOTAL_DOSSIER_PAGES", 3)
+    files = [("draft", "d.docx", _make_docx(["draft"])), ("inventory", "i.txt", b"Piece 1 synthetic"),
+             ("exhibit", "a.pdf", _make_pdf(pages[0], "A")), ("exhibit", "b.pdf", _make_pdf(pages[1], "B"))]
+    api, rows, storage, calls = _in_memory_intake(monkeypatch, files)
+    setup = api.app.state.intake_fixture
+    # Share only the backing storage/registry, never the workers' caches/locks.
+    workers = [WorkspaceIntake(setup.client, setup.store) for _ in range(2)]
+    checks = _checks(api, files)
+    from apps.api.workspace_intake import ManifestReservationCommand
+    # Issue via the actual signed registration contract; a valid former
+    # capacity limit is intentionally tightened after minting in the over-cap case.
+    monkeypatch.setattr(module, "MAX_TOTAL_DOSSIER_PAGES", 4)
+    cmd = ManifestReservationCommand(request_id=str(uuid4()), files=[_meta(*f) for f in files], checks=checks)
+    portable = None if proof_mode == "none" else setup.register_manifest("signed", CASE_ID, cmd).capacity_proof
+    if proof_mode == "cross-case":
+        # Obtain a valid token with another exact signed session.
+        portable = setup.register_manifest("different-session", CASE_ID, cmd).capacity_proof
+    monkeypatch.setattr(module, "MAX_TOTAL_DOSSIER_PAGES", 3)
+
+    # Deterministically synchronize at admission after both workers have read
+    # the other target as absent, as can happen with legacy metadata-only RPCs.
+    fence = Barrier(2, timeout=15)
+    original = WorkspaceIntake._verify_capacity
+    def together(self, *args):
+        fence.wait()
+        return original(self, *args)
+    monkeypatch.setattr(WorkspaceIntake, "_verify_capacity", together)
+    def submit(i):
+        src, row = files[i + 2], rows[i + 2]
+        try:
+            receipt = workers[i].upload_source_bytes("signed", CASE_ID, row["document_id"], row["version_id"],
+                                                      src[2], row["sha256"], row["media_type"], portable)
+        except HTTPException as error:
+            return error.status_code
+        return 200 if receipt.source.readback == "verified" else 503
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(submit, [0, 1])) == [expected, expected]
+    assert calls["put"] == len(storage) == (2 if expected == 200 else 0)
+
+def test_transient_read_failure_never_seeds_absence_or_justifies_put(monkeypatch):
+    from apps.api.signed_supabase_originals import PrivateStorageFailure
+
+    files = [("draft", "d.docx", _make_docx(["draft"])),
+             ("inventory", "i.txt", b"Piece 1 synthetic"), ("exhibit", "a.pdf", _make_pdf(1))]
+    api, rows, _, calls = _in_memory_intake(monkeypatch, files)
+    svc = api.app.state.intake_fixture
+    checks = _checks(api, files)
+    svc.client.library.read.side_effect = PrivateStorageFailure("synthetic transport outage")
+    cmd = ManifestReservationCommand(request_id=str(uuid4()), files=[_meta(*f) for f in files], checks=checks)
+    assert not svc.register_manifest("signed", CASE_ID, cmd).readback_complete
+    assert not svc._known_absent.get(CASE_ID)
+    row = rows[2]
+    with pytest.raises(AccessRejected):
+        svc.upload_source_bytes("signed", CASE_ID, row["document_id"], row["version_id"],
+                                files[2][2], row["sha256"], row["media_type"])
+    assert calls["put"] == 0
+
+@pytest.mark.parametrize(("mutation", "code"), [
+    ("actor", 422), ("tenant", 422), ("case", 422), ("expired", 409), ("filename", 422),
+    ("document_id", 422), ("version_id", 422), ("role", 422), ("sha256", 422),
+    ("byte_length", 422), ("absent-source", 422), ("duplicate-source", 422),
+    ("client-count", 422), ("missing-count", 422), ("duplicate-count", 422),
+    ("target-count", 422), ("malformed", 422),
+])
+def test_capacity_stamp_binds_session_scope_lifetime_and_real_pdf_count(monkeypatch, mutation, code):
+    import apps.api.workspace_intake as module
+    from apps.api.workspace_intake import ManifestReservationCommand
+    files = [("draft", "d.docx", _make_docx(["draft"])), ("inventory", "i.txt", b"Piece 1 synthetic"),
+             ("exhibit", "a.pdf", _make_pdf(1, "A")), ("exhibit", "b.pdf", _make_pdf(2, "B"))]
+    api, rows, _, calls = _in_memory_intake(monkeypatch, files)
+    setup = api.app.state.intake_fixture
+    cmd = ManifestReservationCommand(request_id=str(uuid4()), files=[_meta(*f) for f in files], checks=_checks(api, files))
+    stamp = setup.register_manifest("signed", CASE_ID, cmd).capacity_proof
+    assert stamp is not None
+    cold = WorkspaceIntake(setup.client, setup.store)
+    source = rows[2]
+    metadata = [dict(r) for r in rows]
+    bearer, tenant, case = "signed", ORG_ID, CASE_ID
+    expires, counts, mac = stamp.split(":")
+    if mutation == "actor":
+        bearer = "another"
+    elif mutation == "tenant":
+        tenant = str(uuid4())
+    elif mutation == "case":
+        case = str(uuid4())
+    elif mutation == "expired":
+        monkeypatch.setattr(module.time, "time", lambda: int(expires))
+    elif mutation in ("client-count", "missing-count", "duplicate-count"):
+        changed = {"client-count": "2,2", "missing-count": "1", "duplicate-count": counts + ",1"}[mutation]
+        stamp = f"{expires}:{changed}:{mac}"
+    elif mutation == "malformed":
+        stamp = "invalid"
+    elif mutation == "absent-source":
+        metadata.pop(0)
+    elif mutation == "duplicate-source":
+        metadata.append(dict(source))
+    elif mutation in ("filename", "document_id", "version_id", "role", "sha256", "byte_length"):
+        metadata[0][mutation] = {"filename": "different", "document_id": str(uuid4()), "version_id": str(uuid4()),
+                                "role": "inventory", "sha256": "a" * 64, "byte_length": 11}[mutation]
+    with pytest.raises(HTTPException) as reject:
+        cold._verify_capacity(bearer, case, tenant, metadata, source["version_id"],
+                              2 if mutation == "target-count" else 1, stamp)
+    assert reject.value.status_code == code
+    assert calls["put"] == 0
