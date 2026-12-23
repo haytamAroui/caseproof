@@ -14,6 +14,7 @@ these captures with verified official Justel/Moniteur belge files via
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from application.litigation.belgian_corpus_pipeline import (
@@ -174,8 +175,8 @@ def build_belgian_reference_bundles(
             book="book-5",
             language="fr",
             version=version,
-            source_uri="https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022031987/justel",
-            eli_uri="https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022031987/justel",
+            source_uri="https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+            eli_uri="https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
             acquired_at=acquired_at,
             consolidated=True,
             effective_from="2023-01-01",
@@ -185,7 +186,7 @@ def build_belgian_reference_bundles(
                     act_ref="Loi du 28 avril 2022 portant le livre 5 « Les obligations » du Code civil",
                     moniteur_date="2022-07-01",
                     summary="Entrée en vigueur fixée au 1er janvier 2023.",
-                    source_uri="https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022031987/moniteur",
+                    source_uri="https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022032058/moniteur",
                 ),
             ),
             source_artifact_kind="official_text_capture",
@@ -197,8 +198,8 @@ def build_belgian_reference_bundles(
             book="book-5",
             language="nl",
             version=version,
-            source_uri="https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022031987/justel",
-            eli_uri="https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022031987/justel",
+            source_uri="https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+            eli_uri="https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
             acquired_at=acquired_at,
             consolidated=True,
             effective_from="2023-01-01",
@@ -208,7 +209,7 @@ def build_belgian_reference_bundles(
                     act_ref="Wet van 28 april 2022 houdende boek 5 « Verbintenissen » van het Burgerlijk Wetboek",
                     moniteur_date="2022-07-01",
                     summary="Inwerkingtreding op 1 januari 2023.",
-                    source_uri="https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022031987/staatsblad",
+                    source_uri="https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022032058/staatsblad",
                 ),
             ),
             source_artifact_kind="official_text_capture",
@@ -220,8 +221,8 @@ def build_belgian_reference_bundles(
             book="book-8",
             language="fr",
             version=version,
-            source_uri="https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019041141/justel",
-            eli_uri="https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019041141/justel",
+            source_uri="https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+            eli_uri="https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
             acquired_at=acquired_at,
             consolidated=True,
             effective_from="2020-11-01",
@@ -231,7 +232,7 @@ def build_belgian_reference_bundles(
                     act_ref="Loi du 13 avril 2019 portant création d'un Code civil et y insérant un livre 8 « La preuve »",
                     moniteur_date="2019-05-14",
                     summary="Entrée en vigueur fixée au 1er novembre 2020.",
-                    source_uri="https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019041141/moniteur",
+                    source_uri="https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019012168/moniteur",
                 ),
             ),
             source_artifact_kind="official_text_capture",
@@ -243,8 +244,8 @@ def build_belgian_reference_bundles(
             book="book-8",
             language="nl",
             version=version,
-            source_uri="https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019041141/justel",
-            eli_uri="https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019041141/justel",
+            source_uri="https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+            eli_uri="https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
             acquired_at=acquired_at,
             consolidated=True,
             effective_from="2020-11-01",
@@ -254,7 +255,7 @@ def build_belgian_reference_bundles(
                     act_ref="Wet van 13 april 2019 tot invoering van een Burgerlijk Wetboek en tot invoeging van boek 8 « Bewijs »",
                     moniteur_date="2019-05-14",
                     summary="Inwerkingtreding op 1 november 2020.",
-                    source_uri="https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019041141/staatsblad",
+                    source_uri="https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019012168/staatsblad",
                 ),
             ),
             source_artifact_kind="official_text_capture",
@@ -263,11 +264,11 @@ def build_belgian_reference_bundles(
         ),
         BelgianSourceBundle(
             act="belgium:code-judiciaire",
-            book="judicial-code",
+            book="part-1",
             language="fr",
             version=version,
-            source_uri="https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101051/justel",
-            eli_uri="https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101051/justel",
+            source_uri="https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101052/justel",
+            eli_uri="https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101052/justel",
             acquired_at=acquired_at,
             consolidated=True,
             effective_from="1970-11-01",
@@ -277,7 +278,7 @@ def build_belgian_reference_bundles(
                     act_ref="Loi du 10 octobre 1967 contenant le Code judiciaire",
                     moniteur_date="1967-10-31",
                     summary="Texte de référence du Code judiciaire.",
-                    source_uri="https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101051/moniteur",
+                    # No inspected original-publication artifact for this fixture.
                 ),
             ),
             source_artifact_kind="official_text_capture",
@@ -286,11 +287,11 @@ def build_belgian_reference_bundles(
         ),
         BelgianSourceBundle(
             act="belgium:code-judiciaire",
-            book="judicial-code",
+            book="part-1",
             language="nl",
             version=version,
-            source_uri="https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101051/justel",
-            eli_uri="https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101051/justel",
+            source_uri="https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101052/justel",
+            eli_uri="https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101052/justel",
             acquired_at=acquired_at,
             consolidated=True,
             effective_from="1970-11-01",
@@ -300,7 +301,7 @@ def build_belgian_reference_bundles(
                     act_ref="Wet van 10 oktober 1967 houdende het Gerechtelijk Wetboek",
                     moniteur_date="1967-10-31",
                     summary="Referentietekst van het Gerechtelijk Wetboek.",
-                    source_uri="https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101051/staatsblad",
+                    # No inspected original-publication artifact for this fixture.
                 ),
             ),
             source_artifact_kind="official_text_capture",
@@ -355,6 +356,18 @@ def build_belgian_reference_bundles(
                 original_bytes=_WER_NL.encode("utf-8"),
             ),
         ])
+    # The consolidated Judicial Code is published as separate Justel records.
+    # Do not attribute article 870 to the part containing article 17, even in a fixture.
+    for index, bundle in enumerate(tuple(bundles)):
+        if bundle.act != "belgium:code-judiciaire":
+            continue
+        marker = b"Art. 736." if bundle.language == "fr" else b"Artikel 736."
+        before, sep, after = bundle.original_bytes.partition(marker)
+        if not sep or not before.rstrip().endswith(b"."):
+            raise ValueError("unexpected Judicial Code reference fixture boundaries")
+        bundles[index] = replace(bundle, original_bytes=before.rstrip() + b"\n")
+        part4 = bundle.source_uri.replace("1967101052", "1967101055")
+        bundles.append(replace(bundle, book="part-4", source_uri=part4, eli_uri=part4, original_bytes=sep + after))
     return tuple(bundles)
 
 
