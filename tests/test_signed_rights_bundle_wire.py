@@ -296,6 +296,27 @@ def test_actual_signed_export_get_reopens_exact_snapshot_and_never_replays_mutat
     assert len(set(transport.nonces)) == 104 and len(transport.lookups) == 4
     assert [path for path, _ in rights.calls] == [RPC, RPC]
 
+    # Even all-positive policies cannot authorize a now-different active
+    # manifest. The exact role/version fence must reject before rights RPC.
+    rights.policies[b.rows[51]["version_id"]]["export"] = True
+    manifest_count = [0]
+
+    def manifest(bearer, case):
+        manifest_count[0] += 1
+        snapshot = b.manifest(bearer, case)
+        if manifest_count[0] == 2:
+            snapshot = {"sources": [dict(row) for row in snapshot["sources"]]}
+            snapshot["sources"][-1]["role"] = "inventory"
+        return snapshot
+
+    b.store.client.bundle_manifest = manifest
+    drifted = b.client.get(url, headers=AUTH)
+    assert drifted.status_code == 409 and "source snapshot changed" in drifted.text
+    assert commands == ["read", "decisions"] * 2 + ["read"]
+    assert transport.gets == Counter({i: 3 for i in range(52)})
+    assert len(set(transport.nonces)) == 156 and len(transport.lookups) == 6
+    assert [path for path, _ in rights.calls] == [RPC, RPC]
+
 def test_two_versions_of_same_document_are_distinct_and_no_process_reference_does_not_invent_export_denial(monkeypatch):
     sources = _rows()[:2]
     sources[1]["document_id"] = sources[0]["document_id"]
