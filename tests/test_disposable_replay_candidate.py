@@ -17,7 +17,7 @@ from scripts.disposable_replay_candidate import (
 def test_candidate_is_complete_and_exactly_pinned_in_natural_order() -> None:
     ordered = replay_plan()
     source = sorted(MIGRATIONS.glob("*.sql"))
-    assert len(ordered) == len(source) == 82
+    assert len(ordered) == len(source) == 83
     assert ordered == source
     assert len(ordered) == len(set(ordered))
     manifest = json.loads(PLAN.read_text())

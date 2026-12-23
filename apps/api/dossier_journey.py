@@ -426,10 +426,12 @@ class DossierStore:
             function = {
                 "read": "caseproof_dossier_snapshot_read",
                 "historical_read": "caseproof_dossier_historical_read",
+                "edition_authorize": "caseproof_edition_review_authorize",
             }.get(action, "caseproof_dossier")
             params = (
                 {"p_case": case, "p_snapshot": (data or {}).get("snapshot_hash")}
                 if action in {"read", "historical_read"}
+                else {"p_case": case} if action == "edition_authorize"
                 else {"p_case": case, "p_action": action, "p_data": data or {}}
             )
             con.request(
@@ -911,6 +913,10 @@ class DossierStore:
         attestation = report.pop("server_receipt", None)
         if not self.verify_receipt(report, attestation):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
+        if not historical and report.get("legal_edition_bindings"):
+            from apps.api.dossier_edition_choice import require_fresh_choices
+
+            require_fresh_choices(report, self.legal_corpus_for(case) if self.legal_corpus_for else None)
         report["server_receipt"] = attestation
         if report.get("case_id") != case or report.get("brief_id") != brief:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
@@ -1049,6 +1055,12 @@ class DossierStore:
             rights_gate.require_bundle(
                 bearer=bearer, case_id=case, sources=signed_manifest, action=Action.PROCESS,
             )
+        head = context.get("edition_selection_head")
+        if isinstance(head, dict) and head.get("brief_id") == brief:
+            selected, draft = self.reopen(bearer, case, brief, head["snapshot_hash"])
+            if language_context and language_context != selected.get("verification_contract", {}).get("language_context"):
+                raise HTTPException(409, "language context changed; new review scope required")
+            return selected, draft
         sources, originals = self.sources(bearer, case)
         total_pdf_pages = sum(
             int(s.get("page_count") or 0) for s in sources if s["role"] == "exhibit"
@@ -3113,4 +3125,7 @@ def create_dossier_router(
 
     router.include_router(create_release_router(store))
     router.include_router(create_document_editor_router(store))
+    from apps.api.dossier_edition_choice import create_edition_choice_router
+
+    router.include_router(create_edition_choice_router(store))
     return router

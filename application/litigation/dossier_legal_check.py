@@ -80,6 +80,7 @@ def _attached_legal_date(text: str, *, start: int, end: int, has_bound_quote: bo
 def build_dossier_legal_check(
     regions: Mapping[str, str],
     config: LegalCorpusConfig | None,
+    *, edition_override: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     result: dict[str, Any] = {
         "status": "not_configured",
@@ -117,7 +118,8 @@ def build_dossier_legal_check(
             text,
             config.records,
             config.act_aliases,
-            chosen_versions=config.chosen_versions,
+            chosen_versions=(dict(config.chosen_versions) | {edition_override[0]: edition_override[1]}
+                             if edition_override else config.chosen_versions),
             strict=True,
             v3=True,
             authority=True,

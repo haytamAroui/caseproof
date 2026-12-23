@@ -3,6 +3,7 @@ import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { FrozenStatutorySource } from './FrozenStatutorySource';
 import { OriginalPublicationSource } from './OriginalPublicationSource';
+import { ReviewedEditionChoice } from './ReviewedEditionChoice';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
@@ -112,6 +113,19 @@ export function DossierLegalCheck({
                   />
                 )}
               </div>
+              {!historical &&
+                row.edition_resolution?.reason === 'edition_choice_required' &&
+                row.edition_resolution.candidate_ids.length === 1 &&
+                row.edition_resolution.candidate_ids[0] && (
+                  <ReviewedEditionChoice
+                    api={api}
+                    scope={scope}
+                    referenceId={row.reference_id}
+                    catalog={row.edition_resolution.catalog_sha256}
+                    edition={row.edition_resolution.candidate_ids[0]}
+                    requestedDate={row.edition_resolution.requested_date}
+                  />
+                )}
               {row.semantic_advisory && (
                 <Notice>
                   <strong>{t('dossierPossibleOverstatement')}</strong>

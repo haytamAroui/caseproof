@@ -510,6 +510,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'The edition cited in the draft was not verified.',
     dossierLegalEditionChoiceRequired:
       'Several editions are in this corpus. Choose one edition for this act before checking the citation.',
+    dossierChooseEdition: 'Use this edition and recheck',
+    dossierChooseEditionScope:
+      'Starts a new review for this citation only. It does not decide which law applies. Date in the draft:',
+    dossierChooseEditionRefused:
+      'No edition change was confirmed. Refresh the dossier to check its current review.',
     dossierLegalArticleMissingInEdition:
       'The cited article in this language is not available in the chosen edition. No other edition was used.',
     dossierLegalExcerpt: 'Excerpt, not the complete article.',
@@ -1335,6 +1340,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'La version citée dans le document n’a pas été vérifiée.',
     dossierLegalEditionChoiceRequired:
       'Le corpus contient plusieurs versions. Sélectionnez une version pour ce texte avant de vérifier la citation.',
+    dossierChooseEdition: 'Utiliser cette édition et revérifier',
+    dossierChooseEditionScope:
+      'Ouvre une nouvelle revue pour cette citation uniquement, sans décider du droit applicable. Date citée :',
+    dossierChooseEditionRefused:
+      'Le changement d’édition n’a pas été confirmé. Actualisez le dossier pour vérifier la revue en cours.',
     dossierLegalArticleMissingInEdition:
       'L’article cité n’est pas disponible dans cette langue pour la version choisie. Aucune autre version n’a été utilisée.',
     dossierLegalExcerpt: 'Extrait, pas l’intégralité de l’article.',
@@ -2178,6 +2188,11 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'De in het ontwerp aangehaalde versie is niet geverifieerd.',
     dossierLegalEditionChoiceRequired:
       'Het corpus bevat meerdere versies. Kies één versie van deze wet voordat u de verwijzing controleert.',
+    dossierChooseEdition: 'Deze editie gebruiken en opnieuw controleren',
+    dossierChooseEditionScope:
+      'Start een nieuwe controle van alleen deze verwijzing. Dit bepaalt niet welk recht van toepassing is. Datum in het ontwerp:',
+    dossierChooseEditionRefused:
+      'De editiewijziging is niet bevestigd. Ververs het dossier om de huidige controle te bekijken.',
     dossierLegalArticleMissingInEdition:
       'Het aangehaalde artikel is in deze taal niet beschikbaar in de gekozen versie. Er is geen andere versie gebruikt.',
     dossierLegalExcerpt: 'Fragment, niet het volledige artikel.',

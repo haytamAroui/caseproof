@@ -22,6 +22,7 @@ from apps.api.supabase_auth_verifier import (
 from apps.api.supabase_config import validate_originals_bucket, validate_project_ref
 
 ALLOWED_PRIVILEGED_RPCS = frozenset({
+    "caseproof_reviewed_edition_commit",
     "caseproof_dossier_draft_activate",
     "caseproof_dossier_export_release",
 })
@@ -244,7 +245,10 @@ class SupabaseWriteGateway:
         """Execute strictly one allowlisted privileged RPC with validated parameter shape."""
         if rpc_name not in ALLOWED_PRIVILEGED_RPCS:
             raise ValueError(f"Privileged RPC not allowlisted: {rpc_name}")
-        if rpc_name == "caseproof_dossier_draft_activate":
+        if rpc_name == "caseproof_reviewed_edition_commit":
+            if set(payload) != {"p_actor", "p_case", "p_brief", "p_request", "p_parent", "p_child", "p_serial"}:
+                raise ValueError("unexpected edition choice parameters")
+        elif rpc_name == "caseproof_dossier_draft_activate":
             if set(payload.keys()) != _DRAFT_ACTIVATE_KEYS:
                 raise ValueError("Unexpected parameters for caseproof_dossier_draft_activate")
         elif rpc_name == "caseproof_dossier_export_release":

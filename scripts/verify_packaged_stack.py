@@ -233,7 +233,7 @@ def verify_stack() -> dict[str, object]:
                 "assert socket.gethostbyname('write-authorizer.internal') == '172.29.30.10'",
                 "h = json.loads(urllib.request.urlopen(base + '/healthz', timeout=5).read())",
                 "assert h['status'] == 'ok' and h['ai_enabled'] is False",
-                "assert h['allowed_rpcs'] == ['caseproof_dossier_draft_activate', 'caseproof_dossier_export_release']",
+                "assert h['allowed_rpcs'] == ['caseproof_dossier_draft_activate', 'caseproof_dossier_export_release', 'caseproof_reviewed_edition_commit']",
                 "def call(path, body, headers):",
                 "    req = urllib.request.Request(base + path, data=body, headers=headers, method='POST')",
                 "    try:",
