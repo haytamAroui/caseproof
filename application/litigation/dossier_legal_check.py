@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from application.litigation.edition_resolution import EditionResolutionView, resolve_edition
 from application.litigation.legal_model_review import MAX_DRAFT_CONTEXT
 from application.litigation.legal_references import LegalCorpusConfig, check_legal_references
 from application.litigation.legal_semantic_advisory import (
@@ -53,6 +54,29 @@ def _requests_dated_edition(text: str, *, start: int, end: int, has_bound_quote:
     return bool(quoted and _TEMPORAL_QUALIFIER.match(text, quoted.end(), end))
 
 
+# Only date qualifiers directly attached to THIS citation (or its bound quote) can
+# select dated text. Never use an invoice date, a date inside a quotation, or a
+# nearby article's qualifier. Unknown/ambiguous human wording remains unresolved.
+_DATED_SUFFIX = re.compile(
+    r"[\s,(]*(?:version (?:au|du)|(?:version )?(?:en vigueur|applicable) (?:au|le|du)|versie (?:op|van)|"
+    r"(?:versie )?(?:van kracht|geldend) op)\s+([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}/[0-9]{2}/[0-9]{4})[\s).;!?]*",
+    re.IGNORECASE,
+)
+
+
+def _attached_legal_date(text: str, *, start: int, end: int, has_bound_quote: bool) -> str | None:
+    tail = text[start:end]
+    quoted = _ATTACHED_QUOTE.match(tail) if has_bound_quote else None
+    match = _DATED_SUFFIX.fullmatch(tail[quoted.end():] if quoted else tail)
+    if not match:
+        return None
+    raw = match.group(1)
+    if "/" in raw:
+        day, month, year = raw.split("/")
+        return f"{year}-{month}-{day}"
+    return raw
+
+
 def build_dossier_legal_check(
     regions: Mapping[str, str],
     config: LegalCorpusConfig | None,
@@ -69,7 +93,9 @@ def build_dossier_legal_check(
     if config is None:
         return result
     result["corpus_pack_sha256"] = config.pack_sha256
-    if config.failures or not config.records:
+    if config.failures or not config.records or (
+        config.edition_catalog is not None and config.edition_catalog.corpus_pack_sha256 != result["corpus_pack_sha256"]
+    ):
         result["status"] = "corpus_unavailable"
         return result
     result["status"] = "checked_scope"
@@ -108,7 +134,21 @@ def build_dossier_legal_check(
                 _VERSION.search(text, start, end) is not None
                 or _requests_dated_edition(text, start=obs.end, end=end, has_bound_quote=obs.quote is not None)
             )
-            record = records.get(obs.corpus_key) if obs.corpus_key and not explicit_version else None
+            record = records.get(obs.corpus_key) if obs.corpus_key else None
+            resolution: EditionResolutionView | None = None
+            date_blocked = explicit_version
+            if explicit_version and config.edition_catalog and obs.article and obs.language:
+                requested_day = _attached_legal_date(text, start=obs.end, end=end, has_bound_quote=obs.quote is not None)
+                if _VERSION.search(text, start, obs.start):
+                    requested_day = None  # Another date/version cue precedes this mention on the same line.
+                resolution = resolve_edition(
+                    config.edition_catalog, act=config.act_aliases.get(obs.act_code or "", ""),
+                    article=obs.article, language=obs.language, requested_date=requested_day,
+                    date_basis="draft_stated_date" if requested_day else "unspecified", selected_record=record,
+                )
+                date_blocked = resolution.state != "pinned_text"
+            if date_blocked:
+                record = None
             advisory = None
             if record and obs.quote is None and (
                 obs.reason == "article_exists_in_corpus_no_quotation_checked_claim_not_verified"
@@ -137,15 +177,12 @@ def build_dossier_legal_check(
                     "draft_context": context,
                     "draft_context_truncated": context_truncated,
                     "quote": obs.quote,
-                    "status": "UNDETERMINED" if explicit_version else str(obs.status),
-                    # The draft asked for a dated edition and the chosen corpus does not
-                    # hold it. Name the real cause instead of a vague "not resolved": the
-                    # app must not substitute the current text for a requested version.
+                    "status": "UNDETERMINED" if date_blocked else str(obs.status),
                     "reason": (
-                        "requested_version_absent_from_chosen_corpus"
-                        if explicit_version
-                        else obs.reason
+                        resolution.reason if resolution and date_blocked else
+                        "requested_version_absent_from_chosen_corpus" if date_blocked else obs.reason
                     ),
+                    **({"edition_resolution": resolution.model_dump(mode="json")} if resolution else {}),
                     "article": obs.article,
                     "corpus_version": record.version if record else None,
                     "source_uri": record.source_uri if record else None,

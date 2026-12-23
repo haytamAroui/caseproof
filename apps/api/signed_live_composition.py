@@ -17,7 +17,7 @@ import json
 import os
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -118,6 +118,7 @@ def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
     A matter not listed has no corpus (its articles are reported unchecked);
     there is no default."""
     from application.litigation.corpus import CorpusError
+    from application.litigation.edition_resolution import load_reviewed_editions
     from application.litigation.legal_references import load_corpus_config
 
     raw = environ.get("CASEPROOF_LEGAL_CORPUS_BY_CASE", "").strip()
@@ -142,6 +143,17 @@ def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
             raise ValueError("CASEPROOF_LEGAL_CORPUS_MAP_FILE must be an absolute non-symlink path")
         map_path = candidate
 
+    # Optional operator-approved catalogue hashes. No request parameter, URL or unreviewed
+    # file in a corpus directory can activate historical selection. Distinct from dataset consent.
+    try:
+        edition_pins = json.loads(environ.get("CASEPROOF_EDITION_CATALOG_PINS", "{}"))
+    except ValueError:
+        raise ValueError("invalid CASEPROOF_EDITION_CATALOG_PINS") from None
+    if not isinstance(edition_pins, dict) or not all(
+        isinstance(key, str) and key and isinstance(pin, str) and re.fullmatch(r"[a-f0-9]{64}", pin)
+        for key, pin in edition_pins.items()
+    ):
+        raise ValueError("CASEPROOF_EDITION_CATALOG_PINS must map matter IDs to SHA-256 pins")
     cache: dict[str, Any] = {}
 
     def _current_map() -> dict[str, str]:
@@ -166,7 +178,12 @@ def legal_corpus_provider(environ: Mapping[str, str]) -> Callable[[str], Any]:
             return None
         if directory not in cache:
             cache[directory] = load_corpus_config(Path(directory))
-        return cache[directory]
+        config = cache[directory]
+        if pin := edition_pins.get(str(case_id)):
+            # An independently pinned sidecar is mandatory when configured. Don't silently revert.
+            catalog = load_reviewed_editions(Path(directory), expected_sha256=pin, corpus_pack_sha256=config.pack_sha256)
+            return replace(config, edition_catalog=catalog)
+        return config
 
     return provider
 

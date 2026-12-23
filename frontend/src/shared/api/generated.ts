@@ -29,9 +29,41 @@ export type Citation = string;
 export type CorpusVersion = string | null;
 export type DraftContext = string;
 export type DraftContextTruncated = boolean;
+export type Act = string;
+export type Applicability = "human_review_required";
+export type Article1 = string;
+/**
+ * @maxItems 64
+ */
+export type CandidateIds = string[];
+export type CatalogReviewedAsOf = string;
+export type CatalogSha256 = string;
+export type CoverageUntilExclusive = string | null;
+export type DateBasis = "draft_stated_date" | "lawyer_selected_date" | "unspecified";
+export type Language = string;
+export type Reason =
+  | "dated_text_pinned"
+  | "date_required"
+  | "invalid_requested_date"
+  | "outside_reviewed_coverage"
+  | "provision_or_language_not_reviewed"
+  | "ambiguous_subdivision"
+  | "edition_gap"
+  | "edition_overlap"
+  | "unknown_interval"
+  | "transition_review_required"
+  | "edition_choice_required"
+  | "source_binding_mismatch";
+export type RequestedDate = string | null;
+export type SchemaVersion = 1;
+export type SelectedEditionId = string | null;
+export type SelectedVersion = string | null;
+export type SourceEvidenceSha256 = string | null;
+export type State = "pinned_text" | "unresolved";
+export type Subdivision = string | null;
 export type End = number;
 export type Quote = string | null;
-export type Reason = string;
+export type Reason1 = string;
 export type ReferenceId1 = string;
 export type Region = string;
 export type Disposition = "possible_overstatement";
@@ -96,9 +128,10 @@ export interface DossierLegalRowView {
   corpus_version: CorpusVersion;
   draft_context: DraftContext;
   draft_context_truncated?: DraftContextTruncated;
+  edition_resolution?: EditionResolutionView | null;
   end: End;
   quote: Quote;
-  reason: Reason;
+  reason: Reason1;
   reference_id: ReferenceId1;
   region: Region;
   semantic_advisory?: LegalSemanticAdvisoryView | null;
@@ -106,6 +139,25 @@ export interface DossierLegalRowView {
   source_uri: SourceUri;
   start: Start;
   status: Status;
+}
+export interface EditionResolutionView {
+  act: Act;
+  applicability?: Applicability;
+  article: Article1;
+  candidate_ids: CandidateIds;
+  catalog_reviewed_as_of: CatalogReviewedAsOf;
+  catalog_sha256: CatalogSha256;
+  coverage_until_exclusive?: CoverageUntilExclusive;
+  date_basis: DateBasis;
+  language: Language;
+  reason: Reason;
+  requested_date: RequestedDate;
+  schema_version?: SchemaVersion;
+  selected_edition_id?: SelectedEditionId;
+  selected_version?: SelectedVersion;
+  source_evidence_sha256?: SourceEvidenceSha256;
+  state: State;
+  subdivision: Subdivision;
 }
 export interface LegalSemanticAdvisoryView {
   disposition: Disposition;
