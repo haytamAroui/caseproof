@@ -51,3 +51,15 @@ def test_no_locator_means_missing_measurement_not_zero_citations():
         event[2]["legal_check"]["rows"][0].pop("start")
     with pytest.raises(ValueError, match="locator"):
         independent_reports([post, get], "case", "brief", SNAP)
+
+def test_two_frozen_reports_bind_the_same_unassessed_locations_without_inventing_a_source():
+    from application.litigation.dossier_legal_check import build_dossier_legal_check
+    post, get = bodies()
+    check = build_dossier_legal_check({"word/document.xml": "Artikel 8.999 BW."}, None)
+    for result in (post, get):
+        result[2]["legal_check"] = deepcopy(check)
+    rows = statutory_occurrences(independent_reports([post, get], "case", "brief", SNAP))
+    assert len(rows) == 1 and rows[0][4:7] == ("8.999", "UNASSESSED", "draft_syntax_only")
+    get[2]["legal_check"]["unassessed_article_inventory"]["locations"] = []
+    with pytest.raises(ValueError, match="discrepancy"):
+        independent_reports([post, get], "case", "brief", SNAP)

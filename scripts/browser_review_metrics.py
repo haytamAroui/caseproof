@@ -5,6 +5,8 @@ from collections.abc import Iterable
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from application.litigation.statutory_occurrence import UnassessedArticleInventory
+
 
 def report_path(url: str) -> bool:
     return urlsplit(url).path.rstrip("/").endswith(("/dossier", "/dossier/checks"))
@@ -66,6 +68,13 @@ def statutory_occurrences(report: dict[str, Any]) -> list[tuple[Any, ...]]:
             raise ValueError("statutory edition binding mismatch")
         found.append(tuple(row.get(k) for k in ("reference_id", "region", "start", "end", "article",
                                                 "status", "reason", "corpus_version", "source_sha256")) + (source,))
+    inventory = legal.get("unassessed_article_inventory")
+    if inventory is not None:
+        if legal.get("rows") or legal.get("status") not in {"not_configured", "corpus_unavailable"}:
+            raise ValueError("draft-only locations cannot be source checks")
+        for loc in UnassessedArticleInventory.model_validate(inventory).locations:
+            found.append((None, loc.region, loc.start, loc.end, loc.article, "UNASSESSED",
+                          "draft_syntax_only", None, None, None))
     return found
 
 

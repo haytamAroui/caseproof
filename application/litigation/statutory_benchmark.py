@@ -16,6 +16,7 @@ from application.litigation.legal_decision_contract import (
     parse_legal_decision_answers,
 )
 from application.litigation.semantic_reliability_benchmark import WARN_DISPOSITIONS, model_input
+from application.litigation.statutory_occurrence import UnassessedArticleInventory
 
 SCHEMA = "caseproof-statutory-benchmark-v1"
 DEFAULT = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "be_law_review_v1"
@@ -186,23 +187,43 @@ def _engine(lab: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
         if key in observed or r.get("status") not in STATUSES - {"UNASSESSED"}:
             raise ValueError("duplicate or invalid engine occurrence")
         observed[key] = r
+    unavailable = result["status"] in {"not_configured", "corpus_unavailable"}
+    if unavailable and observed:
+        raise ValueError("unavailable engine returned evaluated occurrences")
+    inventory = result.get("unassessed_article_inventory")
+    unassessed: set[tuple[str, int, int]] = set()
+    limited_inventory = False
+    if inventory is not None:
+        if not unavailable:
+            raise ValueError("source-less inventory cannot replace a checked source")
+        scanned = UnassessedArticleInventory.model_validate(inventory)
+        limited_inventory = bool(scanned.omitted_locations or scanned.skipped_regions)
+        for location in scanned.locations:
+            as_row = location.model_dump()
+            key = _span(as_row)
+            unassessed.add(key)
+            observed[key] = {**as_row, "status": "UNASSESSED"}
     common = set(expected) & set(observed)
     matches = {k for k in common if observed[k].get("article") == expected[k]["article"]}
     clear = {k for k, row in observed.items() if row["status"] == "PASS"}
-    substitutions = {k for k in matches if expected[k]["target"] in {"PASS", "FAIL"} and (
+    decisive = {k for k, row in expected.items() if row["target"] in {"PASS", "FAIL"}}
+    # A missing source is not a substituted one. A positively evaluated row must bind the right edition.
+    checked = {k for k in matches if observed[k]["status"] in {"PASS", "FAIL"}}
+    substitutions = {k for k in checked & decisive if (
         observed[k].get("source_sha256") != expected[k]["derived_sha256"]
         or observed[k].get("corpus_version") != expected[k]["edition"] or (
             expected[k].get("edition_source") is not None
             and expected[k]["edition_source"] != observed[k].get("edition_source")))}
     correct = {k for k in matches if observed[k]["status"] == expected[k]["target"]} - substitutions
-    unavailable = result["status"] in {"not_configured", "corpus_unavailable"}
-    if unavailable and observed:
-        raise ValueError("unavailable engine returned evaluated occurrences")
-    # A FAIL can be unsafe when based on a substituted source too.
+    # The inventory confirms only draft syntax. Refusal credit requires an expected,
+    # explicit, anchored occurrence: an empty/legacy unavailable header alone is not enough.
     return {"tp": len(matches), "detected": len(observed), "expected": len(expected), "matched": len(correct),
             "false_clear": bool(clear - {k for k in matches if expected[k]["target"] == "PASS"} or clear & substitutions),
             "substitution": bool(substitutions), "scope_unavailable": unavailable,
-            "scope_partial": result["status"] == "partial_scope" or bool(result.get("omitted_rows"))}
+            "correct_source_abstentions": len(correct & unassessed), "located_without_source": len(unassessed),
+            "correct_decisive": len(correct & decisive), "missed": len(expected) - len(matches),
+            "extra": len(observed) - len(matches),
+            "scope_partial": limited_inventory or result["status"] == "partial_scope" or bool(result.get("omitted_rows"))}
 
 
 def evaluate(
@@ -229,6 +250,8 @@ def evaluate(
             count: Counter[str] = Counter()
             false_clears: list[str] = []
             substitutions: list[str] = []
+            missed: list[str] = []
+            extra: list[str] = []
             pairs: dict[str, bool] = {}
             for c in cases:
                 if c["language"] != lang:
@@ -245,6 +268,10 @@ def evaluate(
                 count[state] += 1
                 if lane == "engine":
                     count["expected_total"] += len(label["targets"])
+                    count["expected_decisive"] += sum(r["target"] in {"PASS", "FAIL"} for r in label["targets"])
+                    count["expected_source_abstentions"] += sum(r["target"] == "UNASSESSED" for r in label["targets"])
+                    if label["targets"] and state != "evaluated":
+                        missed.append(cid)
                 if expected == "warning":
                     count["all_expected_warning"] += 1
                 if state != "evaluated":
@@ -259,15 +286,21 @@ def evaluate(
                         raise ValueError("engine observed a different pack from the pinned input")
                     result = _engine(label, obs["result"])
                     count["critical_evaluated"] += not label["targets"] or any(r["target"] != "PASS" for r in label["targets"])
-                    for name in ("tp", "detected", "expected", "matched", "scope_unavailable", "scope_partial"):
+                    for name in ("tp", "detected", "expected", "matched", "scope_unavailable", "scope_partial",
+                                 "correct_source_abstentions", "located_without_source", "correct_decisive"):
                         count[name] += result[name]
                     if result["false_clear"]:
                         false_clears.append(cid)
                     if result["substitution"]:
                         substitutions.append(cid)
+                    if result["missed"]:
+                        missed.append(cid)
+                    if result["extra"]:
+                        extra.append(cid)
                     pairs[c["pair"]] = (result["matched"] == result["expected"] == result["detected"]
                                          and not result["substitution"] and not result["scope_partial"]
-                                         and not result["scope_unavailable"])
+                                         and (not result["scope_unavailable"] or
+                                              result["correct_source_abstentions"] == result["expected"] > 0))
                 elif expected != "not_applicable":
                     value = _raw(c, obs["result"]) if lane == "raw_ai" else obs["result"].get("disposition")
                     if value not in OUTCOMES:
@@ -291,6 +324,10 @@ def evaluate(
                 item.update({"citation_precision": _rate(count["tp"], count["detected"]),
                     "citation_recall_all_labeled": _rate(count["tp"], count["expected_total"]),
                     "exact_engine_outcome_all_targets": _rate(count["matched"], count["expected_total"]),
+                    "missed_occurrence_case_ids": missed, "extra_occurrence_case_ids": extra,
+                    "exact_decisive_source_outcome_all_decisive_targets": _rate(count["correct_decisive"], count["expected_decisive"]),
+                    "correct_unavailable_source_abstentions_all_expected": _rate(count["correct_source_abstentions"], count["expected_source_abstentions"]),
+                    "locations_identified_without_source": count["located_without_source"],
                     "source_edition_substitution_ids": substitutions, "unavailable_scope_count": count["scope_unavailable"],
                     "partial_scope_count": count["scope_partial"]})
             else:

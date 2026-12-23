@@ -202,6 +202,11 @@ def _bound_quotes(text: str, cite: AnchoredStatuteCitation,
     return found
 
 
+def draft_article_citations(text: str) -> list[AnchoredStatuteCitation]:
+    """Parsed draft article locations only, independent of corpus availability."""
+    return [c for c in extract_anchored_statute_citations(text) if c.citation.article and not _is_act_date(c)]
+
+
 def check_legal_references(
     text: str,
     records: Sequence[ArticleRecord],
@@ -224,9 +229,7 @@ def check_legal_references(
     """
     if not isinstance(text, str):
         raise TypeError("brief text must be a string")
-    cites = extract_anchored_statute_citations(text)
-    # Standalone act citations ("Loi du ...") carry no article: not assessed here.
-    article_cites = [c for c in cites if c.citation.article and not _is_act_date(c)]
+    article_cites = draft_article_citations(text)
     by_base: dict[str, list[ArticleRecord]] = {}
     versions_by_act: dict[str, set[str]] = {}
     for r in records:

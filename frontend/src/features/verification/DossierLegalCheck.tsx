@@ -64,6 +64,27 @@ export function DossierLegalCheck({
       {check.dataset_scope === 'synthetic_fixture_not_authority' && (
         <Notice>{t('dossierLegalSyntheticFixture')}</Notice>
       )}
+      {check.unassessed_article_inventory &&
+        (check.unassessed_article_inventory.locations.length > 0 ||
+          check.unassessed_article_inventory.omitted_locations > 0 ||
+          check.unassessed_article_inventory.skipped_regions.length > 0) &&
+        (check.status === 'not_configured' ||
+          check.status === 'corpus_unavailable') && (
+          <section aria-label={t('lawDraftLocationsOnly')}>
+            <p>{t('lawDraftLocationsOnly')}</p>
+            <ul>
+              {check.unassessed_article_inventory.locations.map((loc) => (
+                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
+                  Art. {loc.article} ({loc.language.toUpperCase()}) ·{' '}
+                  {loc.region} [{loc.start}, {loc.end})
+                </li>
+              ))}
+            </ul>
+            {(check.unassessed_article_inventory.omitted_locations > 0 ||
+              check.unassessed_article_inventory.skipped_regions.length >
+                0) && <Notice>{t('dossierLegalPartial')}</Notice>}
+          </section>
+        )}
       {check.status === 'not_configured' ? (
         <Notice>{t('legalNoCorpus')}</Notice>
       ) : check.status === 'corpus_unavailable' ? (

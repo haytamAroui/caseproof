@@ -499,6 +499,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflict: Decision-1 flagged no issue, but the engine rejection remains authoritative and unchanged.',
     dossierLegalScope:
       'Checks against this report’s pinned corpus. Claim support and applicability were not assessed.',
+    lawDraftLocationsOnly:
+      'Recognised article references in the draft only. No statutory text or argument was checked.',
     dossierLegalUnavailable: 'The configured corpus could not be checked.',
     dossierLegalPartial:
       'Legal coverage is partial; some passages or findings were omitted.',
@@ -1329,6 +1331,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflit : Decision-1 ne signale rien, mais le rejet du moteur reste visible et inchangé.',
     dossierLegalScope:
       'Contrôle sur le corpus figé de ce rapport. Le soutien des affirmations et l’applicabilité n’ont pas été évalués.',
+    lawDraftLocationsOnly:
+      'Références d’articles repérées dans le projet uniquement. Aucun texte de loi ni argument n’a été vérifié.',
     dossierLegalUnavailable: 'Le corpus configuré n’a pas pu être contrôlé.',
     dossierLegalPartial:
       'La couverture juridique est partielle : certains passages ou constats ont été omis.',
@@ -2176,6 +2180,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Conflict: Decision-1 meldt geen probleem, maar de afwijzing van de motor blijft zichtbaar en ongewijzigd.',
     dossierLegalScope:
       'Controle aan de hand van het vastgelegde corpus. Onderbouwing en toepasselijkheid zijn niet beoordeeld.',
+    lawDraftLocationsOnly:
+      'Enkel artikelverwijzingen herkend in het ontwerp. Er is geen wettekst of argument gecontroleerd.',
     dossierLegalUnavailable:
       'Het ingestelde corpus kon niet worden gecontroleerd.',
     dossierLegalPartial:

@@ -94,6 +94,17 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "unassessed_article_inventory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnassessedArticleInventory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -742,6 +753,108 @@
         "publication_digests"
       ],
       "title": "StatutoryProvenance",
+      "type": "object"
+    },
+    "UnassessedArticleInventory": {
+      "additionalProperties": false,
+      "description": "No law text, finding, verdict, URI, source identity, or provider data in this projection.",
+      "properties": {
+        "basis": {
+          "const": "draft_syntax_only",
+          "title": "Basis",
+          "type": "string"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/UnassessedArticleLocation"
+          },
+          "maxItems": 200,
+          "title": "Locations",
+          "type": "array"
+        },
+        "omitted_locations": {
+          "minimum": 0,
+          "title": "Omitted Locations",
+          "type": "integer"
+        },
+        "scanned_regions": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Scanned Regions",
+          "type": "array"
+        },
+        "skipped_regions": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Skipped Regions",
+          "type": "array"
+        },
+        "source_check": {
+          "const": "not_performed",
+          "title": "Source Check",
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis",
+        "source_check",
+        "locations",
+        "omitted_locations",
+        "scanned_regions",
+        "skipped_regions"
+      ],
+      "title": "UnassessedArticleInventory",
+      "type": "object"
+    },
+    "UnassessedArticleLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "pattern": "^[0-9IVX][0-9IVX./a-z]{0,63}$",
+          "title": "Article",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "maximum": 300000,
+          "title": "End",
+          "type": "integer"
+        },
+        "language": {
+          "enum": [
+            "fr",
+            "nl"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "region": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Region",
+          "type": "string"
+        },
+        "start": {
+          "maximum": 300000,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "region",
+        "start",
+        "end",
+        "article",
+        "language"
+      ],
+      "title": "UnassessedArticleLocation",
       "type": "object"
     }
   },

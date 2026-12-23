@@ -8,6 +8,7 @@ from uuid import UUID
 
 from application.litigation.dossier_legal_findings import legal_row_basis
 from application.litigation.edition_resolution import EditionResolutionView
+from application.litigation.statutory_occurrence import UnassessedArticleInventory
 from application.litigation.statutory_provenance import StatutoryProvenance
 
 _HEX = re.compile(r"[a-f0-9]{64}\Z")
@@ -115,8 +116,16 @@ def statutory_evidence(report: dict[str, Any]) -> dict[str, Any] | None:
                        "edition_source": dict(edition) if edition is not None else None})
     if set(findings) != seen or set(choices) - seen:
         raise ValueError("frozen statutory reference set mismatch")
+    source_less = {}
+    if check.get("unassessed_article_inventory") is not None:
+        if result or check["status"] not in {"not_configured", "corpus_unavailable"}:
+            raise ValueError("draft-only inventory mixed with a checked source")
+        # No client wording, excerpts or legal findings. Do not synthesize missing
+        # locations in older signed manifests using the current parser.
+        inventory = UnassessedArticleInventory.model_validate(check["unassessed_article_inventory"])
+        source_less["unassessed_article_inventory"] = inventory.model_dump(mode="json")
     return {"schema": "caseproof-statutory-evidence-v1", "status": check["status"], "corpus_pack_sha256": pack,
-            **selection, "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}
+            **selection, **source_less, "claim_support": "not_assessed", "rows": result, "omitted_rows": omitted, "skipped_regions": list(skipped)}
 
 
 def citation_only_export(report: dict[str, Any]) -> dict[str, Any]:

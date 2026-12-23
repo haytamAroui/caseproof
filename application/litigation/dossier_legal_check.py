@@ -14,9 +14,8 @@ from application.litigation.legal_semantic_advisory import (
     quoted_burden_modality_advisory,
     quoted_scope_advisory,
 )
+from application.litigation.statutory_occurrence import MAX_CHARS, MAX_ROWS, scan_without_source
 
-_MAX_ROWS = 200
-_MAX_CHARS = 300_000
 _ARTICLE_PREVIEW = 1800
 # A version/date asserted in the draft is not equivalent to the corpus owner's
 # chosen edition. This bounded cue does not resolve temporal applicability.
@@ -93,6 +92,7 @@ def build_dossier_legal_check(
         "claim_support": "not_assessed",
     }
     if config is None:
+        result["unassessed_article_inventory"] = scan_without_source(regions).model_dump(mode="json")
         return result
     if config.reviewed_manifest_sha256:
         result["reviewed_manifest_sha256"] = config.reviewed_manifest_sha256
@@ -103,10 +103,11 @@ def build_dossier_legal_check(
         config.edition_catalog is not None and config.edition_catalog.corpus_pack_sha256 != result["corpus_pack_sha256"]
     ):
         result["status"] = "corpus_unavailable"
+        result["unassessed_article_inventory"] = scan_without_source(regions).model_dump(mode="json")
         return result
     result["status"] = "checked_scope"
     records = {record.key: record for record in config.records}
-    remaining = _MAX_CHARS
+    remaining = MAX_CHARS
     for part, text in regions.items():
         # No clipped text is passed to the citation checker as a complete region.
         if len(text) > remaining:
@@ -125,7 +126,7 @@ def build_dossier_legal_check(
             authority=True,
             require_consistent_edition=True,
         ):
-            if len(result["rows"]) >= _MAX_ROWS:
+            if len(result["rows"]) >= MAX_ROWS:
                 result["omitted_rows"] += 1
                 continue
             start = text.rfind("\n", 0, obs.start) + 1

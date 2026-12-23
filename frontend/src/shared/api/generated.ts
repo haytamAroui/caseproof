@@ -115,6 +115,20 @@ export type Rows = DossierLegalRowView[];
 export type ScannedRegions = string[];
 export type SkippedRegions = string[];
 export type Status1 = "not_configured" | "corpus_unavailable" | "checked_scope" | "partial_scope";
+export type Basis1 = "draft_syntax_only";
+export type Article3 = string;
+export type End2 = number;
+export type Language2 = "fr" | "nl";
+export type Region1 = string;
+export type Start2 = number;
+/**
+ * @maxItems 200
+ */
+export type Locations = UnassessedArticleLocation[];
+export type OmittedLocations = number;
+export type ScannedRegions1 = string[];
+export type SkippedRegions1 = string[];
+export type SourceCheck = "not_performed";
 export type Schema = "caseproof-dossier-v1";
 export type SnapshotHash = string;
 
@@ -151,6 +165,7 @@ export interface DossierLegalCheckView {
   scanned_regions: ScannedRegions;
   skipped_regions: SkippedRegions;
   status: Status1;
+  unassessed_article_inventory?: UnassessedArticleInventory | null;
 }
 export interface DossierLegalRowView {
   article: Article;
@@ -232,4 +247,22 @@ export interface LegalSemanticAdvisoryView {
   source_end: SourceEnd;
   source_passage: SourcePassage;
   source_start: SourceStart;
+}
+/**
+ * No law text, finding, verdict, URI, source identity, or provider data in this projection.
+ */
+export interface UnassessedArticleInventory {
+  basis: Basis1;
+  locations: Locations;
+  omitted_locations: OmittedLocations;
+  scanned_regions: ScannedRegions1;
+  skipped_regions: SkippedRegions1;
+  source_check: SourceCheck;
+}
+export interface UnassessedArticleLocation {
+  article: Article3;
+  end: End2;
+  language: Language2;
+  region: Region1;
+  start: Start2;
 }

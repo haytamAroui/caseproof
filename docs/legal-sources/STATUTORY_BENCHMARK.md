@@ -38,6 +38,18 @@ The file passed to `--score` is a JSON **array** of such records. Engine `result
 
 Reports include counts, numerator/denominator and Wilson intervals; a zero denominator yields `null`, never perfect accuracy. Recall over **all** labeled cases is separate from results among completed cases. Compare FR/NL on matched pairs only; zero parity gap can mask wrong answers on both sides. Inspect critical false-clear and substitution IDs individually. Wilson intervals are descriptive at the observed denominator: do not treat multiple occurrences, shared provisions or translations as independent trials.
 
+### Draft locations are not source verifications
+
+The no-pack, empty-pack and quarantined-pack controls (B048–B050 in each language) contain real citations in the **draft**. The first implementation returned before parsing and missed all six, even though its refusal to attest the law was correct. No input, frozen answer or acceptance threshold changed. New native runs preserve an explicit syntax-only inventory with exact Word region and character offsets; positions, including repeated mentions, are never inferred from the answer key. Over-limit regions and omitted locations are declared. Neither a source lookup, a positive/negative legal finding, nor an AI opinion follows from this inventory.
+
+Read these separate denominators when comparing runs:
+
+- **Citation recall:** exact region/start/end and article, divided by *all* labeled draft occurrences, including unavailable sources and missing or failed runs. A missing, shifted or spurious location is not credited. `missed_occurrence_case_ids` identifies the affected cases.
+- **Decisive source outcome:** correctly bound edition/text plus exact PASS/FAIL, divided by *all targets expected to support a decisive textual check*. A correctly recognized article with unavailable text is not a successful source verification. A missing response to a decisive target remains in the denominator.
+- **Correct no-source abstention:** explicit location under an unavailable scope, with no checked row or source, divided by *all expected UNASSESSED locations*. An old empty report or case-wide error alone earns no credit. `exact_engine_outcome_all_targets` combines exact expected row outcomes and these explicit abstentions; it does not count them as certifications.
+
+The development fixture has **44 locations per language**, including **30** expected decisive results and **3** explicit no-source abstentions. The other **11** expect unresolved or absent-in-this-pack outcomes; they are not affirmative attestations. A successful synthetic replay still cannot qualify a legal source, approve an AI lane, or establish commercial readiness.
+
 ## Private lawyer-reviewed acceptance (outside Git)
 
 1. Two Belgian practitioners capable of reviewing the relevant language(s) independently label unseen scenarios blind to engine, AI and each other's output. Freeze input/label hashes and the adjudication rubric before collecting predictions. Adjudicate disagreements separately; keep pending/disputed cases in the manifest and report excluded counts. Secure independent attestations and links to the original official publication.
