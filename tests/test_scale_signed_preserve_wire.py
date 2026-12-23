@@ -256,3 +256,32 @@ def test_52_source_partial_receipts_resume_exact_missing_original_with_no_overwr
     assert reopened.json()["readback_complete"] and len(reopened.json()["sources"]) == 52
     assert all(r["readback"] == "verified" for r in reopened.json()["sources"])
     assert reopened.json()["total_pdf_pages"] == 50
+
+@pytest.mark.parametrize(("change", "code"), [("permission", 403), ("version", 409)])
+def test_transient_prewrite_rechecks_current_scope_before_creating(monkeypatch, change, code):
+    wire = PreserveWire(monkeypatch)
+    vid = wire.rows[2]["version_id"]
+    wire.faults[(vid, "prewrite")].append(504)
+
+    def after_transient():
+        return ("prewrite", 504) in wire.statuses[vid]
+
+    class Gate:
+        def require(self, **kw):
+            assert (kw["case_id"], kw["version_id"], kw["bearer"]) == (CASE_ID, vid, "synthetic")
+            if change == "permission" and after_transient():
+                raise AccessRejected(AccessFailure.PERMISSION_DENIED)
+
+    def manifest(bearer, case):
+        assert (bearer, case) == ("synthetic", CASE_ID)
+        rows = [r.copy() for r in wire.rows]
+        if change == "version" and after_transient():
+            rows[0]["version_id"] = str(uuid4())
+        return {"sources": rows}
+
+    wire.service.store.rights_gate = Gate()
+    wire.service.client.bundle_manifest.side_effect = manifest
+    response = wire.send(2)
+    assert response.status_code == code, response.text
+    assert wire.posts[vid] == 0 and not wire.objects
+    assert [s for kind, s in wire.statuses[vid] if kind == "prewrite"] == [400, 504]
