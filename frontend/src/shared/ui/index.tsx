@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useRegisterDirty } from './DirtyGuard';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { useLocale } from '../i18n';
 import { IconTone } from './Icons';
@@ -111,7 +112,11 @@ export function StateValue({
             : undefined);
   // Section 4.2 / 5.2: human support never shares green/red machine tones.
   const tone: StatusTone =
-    resolvedDimension === 'support' ? 'derived' : classifyStatusTone(value);
+    resolvedDimension === 'support'
+      ? 'derived'
+      : resolvedDimension === 'identity' && value === 'ambiguous'
+        ? 'impossible'
+        : classifyStatusTone(value);
   return (
     <div className="dimension" data-tone={tone}>
       <dt>{dimensionLabel(label)}</dt>
@@ -179,6 +184,8 @@ export function AiAdvisoryCard({
 
 /** Guard ephemeral form work; session loss still clears it immediately. */
 export function UnsavedChanges({ dirty }: { dirty: boolean }) {
+  const id = useId();
+  const registered = useRegisterDirty(`route-form:${id}`, dirty, 'page');
   const { t } = useLocale();
   const [destination, setDestination] = useState<HTMLAnchorElement | null>(
     null,
@@ -186,7 +193,7 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null),
     bypass = useRef(false);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || registered) return;
     function leave(event: MouseEvent) {
       if (
         bypass.current ||
@@ -224,11 +231,12 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
       document.removeEventListener('click', leave, true);
       window.removeEventListener('beforeunload', unload);
     };
-  }, [dirty]);
+  }, [dirty, registered]);
   useEffect(() => {
-    if (destination && dirty) dialog.current?.showModal();
+    if (destination && dirty && !registered) dialog.current?.showModal();
     else dialog.current?.close();
-  }, [destination, dirty]);
+  }, [destination, dirty, registered]);
+  if (registered) return null;
   return (
     <dialog
       ref={dialog}

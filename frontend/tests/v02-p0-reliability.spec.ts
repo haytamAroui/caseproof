@@ -227,12 +227,12 @@ test('UX-02 & UX-03: 50 clean + 1 mismatch keeps exact order; 10 unique exhibits
   for (let i = 1; i <= 10; i++) {
     findings.push(
       baseFinding(`ref-${i}`, `Pièce ${i}, p. 1`, {
-        source_version_id: `ver-${i}`,
+        version_id: `ver-${i}`,
       }),
     );
   }
   findings.push(
-    baseFinding('ref-1-dup', 'Pièce 1, p. 4', { source_version_id: 'ver-1' }),
+    baseFinding('ref-1-dup', 'Pièce 1, p. 4', { version_id: 'ver-1' }),
     baseFinding('law-1', 'Art. 8.4 BW', { finding_kind: 'legal' }),
   );
   for (let i = 11; i <= 50; i++) {
@@ -322,15 +322,15 @@ test('UX-03 tablist: ArrowRight obeys dirty guard, restores focus on Stay, and a
 }) => {
   await mockDossier(page, [
     baseFinding('ref-1a', 'Pièce 1, p. 1', {
-      source_version_id: 'ver-1',
+      version_id: 'ver-1',
       fidelity: 'quote_not_found',
     }),
     baseFinding('ref-1b', 'Pièce 1, p. 4', {
-      source_version_id: 'ver-1',
+      version_id: 'ver-1',
       fidelity: 'ocr_unreliable',
     }),
     baseFinding('ref-2', 'Pièce 2, p. 2', {
-      source_version_id: 'ver-2',
+      version_id: 'ver-2',
       fidelity: 'ocr_unreliable',
     }),
   ]);
@@ -365,4 +365,74 @@ test('UX-03 tablist: ArrowRight obeys dirty guard, restores focus on Stay, and a
   await expect(page.locator('#finding-title')).toContainText('Pièce 2, p. 2');
   await expect(tab2).toHaveAttribute('aria-selected', 'true');
   await expect(tab2).toBeFocused();
+});
+
+test('R1: browser forward/back and logout cannot silently discard a rationale or correction', async ({
+  page,
+}) => {
+  await page.route('**/v2/**', (route) => route.fulfill({ json: {} }));
+  await mockDossier(page, [
+    baseFinding('ref-1', 'Pièce 1, p. 1', { fidelity: 'quote_not_found' }),
+    baseFinding('ref-2', 'Pièce 2, p. 2', { fidelity: 'ocr_unreliable' }),
+  ]);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  const rationale = page.locator('.review-panel textarea');
+  await expect(rationale).toBeVisible();
+  await page.locator('a.brand').click();
+  await expect(page).not.toHaveURL(new RegExp(snapshot));
+  await page.goBack();
+  await expect(rationale).toBeVisible();
+  await rationale.fill('Unsubmitted rationale on this exact revision');
+  const dialog = page.locator('dialog[open]');
+  await page.evaluate(() => history.forward());
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stay here' }).click();
+  await expect(page).toHaveURL(new RegExp(snapshot));
+  await expect(rationale).toHaveValue(
+    'Unsubmitted rationale on this exact revision',
+  );
+  await page.evaluate(() => history.forward());
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Leave and discard form' }).click();
+  await expect(page).not.toHaveURL(new RegExp(snapshot));
+  await page.goBack();
+  await expect(rationale).toHaveValue('');
+  await rationale.fill('Still not recorded');
+  await page.getByRole('button', { name: 'End session' }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stay here' }).click();
+  await expect(rationale).toHaveValue('Still not recorded');
+});
+
+test('R1: same-document Back can be refused or explicitly approved without draft transfer', async ({
+  page,
+}) => {
+  await page.route('**/v2/**', (route) => route.fulfill({ json: {} }));
+  await page.addInitScript(() => {
+    if (!location.pathname.includes('/briefs/')) return;
+    const current = location.href;
+    history.replaceState({ idx: 0 }, '', '/workspace/');
+    history.pushState({ idx: 1 }, '', current);
+  });
+  await mockDossier(page, [
+    baseFinding('ref-1', 'Pièce 1, p. 1', { fidelity: 'quote_not_found' }),
+  ]);
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  const rationale = page.locator('.review-panel textarea');
+  const correction = page.locator('.correction-card textarea').nth(1);
+  await rationale.fill('Unsaved rationale');
+  await correction.fill('Unsaved Word replacement');
+  const dialog = page.locator('dialog[open]');
+  await page.evaluate(() => history.back());
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stay here' }).click();
+  await expect(rationale).toHaveValue('Unsaved rationale');
+  await expect(correction).toHaveValue('Unsaved Word replacement');
+  await page.evaluate(() => history.back());
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Leave and discard form' }).click();
+  await expect(page).not.toHaveURL(new RegExp(snapshot));
+  await page.goForward();
+  await expect(rationale).toHaveValue('');
+  await expect(correction).toHaveValue('');
 });

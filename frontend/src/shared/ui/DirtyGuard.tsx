@@ -3,29 +3,27 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { useBlocker } from 'react-router';
 import { useLocale } from '../i18n';
 import { Button } from './index';
 
 export type DirtyScope = 'finding' | 'page';
 
-type PendingTransition =
-  | {
-      kind: 'action';
-      scope: DirtyScope | 'all';
-      run: () => void;
-      restoreFocus?: HTMLElement | null;
-    }
-  | { kind: 'anchor'; anchor: HTMLAnchorElement };
+type PendingTransition = {
+  scope: DirtyScope | 'all';
+  run: () => void;
+  restoreFocus?: HTMLElement | null;
+};
 
 interface DirtyGuardApi {
   setDirty: (sourceKey: string, dirty: boolean, scope?: DirtyScope) => void;
   hasDirty: (scope?: DirtyScope | 'all') => boolean;
-  /** Runs `action` immediately if clean in `scope`, or opens confirmation dialog if dirty. */
   requestTransition: (
     action: () => void,
     options?: {
@@ -33,27 +31,59 @@ interface DirtyGuardApi {
       restoreFocus?: HTMLElement | null | undefined;
     },
   ) => void;
+  /** A change of display parameters that leaves the mounted draft intact. */
+  preserveDraftDuringDisplayChange: (action: () => void) => void;
 }
-
 const DirtyGuardContext = createContext<DirtyGuardApi | null>(null);
 
 /**
- * Coordinates unsaved form state across child review/correction panels so
- * switching findings, keyboard j/k, pagination, exhibit selectors, or
- * navigation links never silently discards unsaved text or attestations (UX-01).
- *
- * Scopes separate finding-local forms (`'finding'`, unmounted on finding switch)
- * from page-level forms (`'page'`, e.g. legal review inside DossierLegalCheck)
- * so switching exhibit findings never falsely blocks or clears an unrelated
- * page-level draft.
+ * Exactly one guard within the data router. Feature providers inherit it.
+ * Router-blocked PUSH, REPLACE and POP are checked against both scopes.
+ * Local finding/part changes are scoped to the forms they actually unmount;
+ * explicit approval never removes another still-mounted form's dirty flag.
  */
-export function DirtyGuardProvider({ children }: { children: ReactNode }) {
+export function DirtyGuardProvider({
+  children,
+  canBlock,
+  sessionActive = true,
+  subscribeSessionClear,
+}: {
+  children: ReactNode;
+  canBlock?: (() => boolean) | undefined;
+  sessionActive?: boolean;
+  subscribeSessionClear?: ((clear: () => void) => () => void) | undefined;
+}) {
+  const parent = useContext(DirtyGuardContext);
+  if (parent) return <>{children}</>;
+  return (
+    <RootDirtyGuardProvider
+      canBlock={canBlock}
+      sessionActive={sessionActive}
+      subscribeSessionClear={subscribeSessionClear}
+    >
+      {children}
+    </RootDirtyGuardProvider>
+  );
+}
+
+function RootDirtyGuardProvider({
+  children,
+  canBlock,
+  sessionActive,
+  subscribeSessionClear,
+}: {
+  children: ReactNode;
+  canBlock?: (() => boolean) | undefined;
+  sessionActive: boolean;
+  subscribeSessionClear?: ((clear: () => void) => () => void) | undefined;
+}) {
   const { t } = useLocale();
   const dirtyMap = useRef(new Map<string, DirtyScope>());
   const [anyDirty, setAnyDirty] = useState(false);
   const [pending, setPending] = useState<PendingTransition | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const bypassAnchor = useRef(false);
+  const routeTrigger = useRef<HTMLElement | null>(null);
+  const approvedScope = useRef<DirtyScope | 'all' | 'display' | null>(null);
 
   const syncDirtyFlag = useCallback(() => {
     setAnyDirty(dirtyMap.current.size > 0);
@@ -81,6 +111,37 @@ export function DirtyGuardProvider({ children }: { children: ReactNode }) {
     return false;
   }, []);
 
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    // Forced session expiry/revocation is never delayed by an unsaved draft.
+    if (!(canBlock?.() ?? sessionActive) || !hasDirty()) return false;
+    if (
+      currentLocation.pathname === nextLocation.pathname &&
+      currentLocation.search === nextLocation.search
+    )
+      return false; // hash/focus only
+    if (approvedScope.current === 'all') return false;
+    const sameRevision =
+      currentLocation.pathname === nextLocation.pathname &&
+      new URLSearchParams(currentLocation.search).get('snapshot') ===
+        new URLSearchParams(nextLocation.search).get('snapshot');
+    // A finding-local approval cannot authorize leaving a route or revision.
+    if (sameRevision && approvedScope.current !== null) return false;
+    return true;
+  });
+
+  const runApproved = useCallback(
+    (action: () => void, scope: DirtyScope | 'all' | 'display') => {
+      const previous = approvedScope.current;
+      approvedScope.current = scope;
+      try {
+        action();
+      } finally {
+        approvedScope.current = previous;
+      }
+    },
+    [],
+  );
+
   const requestTransition = useCallback(
     (
       action: () => void,
@@ -91,104 +152,96 @@ export function DirtyGuardProvider({ children }: { children: ReactNode }) {
     ) => {
       const scope = options?.scope ?? 'finding';
       if (!hasDirty(scope)) {
-        action();
+        runApproved(action, scope);
         return;
       }
       setPending({
-        kind: 'action',
         scope,
         run: action,
-        restoreFocus: options?.restoreFocus ?? null,
+        restoreFocus:
+          options?.restoreFocus ??
+          (document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null),
       });
     },
-    [hasDirty],
+    [hasDirty, runApproved],
+  );
+
+  const preserveDraftDuringDisplayChange = useCallback(
+    (action: () => void) => runApproved(action, 'display'),
+    [runApproved],
   );
 
   useEffect(() => {
     if (!anyDirty) return;
-    function onClick(event: MouseEvent) {
-      if (
-        bypassAnchor.current ||
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey ||
-        event.button !== 0
-      )
-        return;
-      const anchor =
-        event.target instanceof Element
-          ? event.target.closest('a[href]')
-          : null;
-      if (
-        !(anchor instanceof HTMLAnchorElement) ||
-        anchor.target ||
-        anchor.download ||
-        anchor.origin !== location.origin ||
-        (anchor.pathname === location.pathname &&
-          anchor.search === location.search)
-      )
-        return;
-      event.preventDefault();
-      event.stopPropagation();
-      setPending({ kind: 'anchor', anchor });
-    }
     function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (!(canBlock?.() ?? sessionActive)) return;
       event.preventDefault();
+      event.returnValue = '';
     }
-    document.addEventListener('click', onClick, true);
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => {
-      document.removeEventListener('click', onClick, true);
-      window.removeEventListener('beforeunload', onBeforeUnload);
-    };
-  }, [anyDirty]);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [anyDirty, canBlock, sessionActive]);
 
-  useEffect(() => {
+  const routeBlocked = blocker.state === 'blocked';
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (pending && anyDirty) {
-      if (!dialog.open) dialog.showModal();
+    if ((pending || routeBlocked) && sessionActive) {
+      if (!dialog.open) {
+        routeTrigger.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        dialog.showModal();
+      }
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [pending, anyDirty]);
+  }, [pending, routeBlocked, sessionActive]);
+
+  useEffect(
+    () =>
+      subscribeSessionClear?.(() => {
+        // External session expiry/revocation clears ephemeral data immediately.
+        dirtyMap.current.clear();
+        syncDirtyFlag();
+        setPending(null);
+        if (blocker.state === 'blocked') blocker.reset();
+      }),
+    [subscribeSessionClear, blocker, syncDirtyFlag],
+  );
 
   const stay = useCallback(() => {
-    const current = pending;
+    const focus = pending?.restoreFocus ?? routeTrigger.current;
     setPending(null);
-    if (current?.kind === 'anchor') {
-      current.anchor.focus();
-    } else if (current?.kind === 'action') {
-      current.restoreFocus?.focus();
-    }
-  }, [pending]);
+    if (blocker.state === 'blocked') blocker.reset();
+    dialogRef.current?.close();
+    focus?.focus();
+  }, [pending, blocker]);
 
   const discardAndContinue = useCallback(() => {
     const current = pending;
-    if (current?.kind === 'action' && current.scope !== 'all') {
-      for (const [key, entryScope] of dirtyMap.current.entries()) {
-        if (entryScope === current.scope) dirtyMap.current.delete(key);
-      }
-    } else {
-      dirtyMap.current.clear();
-    }
-    syncDirtyFlag();
     setPending(null);
     dialogRef.current?.close();
-    if (current?.kind === 'action') {
-      current.run();
-    } else if (current?.kind === 'anchor') {
-      bypassAnchor.current = true;
-      current.anchor.click();
-      bypassAnchor.current = false;
+    // Router proceeds with precisely the blocked destination, including POP.
+    // Flags disappear only as the actual owned forms reset or unmount.
+    if (blocker.state === 'blocked') {
+      blocker.proceed();
+    } else if (current) {
+      runApproved(current.run, current.scope);
     }
-  }, [pending, syncDirtyFlag]);
+  }, [pending, blocker, runApproved]);
 
   const api = useMemo<DirtyGuardApi>(
-    () => ({ setDirty, hasDirty, requestTransition }),
-    [setDirty, hasDirty, requestTransition],
+    () => ({
+      setDirty,
+      hasDirty,
+      requestTransition,
+      preserveDraftDuringDisplayChange,
+    }),
+    [setDirty, hasDirty, requestTransition, preserveDraftDuringDisplayChange],
   );
 
   return (
@@ -225,26 +278,21 @@ export function useDirtyGuard(): DirtyGuardApi {
     setDirty: () => {},
     hasDirty: () => false,
     requestTransition: (action) => action(),
+    preserveDraftDuringDisplayChange: (action) => action(),
   };
 }
 
-/**
- * Registers a panel's dirty state with an enclosing `DirtyGuardProvider`.
- * Returns `true` when registered inside a provider (so callers avoid mounting
- * duplicate `<dialog>` nodes), or `false` when standalone.
- */
 export function useRegisterDirty(
   sourceKey: string,
   dirty: boolean,
   scope: DirtyScope = 'finding',
 ): boolean {
   const ctx = useContext(DirtyGuardContext);
-  useEffect(() => {
+  // Register before the next browser event (no passive-effect race).
+  useLayoutEffect(() => {
     if (!ctx) return;
     ctx.setDirty(sourceKey, dirty, scope);
-    return () => {
-      ctx.setDirty(sourceKey, false, scope);
-    };
+    return () => ctx.setDirty(sourceKey, false, scope);
   }, [ctx, sourceKey, dirty, scope]);
   return ctx !== null;
 }

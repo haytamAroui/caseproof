@@ -738,6 +738,17 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reviewRationaleLabel:
       'Rationale (required, visible to authorized reviewers)',
     reviewSaveBtn: 'Save human decision',
+    reviewNextBtn: 'Next finding',
+    reviewSkipForNowBtn: 'Skip for now (no decision)',
+    reviewHumanReviewLabel: 'Human review',
+    reviewHistoryLabel: 'Saved review history',
+    reviewDecisionUnknown: 'Unknown decision',
+    reviewSupportUnavailable:
+      'Confirming support requires resolved source identity and a checked source location.',
+    reviewReviewerLabel: 'Reviewer',
+    reviewRequestLabel: 'request',
+    exhibitIdentityUnresolved: 'source identity unconfirmed',
+    exhibitReferenceGroupsSuffix: 'exhibit/reference groups',
     reviewSavedConfirm:
       'Saved. Your decision is confirmed from the durable ledger.',
     reviewSaveNextBtn: 'Save & Next finding',
@@ -1745,6 +1756,17 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reviewRationaleLabel:
       'Motivation (obligatoire, visible par les réviseurs autorisés)',
     reviewSaveBtn: 'Enregistrer la décision humaine',
+    reviewNextBtn: 'Constat suivant',
+    reviewSkipForNowBtn: 'Passer pour le moment (sans décision)',
+    reviewHumanReviewLabel: 'Appréciation humaine',
+    reviewHistoryLabel: 'Historique des décisions enregistrées',
+    reviewDecisionUnknown: 'Décision inconnue',
+    reviewSupportUnavailable:
+      'Confirmer l’appui exige une pièce identifiée et une localisation vérifiée.',
+    reviewReviewerLabel: 'Réviseur',
+    reviewRequestLabel: 'requête',
+    exhibitIdentityUnresolved: 'identité de la source non confirmée',
+    exhibitReferenceGroupsSuffix: 'groupes de pièces et renvois',
     reviewSavedConfirm:
       'Enregistré. Votre décision est confirmée dans le registre durable.',
     reviewSaveNextBtn: 'Enregistrer et passer au suivant',
@@ -2761,6 +2783,17 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reviewRationaleLabel:
       'Motivering (verplicht, zichtbaar voor bevoegde beoordelaars)',
     reviewSaveBtn: 'Menselijke beslissing opslaan',
+    reviewNextBtn: 'Volgende bevinding',
+    reviewSkipForNowBtn: 'Voorlopig overslaan (geen beslissing)',
+    reviewHumanReviewLabel: 'Menselijke beoordeling',
+    reviewHistoryLabel: 'Opgeslagen beslissingen',
+    reviewDecisionUnknown: 'Onbekende beslissing',
+    reviewSupportUnavailable:
+      'Onderbouwing bevestigen vereist een geïdentificeerd stuk en gecontroleerde bronlocatie.',
+    reviewReviewerLabel: 'Beoordelaar',
+    reviewRequestLabel: 'verzoek',
+    exhibitIdentityUnresolved: 'bronidentiteit niet bevestigd',
+    exhibitReferenceGroupsSuffix: 'groepen van stukken en verwijzingen',
     reviewSavedConfirm:
       'Opgeslagen. Uw beslissing is bevestigd in het duurzame register.',
     reviewSaveNextBtn: 'Opslaan en volgende',
@@ -3114,6 +3147,22 @@ const SUPPORT_NOT_ASSESSED_LABEL: Record<Locale, string> = {
   nl: 'Geen beslissing',
 };
 
+/** Use the dimension namespace: a human decision is not machine verification. */
+export function localizeStateLabel(
+  locale: Locale,
+  raw: string,
+  dimension?: string,
+): string {
+  const key = raw.toLowerCase();
+  if (dimension === 'support' && key === 'not_assessed')
+    return SUPPORT_NOT_ASSESSED_LABEL[locale];
+  return (
+    STATE_VALUES[locale][key] ??
+    STATE_VALUES.en[key] ??
+    raw.replaceAll('_', ' ')
+  );
+}
+
 const DIMENSION_LABELS: Record<Locale, Record<string, string>> = {
   en: {},
   fr: {
@@ -3167,17 +3216,8 @@ export function LocaleProvider({
       locale,
       setLocale,
       t: (key: string) => dict[key] ?? MESSAGES.en[key] ?? key,
-      stateLabel: (raw: string, dimension?: string) => {
-        const key = raw.toLowerCase();
-        if (dimension === 'support' && key === 'not_assessed') {
-          return SUPPORT_NOT_ASSESSED_LABEL[locale];
-        }
-        return (
-          STATE_VALUES[locale][key] ??
-          STATE_VALUES.en[key] ??
-          raw.replaceAll('_', ' ')
-        );
-      },
+      stateLabel: (raw: string, dimension?: string) =>
+        localizeStateLabel(locale, raw, dimension),
       dimensionLabel: (label: string) =>
         DIMENSION_LABELS[locale][label] ?? label,
       legalStatusLabel: (status: string) => {
@@ -3211,13 +3251,8 @@ export function useLocale(): LocaleContextValue {
     locale: 'en',
     setLocale: () => {},
     t: (key: string) => MESSAGES.en[key] ?? key,
-    stateLabel: (raw: string, dimension?: string) => {
-      const key = raw.toLowerCase();
-      if (dimension === 'support' && key === 'not_assessed') {
-        return SUPPORT_NOT_ASSESSED_LABEL.en;
-      }
-      return STATE_VALUES.en[key] ?? raw.replaceAll('_', ' ');
-    },
+    stateLabel: (raw: string, dimension?: string) =>
+      localizeStateLabel('en', raw, dimension),
     dimensionLabel: (label: string) => label,
     legalStatusLabel: (status: string) => {
       if (status === 'PASS') return MESSAGES.en.legalPass ?? status;

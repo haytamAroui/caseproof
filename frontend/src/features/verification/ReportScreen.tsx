@@ -181,9 +181,12 @@ function ReportScreenContent({
       focusReference.current = null;
       const buttons =
         queueRef.current?.querySelectorAll<HTMLButtonElement>('button.finding');
-      Array.from(buttons ?? [])
-        .find((button) => button.dataset.referenceId === target)
-        ?.focus();
+      const targetButton = Array.from(buttons ?? []).find(
+        (button) => button.dataset.referenceId === target,
+      );
+      if (targetButton && targetButton.getClientRects().length > 0)
+        targetButton.focus();
+      else inspectionRef.current?.focus();
     }
     if (focusExhibitKey.current) {
       const targetKey = focusExhibitKey.current;
@@ -251,17 +254,31 @@ function ReportScreenContent({
   const failureBanners = collectReportFailureBanners(report);
   const pageSize = 50;
   const rawPage = Number(params.get('page') ?? 0);
-  const projection = buildQueueProjection(exhibitFindings, {
+  let projection = buildQueueProjection(exhibitFindings, {
     filter,
     search,
     rawPage,
     pageSize,
   });
+  // Old deep links may name a finding without a page. Resolve it with the
+  // same queue order, while preserving intentional page/filter selections.
+  const deepLinkFinding = params.get('finding');
+  if (!params.has('page') && deepLinkFinding) {
+    const target = projection.resolveTarget(deepLinkFinding);
+    if (target && !target.resetFilters)
+      projection = buildQueueProjection(exhibitFindings, {
+        filter,
+        search,
+        rawPage: target.page,
+        pageSize,
+      });
+  }
   const { filtered, page, visible } = projection;
   // Default selection follows the canonical queue order (never raw unsorted index 0)
   // so the initially inspected finding matches the top visible queue row (UX-02).
   const selected =
     exhibitFindings.find((f) => f.reference_id === params.get('finding')) ??
+    visible[0] ??
     filtered[0] ??
     projection.orderedAll[0];
   function selectReference(
@@ -301,7 +318,7 @@ function ReportScreenContent({
     };
     // Revealing the already-selected finding inside the review tab never unmounts its form.
     if (sameFinding && activeView === 'review') {
-      apply();
+      dirtyGuard.preserveDraftDuringDisplayChange(apply);
       return;
     }
     dirtyGuard.requestTransition(apply, {
@@ -327,7 +344,7 @@ function ReportScreenContent({
       );
     };
     if (!first || first.reference_id === selected?.reference_id) {
-      apply();
+      dirtyGuard.preserveDraftDuringDisplayChange(apply);
       return;
     }
     dirtyGuard.requestTransition(apply, {
@@ -336,17 +353,19 @@ function ReportScreenContent({
     });
   }
   function resetPage() {
-    setParams(
-      (p) => {
-        // Pin the currently open finding in the URL so changing a filter or search
-        // never silently unmounts an open dirty ReviewPanel/CorrectionPanel (UX-01).
-        if (!p.get('finding') && selected) {
-          p.set('finding', selected.reference_id);
-        }
-        p.set('page', '0');
-        return p;
-      },
-      { replace: true, state: location.state },
+    dirtyGuard.preserveDraftDuringDisplayChange(() =>
+      setParams(
+        (p) => {
+          // Pin the currently open finding in the URL so changing a filter or search
+          // never silently unmounts an open dirty ReviewPanel/CorrectionPanel (UX-01).
+          if (!p.get('finding') && selected) {
+            p.set('finding', selected.reference_id);
+          }
+          p.set('page', '0');
+          return p;
+        },
+        { replace: true, state: location.state },
+      ),
     );
   }
   return (
@@ -1037,6 +1056,8 @@ function ReportScreenContent({
                         ? () => {
                             dirtyGuard.requestTransition(
                               () => {
+                                focusReference.current =
+                                  nextFinding.reference_id;
                                 setParams(
                                   (p) => {
                                     p.set('finding', nextFinding.reference_id);
@@ -1368,7 +1389,8 @@ function FindingInspection({
   const readerRef = useRef<HTMLDivElement>(null);
   const widthControlId = useId();
   const reduceMotion = useReducedMotion();
-  const { t } = useLocale();
+  const { t, categoryLabel } = useLocale();
+  const category = triageCategoryOf(finding);
   return (
     <div className="cockpit-reader">
       <div className="cockpit-toolbar">
@@ -1452,12 +1474,32 @@ function FindingInspection({
         <div className="cockpit-draft">
           <p className="eyebrow">{t('selectedReference')}</p>
           <h2 id="finding-title">{finding.literal}</h2>
+          <span
+            className="finding-category-pill"
+            data-tone={TRIAGE_TONE[category]}
+          >
+            <IconTone tone={TRIAGE_TONE[category]} size={12} />{' '}
+            {categoryLabel(category)}
+          </span>
           <dl className="dimensions cockpit-reference-dimensions">
-            <StateValue label="Identity" value={finding.identity} />
-            <StateValue label="Page mapping" value={finding.page_mapping} />
-            <StateValue label="Fidelity" value={finding.fidelity} />
+            <StateValue
+              label="Identity"
+              dimension="identity"
+              value={finding.identity}
+            />
+            <StateValue
+              label="Page mapping"
+              dimension="page_mapping"
+              value={finding.page_mapping}
+            />
+            <StateValue
+              label="Fidelity"
+              dimension="fidelity"
+              value={finding.fidelity}
+            />
             <StateValue
               label="Human support (frozen report)"
+              dimension="support"
               value={finding.support}
             />
           </dl>

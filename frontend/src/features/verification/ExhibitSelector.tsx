@@ -28,11 +28,12 @@ function extractExhibitIdentity(finding: FindingView): {
   const displayLabel = explicitLabel ?? parsedLabel ?? finding.literal.trim();
 
   if (
-    typeof finding.source_version_id === 'string' &&
-    finding.source_version_id.trim()
+    finding.identity === 'resolved' &&
+    typeof finding.version_id === 'string' &&
+    finding.version_id.trim()
   ) {
     return {
-      key: `src:${finding.source_version_id.trim()}`,
+      key: `src:${finding.version_id.trim()}`,
       label: displayLabel,
     };
   }
@@ -168,6 +169,8 @@ export function ExhibitSelector({
               <span>
                 {group.label}
                 {group.count > 1 ? ` (${group.count})` : ''}
+                {!group.key.startsWith('src:') &&
+                  ` · ${t('exhibitIdentityUnresolved')}`}
               </span>
             </button>
           );
@@ -221,12 +224,19 @@ export function ExhibitSelector({
             <option key={group.key} value={group.key}>
               {group.label}
               {group.count > 1 ? ` (${group.count})` : ''}
+              {!group.key.startsWith('src:') &&
+                ` · ${t('exhibitIdentityUnresolved')}`}
             </option>
           ))}
         </select>
       </label>
       <span className="small tabular-nums">
-        {groups.length} {t('exhibitCountSuffix')}
+        {groups.length}{' '}
+        {t(
+          groups.every((group) => group.key.startsWith('src:'))
+            ? 'exhibitCountSuffix'
+            : 'exhibitReferenceGroupsSuffix',
+        )}
       </span>
     </div>
   );

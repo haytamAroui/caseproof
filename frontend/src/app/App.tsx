@@ -5,7 +5,8 @@ import { ExportsScreen } from '../features/exports';
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Link,
   Route,
   Routes,
@@ -33,7 +34,13 @@ import {
 } from '../shared/session';
 import type { SessionHost } from '../shared/session';
 import { LanguageSwitcher, LocaleProvider, useLocale } from '../shared/i18n';
-import { Button, IconBrandMark, Notice } from '../shared/ui';
+import {
+  Button,
+  DirtyGuardProvider,
+  IconBrandMark,
+  Notice,
+  useDirtyGuard,
+} from '../shared/ui';
 import { createQueryClient } from './query';
 import { MatterJourney } from './MatterJourney';
 import { PrimaryNavigation } from './PrimaryNavigation';
@@ -185,7 +192,21 @@ function ReviewWorkspace({ api }: { api: ApiClient }) {
     />
   );
 }
+function GuardedWorkspace({ api }: { api: ApiClient }) {
+  const session = useSession();
+  const controller = useSessionController();
+  return (
+    <DirtyGuardProvider
+      canBlock={() => controller.getSnapshot().connected}
+      sessionActive={session.connected}
+      subscribeSessionClear={controller.onClear}
+    >
+      <Workspace api={api} />
+    </DirtyGuardProvider>
+  );
+}
 function Workspace({ api }: { api: ApiClient }) {
+  const dirtyGuard = useDirtyGuard();
   const session = useSession();
   const controller = useSessionController();
   const navigate = useNavigate();
@@ -277,7 +298,12 @@ function Workspace({ api }: { api: ApiClient }) {
             {session.connected && (
               <Button
                 className="button-secondary button-compact"
-                onClick={() => controller.clear()}
+                onClick={(event) =>
+                  dirtyGuard.requestTransition(() => controller.clear(), {
+                    scope: 'all',
+                    restoreFocus: event.currentTarget,
+                  })
+                }
               >
                 {t('endSession')}
               </Button>
@@ -413,14 +439,18 @@ export function App() {
     });
     return { session, query, api: new ApiClient(session) };
   });
+  const [router] = useState(() =>
+    createBrowserRouter(
+      [{ path: '*', element: <GuardedWorkspace api={composition.api} /> }],
+      { basename: '/workspace' },
+    ),
+  );
   useEffect(() => () => composition.session.clear(), [composition]);
   return (
     <LocaleProvider>
       <SessionContext.Provider value={composition.session}>
         <QueryClientProvider client={composition.query}>
-          <BrowserRouter basename="/workspace">
-            <Workspace api={composition.api} />
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </QueryClientProvider>
       </SessionContext.Provider>
     </LocaleProvider>
