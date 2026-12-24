@@ -94,3 +94,35 @@ def test_one_actual_selected_post_survives_immediate_document_navigation(kind, v
             server.shutdown()
     assert seen["POST", ADVICE] == seen["POST", BASE + "/consent"] == 1
     assert seen["GET", ADVICE] == seen["POST", stale] == 1
+
+
+def test_f1_report_navigation_selects_review_not_export_for_same_snapshot():
+    from scripts.workspace_browser_live import open_preserved_report
+
+    prefix = f"/workspace/matters/{CASE}"
+    target = f"{prefix}/briefs/{BRIEF}?snapshot={SNAP}"
+    export = f"{prefix}/exports?brief={BRIEF}&snapshot={SNAP}"
+    other = f"{prefix}/briefs/{BRIEF}?snapshot={'e' * 64}"
+    html = f"<a href='{target}'>Open preserved report</a><a href='{export}'>Reviewed exports</a><a href='{other}'>Other report</a>"
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(channel=os.getenv("CASEPROOF_TEST_CHROMIUM_CHANNEL"))
+        try:
+            page = browser.new_page()
+            origin = "http://127.0.0.1:8765"
+            visited = []
+
+            def route(request):
+                path = request.request.url.removeprefix(origin)
+                visited.append(path)
+                request.fulfill(status=200, content_type="text/html", body=(
+                    html if path == "/catalog" else "<h1>Review the evidence</h1>" if path == target
+                    else "<h1>Incorrect destination</h1>"))
+
+            page.route(origin + "/**", route)
+            page.goto(origin + "/catalog")
+            assert page.locator(f'a[href$="snapshot={SNAP}"]').count() == 2
+            open_preserved_report(page, CASE, SNAP)
+            assert page.url == origin + target
+            assert visited == ["/catalog", target]
+        finally:
+            browser.close()

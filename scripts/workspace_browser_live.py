@@ -13,12 +13,22 @@ from playwright.sync_api import Page, Request, Response, expect, sync_playwright
 ORIGIN = 'http://127.0.0.1:8765'
 
 
+def open_preserved_report(page: Page, case: str, snapshot: str) -> None:
+    # The catalog has two legitimate links to the same snapshot: report review
+    # and signed exports. Select only the report route, not a suffix shared by both.
+    link = page.locator(f'a[href^="/workspace/matters/{case}/briefs/"][href$="?snapshot={snapshot}"]')
+    expect(link).to_have_count(1, timeout=30000)
+    expect(link).to_be_visible(timeout=30000)
+    link.click()
+    expect(page.get_by_role('heading', name='Review the evidence')).to_be_visible(timeout=30000)
+
+
 class WorkspaceBrowserAcceptance:
     def __init__(self, case: str, snapshot: str) -> None:
         self.case, self.snapshot = case, snapshot
         self.driver = sync_playwright().start()
         self.browser = self.driver.chromium.launch()
-        self.context = self.browser.new_context()
+        self.context = self.browser.new_context(locale='en-US')
         self.page = self.context.new_page()
         self.external: list[bool] = []
         def observe(request: Request) -> None:
@@ -56,8 +66,9 @@ class WorkspaceBrowserAcceptance:
             raise RuntimeError('F1_SIGNED_CHRONOLOGICAL_CATALOG_FAILED')
         print('F1_GENUINE_MATTER_TITLE_AND_V2_REPORT_CATALOG_PASSED', flush=True)
         expect(page.get_by_role('heading', name='Preserved reports')).to_be_visible(timeout=30000)
-        page.locator(f'a[href$="snapshot={self.snapshot}"]').click()
-        expect(page.get_by_role('heading', name='Review the evidence')).to_be_visible(timeout=30000)
+        print('F1_STAGE_OPEN_EXACT_PRESERVED_REPORT', flush=True)
+        open_preserved_report(page, self.case, self.snapshot)
+        print('F1_GENUINE_EXACT_PRESERVED_REPORT_OPENED', flush=True)
         if os.getenv('CASEPROOF_F2_BROWSER_LIVE') == 'YES':
             print('F2_GENUINE_REPORT_OPENED_WAITING_FOR_SOURCE', flush=True)
             try:
@@ -116,7 +127,7 @@ class WorkspaceBrowserAcceptance:
         # Fresh browser remains authenticated until the later real grant revoke.
         print('F1_STAGE_FOREIGN_UNGRANTED', flush=True)
         for role in ('ungranted', 'foreign'):
-            context = self.browser.new_context()
+            context = self.browser.new_context(locale='en-US')
             other = context.new_page()
             try:
                 other.goto(ORIGIN + '/workspace/')
@@ -134,7 +145,7 @@ class WorkspaceBrowserAcceptance:
             finally:
                 context.close()
         print('F1_STAGE_EXPIRY_CONTEXT', flush=True)
-        expiry_context = self.browser.new_context()
+        expiry_context = self.browser.new_context(locale='en-US')
         expired = expiry_context.new_page()
         try:
             expired.clock.install()
@@ -160,8 +171,7 @@ class WorkspaceBrowserAcceptance:
             print('F1_STAGE_FRESH_LOGIN_RECOVERY', flush=True)
             expired.get_by_role('button', name='Reopen previous location', exact=True).click()
             expect(expired.get_by_role('heading', name='Preserved reports')).to_be_visible(timeout=30000)
-            expired.locator(f'a[href$="snapshot={self.snapshot}"]').click()
-            expect(expired.get_by_role('heading', name='Review the evidence')).to_be_visible(timeout=30000)
+            open_preserved_report(expired, self.case, self.snapshot)
             print('F1_GENUINE_EXPIRED_HISTORY_EXPLICIT_RELOGIN_REOPEN_PASSED', flush=True)
         finally:
             expiry_context.close()
