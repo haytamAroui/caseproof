@@ -105,7 +105,8 @@ begin
  -- insert receipt AND matching owner audit. Journal membership alone never suffices.
  for c in select id from caseproof.cases where org_id=f.org_id order by id loop
    if not exists(select 1 from caseproof.cases where org_id=f.org_id and id=c and created_by_user=f.owner_id
-        and effective_policy_version='caseproof-dev-txt-v1')
+        and effective_policy_version='caseproof-dev-txt-v1' and legal_hold is false
+        and deleted_at is null and purge_started_at is null)
       or 1<>(select count(*) from caseproof._dev_journey_operations op join caseproof.audit_events a
          on a.org_id=op.org_id and a.case_id=c and a.actor_type='human' and a.actor_user_id=op.actor_id
          and a.correlation_id=op.request_id and a.input_sha256_hex=op.input_sha
