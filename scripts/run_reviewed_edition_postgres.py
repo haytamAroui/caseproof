@@ -22,7 +22,7 @@ from scripts.verify_s2_002_database import ROOT, SCHEMA_BOOTSTRAP
 
 PORT = "56427"
 DB = "caseproof_302_synthetic"
-LAST_MIGRATION = "20261224120000_caseproof_matter_title_and_report_order.sql"
+LAST_MIGRATION = "20261224213000_caseproof_m05_stale_recovery.sql"
 GEOMETRY_TESTS = frozenset({
     "test_geometry_batch_order_and_exact_payload_mapped_300",
     "test_geometry_batch_actor_case_digest_and_process_denials",
@@ -42,10 +42,10 @@ TESTS = GEOMETRY_TESTS | RIGHTS_TESTS | frozenset({
 
 def literal_paths() -> list[Path]:
     paths = replay_plan()
-    if (len(paths) != 86 or paths != sorted(MIGRATIONS.glob("*.sql"))
+    if (len(paths) != 87 or paths != sorted(MIGRATIONS.glob("*.sql"))
             or paths[-1].name != LAST_MIGRATION
             or any(p.is_symlink() or p.resolve().parent != MIGRATIONS.resolve() for p in paths)):
-        raise ValueError("This runner expects the exact reviewed 86-file literal inventory")
+        raise ValueError("This runner expects the exact reviewed 87-file literal inventory")
     return paths
 
 

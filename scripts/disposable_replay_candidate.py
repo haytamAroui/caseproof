@@ -7,6 +7,7 @@ and never rewrites applied migration history.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -35,6 +36,15 @@ def replay_plan(plan_path: Path = PLAN) -> list[Path]:
     proposed = prefix + suffix
     if len(set(proposed)) != len(actual) or set(proposed) != set(actual):
         raise ValueError("Candidate does not install each migration exactly once")
+    # The newly reviewed append is byte-pinned as well as filename-pinned.
+    # Historical applied-source receipts are independently checked in verify_lineage.
+    digests = document.get("reviewed_append_sha256")
+    if not isinstance(digests, dict) or not digests:
+        raise ValueError("Missing reviewed migration append fingerprint")
+    for name, digest in digests.items():
+        if (name not in actual or not isinstance(digest, str)
+                or hashlib.sha256((MIGRATIONS / name).read_bytes()).hexdigest() != digest):
+            raise ValueError("Reviewed migration append fingerprint changed")
     return [MIGRATIONS / name for name in proposed]
 
 

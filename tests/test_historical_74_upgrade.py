@@ -24,12 +24,12 @@ def test_all_74_deployed_original_sql_sources_are_fingerprint_verified() -> None
         assert hashlib.sha256(source.read_bytes()).hexdigest() == expected
     record_names = {row[0] for row in records}
     assert PR204.name not in record_names
-    assert len(PENDING) == 14
+    assert len(PENDING) == 15
     assert [p.name for p in PENDING] == sorted(p.name for p in PENDING)
     latest_repo_migration = sorted(
         (Path(__file__).resolve().parents[1] / "supabase/migrations").glob("*.sql")
     )[-1].name
-    assert PENDING[-1].name == latest_repo_migration
+    assert PENDING[-1].name == latest_repo_migration == "20261224213000_caseproof_m05_stale_recovery.sql"
     for pending in PENDING:
         assert pending.is_file()
         assert pending.name not in record_names

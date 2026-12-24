@@ -88,7 +88,11 @@
     "20261223140000_caseproof_reviewed_edition_choices.sql",
     "20261223150000_caseproof_signed_ocr_geometry_batch.sql",
     "20261223160000_caseproof_signed_rights_bundle_snapshot.sql",
-    "20261224120000_caseproof_matter_title_and_report_order.sql"
+    "20261224120000_caseproof_matter_title_and_report_order.sql",
+    "20261224213000_caseproof_m05_stale_recovery.sql"
   ],
-  "deferred_suffix": []
+  "deferred_suffix": [],
+  "reviewed_append_sha256": {
+    "20261224213000_caseproof_m05_stale_recovery.sql": "9ef4572ac9a6a53a711c3d6a3c3c2afd25a6c2301467f315f88a97e25e3a0592"
+  }
 }

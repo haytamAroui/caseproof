@@ -128,7 +128,12 @@ def _verify_rights_snapshot_concurrency(guest, owner, org, case, doc, version, r
     print("RIGHTS_SNAPSHOT_CONCURRENT_POLICY_AND_GRANT_REVOCATION_PASSED", flush=True)
 
 
-def main(*, before_final_migration=None):
+def main(*, before_migration=None):
+    paths = sorted((ROOT / 'supabase/migrations').glob('*.sql'))
+    if before_migration is not None and sum(
+        path.name == before_migration[0] for path in paths
+    ) != 1:
+        raise ValueError('Named legacy fixture migration must occur exactly once')
     env = _env()
     _run(SCHEMA_BOOTSTRAP + """
 create role service_role nologin;
@@ -152,10 +157,9 @@ alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated;
 grant select,insert on storage.objects to authenticated;
 """, env)
-    paths = sorted((ROOT / 'supabase/migrations').glob('*.sql'))
     for path in paths:
-        if path == paths[-1] and before_final_migration is not None:
-            before_final_migration(env, path)
+        if before_migration is not None and path.name == before_migration[0]:
+            before_migration[1](env, path)
         _run(path.read_text(encoding="utf-8"), env)
         _run(f"insert into supabase_migrations.schema_migrations values('{path.name.split('_')[0]}');", env)
     print('RETENTION_FULL_SCHEMA_INSTALLED', flush=True)

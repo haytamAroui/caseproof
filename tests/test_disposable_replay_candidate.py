@@ -1,6 +1,7 @@
 """Candidate SQL replay is a bounded disposable experiment, not release approval."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -17,12 +18,16 @@ from scripts.disposable_replay_candidate import (
 def test_candidate_is_complete_and_exactly_pinned_in_natural_order() -> None:
     ordered = replay_plan()
     source = sorted(MIGRATIONS.glob("*.sql"))
-    assert len(ordered) == len(source) == 86
+    assert len(ordered) == len(source) == 87
     assert ordered == source
     assert len(ordered) == len(set(ordered))
     manifest = json.loads(PLAN.read_text())
     assert manifest["expected_sorted_files"] == [p.name for p in source]
     assert manifest["deferred_suffix"] == []
+    assert ordered[-1].name == "20261224213000_caseproof_m05_stale_recovery.sql"
+    assert manifest["reviewed_append_sha256"] == {
+        ordered[-1].name: hashlib.sha256(ordered[-1].read_bytes()).hexdigest()
+    }
 
 
 def test_known_ocr_table_dependency_is_ordered_correctly() -> None:
@@ -38,6 +43,15 @@ def test_candidate_does_not_silently_admit_new_migration(tmp_path: Path) -> None
     edited = tmp_path / "candidate.json"
     edited.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="Migration files"):
+        replay_plan(edited)
+
+
+def test_candidate_rejects_unreviewed_append_bytes(tmp_path: Path) -> None:
+    document = json.loads(PLAN.read_text())
+    document["reviewed_append_sha256"][document["expected_sorted_files"][-1]] = "0" * 64
+    edited = tmp_path / "candidate.json"
+    edited.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="Reviewed migration append fingerprint changed"):
         replay_plan(edited)
 
 

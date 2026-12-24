@@ -17,6 +17,11 @@ from scripts.verify_m1_live_positive_original import _remove_original
 def verify_storage_empty(key: str, paths: list[str]) -> None:
     """Independently list the exact owned Storage prefixes after deletion."""
     prefixes = {"/".join(path.split("/")[:2]) + "/" for path in paths}
+    verify_storage_prefixes_empty(key, prefixes)
+
+
+def verify_storage_prefixes_empty(key: str, prefixes: set[str]) -> None:
+    """Require independent Storage absence at each independently proved matter prefix."""
     for prefix in sorted(prefixes):
         headers = {"apikey": key, "Content-Type": "application/json"}
         if key.startswith("eyJ"):
