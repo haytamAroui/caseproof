@@ -48,7 +48,13 @@ class WorkspaceBrowserAcceptance:
         page.goto(ORIGIN + '/workspace/')
         self.login(page)
         expect(page.get_by_role('heading', name='Your permitted matters')).to_be_visible(timeout=30000)
-        page.locator(f'a[href="/workspace/matters/{self.case}"]').click()
+        matter = page.locator(f'a[href="/workspace/matters/{self.case}"]')
+        expect(matter.get_by_text('Synthetic Belgian dossier', exact=True)).to_be_visible(timeout=30000)
+        with page.expect_response(lambda r: r.url.endswith('/reports')) as catalog:
+            matter.click()
+        if catalog.value.status != 200:
+            raise RuntimeError('F1_SIGNED_CHRONOLOGICAL_CATALOG_FAILED')
+        print('F1_GENUINE_MATTER_TITLE_AND_V2_REPORT_CATALOG_PASSED', flush=True)
         expect(page.get_by_role('heading', name='Preserved reports')).to_be_visible(timeout=30000)
         page.locator(f'a[href$="snapshot={self.snapshot}"]').click()
         expect(page.get_by_role('heading', name='Review the evidence')).to_be_visible(timeout=30000)

@@ -132,6 +132,28 @@ def json_request(token, method, path, payload=None):
     return json.loads(raw)
 
 
+def read_reviewed_visual_regions(token, base, snapshot, finding):
+    """Read and validate each selected frozen crop before fixture attestation."""
+    from PIL import Image
+
+    if re.fullmatch(r"[a-f0-9]{64}", snapshot) is None:
+        raise RuntimeError("DOSSIER_VISUAL_SNAPSHOT_INVALID")
+    reviewed = []
+    for region in finding.get("visual_assessment", {}).get("regions", []):
+        region_id, expected = region["region_id"], region["crop_sha256"]
+        if re.fullmatch(r"[a-f0-9]{64}", region_id) is None or region_id in reviewed:
+            raise RuntimeError("DOSSIER_VISUAL_REGION_INVALID")
+        status, png = request(token, "GET", base + f"/snapshots/{snapshot}/regions/{region_id}/crop")
+        if status != 200 or hashlib.sha256(png).hexdigest() != expected:
+            raise RuntimeError("DOSSIER_VISUAL_CROP_HASH_FAILED")
+        with Image.open(io.BytesIO(png)) as image:
+            if image.format != "PNG":
+                raise RuntimeError("DOSSIER_VISUAL_CROP_FORMAT_FAILED")
+            image.verify()
+        reviewed.append(region_id)
+    return sorted(reviewed)
+
+
 def correction_export(token, base, expected, *, decisions):
     """Reopen the known revision with current export rights and its actual decision ledger."""
     snapshot = expected["snapshot_hash"]
@@ -659,9 +681,17 @@ def main():
         status, png = request(token, 'POST', f'/dev/live/matters/{case}/sources/{scan["document_id"]}/{scan["version_id"]}/crop', crop)
         if status != 200 or not png.startswith(bytes.fromhex('89504e47')):
             raise RuntimeError('DOSSIER_CROP_FAILED')
+        region_ids = read_reviewed_visual_regions(token, base, report['snapshot_hash'], scanned)
         review = {'snapshot_hash': report['snapshot_hash'], 'reference_id': scanned['reference_id'],
                   'request_id': str(uuid4()), 'decision': 'CONFIRMED_SUPPORTED',
-                  'rationale': 'Signed synthetic reviewer inspected original scan, printed label and OCR uncertainty'}
+                  'rationale': 'Signed synthetic reviewer inspected original scan, printed label and OCR uncertainty',
+                  'reviewed_region_ids': region_ids}
+        if region_ids:
+            missing, _ = request(token, 'POST', base + '/reviews', {
+                **review, 'request_id': str(uuid4()), 'reviewed_region_ids': []})
+            if missing != 409:
+                raise RuntimeError('DOSSIER_UNINSPECTED_VISUAL_REVIEW_NOT_DENIED')
+            print('DOSSIER_SELECTED_FROZEN_REGIONS_HASH_VERIFIED_AND_EMPTY_ATTESTATION_DENIED', flush=True)
         paragraph_path = base + '/paragraphs/inspection?ordinal=1&snapshot_hash=' + report['snapshot_hash']
         paragraph = json_request(token, 'GET', paragraph_path)
         if (
@@ -679,7 +709,9 @@ def main():
                 raise RuntimeError('DOSSIER_PARAGRAPH_INSPECTION_ACCESS_NOT_DENIED')
         json_request(token, 'POST', base + '/reviews', review)
         exported = json_request(token, 'GET', base + '/export?snapshot_hash=' + report['snapshot_hash'])
-        if len(exported['human_decisions']) != 1 or exported['human_decisions'][0]['request_id'] != review['request_id']:
+        if (len(exported['human_decisions']) != 1
+                or exported['human_decisions'][0]['request_id'] != review['request_id']
+                or exported['human_decisions'][0].get('reviewed_region_ids', []) != region_ids):
             raise RuntimeError('DOSSIER_DECISION_NOT_IN_EXPORT')
         mcp_store = DossierStore(key, os.environ['CASEPROOF_DEV_AUTH_ADMIN_KEY'])
         mcp_args = {'case_id': case, 'brief_id': versions['draft'], 'snapshot_hash': report['snapshot_hash']}
