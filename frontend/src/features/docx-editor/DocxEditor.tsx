@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { ApiClient } from '../../shared/api';
 import { useSession } from '../../shared/session';
-import { Notice } from '../../shared/ui';
+import { Notice, UnsavedChanges } from '../../shared/ui';
 import { NativeWordHandoff } from './NativeWordHandoff';
 import './DocxEditor.css';
 
@@ -674,6 +674,9 @@ export function DocxEditor({ api }: { api: ApiClient }) {
             'Word-authored draft activated. Run a fresh recheck before reviewing.',
           );
         }}
+      />
+      <UnsavedChanges
+        dirty={changed.length > 0 || selectedRevisions.length > 0}
       />
       <div className="docx-editor-layout">
         <aside className="docx-editor-sidebar" aria-label="Document summary">

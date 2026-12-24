@@ -144,6 +144,12 @@ def test_valid_signed_export_verifies_and_reopens_cleanly() -> None:
         xml = zf.read("word/document.xml").decode("utf-8")
     assert meta["snapshot_hash"] in xml
     assert "scoped review annotations" in xml
+    p1 = xml.index("Part 1 — Cover summary")
+    p2 = xml.index("Part 2 — Findings &amp; human decisions")
+    p3 = xml.index("Part 3 — Statutory evidence provenance")
+    p4 = xml.index("Part 4 — Integrity block")
+    assert p1 < p2 < p3 < p4
+    assert "NOT a qualified electronic signature" in xml
 
 
 @pytest.mark.parametrize("tamper", [

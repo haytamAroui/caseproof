@@ -531,6 +531,7 @@ async function checkCorrectionAfterLostAck(
     }),
   ).toHaveCount(0);
   expect(paragraphComparisons).toBe(2);
+  await correction.locator('.recheck-tech-details > summary').click();
   await expect(
     correction.getByRole('heading', { name: 'Previous report', exact: true }),
   ).toBeVisible();

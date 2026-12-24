@@ -11,13 +11,13 @@ import {
   UnsavedChanges,
   useRegisterDirty,
 } from '../../shared/ui';
-import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
 import { ParagraphComparison } from './ParagraphComparison';
 import { FrozenEditionComparison } from './FrozenEditionComparison';
-import { comparisonCounts, findingReasons } from './comparison';
+import { comparisonCounts } from './comparison';
 import { boundedRedline } from './boundedRedline';
+import { RecheckDeltaTable } from './RecheckDeltaTable';
 
 type Scope = { caseId: string; briefId: string; snapshot: string };
 type Preview = {
@@ -729,54 +729,12 @@ export function CorrectionPanel({
               Previous review cannot be transferred to the new draft.
             </Notice>
           )}
-          {(
-            [
-              ['Previous report', comparison.old],
-              ['Rechecked report', comparison.current],
-            ] as const
-          ).map(([label, report]) => (
-            <section key={report.snapshot_hash}>
-              <h4>{label}</h4>
-              <p>
-                Draft: {report.brief_id} · Snapshot: {report.snapshot_hash}
-              </p>
-              <h5>Coverage</h5>
-              <WordParagraphScope value={report.coverage.word_paragraph_scan} />
-              <pre>{JSON.stringify(report.coverage, null, 2)}</pre>
-              <h5>Findings</h5>
-              {report.findings.map((item) => (
-                <div key={item.reference_id}>
-                  <p>
-                    {item.literal} ({item.reference_id})
-                  </p>
-                  <p>
-                    Identity: {item.identity} · Page: {item.page_mapping} ·
-                    Fidelity: {item.fidelity} · Support: {item.support}
-                  </p>
-                  {findingReasons(item).length > 0 && (
-                    <ul
-                      aria-label={`Reasons for ${item.reference_id} in ${label}`}
-                    >
-                      {findingReasons(item).map(([name, reason]) => (
-                        <li key={name}>
-                          {name}: {reason}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Button
-                    onClick={() =>
-                      navigate(
-                        `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(report.brief_id)}?snapshot=${encodeURIComponent(report.snapshot_hash)}&finding=${encodeURIComponent(item.reference_id)}`,
-                      )
-                    }
-                  >
-                    Open {item.reference_id} in {label.toLowerCase()}
-                  </Button>
-                </div>
-              ))}
-            </section>
-          ))}
+          <RecheckDeltaTable
+            caseId={scope.caseId}
+            previous={comparison.old}
+            current={comparison.current}
+            onOpenFinding={(url) => navigate(url)}
+          />
           <Button
             onClick={() =>
               navigate(

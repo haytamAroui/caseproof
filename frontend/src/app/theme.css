@@ -5008,6 +5008,32 @@ input[type='radio'] {
   }
 }
 
+/* Phase 4: delta-first recheck and export download bar above manifest. */
+.export-download-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--cp-slab);
+}
+.export-manifest-disclosure,
+.recheck-tech-details {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.recheck-delta-section {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+
 .source-rights-section h4 {
   margin: 0;
   font-family: var(--font-display);

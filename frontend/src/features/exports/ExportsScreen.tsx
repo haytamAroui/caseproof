@@ -37,6 +37,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
   const { t } = useLocale();
   const session = useSession();
   const [selected, setSelected] = useState<ReleaseRecord | null>(null);
+  const [sourceSearch, setSourceSearch] = useState('');
   const [format, setFormat] = useState<ExportFormat>('docx');
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
@@ -535,29 +536,33 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
         )}
       </section>
       {selected && (
-        <section className="draft-context" aria-label="Selected release">
+        <section
+          className="draft-context selected-release-card"
+          aria-label="Selected release"
+        >
           <h2>{t('exportsSelectedHeading')}</h2>
-          <Notice>
-            <strong>{t('exportsHmacTerm')}</strong>
-            {t('exportsHmacDesc')}
-            <strong>{t('exportsDigestTerm')}</strong>
-            {t('exportsDigestDesc')}
-            {t('exportsNotQesPrefix')}
-            <em>{t('exportsConstatTerm')}</em>.
-          </Notice>
-          <p>
-            Snapshot <code>{selected.snapshot_hash}</code>
-          </p>
-          <p>
-            Manifest <code>{selected.manifest.manifest_sha256}</code>
+          <p className="small tabular-nums">
+            Snapshot{' '}
+            <code className="hash-chip" title={selected.snapshot_hash}>
+              {selected.snapshot_hash.slice(0, 4)}…
+              {selected.snapshot_hash.slice(-4)}
+            </code>{' '}
+            · Manifest{' '}
+            <code
+              className="hash-chip"
+              title={selected.manifest.manifest_sha256}
+            >
+              {selected.manifest.manifest_sha256.slice(0, 4)}…
+              {selected.manifest.manifest_sha256.slice(-4)}
+            </code>
           </p>
           {selected.manifest.release_acknowledgement ? (
-            <p>
+            <p className="small">
               {t('exportsReleasedByPrefix')}{' '}
               <strong>
                 {selected.manifest.release_acknowledgement.actor_label}
               </strong>{' '}
-              ({selected.manifest.release_acknowledgement.acknowledged_at}).
+              ({selected.manifest.release_acknowledgement.acknowledged_at}).{' '}
               {t('exportsReleaseIntentNote')}
             </p>
           ) : (
@@ -566,12 +571,8 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
               recorded.
             </Notice>
           )}
-          <p>
-            {selected.manifest.finding_count} references;{' '}
-            {selected.manifest.review_count} human decisions.
-          </p>
           {selected.manifest.review_completeness ? (
-            <p>
+            <p className="small">
               Frozen release type:{' '}
               <strong>
                 {selected.manifest.review_completeness.release_type ===
@@ -579,8 +580,10 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
                   ? 'Partial review — incomplete'
                   : 'All detected findings reviewed'}
               </strong>
-              . {selected.manifest.review_completeness.unreviewed_findings}{' '}
-              findings remained unreviewed at release.
+              . {selected.manifest.finding_count} references ·{' '}
+              {selected.manifest.review_count} human decisions ·{' '}
+              {selected.manifest.review_completeness.unreviewed_findings}{' '}
+              unreviewed at release.
             </p>
           ) : (
             <Notice>
@@ -588,15 +591,82 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
               the current policy; do not infer a complete review.
             </Notice>
           )}
-          <p>{t('exportsOriginalsLabel')}</p>
-          <ul>
-            {selected.manifest.sources.map((source) => (
-              <li key={source.version_id}>
-                {source.role}: <code>{source.version_id}</code> — SHA-256{' '}
-                <code>{source.sha256}</code>
-              </li>
-            ))}
-          </ul>
+          <Notice>
+            <strong>{t('exportsHmacTerm')}</strong>
+            {t('exportsHmacDesc')}
+            <strong>{t('exportsDigestTerm')}</strong>
+            {t('exportsDigestDesc')}
+            {t('exportsNotQesPrefix')}
+            <em>{t('exportsConstatTerm')}</em>.
+          </Notice>
+          <div className="export-download-bar">
+            <label>
+              {t('exportsOutputFormatLabel')}
+              <select
+                value={format}
+                onChange={(e) => setFormat(e.target.value as ExportFormat)}
+              >
+                {formats.map((kind) => (
+                  <option value={kind} key={kind}>
+                    {kind === 'docx'
+                      ? 'Annotated DOCX'
+                      : kind === 'markdown'
+                        ? 'Markdown'
+                        : 'JSON'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button disabled={working} onClick={() => void download()}>
+              {t('exportsVerifyDownloadPrefix')} {format.toUpperCase()}
+            </Button>
+          </div>
+          <p className="small tabular-nums">
+            Length{' '}
+            {selected.manifest.artifacts[format].byte_length.toLocaleString()}{' '}
+            bytes · SHA-256{' '}
+            <code
+              className="hash-chip"
+              title={selected.manifest.artifacts[format].sha256}
+            >
+              {selected.manifest.artifacts[format].sha256}
+            </code>
+          </p>
+          <details className="export-manifest-disclosure">
+            <summary>
+              {t('exportsOriginalsLabel')} ({selected.manifest.sources.length})
+            </summary>
+            {selected.manifest.sources.length > 6 && (
+              <label className="matter-search-field">
+                <span className="sr-only">Filter manifest sources</span>
+                <input
+                  type="search"
+                  value={sourceSearch}
+                  placeholder="Filter role, version or SHA-256…"
+                  onChange={(e) => setSourceSearch(e.target.value)}
+                  maxLength={120}
+                />
+              </label>
+            )}
+            <ul>
+              {selected.manifest.sources
+                .filter((source) => {
+                  const needle = sourceSearch.trim().toLocaleLowerCase();
+                  if (!needle) return true;
+                  return (
+                    source.role.toLocaleLowerCase().includes(needle) ||
+                    source.version_id.toLocaleLowerCase().includes(needle) ||
+                    source.sha256.toLocaleLowerCase().includes(needle)
+                  );
+                })
+                .map((source) => (
+                  <li key={source.version_id}>
+                    {source.role}: <code>{source.version_id}</code> — SHA-256{' '}
+                    <code>{source.sha256}</code>
+                  </li>
+                ))}
+            </ul>
+          </details>
           <h3>{t('exportsDestinationsHeading')}</h3>
           {selected.manifest.reference_links.length === 0 ? (
             <Notice>
@@ -632,32 +702,6 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
           >
             Inspect preserved findings and source navigation
           </Link>
-          <label>
-            {t('exportsOutputFormatLabel')}
-            <select
-              value={format}
-              onChange={(e) => setFormat(e.target.value as ExportFormat)}
-            >
-              {formats.map((kind) => (
-                <option value={kind} key={kind}>
-                  {kind === 'docx'
-                    ? 'Annotated DOCX'
-                    : kind === 'markdown'
-                      ? 'Markdown'
-                      : 'JSON'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="small tabular-nums">
-            Length{' '}
-            {selected.manifest.artifacts[format].byte_length.toLocaleString()}{' '}
-            bytes; SHA-256{' '}
-            <code>{selected.manifest.artifacts[format].sha256}</code>
-          </p>
-          <Button disabled={working} onClick={() => void download()}>
-            {t('exportsVerifyDownloadPrefix')} {format.toUpperCase()}
-          </Button>
         </section>
       )}
       {valid && (

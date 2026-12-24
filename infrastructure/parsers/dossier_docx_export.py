@@ -231,6 +231,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 line(label, value, indent=min(depth, 2))
 
         line("CaseProof — scoped review annotations / overzicht / annexe", heading=True)
+        line("Part 1 — Cover summary / Résumé / Overzicht", heading=True)
         for label, notice in export_scope_preamble(report):
             line(label, notice)
         line(
@@ -239,6 +240,30 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             "authenticity, filing or fidelity certificate is issued.",
         )
         line("Snapshot SHA-256", report["snapshot_hash"])
+        raw_findings_for_counts = report.get("findings")
+        if isinstance(raw_findings_for_counts, list):
+            discrepancy_count = 0
+            impossible_count = 0
+            judgment_count = 0
+            match_count = 0
+            for item in raw_findings_for_counts:
+                if not isinstance(item, dict):
+                    continue
+                ident = item.get("identity")
+                pmap = item.get("page_mapping")
+                fid = item.get("fidelity")
+                if ident in ("not_in_inventory", "source_missing") or fid == "quote_not_found":
+                    discrepancy_count += 1
+                elif ident in ("ambiguous", "not_assessed") or pmap in ("unmapped", "conflicting"):
+                    impossible_count += 1
+                elif fid in ("ocr_unreliable", "representation_conflict", "not_assessed"):
+                    judgment_count += 1
+                else:
+                    match_count += 1
+            line(
+                "Category counts (écart · impossible · appréciation · correspondance)",
+                f"{discrepancy_count} · {impossible_count} · {judgment_count} · {match_count}",
+            )
         scope = report.get("review_completeness")
         if isinstance(scope, dict):
             line("Reviewed release scope", scope.get("release_type", "unknown"))
@@ -310,29 +335,14 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
         if not isinstance(abstentions, list):
             raise ValueError("invalid abstentions structure")
         details("Abstentions / onthoudingen / abstentions", abstentions)
-        if "statutory_export" in report:
-            line("Cited legislation: frozen edition metadata only (not legal applicability).", heading=True)
-            law = report["statutory_export"]["evidence"]
-            line("Law corpus SHA-256", law["corpus_pack_sha256"])
-            if law.get("dataset_scope") == "synthetic_fixture_not_authority":
-                line("Synthetic fixture / dossier fictif / fictief dossier: not legal authority.")
-            if law.get("reviewed_manifest_sha256"):
-                line("Reviewed corpus manifest SHA-256", law["reviewed_manifest_sha256"])
-            for bound in law["rows"]:
-                edition = bound["edition_source"]
-                scope = (f'{edition["act"]} / {edition["article"]} / {edition["language"]} / {edition["edition"]}; '
-                         f'capture {edition["original_sha256"]}; article {edition["derived_sha256"]}'
-                         if edition else "edition unresolved")
-                choice = bound.get("lawyer_edition_choice")
-                if choice:
-                    line("Lawyer-selected edition (not approval of legal applicability)", choice["edition_id"])
-                    line("Parent review snapshot SHA-256", choice["parent_snapshot_hash"])
-                line("Statutory reference", f'{bound["reference_id"]}, {bound["region"]}:{bound["start"]}-{bound["end"]}; {scope}')
-            line("Omitted legal observations", law["omitted_rows"])
         findings = report["findings"]
         decisions = report["human_decisions"]
         if not isinstance(findings, list) or not isinstance(decisions, list):
             raise ValueError("invalid findings or decisions")
+        line(
+            "Part 2 — Findings & human decisions / Constats et décisions humaines / Vaststellingen en menselijke beslissingen",
+            heading=True,
+        )
         line("Findings / vaststellingen / constatations", heading=True)
         line("Number of detected references", len(findings))
         for index, finding in enumerate(findings, 1):
@@ -422,6 +432,50 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 "confirmation that this actor reviewed every finding, or proof of court filing.",
                 indent=1,
             )
+        line(
+            "Part 3 — Statutory evidence provenance / Sources légales / Wettelijke bronnen",
+            heading=True,
+        )
+        if "statutory_export" in report:
+            line("Cited legislation: frozen edition metadata only (not legal applicability).", heading=True)
+            law = report["statutory_export"]["evidence"]
+            line("Law corpus SHA-256", law["corpus_pack_sha256"])
+            if law.get("dataset_scope") == "synthetic_fixture_not_authority":
+                line("Synthetic fixture / dossier fictif / fictief dossier: not legal authority.")
+            if law.get("reviewed_manifest_sha256"):
+                line("Reviewed corpus manifest SHA-256", law["reviewed_manifest_sha256"])
+            for bound in law["rows"]:
+                edition = bound["edition_source"]
+                scope = (f'{edition["act"]} / {edition["article"]} / {edition["language"]} / {edition["edition"]}; '
+                         f'capture {edition["original_sha256"]}; article {edition["derived_sha256"]}'
+                         if edition else "edition unresolved")
+                choice = bound.get("lawyer_edition_choice")
+                if choice:
+                    line("Lawyer-selected edition (not approval of legal applicability)", choice["edition_id"])
+                    line("Parent review snapshot SHA-256", choice["parent_snapshot_hash"])
+                line("Statutory reference", f'{bound["reference_id"]}, {bound["region"]}:{bound["start"]}-{bound["end"]}; {scope}')
+            line("Omitted legal observations", law["omitted_rows"])
+        else:
+            line("Statutory evidence", "not attached to this release")
+        ai_summary = report.get("ai_summary")
+        if isinstance(ai_summary, dict) and ai_summary:
+            details("Optional AI summary (advisory only, never authoritative)", ai_summary)
+        line("Part 4 — Integrity block / Bloc d’intégrité / Integriteitsblok", heading=True)
+        line(
+            "Integrity notice (EN)",
+            "Server HMAC receipt and SHA-256 digest prove byte integrity against the recorded manifest. "
+            "This is NOT a qualified electronic signature (eIDAS QES), lawyer approval, or constat d'huissier.",
+        )
+        line(
+            "Avis d’intégrité (FR)",
+            "Le reçu HMAC et l’empreinte SHA-256 prouvent l’intégrité des octets par rapport au manifeste enregistré. "
+            "Ce document n’est NI une signature électronique qualifiée (eIDAS), NI une approbation d’avocat, NI un constat d’huissier.",
+        )
+        line(
+            "Integriteitsverklaring (NL)",
+            "Het HMAC-bewijs en de SHA-256-digest bewijzen de integriteit van de bytes ten opzichte van het geregistreerde manifest. "
+            "Dit is GEEN gekwalificeerde elektronische handtekening (eIDAS), GEEN goedkeuring van een advocaat en GEEN gerechtsdeurwaardersvaststelling.",
+        )
         output = io.BytesIO()
         with ZipFile(output, "w", ZIP_DEFLATED) as target:
             for entry in source.infolist():
