@@ -138,7 +138,7 @@ result per independent dimension.
 
 `support.human`: fixed `UNDETERMINED` (`human_only_pending_lawyer_disposition`).
 Semantic support is a human decision; the machine never assesses it, and a
-pending lawyer disposition is `UNDETERMINED`, never the reserved `UNVERIFIED`.
+pending lawyer disposition is `UNDETERMINED`, never `UNVERIFIED`.
 
 ### Paraphrase guard (`paraphrase.guarded_terms`, version `caseproof-paraphrase-review-guard-v1`)
 
@@ -167,11 +167,12 @@ declared scope is a recorded claim, not proof of real-world completeness.
 ### Statute parser (syntax only)
 
 `statute_parser.py` validates NL/FR citation syntax only; it does not verify
-source, version or entry into force, so it produces no rule results yet. When
-legal-source rules are wired to the dossier path (later task), an article
-absent from the case's chosen corpus is `UNVERIFIED`, never "nonexistent" —
-the original and only meaning of this status in the product concept, which this
-contract reserves: the corpus chosen for the case cannot verify the article.
+source, version or entry into force, so it produces no rule results yet. An
+article absent from the case's chosen corpus is `UNVERIFIED`, never
+"nonexistent" — the chosen authority set cannot verify the article. By
+contrast, `exhibit.identity: not_in_inventory` (above) maps to `FAIL` because
+the lawyer confirmed the dossier inventory as complete; an offline bordereau
+absence (`R_ABSENT` in `exhibit_coverage.py`) maps to `UNVERIFIED`.
 
 ## Scope and input hashes
 

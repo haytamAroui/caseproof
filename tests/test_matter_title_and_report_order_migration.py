@@ -16,7 +16,7 @@ def _strip_comments(sql: str) -> str:
 def test_migration_is_forward_only_and_preserves_sealed_sources() -> None:
     sql = _strip_comments(MIGRATION.read_text(encoding="utf-8")).lower()
     assert "add column if not exists title text" in sql
-    assert "check (title is null or length(btrim(title)) between 1 and 160)" in sql
+    assert "check (title is null or (length(title) <= 160 and length(btrim(title)) between 1 and 160))" in sql
     assert "insert into caseproof.cases(id,org_id,created_by_user,effective_policy_version,title)" in sql
     assert "values(v_doc,v_org,v_actor,'caseproof-dev-txt-v1',v_name);" in sql
 

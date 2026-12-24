@@ -13,10 +13,10 @@ remain authoritative and are preserved verbatim as sub-results.
 - UNDETERMINED: the machine cannot decide: evidence insufficient or ambiguous,
   the check not applicable or not run, or a human review still pending.
 - UNVERIFIED: the chosen authority set cannot verify the referenced item.
-  Active producers outside this projection module cover (1) a legal article
-  absent from the corpus chosen for the case, (2) an exhibit reference absent
-  from the declared bordereau (`R_ABSENT` in `exhibit_coverage.py`), and
-  (3) a lawyer-defined condition with zero matching passages across all
+  Active producers cover (1) a legal article absent from the corpus chosen
+  for the case (`legal_result()` in this module), (2) an exhibit reference
+  absent from the declared bordereau (`R_ABSENT` in `exhibit_coverage.py`),
+  and (3) a lawyer-defined condition with zero matching passages across all
   targeted, fully read exhibits. A missing source file, unconfirmed inventory,
   unmapped page, failed extraction or unreadable text stays UNDETERMINED with
   its granular reason preserved, never UNVERIFIED. UNVERIFIED never means the
@@ -269,8 +269,8 @@ _LITERAL_STATUS: dict[str, RuleStatus] = {
 
 # Visual fidelity is never a machine PASS or FAIL: agreement is uncalibrated and
 # a not-run or unreliable assessment is pending human confirmation. Every known
-# visual state is therefore UNDETERMINED; UNVERIFIED is reserved (absent corpus
-# article) and never applies to visual fidelity.
+# visual state is therefore UNDETERMINED; UNVERIFIED never applies to visual
+# fidelity.
 _VISUAL_STATES = {"ocr_unreliable", "representation_conflict", "not_assessed"}
 
 
@@ -512,7 +512,7 @@ def legal_result(
     brief_sha256: str | None = None,
     representation_sha256: str | None = None,
 ) -> RuleResult:
-    """Project a legal-reference check. UNVERIFIED keeps its single meaning."""
+    """Project a legal-reference check onto the shared four-status contract."""
     status = RuleStatus(observation.status)
     corpus_ok = observation.status != RuleStatus.UNVERIFIED.value
     return RuleResult(

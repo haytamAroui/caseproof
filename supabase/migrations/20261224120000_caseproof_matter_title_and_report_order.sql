@@ -6,7 +6,7 @@
 -- 1. Nullable title column so legacy rows remain valid without invented backfill.
 alter table caseproof.cases
   add column if not exists title text
-  check (title is null or length(btrim(title)) between 1 and 160);
+  check (title is null or (length(title) <= 160 and length(btrim(title)) between 1 and 160));
 
 -- 2. Update p_action='create' in public.caseproof_dev_journey to persist v_name.
 -- Exact copy of 20261028114522_caseproof_dev_signed_pdf_docx_register_parse_manifest.sql

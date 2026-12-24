@@ -121,7 +121,7 @@ def run(bindir: Path, libdir: Path | None = None) -> None:
         versions = invoke(psql, sql="select version from supabase_migrations.schema_migrations order by version;")
         if versions.splitlines() != expected:
             raise RuntimeError("Migration receipts do not match exact literal inventory")
-        print("85/85 literal migration receipts matched in fresh local PostgreSQL", flush=True)
+        print(f"{len(paths)}/{len(paths)} literal migration receipts matched in fresh local PostgreSQL", flush=True)
         junit = root / "edition-choice-results.xml"
         print(invoke([sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider",
                       f"--junitxml={junit}", "tests/test_reviewed_edition_postgres.py",

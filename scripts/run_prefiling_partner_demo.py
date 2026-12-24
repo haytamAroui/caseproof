@@ -52,6 +52,7 @@ from application.litigation.inventory_mapping import map_exhibit_references
 from application.litigation.library import EvidencePreview, EvidenceRow
 from application.litigation.suitability_rules import ConfirmedFact, evaluate_rule, load_rule
 from application.litigation.workspace_contract import (
+    REPORT_CURSOR_PATTERN,
     ClearbriefReviewReceipt,
     ClearbriefReviewState,
     ConditionMatchesView,
@@ -1044,15 +1045,17 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
     @app.get("/v2/workspace/matters/{case_id}/reports")
     def demo_reports(
         case_id: str,
-        after: str | None = Query(default=None),
+        after: str | None = Query(default=None, pattern=REPORT_CURSOR_PATTERN),
     ) -> dict[str, Any]:
         if case_id != DEMO_CASE_ID:
             raise HTTPException(404, "unknown demo matter")
         _current_audit()
 
         def _row_key(row: dict[str, Any]) -> tuple[datetime, str]:
-            dt = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00")).astimezone(UTC)
-            return (dt, row["snapshot_hash"])
+            dt = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+            if dt.tzinfo is None or dt.utcoffset() is None:
+                raise HTTPException(500, "report timestamp missing timezone")
+            return (dt.astimezone(UTC), row["snapshot_hash"])
 
         unique_by_hash = {
             row["snapshot_hash"]: row for row in state["reports_catalog"]
@@ -1060,9 +1063,21 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
         ordered = sorted(unique_by_hash.values(), key=_row_key, reverse=True)
         if after is not None:
             ts_raw, after_hash = after.split("_", 1)
-            after_key = (datetime.fromisoformat(ts_raw.replace("Z", "+00:00")).astimezone(UTC), after_hash)
+            try:
+                after_dt = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+            except ValueError:
+                raise HTTPException(422, "invalid report cursor") from None
+            if after_dt.tzinfo is None or after_dt.utcoffset() is None:
+                raise HTTPException(422, "invalid report cursor")
+            after_key = (after_dt.astimezone(UTC), after_hash)
             ordered = [row for row in ordered if _row_key(row) < after_key]
-        page = ordered[:20]
+        page = [
+            {
+                **row,
+                "created_at": _row_key(row)[0].strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+            }
+            for row in ordered[:20]
+        ]
         if len(ordered) > 20:
             last_dt, last_hash = _row_key(page[-1])
             next_cursor: str | None = f"{last_dt.strftime('%Y-%m-%dT%H:%M:%S.%fZ')}_{last_hash}"
