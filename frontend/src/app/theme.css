@@ -5235,6 +5235,22 @@ input[type='radio'] {
   outline: 2px solid var(--control-line);
   outline-offset: 3px;
 }
+.source-ledger-scroll {
+  max-height: min(52vh, 500px);
+  overflow: auto;
+}
+.source-ledger-scroll:focus-visible {
+  outline: 2px solid var(--control-line);
+  outline-offset: 3px;
+}
+@media (min-width: 701px) {
+  .source-unified-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+}
 .source-unified-table tr[data-selected='true'] {
   outline: 2px solid var(--control-line);
   outline-offset: -2px;

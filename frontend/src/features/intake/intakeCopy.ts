@@ -509,6 +509,8 @@ const messages: Record<string, readonly [string, string]> = {
   verified: ['vérifiée', 'geverifieerd'],
   unknown: ['inconnue', 'onbekend'],
   integrity_mismatch: ['Empreinte non concordante', 'Integriteitsverschil'],
+  'Source status list': ['Liste des états des sources', 'Bronstatuslijst'],
+  text_extracted: ['Texte extrait', 'Tekst geëxtraheerd'],
   preserved: ['conservé', 'bewaard'],
   partial: ['partiel', 'gedeeltelijk'],
   unavailable: ['indisponible', 'niet beschikbaar'],
@@ -609,6 +611,7 @@ const messages: Record<string, readonly [string, string]> = {
 
 const englishLabels: Record<string, string> = {
   integrity_mismatch: 'integrity mismatch',
+  text_extracted: 'text extracted',
   rights_required: 'processing rights required',
   detector_miss: 'detector miss',
   unsupported_notation: 'unsupported notation',

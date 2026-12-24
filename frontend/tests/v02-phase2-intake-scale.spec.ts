@@ -45,7 +45,12 @@ function build52Sources() {
       media_type: 'application/pdf',
       page_count: 20,
       readback: 'verified' as const,
-      processing: n % 10 === 0 ? ('partial' as const) : ('preserved' as const),
+      processing:
+        n === 1
+          ? ('text_extracted' as const)
+          : n % 10 === 0
+            ? ('partial' as const)
+            : ('preserved' as const),
     };
   });
   return [draft, inventory, ...exhibits];
@@ -156,6 +161,11 @@ test('52-original Sources view keeps sticky CTA visible, mounts at most 1 rights
   const initialBox = await stickyBar.boundingBox();
   expect(initialBox).not.toBeNull();
   expect(initialBox!.y + initialBox!.height).toBeLessThanOrEqual(900);
+  const ledger = page.getByRole('region', { name: 'Source status list' });
+  expect((await ledger.boundingBox())!.height).toBeLessThanOrEqual(500);
+  expect(await ledger.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+    true,
+  );
 
   // Open row 1 rights drawer, edit mandate ref, then try switching to row 50.
   await page.getByRole('button', { name: /conclusions\.docx/i }).click();
@@ -208,6 +218,7 @@ test('52-original Sources view keeps sticky CTA visible, mounts at most 1 rights
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
+  expect((await ledger.boundingBox())!.height).toBeLessThanOrEqual(500);
 });
 
 test('Intake PDF picker appends, refuses different bytes with same basename, deduplicates identical content, removes one, and clears queue', async ({
@@ -564,9 +575,9 @@ test('French and Dutch inventory and sources use localized operative controls wi
   await page
     .getByRole('link', { name: 'Terug naar de stukken', exact: true })
     .click();
-  for (const [locale, rights, filename] of [
-    ['FR', 'Droits de traitement', 'Nom du fichier'],
-    ['NL', 'Verwerkingsrechten', 'Bestandsnaam'],
+  for (const [locale, rights, filename, processing] of [
+    ['FR', 'Droits de traitement', 'Nom du fichier', 'Texte extrait'],
+    ['NL', 'Verwerkingsrechten', 'Bestandsnaam', 'Tekst geëxtraheerd'],
   ] as const) {
     await page.getByRole('button', { name: locale, exact: true }).click();
     await expect(
@@ -575,5 +586,6 @@ test('French and Dutch inventory and sources use localized operative controls wi
     await expect(
       page.getByRole('button', { name: rights + ': exhibit-50.pdf' }),
     ).toBeVisible();
+    await expect(page.getByText(processing, { exact: true })).toBeVisible();
   }
 });

@@ -1056,7 +1056,12 @@ function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
               />
             </div>
           )}
-          <div className="intake-table-scroll">
+          <div
+            className="intake-table-scroll source-ledger-scroll"
+            role="region"
+            aria-label={copy('Source status list')}
+            tabIndex={0}
+          >
             <table className="intake-table source-unified-table">
               <thead>
                 <tr>
