@@ -225,6 +225,10 @@ export function DossierLegalCheck({
                     catalog={row.edition_resolution.catalog_sha256}
                     edition={row.edition_resolution.candidate_ids[0]}
                     requestedDate={row.edition_resolution.requested_date}
+                    resetParentReview={() => {
+                      setSelected(null);
+                      setInspected(false);
+                    }}
                   />
                 )}
               {row.semantic_advisory && (
