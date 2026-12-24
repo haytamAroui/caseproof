@@ -78,22 +78,23 @@ def _record_all_source_rights_in_ui(page: Page, filenames: tuple[str, ...]) -> N
         panel.locator('input[name="authorization_reference"]').fill("Synthetic fixture mandate")
         panel.get_by_label("Process (verify, extract text & OCR)").check()
         panel.get_by_label("Export within this matter").check()
-        panel.get_by_role("button", name="Record processing rights (v1)").click()
-        panel.get_by_text("Processing rights saved and confirmed as version v1", exact=False).wait_for(
+        panel.get_by_role("button", name="Record processing rights (version 1)").click()
+        panel.get_by_text("Processing rights saved and confirmed as version 1", exact=False).wait_for(
             timeout=30_000
         )
 
 
 def _confirm_inventory_in_ui(page: Page) -> None:
     for num, filename in (("1", "exhibit1.pdf"), ("2", "exhibit2.pdf")):
-        fieldset = page.locator("fieldset").filter(
-            has=page.locator(f'xpath=./legend[normalize-space(.)="piece {num}"]')
-        ).first
-        fieldset.get_by_label("Preserved exhibit").select_option(label=filename)
-        fieldset.locator('input[name="page-label"]').fill("1")
-        fieldset.locator('input[name="pdf-page"]').fill("1")
-        fieldset.locator('input[name="mapping-rationale"]').fill("Synthetic page mapping")
-        fieldset.get_by_role("button", name="Add inspected mapping").click()
+        edit_btn = page.get_by_role("button", name=re.compile(rf"^(Edit|Editing) piece {num}$"))
+        edit_btn.first.click()
+        editor = page.locator(f'fieldset.inventory-editor-card[data-exhibit-key="piece:{num}"]').first
+        editor.wait_for(timeout=30_000)
+        editor.get_by_label("Preserved exhibit").select_option(label=filename)
+        editor.locator('input[name="page-label"]').fill("1")
+        editor.locator('input[name="pdf-page"]').fill("1")
+        editor.locator('input[name="mapping-rationale"]').fill("Synthetic page mapping")
+        editor.get_by_role("button", name="Add inspected mapping").click()
     page.get_by_label("I reviewed the inventory and declare it complete", exact=False).check()
     page.get_by_role("button", name="Save inventory confirmation").click()
     page.get_by_text("Inventory confirmation saved and freshly read back.", exact=False).wait_for(

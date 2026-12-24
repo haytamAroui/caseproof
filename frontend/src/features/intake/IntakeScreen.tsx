@@ -563,9 +563,9 @@ function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
         </Button>
       </div>
       <Notice>
-        Development mode sends document bytes over HTTPS to configured Supabase
-        services (not zero-egress). Do not upload confidential client files
-        without approved processing rights.
+        Development mode sends original document bytes over HTTPS to configured
+        Supabase services (not offline, not zero-egress). Do not upload
+        confidential client files without approved processing rights.
       </Notice>
       <details className="intake-policy-disclosure small">
         <summary>Capacity &amp; processing details ({capacity.schema})</summary>
