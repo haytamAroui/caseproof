@@ -44,19 +44,21 @@ test('Storyteller stage navigation, accessible panel splitters and stable review
     `/workspace/matters/${matter}/briefs/${brief}?snapshot=${hash}`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
-  const primary = page.getByRole('navigation', { name: 'Primary workspace' });
-  await expect(primary.getByRole('link', { name: 'Matter' })).toHaveAttribute(
-    'href',
-    /\/workspace\/?$/,
-  );
+  // The seven contextual steps are the only matter navigation. No duplicate
+  // Verification and Export destination is rendered in a second rail.
   await expect(
-    primary.getByRole('link', { name: 'Verification' }),
-  ).toHaveAttribute('href', /\/briefs\/.*snapshot=/);
-  await expect(primary.getByRole('link', { name: 'Export' })).toHaveAttribute(
-    'href',
-    /\/exports\?brief=.*snapshot=/,
-  );
+    page.getByRole('navigation', { name: 'Primary workspace' }),
+  ).toHaveCount(0);
   const journey = page.getByRole('navigation', { name: 'Matter workflow' });
+  await expect(
+    journey.getByRole('link', { name: 'Matter', exact: true }),
+  ).toHaveAttribute('href', /\/workspace\/?$/);
+  await expect(
+    journey.getByRole('link', { name: /04 Evidence review/ }),
+  ).toHaveAttribute('href', /\/briefs\/.*snapshot=/);
+  await expect(
+    journey.getByRole('link', { name: /06 Release/ }),
+  ).toHaveAttribute('href', /\/exports\?brief=.*snapshot=/);
   await expect(journey.locator('li')).toHaveCount(7);
   await expect(
     journey.getByRole('link', { name: /04 Evidence review/ }),
@@ -102,10 +104,11 @@ test('Storyteller stage navigation, accessible panel splitters and stable review
 
 test('frozen report, keyboard, accessibility, narrow layout and session removal', async ({
   page,
+  baseURL,
 }) => {
   const external: string[] = [];
   page.on('request', (r) => {
-    if (new URL(r.url()).origin !== 'http://127.0.0.1:4173')
+    if (new URL(r.url()).origin !== new URL(baseURL!).origin)
       external.push(r.url());
   });
   await page.route('**/v2/**', (route) => route.fulfill({ json: report }));
@@ -144,7 +147,7 @@ test('frozen report, keyboard, accessibility, narrow layout and session removal'
     fullPage: true,
   });
   await page.getByRole('button', { name: 'End session' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:4173/workspace');
+  await expect(page).toHaveURL(new URL('/workspace', baseURL!).href);
   await expect(
     page.getByRole('heading', { name: 'Connect your workspace session' }),
   ).toBeVisible();

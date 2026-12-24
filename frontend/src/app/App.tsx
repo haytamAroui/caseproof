@@ -43,6 +43,7 @@ import {
 } from '../shared/ui';
 import { createQueryClient } from './query';
 import { MatterJourney } from './MatterJourney';
+import { DESIGN_VERSION } from './designVersion';
 import { PrimaryNavigation } from './PrimaryNavigation';
 import { recoveryDestination } from './recovery';
 declare global {
@@ -124,6 +125,7 @@ function ScopedOpenReport() {
   return <OpenReport key={caseId ?? 'manual'} />;
 }
 function ReviewWorkspace({ api }: { api: ApiClient }) {
+  const { t } = useLocale();
   const { caseId = '', briefId = '' } = useParams();
   const [params] = useSearchParams();
   const snapshot = params.get('snapshot') ?? '';
@@ -159,10 +161,7 @@ function ReviewWorkspace({ api }: { api: ApiClient }) {
       }
       renderReview={(finding, historical, inspected, onNext) =>
         historical ? null : finding.visual_assessment === undefined ? (
-          <Notice error>
-            Visual review metadata is unavailable. Human disposition is disabled
-            for this snapshot.
-          </Notice>
+          <Notice error>{t('visualReviewUnavailable')}</Notice>
         ) : (
           <ReviewPanel
             key={`${caseId}:${briefId}:${snapshot}:${finding.reference_id}`}
@@ -242,6 +241,7 @@ function Workspace({ api }: { api: ApiClient }) {
         {t('skip')}
       </a>
       <div
+        data-design-version={DESIGN_VERSION}
         className={
           session.connected
             ? railCollapsed
@@ -313,11 +313,8 @@ function Workspace({ api }: { api: ApiClient }) {
         <div className="app-content-column">
           <main id="main" tabIndex={-1}>
             {session.connected && returnTo && (
-              <section aria-label="Session recovery">
-                <Notice>
-                  Your previous session ended. Private views were cleared. You
-                  can reopen the previous location with a fresh access check.
-                </Notice>
+              <section aria-label={t('sessionRecoveryLabel')}>
+                <Notice>{t('sessionRecoveryNotice')}</Notice>
                 <Button
                   onClick={() => {
                     const target = returnTo;
@@ -325,10 +322,10 @@ function Workspace({ api }: { api: ApiClient }) {
                     void navigate(target);
                   }}
                 >
-                  Reopen previous location
+                  {t('sessionRecoveryOpen')}
                 </Button>
                 <Button onClick={() => setReturnTo(null)}>
-                  Dismiss recovery
+                  {t('sessionRecoveryDismiss')}
                 </Button>
               </section>
             )}

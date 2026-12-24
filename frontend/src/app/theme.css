@@ -37,7 +37,7 @@
   --accent: #16181d;
   --surface: #ffffff;
   --line: #dcddd6;
-  --control-line: #8a8f96;
+  --control-line: #737982;
   --danger: #a61b1b;
   --danger-bg: #fdf1f1;
   --danger-border: #e6b3b3;
@@ -83,16 +83,11 @@
   --cp-slab: #f5f6f8;
   --cp-hairline: rgba(22, 24, 29, 0.085);
   --cp-hairline-strong: rgba(22, 24, 29, 0.14);
-  --cp-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --cp-shadow-flat: var(--cp-specular), 0 1px 2px rgba(22, 24, 29, 0.04);
-  --cp-shadow-subtle:
-    var(--cp-specular), 0 1px 2px rgba(22, 24, 29, 0.05),
-    0 2px 6px rgba(22, 24, 29, 0.03);
-  --cp-shadow-float:
-    var(--cp-specular), 0 1px 3px rgba(22, 24, 29, 0.05),
-    0 10px 30px rgba(22, 24, 29, 0.06);
-  --cp-shadow-sheet:
-    0 1px 3px rgba(22, 24, 29, 0.06), 0 10px 26px rgba(22, 24, 29, 0.08);
+  --cp-shadow-float: 0 6px 24px rgba(22, 24, 29, 0.12);
+  --cp-specular: none;
+  --cp-shadow-flat: none;
+  --cp-shadow-subtle: none;
+  --cp-shadow-sheet: none;
   --viewer-mat: #eaecf0;
   --petrol-tint: #eef5f8;
   --petrol-border: #bfd4df;
@@ -113,7 +108,7 @@
 }
 body {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.45;
 }
 a {
@@ -162,7 +157,7 @@ label {
   background: var(--surface);
 }
 .brand {
-  font-weight: 750;
+  font-weight: 600;
   text-decoration: none;
   font-size: 22px;
 }
@@ -195,7 +190,7 @@ h3 {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .open-report {
   max-width: 650px;
@@ -601,7 +596,7 @@ dialog::backdrop {
 .draft-context mark {
   background: #e2edf6;
   color: var(--ink);
-  font-weight: bold;
+  font-weight: 600;
 }
 
 /* Independent draft and source reading panes. */
@@ -842,7 +837,7 @@ main {
   gap: 12px;
   margin: 0 0 10px;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.03em;
 }
 .cockpit-journey-caption span {
@@ -876,7 +871,7 @@ main {
   border-radius: 9px;
   text-decoration: none;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   white-space: nowrap;
 }
 .cockpit-journey li > span[aria-disabled='true'] {
@@ -891,7 +886,7 @@ main {
   border-color: var(--focus);
   background: #eaf3f8;
   box-shadow: inset 0 -3px 0 var(--focus);
-  font-weight: 750;
+  font-weight: 600;
 }
 .cockpit-step-number {
   font-family: 'CaseProof JetBrains Mono', ui-monospace, monospace;
@@ -1165,7 +1160,7 @@ main {
   border-radius: 14px;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 25px 80px #16181d33;
+  box-shadow: var(--cp-shadow-float);
   overflow-y: auto;
 }
 .release-confirm-dialog::backdrop {
@@ -1341,13 +1336,13 @@ main {
   min-height: 36px;
   color: var(--ink);
   text-decoration: none;
-  font-weight: 550;
+  font-weight: 600;
   border-bottom: 2px solid transparent;
   padding: 7px 4px 5px;
 }
 .app-primary-nav a[aria-current='page'] {
   border-bottom-color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 .app-primary-nav a:hover {
   border-bottom-color: var(--focus);
@@ -1427,7 +1422,7 @@ main {
   font-size: 14px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  font-weight: 700;
+  font-weight: 600;
 }
 .review-layout .queue > p[role='status'] {
   font-size: 12px;
@@ -1468,7 +1463,7 @@ main {
 }
 .review-layout .queue .finding small {
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   margin-top: 4px;
 }
 .review-layout .queue .finding :focus-visible {
@@ -1573,7 +1568,7 @@ main {
 .cockpit-pane-heading h3 {
   margin: 0;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1592,7 +1587,7 @@ main {
   font-family: 'CaseProof Source Serif', Georgia, serif;
   font-size: 17px;
   line-height: 1.8;
-  box-shadow: 0 2px 7px #16181d0d;
+  box-shadow: none;
 }
 .cockpit-draft .draft-reference-card h3 {
   font-family: 'CaseProof Source Serif', Georgia, serif;
@@ -1837,7 +1832,7 @@ main {
 }
 .dimension-icon {
   display: inline-block;
-  font-weight: 700;
+  font-weight: 600;
   margin-right: 2px;
 }
 .dimension[data-tone='error'] {
@@ -1940,7 +1935,7 @@ main {
 .dimensions.dimensions-compact dd {
   font-size: 12.5px;
   margin: 2px 0 0;
-  font-weight: 650;
+  font-weight: 600;
 }
 .viewer-controls.viewer-controls-compact {
   display: flex;
@@ -2093,7 +2088,7 @@ ins {
 .legal-kpi-count {
   font-family: 'CaseProof Source Serif', Georgia, serif;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
 }
 .legal-kpi-label {
@@ -2248,7 +2243,7 @@ ins {
   background: transparent;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.03em;
   padding: 6px 9px;
   min-height: 30px;
@@ -2421,7 +2416,7 @@ section[aria-labelledby='legal-title'] code,
 body {
   background: var(--cp-canvas);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -2488,7 +2483,7 @@ body {
 .brand-lockup strong {
   font-family: var(--font-display);
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
   color: var(--ink);
@@ -2497,7 +2492,7 @@ body {
 .brand .brand-subtitle {
   font-family: 'CaseProof Inter', system-ui, sans-serif;
   font-size: 10.5px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   margin: 0;
   line-height: 1.3;
@@ -2529,7 +2524,7 @@ body {
   border-bottom: 0;
   font-family: var(--font-display);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--muted);
   text-decoration: none;
@@ -2554,7 +2549,7 @@ body {
 .app-primary-nav a[aria-current='page'] {
   background: var(--cp-surface);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   box-shadow: var(--cp-shadow-subtle);
   border-bottom: 0;
 }
@@ -2587,7 +2582,7 @@ body {
   margin: 0 0 6px;
   font-family: var(--font-display);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -2596,7 +2591,7 @@ body {
 .cockpit-journey-caption span {
   font-family: 'CaseProof Inter', system-ui, sans-serif;
   font-size: 10px;
-  font-weight: 450;
+  font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
   opacity: 1;
@@ -2631,7 +2626,7 @@ body {
   color: var(--muted);
   font-family: var(--font-display);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
@@ -2666,7 +2661,7 @@ body {
   background: var(--cp-surface-active);
   border-color: var(--cp-hairline);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   box-shadow: var(--cp-specular);
 }
 
@@ -2683,7 +2678,7 @@ body {
 }
 
 /* Desktop Floating Left Glass Sidebar (>= 1280px) */
-@media (min-width: 1280px) {
+@media (min-width: 1400px) {
   .app-shell:not(.app-shell-unauth) {
     display: grid;
     grid-template-columns: 204px minmax(0, 1fr);
@@ -2705,7 +2700,7 @@ body {
     border-radius: 16px;
     border: 1px solid var(--cp-hairline);
     background: var(--cp-floating);
-    box-shadow: var(--cp-shadow-float);
+    box-shadow: none;
   }
 
   .app-shell:not(.app-shell-unauth) .sidebar-top {
@@ -2840,7 +2835,7 @@ body {
   color: #ffffff;
   font-family: var(--font-display);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
   box-shadow:
@@ -2883,7 +2878,7 @@ summary:focus-visible {
 
 .button.button-secondary:hover:not(:disabled) {
   background: var(--cp-surface-hover);
-  border-color: rgba(22, 24, 29, 0.22);
+  border-color: var(--control-line);
 }
 
 .button.button-secondary[aria-pressed='true'] {
@@ -2977,7 +2972,7 @@ footer {
 .app-shell-unauth .open-report h1 {
   font-family: var(--font-display);
   font-size: 25px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.025em;
   margin: 4px 0 8px;
 }
@@ -3063,7 +3058,7 @@ footer {
 .page-heading-title-group > h1 {
   font-family: var(--font-display);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.025em;
   margin: 0;
   color: var(--ink);
@@ -3097,7 +3092,7 @@ footer {
   text-decoration: none;
   font-family: var(--font-display);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   letter-spacing: -0.01em;
   box-shadow: var(--cp-shadow-flat);
   transition:
@@ -3108,7 +3103,7 @@ footer {
 
 .cockpit-action-link:hover {
   background: var(--cp-surface-active);
-  border-color: rgba(22, 24, 29, 0.22);
+  border-color: var(--control-line);
   color: var(--ink);
 }
 
@@ -3166,7 +3161,7 @@ footer {
   border-radius: 8px;
   font-family: var(--font-display);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--ink);
   text-decoration: none;
   transition: background-color var(--dur-instant) var(--ease-standard);
@@ -3242,7 +3237,7 @@ footer {
 .legal-kpi-count {
   font-family: var(--font-display);
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -3250,7 +3245,7 @@ footer {
 .legal-kpi-label {
   font-family: var(--font-display);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   letter-spacing: -0.01em;
   text-align: left;
   line-height: 1.2;
@@ -3283,7 +3278,7 @@ footer {
   margin-top: 6px;
   border-radius: 16px;
   border: 1px solid var(--cp-hairline);
-  box-shadow: var(--cp-shadow-float);
+  box-shadow: none;
   background: var(--cp-floating);
 }
 
@@ -3328,7 +3323,7 @@ footer {
 .review-layout .queue .finding {
   padding: 9px 11px;
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
   border-radius: 10px;
   border: 1px solid var(--cp-hairline);
   border-left-width: 3px;
@@ -3406,7 +3401,7 @@ footer {
   color: var(--ink);
   border-color: var(--cp-hairline);
   box-shadow: var(--cp-shadow-flat);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .cockpit-toolbar .cockpit-resize-controls {
@@ -3456,7 +3451,7 @@ footer {
 .cockpit-draft > h2 {
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.3;
   margin: 0 0 8px;
@@ -3528,7 +3523,7 @@ footer {
 
 .cockpit-evidence .source-viewer-header h3 {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .cockpit-evidence .dimensions.dimensions-compact {
@@ -3616,7 +3611,7 @@ footer {
 .legal-workspace h1 {
   font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.025em;
   margin: 4px 0 10px;
 }
@@ -3624,7 +3619,7 @@ footer {
 .legal-workspace h2 {
   font-family: var(--font-display);
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   margin: 26px 0 10px;
   padding-top: 16px;
@@ -3638,7 +3633,7 @@ footer {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--muted);
   text-decoration: none;
   margin-bottom: 4px;
@@ -3893,7 +3888,7 @@ dialog {
   border-radius: 9999px;
   font-family: var(--font-display);
   font-size: 9.5px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04em;
   border: 1px solid transparent;
 }
@@ -3976,7 +3971,7 @@ dialog {
   color: var(--ink);
   font-family: var(--font-display);
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 600;
   text-decoration: none;
   transition: background-color var(--dur-instant) var(--ease-standard);
 }
@@ -4039,7 +4034,7 @@ dialog {
   color: var(--muted);
   font-family: var(--font-display);
   font-size: 11.5px;
-  font-weight: 550;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -4058,7 +4053,7 @@ dialog {
   color: var(--ink);
   border-color: var(--cp-hairline-strong);
   box-shadow: var(--cp-shadow-flat);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .exhibit-selector-compact {
@@ -4188,7 +4183,7 @@ input[type='radio'] {
 .ai-advisory-card {
   padding: 14px 16px;
   border-radius: 10px;
-  border: 1px dashed var(--control-line);
+  border: 1px dotted var(--control-line);
   background: transparent;
   color: var(--ink);
 }
@@ -4225,7 +4220,7 @@ input[type='radio'] {
 .sidebar-collapse-btn {
   display: none;
 }
-@media (min-width: 1280px) {
+@media (min-width: 1400px) {
   .sidebar-collapse-btn {
     display: inline-flex;
     min-height: 28px;
@@ -4263,7 +4258,7 @@ input[type='radio'] {
     width: auto;
   }
   .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .cockpit-journey {
-    display: none;
+    width: auto;
   }
   .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .header-actions {
     flex-direction: row;
@@ -4347,7 +4342,7 @@ input[type='radio'] {
   padding: 7px 16px;
   font-family: var(--font-display);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
@@ -4536,7 +4531,7 @@ input[type='radio'] {
 .source-rights-header h3 span {
   font-family: 'CaseProof JetBrains Mono', ui-monospace, monospace;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -4858,15 +4853,7 @@ input[type='radio'] {
     display: none;
   }
 }
-@container inspection (max-width: 720px) {
-  .cockpit-inspection.cockpit-mode-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cockpit-draft-splitter {
-    display: none;
-  }
-}
-@media (max-width: 767px) {
+@media (max-width: 1100px) {
   .app-shell:not(.app-shell-unauth) .app-sidebar {
     padding: 6px 10px;
     gap: 4px;
@@ -5016,7 +5003,7 @@ input[type='radio'] {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--warning);
 }
 
@@ -5294,5 +5281,265 @@ input[type='radio'] {
   }
   .source-unified-table .button {
     min-height: 44px;
+  }
+}
+
+/* v0.2.0 reading and accessibility invariants. No second palette. */
+.app-shell {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.button:not(.button-compact),
+.review-panel .button,
+.mobile-pane-switcher .button,
+.cockpit-journey-toggle {
+  min-height: 44px;
+}
+input:where(
+  :not([type='checkbox'], [type='radio'], [type='range'], [type='file'])
+),
+textarea,
+select {
+  border-color: var(--control-line);
+}
+.button.button-secondary:not(:disabled):hover {
+  border-color: var(--control-line);
+}
+:where(.review-panel, .queue, .source-viewer, .source-rights-form)
+  :where(input, textarea, select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.cockpit-reference-dimensions dt,
+.cockpit-reference-dimensions dd,
+.review-layout .queue > p[role='status'],
+.review-layout .queue > h2,
+.review-layout .queue .queue-search-field {
+  font-size: 12px;
+}
+.review-layout .queue .finding,
+.review-layout .queue .queue-search-field input {
+  font-size: 14px;
+}
+.cockpit-reader .cockpit-inspection.cockpit-mode-split {
+  grid-template-columns: minmax(360px, 1fr) 12px clamp(
+      360px,
+      var(--source-panel-width, 400px),
+      calc(100% - 372px)
+    );
+}
+.cockpit-journey-toggle {
+  display: none;
+}
+.cockpit-journey-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.cockpit-journey-destinations > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.cockpit-journey-destinations > a[aria-current='page'] {
+  text-decoration: underline;
+}
+@media (min-width: 1400px) {
+  .app-shell:not(.app-shell-rail-collapsed) .cockpit-journey-destinations {
+    flex-direction: column;
+  }
+}
+@media (max-width: 1399px) {
+  .app-shell:not(.app-shell-unauth) .app-sidebar {
+    position: static;
+    box-shadow: none;
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+  }
+  .app-shell:not(.app-shell-unauth) .sidebar-top {
+    gap: 12px;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey {
+    width: auto;
+    flex: 1 1 180px;
+    position: relative;
+  }
+  .cockpit-journey-toggle {
+    display: inline-flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--ink);
+    border: 1px solid var(--control-line);
+    background: var(--surface);
+    border-radius: 8px;
+    font: inherit;
+    padding: 6px 10px;
+    text-align: left;
+    gap: 8px;
+  }
+  .cockpit-journey-content {
+    display: none;
+    position: absolute;
+    top: 100%;
+    inset-inline-start: 0;
+    z-index: 20;
+    min-width: min(320px, 92vw);
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid var(--control-line);
+    box-shadow: var(--cp-shadow-float);
+    border-radius: 8px;
+  }
+  .cockpit-journey[data-open='true'] .cockpit-journey-content {
+    display: block;
+  }
+  .cockpit-journey-content .cockpit-journey-caption {
+    display: block;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey-content ol {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey-content li > :is(a, span) {
+    display: flex;
+    white-space: normal;
+    min-height: 32px;
+    font-size: 13px;
+  }
+  .workbench-shell .review-layout {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  }
+  .workbench-shell .cockpit-queue-splitter {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .app-shell:not(.app-shell-unauth) .app-sidebar {
+    display: grid;
+    grid-template-areas: 'brand actions' 'journey journey';
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 4px 10px;
+    gap: 4px 8px;
+  }
+  .app-shell:not(.app-shell-unauth) .sidebar-top {
+    display: contents;
+  }
+  .app-shell:not(.app-shell-unauth) .sidebar-brand-row {
+    grid-area: brand;
+    min-width: 0;
+  }
+  .app-shell:not(.app-shell-unauth) .brand-subtitle {
+    display: none;
+  }
+  .app-shell:not(.app-shell-unauth) .brand-lockup {
+    gap: 3px;
+  }
+  .app-shell:not(.app-shell-unauth) .brand-lockup strong {
+    font-size: 16px;
+  }
+  .app-shell:not(.app-shell-unauth) .header-actions {
+    grid-area: actions;
+    gap: 4px;
+  }
+  .app-shell:not(.app-shell-unauth) .header-actions .button {
+    padding-inline: 8px;
+    max-width: 120px;
+    white-space: normal;
+  }
+  .app-shell:not(.app-shell-unauth) .locale-btn {
+    padding-inline: 5px;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey,
+  .app-shell:not(.app-shell-unauth) .app-primary-nav {
+    grid-area: journey;
+    padding: 0;
+  }
+  .mobile-pane-switcher {
+    position: sticky;
+    top: 0;
+    margin-block: 4px 8px;
+    padding: 4px 6px;
+    box-shadow: none;
+  }
+  .mobile-pane-switcher button {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .mobile-pane-selected {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workbench-shell .review-layout[data-mobile-pane],
+  .workbench-shell .cockpit-reader .cockpit-inspection.cockpit-mode-split {
+    display: block;
+  }
+  .workbench-shell #inspection,
+  .workbench-shell .queue {
+    scroll-margin-top: 114px;
+  }
+}
+@media (forced-colors: active) {
+  .cockpit-journey-toggle,
+  .mobile-pane-switcher,
+  .review-panel .button,
+  .button.button-secondary {
+    border: 1px solid ButtonText;
+  }
+  :where(button, a, input, select, textarea, summary):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Producer silhouettes remain distinguishable without color or box shadows. */
+.app-shell :where(b, strong, h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .dimension[data-tone='unverified'],
+  .legal-badge[data-tone='unverified'],
+  .legal-card[data-tone='unverified'] {
+    border: 3px double CanvasText;
+  }
+  .ai-review-panel,
+  .ai-advisory-card {
+    border: 1px dotted CanvasText;
+    background: Canvas;
+  }
+}
+
+.mobile-pane-description {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .cockpit-reading-summary {
+    display: none;
+  }
+  .review-layout[data-mobile-pane='draft']
+    .mobile-pane-description[data-pane='draft'],
+  .review-layout[data-mobile-pane='source']
+    .mobile-pane-description[data-pane='source'] {
+    display: block;
+    margin: 8px 12px;
+  }
+  .workbench-shell .source-viewer {
+    scroll-margin-top: 114px;
+  }
+}
+
+@media (min-width: 1400px) {
+  /* Reserve 732px for two 360px readers and their 12px divider, even
+     when the reviewer has requested the largest queue width. */
+  .workbench-shell .review-layout {
+    grid-template-columns: minmax(
+        0,
+        min(var(--queue-width, 300px), calc(100% - 744px))
+      ) 10px minmax(0, 1fr);
   }
 }

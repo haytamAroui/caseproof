@@ -3,6 +3,7 @@ import type { ApiClient } from '../../shared/api';
 import { boundedInspection } from '../../shared/pdf/lifecycle';
 import type { DocumentInspection } from '../../shared/pdf/geometry';
 import { Notice } from '../../shared/ui';
+import { useLocale } from '../../shared/i18n';
 
 /** Authorized source inspection without inventing a finding or a page mapping. */
 export function CoverageSource({
@@ -29,7 +30,10 @@ export function CoverageSource({
   onClose: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState('Opening the authorized original…');
+  const { t } = useLocale();
+  const [status, setStatus] = useState<'opening' | 'rendered' | 'unavailable'>(
+    'opening',
+  );
   useEffect(() => {
     const controller = new AbortController();
     const pixels = canvas.current;
@@ -67,15 +71,9 @@ export function CoverageSource({
             void engine?.close();
           },
         );
-        if (!controller.signal.aborted)
-          setStatus(
-            `Original PDF page ${page} rendered. This is coverage navigation, not a mapped reference or review.`,
-          );
+        if (!controller.signal.aborted) setStatus('rendered');
       } catch {
-        if (!controller.signal.aborted)
-          setStatus(
-            'This preserved source page could not be opened or authorized.',
-          );
+        if (!controller.signal.aborted) setStatus('unavailable');
       }
     })();
     return () => {
@@ -95,22 +93,36 @@ export function CoverageSource({
     page,
   ]);
   return (
-    <section className="draft-context" aria-label="Coverage original source">
-      <h4>Preserved original: PDF page {page}</h4>
-      <Notice>{status}</Notice>
+    <section className="draft-context" aria-label={t('covOriginalAria')}>
+      <h4>
+        {t('covOriginalPdfTitle')} {page}
+      </h4>
+      <Notice>
+        {status === 'rendered'
+          ? t('covOriginalRenderedLead') +
+            ' ' +
+            page +
+            ' ' +
+            t('covOriginalRenderedEnd')
+          : t(
+              status === 'opening'
+                ? 'covOriginalOpening'
+                : 'covOriginalUnavailable',
+            )}
+      </Notice>
       <button type="button" className="button" onClick={onClose}>
-        Close coverage original
+        {t('covOriginalClose')}
       </button>
       <div
         className="viewer-scroll"
         tabIndex={0}
         role="region"
-        aria-label="Scrollable coverage source page"
+        aria-label={t('covOriginalScroll')}
       >
         <canvas
           ref={canvas}
           role="img"
-          aria-label={`Preserved original PDF page ${page}`}
+          aria-label={t('covOriginalCanvas') + ' ' + page}
         />
       </div>
     </section>

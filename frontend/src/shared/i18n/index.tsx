@@ -23,6 +23,118 @@ export function detectInitialLocale(
 
 const MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
+    covOriginalOpening: 'Opening the authorized original.',
+    covOriginalRenderedLead: 'Original PDF page',
+    covOriginalRenderedEnd:
+      'rendered. This is coverage navigation, not a mapped reference or review.',
+    covOriginalUnavailable:
+      'This preserved source page could not be opened or authorized.',
+    covOriginalAria: 'Coverage original source',
+    covOriginalPdfTitle: 'Preserved original: PDF page',
+    covOriginalClose: 'Close coverage original',
+    covOriginalScroll: 'Scrollable coverage source page',
+    covOriginalCanvas: 'Preserved original PDF page',
+    covDocxChecking: 'Checking access and original bytes.',
+    covDocxDownloadStarted:
+      'Download started. The saved file is outside the application session.',
+    covDocxDownloadUnavailable:
+      'The preserved original is unavailable or access has changed.',
+    covDownloadDocx: 'Download preserved original DOCX',
+    guardUnsupported:
+      'Unsupported guarded-term assessment. Review the original.',
+    guardAria: 'Deterministic paraphrase review warnings',
+    guardTitle: 'Guarded-term review — human assessment required',
+    guardScope:
+      'No automated claim verification. These lexical signals are warnings, never contradictions, support findings, or authenticated PDF locations.',
+    guardPhysicalPage: 'physical PDF page',
+    guardNoPinpoint: 'pinpoint unavailable',
+    guardHumanScope: 'Human support: not assessed by this guard',
+    guardTermsAria: 'Guarded terms requiring attention',
+    guardTermMissing:
+      'not found in the nearby derived passage; inspect original pixels and adjacent paragraphs',
+    guardUnreliable:
+      'Guarded terms could not be compared reliably. Inspect the original page and adjoining evidence.',
+    guardNoDiscrepancy:
+      'No lexical discrepancy identified. This does not establish semantic support.',
+    guardUnassessed: 'Unassessed guarded terms from the draft',
+    guardInspectAria: 'Guarded terms requiring original source inspection',
+    guardDraftOnly:
+      'These terms were extracted only from the draft, not confirmed absent from any original exhibit.',
+    guardLimits: 'Review limitations',
+    guardAdjacentContext: 'Read adjacent derived source context',
+    guardDerivedOnly:
+      'Derived page text for navigation only. The original PDF remains authoritative for inspection.',
+    sourceEvidenceWidth: 'Source evidence panel width',
+    preferredSourceWidth: 'Preferred source panel width',
+    covDetected: 'Detected references',
+    covChecked: 'Checked identity and pinpoint',
+    covUnresolved: 'Unresolved',
+    covUnsupported: 'Unsupported notation',
+    covRegions: 'Unprocessed DOCX regions',
+    covInvPending: 'Pending inventory exceptions',
+    covKnownSource: 'Known source pages',
+    covTotalSource: 'Total source pages',
+    covOcrPages: 'Pages processed by OCR worker',
+    covFailedPages: 'Pages failed or not processed',
+    covVisualPages: 'Visual pages completed',
+    covVisualUnassessed: 'Visual findings not assessed',
+    covTitle: 'Coverage and exclusions',
+    covDenominator:
+      'These denominators describe assessed scope, not legal support or full reference recall.',
+    covNotSupplied: 'Not supplied',
+    covRecall:
+      'Reference detection recall has not been measured; an absence of references cannot mean all claims were checked.',
+    covPartialDocx:
+      'DOCX text coverage is partial or unknown. Unsupported regions may contain additional assertions.',
+    covDocxRegionTitle: 'DOCX region coverage',
+    covRegionUnknown: 'Region coverage is unavailable or unknown.',
+    covRegionInvalid: 'Some region entries could not be displayed safely.',
+    covRegionLimited: 'Only the first 1,000 region entries are shown.',
+    covRegionEmpty:
+      'No region entries are available. This does not prove complete coverage.',
+    covRegionAria: 'DOCX coverage regions',
+    covOpenRefRegion: 'Open detected reference in this region',
+    covNoRegionRef:
+      'No detected reference is available for navigation in this region.',
+    covRegionScope:
+      'Text extraction, visual inspection and editability are separate; a listed region is not a verified finding.',
+    covNoDocx: 'Preserved original DOCX access is unavailable for this report.',
+    covSourceProcessing: 'Source-page processing',
+    covPageUnknown:
+      'The total source-page count is unavailable, unknown or inconsistent.',
+    covPageInvalid: 'Some page entries could not be displayed safely.',
+    covPageLimited: 'Only the first 1,000 page entries are shown.',
+    covPageEmpty: 'No source-page entries are available.',
+    covPageAria: 'Source-page processing ledger',
+    covOpenRefPage: 'Open reference on this source page',
+    covNoPageRef: 'No mapped reference is available for this source page.',
+    covPageUnavailable:
+      'Preserved PDF page access is unavailable for this entry.',
+    covProcessingScope:
+      'Page processing is not proof of source identity, fidelity or human support.',
+    covMachineRecord: 'Machine-readable coverage record',
+    covState: 'Status',
+    covReason: 'Reason',
+    covSourceVersion: 'Source version',
+    covPdfPage: 'PDF page',
+    covProcessing: 'Processing',
+    covOpenPdf: 'Open preserved PDF page',
+    quoteHideHighlights: 'Hide exact text highlights',
+    quoteShowHighlights: 'Highlight exact text occurrences',
+    quoteHighlightScope:
+      'exact occurrences in the supplied derived text. Highlights are text navigation only, not verified source locations.',
+    quoteDerivedScope:
+      'Derived page text; it may contain OCR errors and does not identify a verified crop.',
+    quotePartial: 'The supplied text may be incomplete.',
+    primaryWorkspaceNavigation: 'Primary workspace',
+    matterWorkflowNavigation: 'Matter workflow',
+    sessionRecoveryLabel: 'Session recovery',
+    sessionRecoveryNotice:
+      'Your previous session ended. Private views were cleared. You can reopen the previous location with a fresh access check.',
+    sessionRecoveryOpen: 'Reopen previous location',
+    sessionRecoveryDismiss: 'Dismiss recovery',
+    visualReviewUnavailable:
+      'Visual review metadata is unavailable. Human disposition is disabled for this snapshot.',
     skip: 'Skip to content',
     brandSubtitle: 'Evidence workspace',
     endSession: 'End session',
@@ -1026,6 +1138,123 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalFilterAll: 'All',
   },
   fr: {
+    covOriginalOpening: 'Ouverture de l’original autorisé.',
+    covOriginalRenderedLead: 'Page PDF originale',
+    covOriginalRenderedEnd:
+      'affichée. Il s’agit d’une navigation dans la couverture, pas d’une référence localisée ni d’une revue.',
+    covOriginalUnavailable:
+      'Cette page de source conservée n’a pas pu être ouverte ou autorisée.',
+    covOriginalAria: 'Source originale de couverture',
+    covOriginalPdfTitle: 'Original conservé : page PDF',
+    covOriginalClose: 'Fermer l’original de couverture',
+    covOriginalScroll: 'Page de source de couverture défilable',
+    covOriginalCanvas: 'Page PDF originale conservée',
+    covDocxChecking: 'Contrôle de l’accès et des octets originaux.',
+    covDocxDownloadStarted:
+      'Téléchargement lancé. Le fichier enregistré échappe à la session de l’application.',
+    covDocxDownloadUnavailable:
+      'L’original conservé est indisponible ou les droits d’accès ont changé.',
+    covDownloadDocx: 'Télécharger le DOCX original conservé',
+    guardUnsupported:
+      'Évaluation des termes sensibles non prise en charge. Consulter l’original.',
+    guardAria: 'Avertissements du contrôle déterministe de reformulation',
+    guardTitle: 'Contrôle des termes sensibles : appréciation humaine requise',
+    guardScope:
+      'Aucune vérification automatique des affirmations. Ces signaux lexicaux sont des avertissements, jamais des contradictions, des validations ni des localisations PDF authentifiées.',
+    guardPhysicalPage: 'page PDF physique',
+    guardNoPinpoint: 'localisation indisponible',
+    guardHumanScope: 'Appui humain : non évalué par ce contrôle',
+    guardTermsAria: 'Termes sensibles à examiner',
+    guardTermMissing:
+      'non trouvé dans le passage dérivé voisin ; inspecter les pixels originaux et les paragraphes adjacents',
+    guardUnreliable:
+      'Les termes sensibles n’ont pas pu être comparés de manière fiable. Inspecter la page originale et les preuves adjacentes.',
+    guardNoDiscrepancy:
+      'Aucun écart lexical identifié. Cela n’établit pas l’appui sémantique.',
+    guardUnassessed: 'Termes sensibles non évalués du projet',
+    guardInspectAria:
+      'Termes sensibles nécessitant l’examen de la source originale',
+    guardDraftOnly:
+      'Ces termes ont été extraits uniquement du projet, et leur absence d’une pièce originale n’a pas été confirmée.',
+    guardLimits: 'Limites du contrôle',
+    guardAdjacentContext: 'Lire le contexte dérivé de la source adjacente',
+    guardDerivedOnly:
+      'Texte dérivé de la page, uniquement pour la navigation. Le PDF original reste la référence pour l’inspection.',
+    sourceEvidenceWidth: 'Largeur du panneau de la source',
+    preferredSourceWidth: 'Largeur souhaitée du panneau de la source',
+    covDetected: 'Références détectées',
+    covChecked: 'Identité et localisation contrôlées',
+    covUnresolved: 'Non résolues',
+    covUnsupported: 'Notation non prise en charge',
+    covRegions: 'Zones DOCX non traitées',
+    covInvPending: 'Anomalies du bordereau en attente',
+    covKnownSource: 'Pages de source connues',
+    covTotalSource: 'Nombre total de pages de source',
+    covOcrPages: 'Pages traitées par OCR',
+    covFailedPages: 'Pages en échec ou non traitées',
+    covVisualPages: 'Pages contrôlées visuellement',
+    covVisualUnassessed: 'Constats visuels non évalués',
+    covTitle: 'Couverture et exclusions',
+    covDenominator:
+      'Ces dénominateurs décrivent le périmètre évalué, non le bien-fondé juridique ni l’exhaustivité de la détection.',
+    covNotSupplied: 'Non renseigné',
+    covRecall:
+      'L’exhaustivité de la détection des références n’a pas été mesurée : leur absence ne prouve pas que toutes les affirmations ont été contrôlées.',
+    covPartialDocx:
+      'La couverture du texte DOCX est partielle ou inconnue. Les zones non prises en charge peuvent contenir d’autres affirmations.',
+    covDocxRegionTitle: 'Couverture des zones DOCX',
+    covRegionUnknown: 'La couverture des zones est indisponible ou inconnue.',
+    covRegionInvalid:
+      'Certaines zones ne peuvent pas être affichées de façon sûre.',
+    covRegionLimited: 'Seules les 1 000 premières zones sont affichées.',
+    covRegionEmpty:
+      'Aucune zone n’est disponible. Cela ne prouve pas que la couverture est complète.',
+    covRegionAria: 'Zones de couverture DOCX',
+    covOpenRefRegion: 'Ouvrir la référence détectée dans cette zone',
+    covNoRegionRef:
+      'Aucune référence détectée ne permet de naviguer dans cette zone.',
+    covRegionScope:
+      'L’extraction du texte, l’inspection visuelle et la possibilité de modification sont distinctes : une zone listée n’est pas un constat vérifié.',
+    covNoDocx:
+      'L’accès au DOCX original conservé est indisponible pour ce rapport.',
+    covSourceProcessing: 'Traitement des pages de source',
+    covPageUnknown:
+      'Le total des pages de source est indisponible, inconnu ou incohérent.',
+    covPageInvalid:
+      'Certaines pages ne peuvent pas être affichées de façon sûre.',
+    covPageLimited: 'Seules les 1 000 premières pages sont affichées.',
+    covPageEmpty: 'Aucune entrée de page de source n’est disponible.',
+    covPageAria: 'Registre de traitement des pages de source',
+    covOpenRefPage: 'Ouvrir la référence sur cette page de source',
+    covNoPageRef:
+      'Aucune référence localisée n’est disponible pour cette page de source.',
+    covPageUnavailable:
+      'L’accès à la page PDF conservée est indisponible pour cette entrée.',
+    covProcessingScope:
+      'Le traitement d’une page ne prouve ni l’identité de la source, ni sa fidélité, ni sa validation humaine.',
+    covMachineRecord: 'Relevé de couverture lisible par machine',
+    covState: 'État',
+    covReason: 'Motif',
+    covSourceVersion: 'Version de la source',
+    covPdfPage: 'Page PDF',
+    covProcessing: 'Traitement',
+    covOpenPdf: 'Ouvrir la page PDF conservée',
+    quoteHideHighlights: 'Masquer le surlignage du texte exact',
+    quoteShowHighlights: 'Surligner les occurrences exactes',
+    quoteHighlightScope:
+      'occurrences exactes dans le texte dérivé fourni. Le surlignage sert uniquement à naviguer dans le texte : il ne localise pas une source vérifiée.',
+    quoteDerivedScope:
+      'Texte dérivé de la page : il peut contenir des erreurs OCR et n’identifie pas un recadrage vérifié.',
+    quotePartial: 'Le texte fourni peut être incomplet.',
+    primaryWorkspaceNavigation: 'Espace de travail',
+    matterWorkflowNavigation: 'Parcours du dossier',
+    sessionRecoveryLabel: 'Reprise de session',
+    sessionRecoveryNotice:
+      'Votre session précédente est terminée. Les vues privées ont été effacées. Vous pouvez rouvrir le dossier après un nouveau contrôle d’accès.',
+    sessionRecoveryOpen: 'Rouvrir le dossier précédent',
+    sessionRecoveryDismiss: 'Fermer la reprise',
+    visualReviewUnavailable:
+      'Les métadonnées de contrôle visuel sont indisponibles. La décision humaine est désactivée pour cette révision.',
     skip: 'Aller au contenu',
     brandSubtitle: 'Couche de contrôle avant dépôt',
     endSession: 'Fermer la session',
@@ -2052,6 +2281,125 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalFilterAll: 'Tout',
   },
   nl: {
+    covOriginalOpening: 'Het geautoriseerde origineel wordt geopend.',
+    covOriginalRenderedLead: 'Originele PDF-pagina',
+    covOriginalRenderedEnd:
+      'weergegeven. Dit is navigatie door de dekking, geen gelokaliseerde verwijzing of beoordeling.',
+    covOriginalUnavailable:
+      'Deze bewaarde bronpagina kon niet worden geopend of geautoriseerd.',
+    covOriginalAria: 'Originele bron voor de dekking',
+    covOriginalPdfTitle: 'Bewaard origineel: PDF-pagina',
+    covOriginalClose: 'Origineel voor dekking sluiten',
+    covOriginalScroll: 'Schuifbare bronpagina voor dekking',
+    covOriginalCanvas: 'Bewaarde originele PDF-pagina',
+    covDocxChecking: 'Toegang en originele bytes worden gecontroleerd.',
+    covDocxDownloadStarted:
+      'Download gestart. Het opgeslagen bestand valt buiten de applicatiesessie.',
+    covDocxDownloadUnavailable:
+      'Het bewaarde origineel is niet beschikbaar of de toegang is gewijzigd.',
+    covDownloadDocx: 'Bewaarde originele DOCX downloaden',
+    guardUnsupported:
+      'Deze beoordeling van gevoelige termen wordt niet ondersteund. Raadpleeg het origineel.',
+    guardAria: 'Waarschuwingen bij de deterministische parafrasecontrole',
+    guardTitle: 'Controle van gevoelige termen: menselijke beoordeling vereist',
+    guardScope:
+      'Geen automatische verificatie van beweringen. Deze lexicale signalen zijn waarschuwingen, nooit tegenstrijdigheden, onderbouwingsbeslissingen of geauthenticeerde PDF-locaties.',
+    guardPhysicalPage: 'fysieke PDF-pagina',
+    guardNoPinpoint: 'vindplaats niet beschikbaar',
+    guardHumanScope:
+      'Menselijke onderbouwing: niet beoordeeld door deze controle',
+    guardTermsAria: 'Gevoelige termen die aandacht vereisen',
+    guardTermMissing:
+      'niet gevonden in de afgeleide passage in de buurt; controleer de originele pixels en aangrenzende alinea’s',
+    guardUnreliable:
+      'De gevoelige termen konden niet betrouwbaar worden vergeleken. Controleer de originele pagina en het aangrenzende bewijs.',
+    guardNoDiscrepancy:
+      'Geen lexicaal verschil gevonden. Dit bewijst geen semantische onderbouwing.',
+    guardUnassessed: 'Niet-beoordeelde gevoelige termen uit het ontwerp',
+    guardInspectAria:
+      'Gevoelige termen waarvoor inspectie van de originele bron vereist is',
+    guardDraftOnly:
+      'Deze termen zijn uitsluitend uit het ontwerp gehaald; hun afwezigheid uit een origineel stuk is niet bevestigd.',
+    guardLimits: 'Beperkingen van de controle',
+    guardAdjacentContext: 'Aangrenzende afgeleide broncontext lezen',
+    guardDerivedOnly:
+      'Afgeleide paginatekst, uitsluitend voor navigatie. De originele PDF blijft leidend voor inspectie.',
+    sourceEvidenceWidth: 'Breedte van het bronpaneel',
+    preferredSourceWidth: 'Gewenste breedte van het bronpaneel',
+    covDetected: 'Gevonden verwijzingen',
+    covChecked: 'Identiteit en vindplaats gecontroleerd',
+    covUnresolved: 'Onopgelost',
+    covUnsupported: 'Niet-ondersteunde notatie',
+    covRegions: 'Niet-verwerkte DOCX-zones',
+    covInvPending: 'Openstaande inventarisafwijkingen',
+    covKnownSource: 'Bekende bronpagina’s',
+    covTotalSource: 'Totaal aantal bronpagina’s',
+    covOcrPages: 'Pagina’s verwerkt met OCR',
+    covFailedPages: 'Mislukte of niet-verwerkte pagina’s',
+    covVisualPages: 'Visueel gecontroleerde pagina’s',
+    covVisualUnassessed: 'Niet-beoordeelde visuele bevindingen',
+    covTitle: 'Dekking en uitsluitingen',
+    covDenominator:
+      'Deze noemers beschrijven het beoordeelde bereik, niet de juridische onderbouwing of volledige detectie van verwijzingen.',
+    covNotSupplied: 'Niet opgegeven',
+    covRecall:
+      'De volledigheid van de verwijzingsdetectie is niet gemeten; geen verwijzingen vinden betekent niet dat alle beweringen zijn gecontroleerd.',
+    covPartialDocx:
+      'De DOCX-tekstdekking is gedeeltelijk of onbekend. Niet-ondersteunde zones kunnen extra beweringen bevatten.',
+    covDocxRegionTitle: 'Dekking van DOCX-zones',
+    covRegionUnknown:
+      'De dekking van de zones is niet beschikbaar of onbekend.',
+    covRegionInvalid:
+      'Sommige zonevermeldingen kunnen niet veilig worden weergegeven.',
+    covRegionLimited: 'Alleen de eerste 1.000 zonevermeldingen worden getoond.',
+    covRegionEmpty:
+      'Er zijn geen zonevermeldingen beschikbaar. Dit bewijst geen volledige dekking.',
+    covRegionAria: 'DOCX-dekkingszones',
+    covOpenRefRegion: 'Gevonden verwijzing in deze zone openen',
+    covNoRegionRef:
+      'Er is geen gevonden verwijzing beschikbaar voor navigatie in deze zone.',
+    covRegionScope:
+      'Tekstextractie, visuele controle en bewerkbaarheid zijn afzonderlijk; een vermelde zone is geen geverifieerde bevinding.',
+    covNoDocx:
+      'Toegang tot de bewaarde originele DOCX is niet beschikbaar voor dit rapport.',
+    covSourceProcessing: 'Verwerking van bronpagina’s',
+    covPageUnknown:
+      'Het totale aantal bronpagina’s is niet beschikbaar, onbekend of inconsistent.',
+    covPageInvalid:
+      'Sommige paginavermeldingen kunnen niet veilig worden weergegeven.',
+    covPageLimited: 'Alleen de eerste 1.000 paginavermeldingen worden getoond.',
+    covPageEmpty: 'Er zijn geen bronpaginavermeldingen beschikbaar.',
+    covPageAria: 'Register van bronpaginaverwerking',
+    covOpenRefPage: 'Verwijzing op deze bronpagina openen',
+    covNoPageRef:
+      'Er is geen gelokaliseerde verwijzing beschikbaar voor deze bronpagina.',
+    covPageUnavailable:
+      'Toegang tot de bewaarde PDF-pagina is niet beschikbaar voor deze vermelding.',
+    covProcessingScope:
+      'Paginaverwerking bewijst geen bronidentiteit, getrouwheid of menselijke onderbouwing.',
+    covMachineRecord: 'Machineleesbaar dekkingsregister',
+    covState: 'Status',
+    covReason: 'Reden',
+    covSourceVersion: 'Bronversie',
+    covPdfPage: 'PDF-pagina',
+    covProcessing: 'Verwerking',
+    covOpenPdf: 'Bewaarde PDF-pagina openen',
+    quoteHideHighlights: 'Exacte tekstmarkeringen verbergen',
+    quoteShowHighlights: 'Exacte tekstvoorkomens markeren',
+    quoteHighlightScope:
+      'exacte voorkomens in de geleverde afgeleide tekst. Markeringen dienen alleen voor tekstnavigatie, niet als geverifieerde bronlocaties.',
+    quoteDerivedScope:
+      'Afgeleide paginatekst; deze kan OCR-fouten bevatten en identificeert geen geverifieerde uitsnede.',
+    quotePartial: 'De geleverde tekst kan onvolledig zijn.',
+    primaryWorkspaceNavigation: 'Werkruimte',
+    matterWorkflowNavigation: 'Dossierverloop',
+    sessionRecoveryLabel: 'Sessie hervatten',
+    sessionRecoveryNotice:
+      'Uw vorige sessie is beëindigd. Privéweergaven zijn gewist. U kunt de vorige locatie opnieuw openen na een nieuwe toegangscontrole.',
+    sessionRecoveryOpen: 'Vorige locatie opnieuw openen',
+    sessionRecoveryDismiss: 'Herstel sluiten',
+    visualReviewUnavailable:
+      'Metagegevens voor de visuele controle zijn niet beschikbaar. Een menselijke beslissing is voor deze revisie uitgeschakeld.',
     skip: 'Naar inhoud',
     brandSubtitle: 'Controlelaag vóór neerlegging',
     endSession: 'Sessie beëindigen',

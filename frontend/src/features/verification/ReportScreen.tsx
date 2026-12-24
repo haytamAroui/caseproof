@@ -384,6 +384,57 @@ function ReportScreenContent({
   }
   return (
     <>
+      {activeView === 'review' && (
+        <div
+          className="mobile-pane-switcher"
+          role="group"
+          aria-label={t('wbMobilePaneLabel')}
+        >
+          <div className="mobile-pane-switcher-buttons">
+            {(
+              [
+                ['queue', `${t('wbMobileQueue')} (${filtered.length})`],
+                ['draft', t('wbMobileDraft')],
+                ['source', t('wbMobileSource')],
+              ] as const
+            ).map(([pane, label]) => (
+              <button
+                key={pane}
+                type="button"
+                className="button button-secondary button-compact"
+                aria-pressed={mobilePane === pane}
+                onClick={() => {
+                  setMobilePane(pane);
+                  // The control stays available in the first fold; move directly
+                  // to the chosen evidence/queue after the pane becomes visible.
+                  requestAnimationFrame(() => {
+                    const target =
+                      pane === 'queue'
+                        ? queueRef.current
+                        : pane === 'source'
+                          ? (inspectionRef.current?.querySelector(
+                              '.source-viewer',
+                            ) ?? inspectionRef.current)
+                          : inspectionRef.current;
+                    target?.scrollIntoView({
+                      block: 'start',
+                      behavior: 'instant',
+                    });
+                  });
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {selected && (
+            <p className="mobile-pane-selected small">
+              <strong>{selected.literal}</strong> ·{' '}
+              <span>{categoryLabel(triageCategoryOf(selected))}</span>
+            </p>
+          )}
+        </div>
+      )}
       <header className="page-heading page-heading-review">
         <div className="page-heading-title-group">
           <h1>{t('reviewHeading')}</h1>
@@ -663,39 +714,6 @@ function ReportScreenContent({
           <LunaDeepReview state={luna} />
         </section>
       )}
-      {activeView === 'review' && (
-        <div
-          className="mobile-pane-switcher"
-          role="group"
-          aria-label={t('wbMobilePaneLabel')}
-        >
-          <div className="mobile-pane-switcher-buttons">
-            {(
-              [
-                ['queue', `${t('wbMobileQueue')} (${filtered.length})`],
-                ['draft', t('wbMobileDraft')],
-                ['source', t('wbMobileSource')],
-              ] as const
-            ).map(([pane, label]) => (
-              <button
-                key={pane}
-                type="button"
-                className="button button-secondary button-compact"
-                aria-pressed={mobilePane === pane}
-                onClick={() => setMobilePane(pane)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {selected && (
-            <p className="mobile-pane-selected small">
-              <strong>{selected.literal}</strong> ·{' '}
-              <span>{categoryLabel(triageCategoryOf(selected))}</span>
-            </p>
-          )}
-        </div>
-      )}
       {activeView === 'review' && failureBanners.length > 0 && (
         <div
           className="report-failure-banners"
@@ -971,12 +989,13 @@ function ReportScreenContent({
                         }
                         onClick={(event) => {
                           if (f.reference_id === selected?.reference_id) {
-                            if (window.innerWidth < 768) setMobilePane('draft');
+                            if (window.innerWidth <= 1100)
+                              setMobilePane('draft');
                             return;
                           }
                           dirtyGuard.requestTransition(
                             () => {
-                              if (window.innerWidth < 768)
+                              if (window.innerWidth <= 1100)
                                 setMobilePane('draft');
                               setParams(
                                 (p) => {
@@ -1144,11 +1163,7 @@ function ParaphraseGuardPanel({ finding }: { finding: FindingView }) {
     guard.schema !== 'caseproof-paraphrase-review-guard-v1' ||
     guard.semantic_support !== 'not_assessed'
   )
-    return (
-      <Notice error>
-        Unsupported guarded-term assessment. Review the original.
-      </Notice>
-    );
+    return <Notice error>{t('guardUnsupported')}</Notice>;
   const warnings = Array.isArray(guard.warnings)
     ? guard.warnings
         .slice(0, 24)
@@ -1177,36 +1192,30 @@ function ParaphraseGuardPanel({ finding }: { finding: FindingView }) {
   const sourceVersion =
     typeof guard.source_version_id === 'string'
       ? guard.source_version_id.slice(0, 100)
-      : 'unresolved';
+      : t('covUnresolved');
   const pdfPage =
     typeof guard.pdf_page === 'number' && Number.isInteger(guard.pdf_page)
       ? guard.pdf_page
       : null;
   return (
-    <section
-      className="paraphrase-review-guard"
-      aria-label="Deterministic paraphrase review warnings"
-    >
-      <h4>Guarded-term review — human assessment required</h4>
-      <p>
-        No automated claim verification. These lexical signals are warnings,
-        never contradictions, support findings, or authenticated PDF locations.
-      </p>
+    <section className="paraphrase-review-guard" aria-label={t('guardAria')}>
+      <h4>{t('guardTitle')}</h4>
+      <p>{t('guardScope')}</p>
       <p className="small">
-        Source version {sourceVersion}
+        {t('covSourceVersion')} {sourceVersion}
         {pdfPage !== null
-          ? ` · physical PDF page ${pdfPage}`
-          : ' · pinpoint unavailable'}
-        {' · '}Human support: not assessed by this guard
+          ? ' · ' + t('guardPhysicalPage') + ' ' + pdfPage
+          : ' · ' + t('guardNoPinpoint')}
+        {' · '}
+        {t('guardHumanScope')}
       </p>
       {warnings.length > 0 ? (
-        <ul aria-label="Guarded terms requiring attention">
+        <ul aria-label={t('guardTermsAria')}>
           {warnings.map((w, index) =>
             typeof w.kind === 'string' && typeof w.term === 'string' ? (
               <li key={index}>
                 <strong>{w.kind.replaceAll('_', ' ')}:</strong>{' '}
-                {w.term.slice(0, 96)} — not found in the nearby derived passage;
-                inspect original pixels and adjacent paragraphs
+                {w.term.slice(0, 96)} — {t('guardTermMissing')}
               </li>
             ) : null,
           )}
@@ -1214,14 +1223,14 @@ function ParaphraseGuardPanel({ finding }: { finding: FindingView }) {
       ) : (
         <p>
           {reasonCodes.length > 0
-            ? 'Guarded terms could not be compared reliably. Inspect the original page and adjoining evidence.'
-            : 'No lexical discrepancy identified. This does not establish semantic support.'}
+            ? t('guardUnreliable')
+            : t('guardNoDiscrepancy')}
         </p>
       )}
       {reasonCodes.length > 0 && candidateTerms.length > 0 && (
         <details>
-          <summary>Unassessed guarded terms from the draft</summary>
-          <ul aria-label="Guarded terms requiring original source inspection">
+          <summary>{t('guardUnassessed')}</summary>
+          <ul aria-label={t('guardInspectAria')}>
             {candidateTerms.map((item, index) =>
               typeof item.kind === 'string' && typeof item.term === 'string' ? (
                 <li key={index}>
@@ -1230,26 +1239,20 @@ function ParaphraseGuardPanel({ finding }: { finding: FindingView }) {
               ) : null,
             )}
           </ul>
-          <p className="small">
-            These terms were extracted only from the draft, not confirmed absent
-            from any original exhibit.
-          </p>
+          <p className="small">{t('guardDraftOnly')}</p>
         </details>
       )}
       {reasonCodes.length > 0 && (
         <p className="small">
-          Review limitations:{' '}
+          {t('guardLimits')}:{' '}
           {reasonCodes.join(', ').replaceAll('_', ' ').toLowerCase()}.
         </p>
       )}
       {excerpt && (
         <details>
-          <summary>Read adjacent derived source context</summary>
+          <summary>{t('guardAdjacentContext')}</summary>
           <blockquote>{excerpt}</blockquote>
-          <p className="small">
-            Derived page text for navigation only. The original PDF remains
-            authoritative for inspection.
-          </p>
+          <p className="small">{t('guardDerivedOnly')}</p>
         </details>
       )}
     </section>
@@ -1332,15 +1335,13 @@ function QuoteContext({ finding }: { finding: FindingView }) {
               onClick={() => setShowMatches((value) => !value)}
             >
               {showMatches
-                ? 'Hide exact text highlights'
-                : 'Highlight exact text occurrences'}
+                ? t('quoteHideHighlights')
+                : t('quoteShowHighlights')}
             </button>
           )}
           {showMatches && comparison && (
             <p role="status">
-              {comparison.occurrences} exact occurrences in the supplied derived
-              text. Highlights are text navigation only, not verified source
-              locations.
+              {comparison.occurrences} {t('quoteHighlightScope')}
             </p>
           )}
           <pre>
@@ -1355,11 +1356,10 @@ function QuoteContext({ finding }: { finding: FindingView }) {
               : source}
           </pre>
           <p>
-            Derived page text; it may contain OCR errors and does not identify a
-            verified crop.
+            {t('quoteDerivedScope')}
             {finding.source_text_context_partial === false
               ? ''
-              : ' The supplied text may be incomplete.'}
+              : ' ' + t('quotePartial')}
           </p>
         </>
       ) : (
@@ -1463,19 +1463,19 @@ function FindingInspection({
           hidden={readingMode !== 'split'}
         >
           <label htmlFor={widthControlId}>
-            {t('sourceWidthLabel')} {sourceWidth}px
+            {t('preferredSourceWidth')} {sourceWidth}px
           </label>
           <input
             id={widthControlId}
             type="range"
-            min={320}
+            min={360}
             max={560}
             step={10}
             value={sourceWidth}
             onChange={(event) =>
               onSourceWidthChange(Number(event.target.value))
             }
-            aria-label="Source evidence panel width"
+            aria-label={t('sourceEvidenceWidth')}
           />
           <button
             type="button"
@@ -1500,6 +1500,12 @@ function FindingInspection({
             ? t('readingDraftNote')
             : t('readingSourceNote')}
       </motion.p>
+      <p className="mobile-pane-description small" data-pane="draft">
+        {t('readingDraftNote')}
+      </p>
+      <p className="mobile-pane-description small" data-pane="source">
+        {t('readingSourceNote')}
+      </p>
       <div
         ref={readerRef}
         className={`cockpit-inspection cockpit-mode-${readingMode}`}
@@ -1559,7 +1565,7 @@ function FindingInspection({
             containerRef={readerRef}
             label="Resize draft and source panels"
             value={sourceWidth}
-            min={320}
+            min={360}
             max={560}
             step={10}
             unit="px"
@@ -1682,40 +1688,37 @@ function CoverageSummary({
     (coverage[key] as number) >= 0
       ? (coverage[key] as number)
       : null;
+  const { t } = useLocale();
   const values = [
-    ['Detected references', count('detected')],
-    ['Checked identity and pinpoint', count('checked')],
-    ['Unresolved', count('unresolved')],
-    ['Unsupported notation', count('unsupported_references')],
-    ['Unprocessed DOCX regions', count('unprocessed_regions')],
-    ['Pending inventory exceptions', count('inventory_exceptions_pending')],
-    ['Known source pages', count('source_pages_known_total')],
+    [t('covDetected'), count('detected')],
+    [t('covChecked'), count('checked')],
+    [t('covUnresolved'), count('unresolved')],
+    [t('covUnsupported'), count('unsupported_references')],
+    [t('covRegions'), count('unprocessed_regions')],
+    [t('covInvPending'), count('inventory_exceptions_pending')],
+    [t('covKnownSource'), count('source_pages_known_total')],
     [
-      'Total source pages',
+      t('covTotalSource'),
       pageLedger.unknown ? null : count('source_pages_total'),
     ],
-    ['Pages processed by OCR worker', count('source_pages_ocr_processed')],
-    ['Pages failed or not processed', count('source_pages_failed_or_skipped')],
-    ['Visual pages completed', count('visual_pages_completed')],
-    ['Visual findings not assessed', count('visual_findings_not_assessed')],
+    [t('covOcrPages'), count('source_pages_ocr_processed')],
+    [t('covFailedPages'), count('source_pages_failed_or_skipped')],
+    [t('covVisualPages'), count('visual_pages_completed')],
+    [t('covVisualUnassessed'), count('visual_findings_not_assessed')],
   ] as const;
-  const { t } = useLocale();
   return (
     <section
       aria-label={t('ariaVerificationCoverage')}
       id="coverage"
       className="draft-context coverage-summary-section"
     >
-      <h3>Coverage and exclusions</h3>
-      <p>
-        These denominators describe assessed scope, not legal support or full
-        reference recall.
-      </p>
+      <h3>{t('covTitle')}</h3>
+      <p>{t('covDenominator')}</p>
       <dl className="dimensions">
         {values.map(([label, value]) => (
           <div className="dimension" key={label}>
             <dt>{label}</dt>
-            <dd>{value === null ? 'Not supplied' : value}</dd>
+            <dd>{value === null ? t('covNotSupplied') : value}</dd>
           </div>
         ))}
       </dl>
@@ -1769,16 +1772,10 @@ function CoverageSummary({
         </section>
       )}
       {coverage.reference_recall_measured !== true && (
-        <Notice>
-          Reference detection recall has not been measured; an absence of
-          references cannot mean all claims were checked.
-        </Notice>
+        <Notice>{t('covRecall')}</Notice>
       )}
       {coverage.text_coverage_complete !== true && (
-        <Notice>
-          DOCX text coverage is partial or unknown. Unsupported regions may
-          contain additional assertions.
-        </Notice>
+        <Notice>{t('covPartialDocx')}</Notice>
       )}
       <WordParagraphScope value={coverage.word_paragraph_scan} />
       <ExhibitReconciliation
@@ -1805,25 +1802,14 @@ function CoverageSummary({
         </ul>
       )}
       <details>
-        <summary>DOCX region coverage</summary>
-        {ledger.unknown && (
-          <Notice>Region coverage is unavailable or unknown.</Notice>
-        )}
-        {ledger.invalid && (
-          <Notice error>
-            Some region entries could not be displayed safely.
-          </Notice>
-        )}
-        {ledger.limited && (
-          <Notice>Only the first 1,000 region entries are shown.</Notice>
-        )}
+        <summary>{t('covDocxRegionTitle')}</summary>
+        {ledger.unknown && <Notice>{t('covRegionUnknown')}</Notice>}
+        {ledger.invalid && <Notice error>{t('covRegionInvalid')}</Notice>}
+        {ledger.limited && <Notice>{t('covRegionLimited')}</Notice>}
         {ledger.regions.length === 0 ? (
-          <p>
-            No region entries are available. This does not prove complete
-            coverage.
-          </p>
+          <p>{t('covRegionEmpty')}</p>
         ) : (
-          <ul aria-label="DOCX coverage regions">
+          <ul aria-label={t('covRegionAria')}>
             {ledger.regions.map((region, index) => {
               const reference = referencesByRegion.get(region.part);
               return (
@@ -1832,7 +1818,8 @@ function CoverageSummary({
                     {region.part} · {region.kind}
                   </p>
                   <p>
-                    Status: {region.status} · Reason: {region.reason}
+                    {t('covState')}: {region.status} · {t('covReason')}:{' '}
+                    {region.reason}
                   </p>
                   {reference ? (
                     <button
@@ -1840,23 +1827,17 @@ function CoverageSummary({
                       className="button"
                       onClick={() => onSelectReference(reference.reference_id)}
                     >
-                      Open detected reference in this region
+                      {t('covOpenRefRegion')}
                     </button>
                   ) : (
-                    <p>
-                      No detected reference is available for navigation in this
-                      region.
-                    </p>
+                    <p>{t('covNoRegionRef')}</p>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
-        <p>
-          Text extraction, visual inspection and editability are separate; a
-          listed region is not a verified finding.
-        </p>
+        <p>{t('covRegionScope')}</p>
         {draft && (
           <OriginalDraftDownload
             api={api}
@@ -1865,29 +1846,17 @@ function CoverageSummary({
             length={draft.byte_length}
           />
         )}
-        {!draft && (
-          <p>Preserved original DOCX access is unavailable for this report.</p>
-        )}
+        {!draft && <p>{t('covNoDocx')}</p>}
       </details>
       <details>
-        <summary>Source-page processing</summary>
-        {pageLedger.unknown && (
-          <Notice>
-            The total source-page count is unavailable, unknown or inconsistent.
-          </Notice>
-        )}
-        {pageLedger.invalid && (
-          <Notice error>
-            Some page entries could not be displayed safely.
-          </Notice>
-        )}
-        {pageLedger.limited && (
-          <Notice>Only the first 1,000 page entries are shown.</Notice>
-        )}
+        <summary>{t('covSourceProcessing')}</summary>
+        {pageLedger.unknown && <Notice>{t('covPageUnknown')}</Notice>}
+        {pageLedger.invalid && <Notice error>{t('covPageInvalid')}</Notice>}
+        {pageLedger.limited && <Notice>{t('covPageLimited')}</Notice>}
         {pageLedger.pages.length === 0 ? (
-          <p>No source-page entries are available.</p>
+          <p>{t('covPageEmpty')}</p>
         ) : (
-          <ul aria-label="Source-page processing ledger">
+          <ul aria-label={t('covPageAria')}>
             {pageLedger.pages.map((page, index) => {
               const key = JSON.stringify([
                 page.versionId,
@@ -1922,11 +1891,12 @@ function CoverageSummary({
               return (
                 <li key={`${key}:${index}`}>
                   <p>
-                    Source version {page.versionId} · PDF page {page.page}
+                    {t('covSourceVersion')} {page.versionId} · {t('covPdfPage')}{' '}
+                    {page.page}
                   </p>
                   <p>
-                    Processing: {page.method} · Reason:{' '}
-                    {page.reason ?? 'Not supplied'}
+                    {t('covProcessing')}: {page.method} · {t('covReason')}:{' '}
+                    {page.reason ?? t('covNotSupplied')}
                   </p>
                   {reference ? (
                     <button
@@ -1934,12 +1904,10 @@ function CoverageSummary({
                       className="button"
                       onClick={() => onSelectReference(reference.reference_id)}
                     >
-                      Open reference on this source page
+                      {t('covOpenRefPage')}
                     </button>
                   ) : (
-                    <p>
-                      No mapped reference is available for this source page.
-                    </p>
+                    <p>{t('covNoPageRef')}</p>
                   )}
                   {typeof length === 'number' &&
                     page.page <= capacity.max_pdf_pages_per_source && (
@@ -1955,24 +1923,19 @@ function CoverageSummary({
                           })
                         }
                       >
-                        Open preserved PDF page {page.page}
+                        {t('covOpenPdf')} {page.page}
                       </button>
                     )}
                   {(typeof length !== 'number' ||
                     page.page > capacity.max_pdf_pages_per_source) && (
-                    <p>
-                      Preserved PDF page access is unavailable for this entry.
-                    </p>
+                    <p>{t('covPageUnavailable')}</p>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
-        <p>
-          Page processing is not proof of source identity, fidelity or human
-          support.
-        </p>
+        <p>{t('covProcessingScope')}</p>
       </details>
       {selectedPage && (
         <CoverageSource
@@ -1984,7 +1947,7 @@ function CoverageSummary({
         />
       )}
       <details>
-        <summary>Machine-readable coverage record</summary>
+        <summary>{t('covMachineRecord')}</summary>
         <pre>{JSON.stringify(coverage, null, 2)}</pre>
       </details>
     </section>

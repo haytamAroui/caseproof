@@ -139,7 +139,7 @@ test('Phase 1 design system: single canonical tokens, neutral PDF chip, 17px dra
   });
   expect(tokens.warning).toBe('#8a4f00');
   expect(tokens.success).toBe('#0b6b57');
-  expect(tokens.controlLine).toBe('#8a8f96');
+  expect(tokens.controlLine).toBe('#737982');
   expect(tokens.unverified).toBe('#4a3b6b');
   expect(tokens.fontDisplay).not.toContain('Space Grotesk');
 
@@ -162,6 +162,151 @@ test('Phase 1 design system: single canonical tokens, neutral PDF chip, 17px dra
       page.locator('.cockpit-draft .draft-reference-card'),
     ).toHaveCSS('font-size', '17px');
   }
+
+  // Compare rendered control boundaries to both the control fill and its
+  // surrounding surface, including semi-transparent CSS and hover/focus.
+  const input = page.locator('.queue-search-field input');
+  const secondary = page
+    .locator('.queue-filter-group .button-secondary')
+    .last();
+  for (const control of [input, secondary]) {
+    for (const state of ['normal', 'hover', 'focus'] as const) {
+      if (state === 'hover') await control.hover();
+      if (state === 'focus') await control.focus();
+      const computed = await control.evaluate((element) => {
+        type RGBA = [number, number, number, number];
+        const rgba = (value: string): RGBA => {
+          const n = value.match(/[\d.]+/g)?.map(Number) ?? [];
+          return [n[0] ?? 0, n[1] ?? 0, n[2] ?? 0, n[3] ?? 1];
+        };
+        const composite = (above: RGBA, below: RGBA): RGBA => [
+          above[0] * above[3] + below[0] * (1 - above[3]),
+          above[1] * above[3] + below[1] * (1 - above[3]),
+          above[2] * above[3] + below[2] * (1 - above[3]),
+          1,
+        ];
+        const layers: RGBA[] = [];
+        for (
+          let parent = element.parentElement;
+          parent;
+          parent = parent.parentElement
+        ) {
+          layers.unshift(rgba(getComputedStyle(parent).backgroundColor));
+        }
+        const outer = layers.reduce((below, above) => composite(above, below), [
+          255, 255, 255, 1,
+        ] as RGBA);
+        const style = getComputedStyle(element);
+        const inner = composite(rgba(style.backgroundColor), outer);
+        const border = composite(rgba(style.borderTopColor), inner);
+        const luminance = (color: RGBA) =>
+          color
+            .slice(0, 3)
+            .map((value) => {
+              const t = value / 255;
+              return t <= 0.04045 ? t / 12.92 : ((t + 0.055) / 1.055) ** 2.4;
+            })
+            .reduce(
+              (sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i]!,
+              0,
+            );
+        const contrast = (a: RGBA, b: RGBA) => {
+          const x = luminance(a),
+            y = luminance(b);
+          return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+        };
+        const focus = composite(rgba(style.outlineColor), outer);
+        return {
+          borderInside: contrast(border, inner),
+          borderOutside: contrast(border, outer),
+          focus: contrast(focus, outer),
+          outlineStyle: style.outlineStyle,
+        };
+      });
+      // A boundary separating fill from surrounding surface is sufficient.
+      expect(
+        computed.borderOutside,
+        state + ' outer boundary',
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        computed.borderInside,
+        state + ' inner boundary',
+      ).toBeGreaterThanOrEqual(3);
+      if (state === 'focus' && computed.outlineStyle !== 'none') {
+        expect(computed.focus).toBeGreaterThanOrEqual(3);
+      }
+    }
+  }
+
+  for (const lang of ['FR', 'NL'] as const) {
+    await page.getByRole('button', { name: lang, exact: true }).click();
+    for (const width of [1440, 1366, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const draft = await page.locator('.cockpit-draft').boundingBox();
+      const evidence = await page.locator('.cockpit-evidence').boundingBox();
+      expect(draft?.width).toBeGreaterThanOrEqual(360);
+      expect(evidence?.width).toBeGreaterThanOrEqual(360);
+    }
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const switcher = page.locator('.mobile-pane-switcher');
+      await expect(switcher).toBeInViewport();
+      const box = await switcher.boundingBox();
+      expect(box?.y).toBeLessThan(140);
+      for (const button of await switcher.getByRole('button').all()) {
+        expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
+      await switcher.getByRole('button').nth(2).click();
+      await expect(page.locator('.cockpit-evidence')).toBeVisible();
+      await expect(page.locator('.cockpit-draft')).toBeHidden();
+      await expect(
+        page.locator('.source-viewer canvas').first(),
+      ).toBeInViewport({ ratio: 0.05 });
+      // A canvas element which is still opening is not evidence. Verify the
+      // actual rendered status and nonwhite pixels of the synthetic PDF.
+      await expect(page.locator('.viewer-status-bar')).toContainText(
+        lang === 'FR' ? 'Page originale affichée.' : 'Bronpagina weergegeven.',
+      );
+      await expect
+        .poll(async () =>
+          page
+            .locator('.source-viewer canvas')
+            .first()
+            .evaluate((el) => {
+              const canvas = el as HTMLCanvasElement;
+              if (!canvas.width || !canvas.height) return false;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return false;
+              const bytes = ctx.getImageData(
+                0,
+                0,
+                canvas.width,
+                canvas.height,
+              ).data;
+              for (let i = 0; i < bytes.length; i += 4) {
+                if (
+                  bytes[i + 3] &&
+                  (bytes[i]! < 200 ||
+                    bytes[i + 1]! < 200 ||
+                    bytes[i + 2]! < 200)
+                )
+                  return true;
+              }
+              return false;
+            }),
+        )
+        .toBe(true);
+      await page.screenshot({
+        path: 'test-results/v02-original-' + lang + '-' + width + '.png',
+      });
+
+      await switcher.getByRole('button').nth(1).click();
+      await expect(page.locator('.cockpit-draft')).toBeVisible();
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => window.scrollTo(0, 0));
 
   // Collapsible desktop rail expands reading area cleanly
   await page.getByRole('button', { name: 'EN', exact: true }).click();

@@ -176,7 +176,7 @@ Canonical token owner: `src/app/theme.css`. Keep this table and runtime values s
 | `--muted` / secondary text                 | `#5b6070`                                                                                                                                                                                |
 | `--surface` / reading surface              | `#ffffff`                                                                                                                                                                                |
 | `--line` / dividers & hairlines            | `#dcddd6` (decorative only, never sole control boundary)                                                                                                                                 |
-| `--control-line` / input & control borders | `#8a8f96` (3.26:1 on white, 3.01:1 on paper — WCAG 1.4.11)                                                                                                                               |
+| `--control-line` / input & control borders | `#737982` (3.26:1 on white, 3.01:1 on paper — WCAG 1.4.11)                                                                                                                               |
 | `--danger` / error & écart                 | `#a61b1b` plus text                                                                                                                                                                      |
 | `--warning` / appréciation & action needed | `#8a4f00` on `#fff6e0`                                                                                                                                                                   |
 | `--success` / correspondance & allowed     | `#0b6b57` on `#e9f6f1`                                                                                                                                                                   |
@@ -186,8 +186,11 @@ Canonical token owner: `src/app/theme.css`. Keep this table and runtime values s
 | `--focus` / keyboard focus ring            | `#126a9b` (5.90:1 on white)                                                                                                                                                              |
 | `--paper` / canvas                         | `#f6f6f3` (`color-scheme: light` only)                                                                                                                                                   |
 | Typography                                 | Self-hosted `Inter` (UI, weights 400 & 600), `Source Serif 4` (legal reading, `72ch`), `JetBrains Mono` (hashes/IDs); `Space Grotesk` retired from workspace chrome                      |
-| Scale                                      | `14px` UI body, `17px` draft manuscript default, `12px–13px` metadata, `20px–24px` headings; `tabular-nums lining-nums` on counts/dates/pages/denominators                               |
+| Scale                                      | `16px` UI body, `17px` draft manuscript default, `12px–13px` metadata, `20px–24px` headings; `tabular-nums lining-nums` on counts/dates/pages/denominators                               |
 | Shape / targets                            | 3-layer silhouettes (engine = rounded pill, human = 2px square + person glyph, AI advisory = dotted border no fill); `44px` primary review/consent targets, `>=24×24px` WCAG 2.5.8 floor |
+
+UI token and vocabulary version: 2.0.0 (DESIGN_VERSION in app/designVersion.ts).
+Change the major version for state meaning, label, icon, or silhouette changes; record the reason and review FR/NL terminology before release. This is a UI version only. Never regenerate, re-label or mutate stored historical receipt bytes. Historical output remains bound to its original manifest and receipt. CSS-linked contrast declarations and browser-computed contrast checks are required; a static color-pair table alone is insufficient. Use the existing .catalog-actions pattern for a single action area, and native details/summary as the canonical disclosure: keep labels, keyboard behavior and focus management consistent across features.
 
 ### Truth rules (T1–T12) & vocabulary layers
 
