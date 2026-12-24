@@ -17,6 +17,7 @@ class Fixture:
         self.paths = [PATH]  # real owned object, intentionally absent in the old ledger
         self.absent = []
         self.absent_matters = []
+        self.proven_matters = [CASE]
         self.absent_accounts = []
         self.retained_accounts = []
         self.deletable_accounts = ["owner:" + OWNER]
@@ -31,11 +32,12 @@ class Fixture:
         monkeypatch.setattr(recovery, "_remove_original", self.remove)
         monkeypatch.setattr(recovery, "verify_storage_empty", self.verify)
         monkeypatch.setattr(recovery, "forget", self.forget)
-        monkeypatch.setattr(recovery, "admin_rpc", self.journey)
         monkeypatch.setattr(recovery, "GoTrueDevAdmin", lambda _: self)
 
-    def rpc(self, _, action, run):
+    def rpc(self, _, action, run, *, owner=None):
         assert run == RUN
+        if action == "cleanup_stale_journey":
+            return self.journey(owner)
         self.events.append(action)
         if action == "recovery_manifest":
             return {
@@ -43,6 +45,7 @@ class Fixture:
                 "absent_matters": self.absent_matters.copy(), "absent_auth_accounts": self.absent_accounts.copy(),
                 "deletable_auth_accounts": self.deletable_accounts.copy(),
                 "retained_shared_auth": self.retained_accounts.copy(),
+                "proven_matter_ids": self.proven_matters.copy(),
             }
         assert action == "finish_empty"
         assert self.items == {("run", RUN)}
@@ -64,9 +67,16 @@ class Fixture:
         assert not self.paths
         assert set(paths) <= {PATH}
 
-    def journey(self, _, name, payload):
-        assert name == "cleanup" and payload == {"p_run": RUN, "p_owner": OWNER}
+    def journey(self, owner):
+        assert owner == OWNER
         self.events.append("journey")
+        if self.receipt is True:
+            for matter in self.proven_matters:
+                self.items.discard(("matter", matter))
+            self.proven_matters.clear()
+            for resource in self.retained_accounts:
+                self.items.remove(("auth_user", resource))
+            self.retained_accounts.clear()
         return self.receipt
 
     def delete(self, identity):
@@ -105,7 +115,7 @@ def test_missing_cleanup_receipt_preserves_matter_auth_and_root(monkeypatch, rec
     assert "delete_auth" not in fx.events and "finish_empty" not in fx.events
 
 
-def test_foreign_object_or_multiple_matters_is_never_deleted(monkeypatch):
+def test_foreign_object_or_unproven_extra_matter_is_never_deleted(monkeypatch):
     fx = Fixture(monkeypatch)
     fx.paths = [PATH.replace(CASE, ORG)]
     with pytest.raises(recovery.RecoveryFailure):
@@ -121,6 +131,7 @@ def test_foreign_object_or_multiple_matters_is_never_deleted(monkeypatch):
 def test_exact_proven_absent_email_only(monkeypatch):
     fx = Fixture(monkeypatch)
     fx.items = {("run", RUN), ("auth_user", EMAIL)}
+    fx.proven_matters = []
     fx.deletable_accounts = []
     fx.paths = []
     with pytest.raises(recovery.RecoveryFailure):
@@ -175,6 +186,7 @@ def test_lost_journey_response_requires_independent_absence_before_retry(monkeyp
     assert fx.items == {("run", RUN), ("matter", CASE), ("auth_user", "owner:" + OWNER)}
     fx.events.clear()
     fx.absent_matters = [CASE]
+    fx.proven_matters = []
     recovery.recover_stale_run(RUN, "fake")
     assert "journey" not in fx.events
     assert "delete_auth" in fx.events and not fx.items
@@ -224,3 +236,16 @@ def test_unknown_or_double_classified_account_stops_before_writes(monkeypatch, r
     with pytest.raises(recovery.RecoveryFailure):
         recovery.recover_stale_run(RUN, "fake")
     assert fx.events == ["recovery_manifest"]
+
+
+def test_extra_case_must_have_independent_server_proof(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.proven_matters.append(DOC)
+    fx.paths.append(PATH.replace(CASE, DOC))
+    def check_paths(_, paths):
+        assert set(paths) == {PATH, PATH.replace(CASE, DOC)}
+
+    monkeypatch.setattr(recovery, "verify_storage_empty", check_paths)
+    recovery.recover_stale_run(RUN, "fake")
+    assert fx.events.count("delete_storage") == 2
+    assert not fx.items

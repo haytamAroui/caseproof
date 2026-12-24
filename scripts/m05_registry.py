@@ -12,7 +12,7 @@ RPC = "/rest/v1/rpc/caseproof_m05_registry"
 ALLOWED = {"run", "auth_user", "matter", "storage_file"}
 
 
-def call(key: str, action: str, run_id: str, kind=None, resource=None, state=None, cutoff=None):
+def call(key: str, action: str, run_id: str, kind=None, resource=None, state=None, cutoff=None, *, owner=None):
     if not (key.startswith("sb_secret_") or key.startswith("eyJ")):
         raise RuntimeError("protected dev admin credential required")
     UUID(run_id)
@@ -26,10 +26,15 @@ def call(key: str, action: str, run_id: str, kind=None, resource=None, state=Non
         "verify": "/rest/v1/rpc/caseproof_m05_verify_empty",
         "recovery_manifest": "/rest/v1/rpc/caseproof_m05_recovery_manifest",
         "finish_empty": "/rest/v1/rpc/caseproof_m05_finish_empty",
+        "cleanup_stale_journey": "/rest/v1/rpc/caseproof_m05_cleanup_stale_journey",
     }
     endpoint = endpoints.get(action, RPC)
     if action in endpoints:
         payload = {"p_run": run_id}
+    if action == "cleanup_stale_journey":
+        if not isinstance(owner, str) or str(UUID(owner)) != owner:
+            raise ValueError("invalid fixture owner")
+        payload["p_owner"] = owner
     conn = http.client.HTTPSConnection(HOST, timeout=20)
     try:
         conn.request("POST", endpoint, json.dumps(payload).encode(), headers)

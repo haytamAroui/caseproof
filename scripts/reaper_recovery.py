@@ -10,7 +10,6 @@ from apps.api.signed_supabase_originals import OriginalRef
 from scripts.m05_registry import call, forget, rows
 from scripts.teardown_test_run import verify_storage_empty
 from scripts.verify_dev_ephemeral_auth import GoTrueDevAdmin
-from scripts.verify_dev_live_txt_journey import admin_rpc
 from scripts.verify_m1_live_positive_original import _remove_original
 
 
@@ -64,12 +63,13 @@ def recover_stale_run(run_id: str, key: str) -> None:
         plan = call(key, "recovery_manifest", run_id)
         fields = {
             "storage_paths", "absent_email_reservations", "absent_auth_accounts",
-            "absent_matters", "deletable_auth_accounts", "retained_shared_auth",
+            "absent_matters", "deletable_auth_accounts", "retained_shared_auth", "proven_matter_ids",
         }
         if not isinstance(plan, dict) or set(plan) != fields:
             raise ValueError("invalid recovery manifest")
         existing = _strings(plan["storage_paths"])
         absent_emails = _strings(plan["absent_email_reservations"])
+        proven_matters = _strings(plan["proven_matter_ids"])
         absent_accounts = _strings(plan["absent_auth_accounts"])
         absent_matters = _strings(plan["absent_matters"])
         deletable_accounts = _strings(plan["deletable_auth_accounts"])
@@ -81,11 +81,12 @@ def recover_stale_run(run_id: str, key: str) -> None:
         if any(row["resource_type"] not in kinds for row in entries):
             raise ValueError("invalid resource")
         owned = {kind: {r["resource_id"] for r in entries if r["resource_type"] == kind} for kind in kinds}
-        if owned["run"] != {run_id} or len(owned["matter"]) > 1:
+        if (owned["run"] != {run_id} or any(str(UUID(m)) != m for m in proven_matters | absent_matters)
+                or proven_matters & absent_matters or not owned["matter"] <= proven_matters | absent_matters):
             raise ValueError("ambiguous root or matter")
 
         refs = {p: _original(p) for p in existing | owned["storage_file"]}
-        if any(str(ref.case_id) not in owned["matter"] for ref in refs.values()):
+        if any(str(ref.case_id) not in proven_matters for ref in refs.values()):
             raise ValueError("object outside registered matter")
 
         accounts: dict[str, str] = {}
@@ -111,14 +112,13 @@ def recover_stale_run(run_id: str, key: str) -> None:
         if (set.union(*dispositions) != set(accounts)
                 or sum(len(items) for items in dispositions) != len(accounts)):
             raise ValueError("unclassified or ambiguous account")
-        if not absent_matters <= owned["matter"]:
+        if not absent_matters <= owned["matter"] or (absent_matters and (proven_matters or retained_accounts)):
             raise ValueError("unexpected absence proof")
         if (existing or owned["storage_file"]) and absent_matters:
             raise ValueError("unexpected artifacts for absent matter")
-        if absent_accounts and owned["matter"] != absent_matters:
+        if absent_accounts and proven_matters:
             raise ValueError("absent account with unconfirmed matter")
-        live_matters = owned["matter"] - absent_matters
-        if pending != absent_emails or (live_matters and len(owners) != 1):
+        if pending != absent_emails or ((proven_matters or retained_accounts) and len(owners) != 1):
             raise ValueError("unproved ownership")
 
     with _at(Stage.OBJECTS):
@@ -141,10 +141,12 @@ def recover_stale_run(run_id: str, key: str) -> None:
         # Only the manifest's independent identity-bound absence proof permits
         # replay without a new positive deletion receipt.
         if owners and not absent_matters and ("owner:" + owners[0]) not in absent_accounts:
-            receipt = admin_rpc(key, "cleanup", {"p_run": run_id, "p_owner": owners[0]})
-            if type(receipt) is not bool or (owned["matter"] and receipt is not True):
+            receipt = call(key, "cleanup_stale_journey", run_id, owner=owners[0])
+            if receipt is not True:
                 raise ValueError("unconfirmed cleanup")
-        for matter in owned["matter"]:
+        # Present matter and shared-actor receipts are retired atomically with
+        # their DB teardown, not by the client. Never delete a shared identity.
+        for matter in absent_matters:
             forget(key, run_id, "matter", matter)
 
     with _at(Stage.AUTH):
@@ -159,7 +161,7 @@ def recover_stale_run(run_id: str, key: str) -> None:
                 admin.delete(identity)
                 forget(key, run_id, "auth_user", resource)
 
-        for resource in sorted(absent_accounts | retained_accounts):
+        for resource in sorted(absent_accounts):
             forget(key, run_id, "auth_user", resource)
 
     with _at(Stage.FINALIZE):
