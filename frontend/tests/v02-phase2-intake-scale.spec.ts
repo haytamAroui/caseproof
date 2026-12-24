@@ -432,6 +432,16 @@ test('pending mapping stays with its exact PDF, refuses premature save/check and
     ),
   ).toBeVisible();
   expect(confirmations).toBe(0);
+  await page
+    .getByRole('button', {
+      name: 'Run immediate audit (unconfirmed inventory)',
+    })
+    .click();
+  await expect(
+    page.getByText(
+      'Add or discard the unfinished page mapping or inventory exception first.',
+    ),
+  ).toBeVisible();
   expect(checks).toBe(0);
   const oldReads = reads;
   await page

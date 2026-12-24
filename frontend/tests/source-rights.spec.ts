@@ -344,12 +344,25 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
   // while collapsing/reopening or editing-and-reverting preserves the frozen request_id.
   await expect(refresh).toBeEnabled();
   await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(page.locator('.source-rights-panel')).toHaveCount(1);
+  await expect(
+    page
+      .getByText(
+        'Reconcile the uncertain rights update before changing sources.',
+      )
+      .first(),
+  ).toBeVisible();
+  expect(postLog).toHaveLength(2);
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill(`${privateRefV2}-tmp`);
   await expect(
     page.getByRole('button', { name: 'Retry unchanged submission' }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Record update (version 2)' }),
+  ).toBeDisabled();
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill(privateRefV2);
@@ -513,6 +526,19 @@ test('separates recorded vs parent-restricted effective rights, preserves record
   await expect(page.locator('.source-rights-panel')).not.toContainText('409');
 
   await page.getByRole('button', { name: 'Refresh rights' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Stay here' })
+    .click();
+  await expect(
+    page.getByLabel('Firm mandate reference (engagement letter or mandate ID)'),
+  ).toHaveValue('ENGAGEMENT-CONFLICT');
+  await page.getByRole('button', { name: 'Refresh rights' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
   await expect(page.getByText('Recorded · version 3').first()).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Record update (version 4)' }),

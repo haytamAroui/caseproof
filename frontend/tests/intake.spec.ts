@@ -682,6 +682,11 @@ test('denied intake clears private forms and stale confirmation never shows save
   await page
     .getByRole('button', { name: 'Refresh inventory', exact: true })
     .click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
   await expect(
     page.getByRole('button', { name: 'Sign in', exact: true }),
   ).toBeVisible();
@@ -1409,20 +1414,16 @@ test('same-name different bytes are refused and explicit replacement changes the
     },
   );
   await connect(page, '/workspace/matters/' + caseId + '/sources');
-  await page
-    .getByLabel('DOCX draft', { exact: true })
-    .setInputFiles({
-      name: 'draft.docx',
-      mimeType: docx,
-      buffer: Buffer.from('DOCX'),
-    });
-  await page
-    .getByLabel('UTF-8 inventory', { exact: true })
-    .setInputFiles({
-      name: 'inventory.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Pièce 1\nPièce 2'),
-    });
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+    name: 'draft.docx',
+    mimeType: docx,
+    buffer: Buffer.from('DOCX'),
+  });
+  await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+    name: 'inventory.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Pièce 1\nPièce 2'),
+  });
   const input = page.locator('input[name="exhibits"]');
   const first = Buffer.from('%PDF-1.4\nA');
   const replacement = Buffer.from('%PDF-1.4\nB');

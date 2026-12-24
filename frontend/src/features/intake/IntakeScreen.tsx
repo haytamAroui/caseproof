@@ -168,6 +168,10 @@ function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
   }
 
   function invalidateSelection(role: string, names: string[]) {
+    for (const key of preflightCache.current.keys()) {
+      if (names.some((name) => key.startsWith(role + ':' + name + ':')))
+        preflightCache.current.delete(key);
+    }
     setProgressItems((current) =>
       current.filter((p) => p.role !== role || !names.includes(p.filename)),
     );
@@ -530,6 +534,11 @@ function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
             return;
           }
           anyFailed = true;
+          if (uploadError instanceof ApiError && uploadError.status === 409) {
+            preflightCache.current.delete(
+              `${source.role}:${source.filename}:${source.sha256}:${source.byte_length}`,
+            );
+          }
           if (
             uploadError instanceof IntakeValidationError ||
             (uploadError instanceof ApiError &&
@@ -746,7 +755,8 @@ function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
     (row) =>
       !sourceNeedle ||
       row.filename.toLocaleLowerCase().includes(sourceNeedle) ||
-      row.role.toLocaleLowerCase().includes(sourceNeedle),
+      row.role.toLocaleLowerCase().includes(sourceNeedle) ||
+      copy(row.role).toLocaleLowerCase().includes(sourceNeedle),
   );
   function removeLocal(local: LocalSelection) {
     setMessage('');

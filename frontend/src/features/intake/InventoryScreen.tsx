@@ -548,7 +548,12 @@ function InventoryForm({
     const st = rowStatus(r);
     return st.isUnbound || st.hasAlt;
   }).length;
-  const needle = search.trim().toLocaleLowerCase();
+  const normalizeSearch = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLocaleLowerCase();
+  const needle = normalizeSearch(search.trim());
   const filteredRows = uniqueRows
     .filter((row) => {
       const st = rowStatus(row);
@@ -557,19 +562,20 @@ function InventoryForm({
       if (rowFilter === 'multi' && !st.isMulti) return false;
       if (rowFilter === 'unbound' && !st.isUnbound) return false;
       if (!needle) return true;
-      const boundNames = row.entries
-        .flatMap((entry) => [
-          entry.source_version_id ? exhibitName(entry.source_version_id) : '',
-          ...(entry.source_bindings ?? []).map((b) =>
-            exhibitName(b.source_version_id),
-          ),
-        ])
-        .join(' ')
-        .toLocaleLowerCase();
+      const boundNames = normalizeSearch(
+        row.entries
+          .flatMap((entry) => [
+            entry.source_version_id ? exhibitName(entry.source_version_id) : '',
+            ...(entry.source_bindings ?? []).map((b) =>
+              exhibitName(b.source_version_id),
+            ),
+          ])
+          .join(' '),
+      );
       return (
-        `${row.firstEntry.label} ${row.firstEntry.number}`
-          .toLocaleLowerCase()
-          .includes(needle) || boundNames.includes(needle)
+        normalizeSearch(
+          `${row.firstEntry.label} ${row.firstEntry.number}`,
+        ).includes(needle) || boundNames.includes(needle)
       );
     })
     .sort(
