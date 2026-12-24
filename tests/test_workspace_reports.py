@@ -10,7 +10,7 @@ from tests.test_clearbrief_signed_matter_catalog import CASE, Connection
 
 
 def projection(rows=None, cursor=None, case=CASE):
-    return {'schema': 'caseproof-workspace-reports-v1', 'case_id': case,
+    return {'schema': 'caseproof-workspace-reports-v2', 'case_id': case,
             'reports': [] if rows is None else rows, 'next_cursor': cursor}
 
 
@@ -23,7 +23,7 @@ def call(payload, after=None):
     conn = Connection(json.dumps(payload).encode())
     with patch('apps.api.workspace_reports.http.client.HTTPSConnection', return_value=conn):
         result = WorkspaceReports('sb_publishable_test').read('signed', CASE, after)
-    assert conn.request_args[0][1] == '/rest/v1/rpc/caseproof_workspace_reports'
+    assert conn.request_args[0][1] == '/rest/v1/rpc/caseproof_workspace_reports_v2'
     assert conn.request_args[0][0] == 'POST'
     assert conn.request_args[0][2] is not None
     return result
@@ -60,3 +60,8 @@ def test_twenty_row_page_with_composite_cursor():
 def test_invalid_report_catalogue_fails_closed(payload, after):
     with pytest.raises(AccessRejected):
         call(payload, after)
+
+
+def test_stale_database_v1_response_cannot_masquerade_as_chronological():
+    with pytest.raises(AccessRejected):
+        call({**projection([ROW]), "schema": "caseproof-workspace-reports-v1"})

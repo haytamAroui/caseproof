@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMatters } from './matters';
+import { normalizeMatterTitle, parseMatters } from './matters';
 const row = {
   case_id: '11111111-1111-4111-8111-111111111111',
   case_revision: 1,
@@ -33,5 +33,40 @@ describe('bounded signed catalog projection', () => {
     expect(() =>
       parseMatters({ ...envelope([]), schema: 'unknown' }),
     ).toThrow();
+  });
+});
+
+describe('exact Unicode matter title boundary', () => {
+  for (const bad of [
+    '',
+    ' ',
+    '\t',
+    '\u00a0',
+    '\u2007\u202f',
+    'x\t',
+    'x\r',
+    '\u200b',
+    'x\u0085',
+    '\u202etitle',
+    '\ufeffTitle',
+    'x'.repeat(161),
+  ]) {
+    it(`rejects invalid title ${JSON.stringify(bad)}`, () => {
+      expect(() => normalizeMatterTitle(bad)).toThrow();
+      expect(() => parseMatters(envelope([{ ...row, title: bad }]))).toThrow();
+    });
+  }
+  it('accepts canonical accents and internal NBSP but rejects untrimmed projection', () => {
+    const title = 'Dossier Dupont\u202f– zaak Van den Berg';
+    expect(normalizeMatterTitle('\u00a0' + title + '\u3000')).toBe(title);
+    expect(parseMatters(envelope([{ ...row, title }])).matters[0]?.title).toBe(
+      title,
+    );
+    expect(() =>
+      parseMatters(envelope([{ ...row, title: ' ' + title }])),
+    ).toThrow();
+    expect(
+      parseMatters(envelope([{ ...row, title: null }])).matters[0]?.title,
+    ).toBeNull();
   });
 });

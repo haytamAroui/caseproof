@@ -9,7 +9,9 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
   const { t, locale } = useLocale();
   const { caseId = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const after = params.get('after');
+  const rawAfter = params.get('after');
+  const legacyBookmark = rawAfter !== null && /^[0-9a-f]{64}$/.test(rawAfter);
+  const after = legacyBookmark ? null : rawAfter;
   const session = useSession();
   const valid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
@@ -48,6 +50,7 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
         </div>
       </header>
       <Notice>{t('reportsChronologicalNotice')}</Notice>
+      {legacyBookmark ? <Notice>{t('reportsLegacyBookmark')}</Notice> : null}
       {!valid ? (
         <Notice error>{t('reportsInvalidLinkNotice')}</Notice>
       ) : query.isPending ? (

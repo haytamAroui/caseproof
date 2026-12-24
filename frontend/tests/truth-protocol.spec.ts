@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 
 const caseId = '11111111-1111-4111-8111-111111111111';
 const briefId = '22222222-2222-4222-8222-222222222222';
@@ -31,6 +32,231 @@ const RAW_SNAKE_LEAKS = [
   'translation_review_required',
   'requested_version_absent_from_chosen_corpus',
 ];
+
+const expectedFindingLabels = {
+  EN: ['Literal match', 'Mismatch', 'Check impossible', 'Appraisal required'],
+  FR: [
+    'Correspondance constatée',
+    'Écart constaté',
+    'Contrôle impossible',
+    'Appréciation requise',
+  ],
+  NL: [
+    'Overeenstemming vastgesteld',
+    'Afwijking vastgesteld',
+    'Controle onmogelijk',
+    'Beoordeling vereist',
+  ],
+} as const;
+
+// These expectations are authored from the injected fixture, never from triageCategoryOf or
+// selectors that already carry the desired tone. Stable reference IDs survive unrelated styling.
+const expectedFindingStates = [
+  { id: 'r-match', tone: 'success' },
+  { id: 'r-mismatch', tone: 'error' },
+  { id: 'r-impossible', tone: 'impossible' },
+  { id: 'r-appraisal', tone: 'warning' },
+] as const;
+
+async function findingTruth(page: Page) {
+  return Promise.all(
+    expectedFindingStates.map(async ({ id }) => {
+      const badge = page.locator(
+        `[data-reference-id="${id}"] .finding-category-pill`,
+      );
+      return badge.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return {
+          tone: el.getAttribute('data-tone'),
+          text: (el.textContent ?? '').trim(),
+          color: css.color,
+          borderStyle: css.borderTopStyle,
+          icon: el.querySelector('svg')?.innerHTML ?? '',
+        };
+      });
+    }),
+  );
+}
+
+type FindingTruth = Awaited<ReturnType<typeof findingTruth>>;
+
+function requireFindingTruth(
+  rows: FindingTruth,
+  lang: keyof typeof expectedFindingLabels,
+) {
+  if (rows.length !== 4)
+    throw Error('T2/T4/T5: all four fixture states required');
+  rows.forEach((row, i) => {
+    if (
+      row.tone !== expectedFindingStates[i]!.tone ||
+      row.text !== expectedFindingLabels[lang][i] ||
+      !row.icon ||
+      (i !== 0 &&
+        (row.color === rows[0]!.color || row.icon === rows[0]!.icon)) ||
+      (i === 2 && row.borderStyle !== 'dashed')
+    ) {
+      throw Error(`T2/T4/T5: wrong state for ${expectedFindingStates[i]!.id}`);
+    }
+  });
+  if (new Set(rows.map((r) => r.icon)).size !== 4)
+    throw Error('T5: state icons must differ');
+}
+
+async function evidenceFilters(page: Page) {
+  return page
+    .locator('.source-viewer canvas')
+    .first()
+    .evaluate((el) => {
+      const filters = [];
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        filters.push(getComputedStyle(node).filter);
+      }
+      const canvas = el as HTMLCanvasElement;
+      const data =
+        canvas.width > 0 && canvas.height > 0
+          ? canvas
+              .getContext('2d')
+              ?.getImageData(0, 0, canvas.width, canvas.height).data
+          : null;
+      let nonwhite = 0;
+      for (let i = 0; data && i < data.length; i += 4) {
+        if (
+          data[i + 3]! > 0 &&
+          (data[i]! < 245 || data[i + 1]! < 245 || data[i + 2]! < 245)
+        )
+          nonwhite++;
+      }
+      return {
+        filters,
+        nonwhite,
+        width: canvas.width,
+        height: canvas.height,
+        pixels: canvas.toDataURL(),
+      };
+    });
+}
+
+function requireOriginalVisual(
+  result: Awaited<ReturnType<typeof evidenceFilters>>,
+  originalPixels: string,
+) {
+  if (
+    result.filters.some((f) => f !== 'none') ||
+    result.width < 1 ||
+    result.height < 1 ||
+    result.nonwhite < 10 ||
+    result.pixels !== originalPixels
+  )
+    throw Error('T9: original evidence pixels or ancestor display modified');
+}
+
+function requireNoGlobalVerdict(text: string) {
+  if (/\d+\s*%|all verified|tout vérifié|alles geverifieerd/i.test(text))
+    throw Error('T3: unsupported global verdict');
+}
+
+function requireNoClaimOfCertification(text: string) {
+  // A disclaimer is necessary; don't reject the actual truthful "not ... qualified signature".
+  const folded = text.replaceAll('’', "'").toLowerCase();
+  const affirmative = folded
+    .replace(
+      /not (?:a |an )?(?:qualified electronic signature|certified(?: document)?|constat d'huissier)/g,
+      '',
+    )
+    .replace(
+      /(?:ne constitue pas|n'est pas) (?:une? )?(?:signature électronique qualifiée|constat d'huissier)/g,
+      '',
+    )
+    .replace(
+      /geen (?:gekwalificeerde elektronische handtekening|gerechtsdeurwaardersvaststelling)/g,
+      '',
+    );
+  if (
+    /\b(certified|certifié|100%\s*verified|qualified electronic signature|signature électronique qualifiée|constat d'huissier)\b/.test(
+      affirmative,
+    )
+  )
+    throw Error('T10: unauthorized certification claim');
+}
+
+function releaseFixture() {
+  const sha = createHash('sha256').update('synthetic file').digest('hex');
+  const releaseId = '33333333-3333-4333-8333-333333333333';
+  const sources = [
+    { role: 'draft', version_id: briefId, sha256: '1'.repeat(64) },
+    {
+      role: 'inventory',
+      version_id: '44444444-4444-4444-8444-444444444444',
+      sha256: '2'.repeat(64),
+    },
+    {
+      role: 'exhibit',
+      version_id: '55555555-5555-4555-8555-555555555555',
+      sha256: '3'.repeat(64),
+    },
+  ];
+  return {
+    state: 'released',
+    release_id: releaseId,
+    brief_id: briefId,
+    snapshot_hash: snapshot,
+    manifest: {
+      schema: 'caseproof-reviewed-release-v1',
+      case_id: caseId,
+      brief_id: briefId,
+      snapshot_hash: snapshot,
+      release_id: releaseId,
+      bundle_signature: 'b'.repeat(64),
+      review_count: 1,
+      finding_count: 4,
+      review_completeness: {
+        policy_version: 'caseproof-release-completeness-v1',
+        total_findings: 4,
+        required_reviews: 4,
+        reviewed_findings: 1,
+        unreviewed_findings: 3,
+        unreviewed_reference_ids: ['r-mismatch', 'r-impossible', 'r-appraisal'],
+        review_complete: false,
+        can_release_complete: false,
+        can_release_partial: true,
+        text_coverage_complete: true,
+        reference_recall_measured: false,
+        reason_codes: ['REFERENCE_RECALL_UNMEASURED'],
+        release_type: 'partial_review',
+        partial_acknowledged: true,
+      },
+      coverage: {
+        unprocessed_regions: 0,
+        word_paragraph_scan: { paragraphs_encountered: 4, partial: false },
+        text_coverage_complete: true,
+        reference_recall_measured: false,
+      },
+      sources,
+      source_links: sources.map((s) => ({
+        ...s,
+        original_path: `/v2/matters/${caseId}/briefs/${briefId}/dossier/history/${snapshot}/sources/${s.version_id}/original`,
+      })),
+      reference_links: [],
+      limitations: ['Synthetic partial scope; legal argument not assessed.'],
+      manifest_sha256: 'e'.repeat(64),
+      server_receipt: 'f'.repeat(64),
+      artifacts: {
+        json: { sha256: sha, byte_length: 14, media_type: 'application/json' },
+        markdown: {
+          sha256: sha,
+          byte_length: 14,
+          media_type: 'text/markdown; charset=utf-8',
+        },
+        docx: {
+          sha256: sha,
+          byte_length: 14,
+          media_type:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        },
+      },
+    },
+  };
+}
 
 function dossierWithAllDimensions() {
   return {
@@ -152,7 +378,7 @@ function lunaPayload() {
     case_id: caseId,
     brief_id: briefId,
     snapshot_hash: snapshot,
-    draft_sha256: 'd'.repeat(64),
+    draft_sha256: '1'.repeat(64),
     destination: 'Requesty EU / Azure France Central',
     model: 'azure/gpt-6-luna@francecentral',
     claims: [
@@ -164,7 +390,7 @@ function lunaPayload() {
         paragraph_ordinal: 1,
         paragraph_sha256: '1'.repeat(64),
         start: 0,
-        end: 25,
+        end: Array.from('Contrat signé le 12 mars.').length,
         exact_quote: 'Contrat signé le 12 mars.',
         containing_paragraph: 'Contrat signé le 12 mars.',
         invoked_reference_raw: 'Art. 5.74 C. civ.',
@@ -329,7 +555,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL labels, greyscale signifiers, T6 scope, T7 actor+timestamp, T8 UNVERIFIED, T9 canvas filter, T10 forbidden words, WCAG 1.4.11 borders', async ({
   page,
-}) => {
+}, testInfo) => {
   let lunaQueuePosts = 0;
   await page.route('**/deep-review/consent-policy', (r) =>
     r.fulfill({ status: 404, json: { detail: 'ai_disabled' } }),
@@ -348,94 +574,143 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   // Wait for PDF canvas and overview bar.
   const canvas = page.locator('.source-viewer canvas').first();
   await expect(canvas).toBeVisible();
+  await expect
+    .poll(async () => (await evidenceFilters(page)).nonwhite)
+    .toBeGreaterThan(10);
   await expect(page.locator('.report-overview-bar')).toBeVisible();
 
   // T11: AI-off renders zero [data-origin="ai"] elements, hides AI review tab,
   // and never dispatches POST /deep-review/luna-queue.
-  await expect(page.locator('[data-origin="ai"]')).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: /AI review/i })).toHaveCount(0);
-  expect(lunaQueuePosts).toBe(0);
+  const requireEngineOnly = (ai: number, tabs: number, calls: number) => {
+    if (ai || tabs || calls)
+      throw Error('T11: engine-only exposes or dispatches AI');
+  };
+  requireEngineOnly(
+    await page.locator('[data-origin="ai"]').count(),
+    await page.getByRole('tab', { name: /AI review/i }).count(),
+    lunaQueuePosts,
+  );
+  expect(() => requireEngineOnly(1, 0, 0)).toThrow('T11');
 
-  // T3: Overview has zero percentage or "all verified" badge.
+  // T3 + independent positive controls: the real summary has four counts,
+  // not a global score. Mutated test output must be rejected.
   const overviewText =
     (await page.locator('.report-overview-bar').textContent()) ?? '';
-  expect(overviewText).not.toMatch(/\d+\s*%/);
-  expect(overviewText.toLowerCase()).not.toContain('all verified');
-  expect(overviewText.toLowerCase()).not.toContain('tout vérifié');
-
-  // T2: Impossible/unverified chips never carry success tone, ok green rgb(11, 107, 87), or ✓,
-  // and have non-empty visible reason text.
-  const nonSuccess = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        '[data-tone="impossible"], [data-tone="unverified"]',
-      ),
-    ].map((el) => ({
-      tone: el.getAttribute('data-tone'),
-      color: getComputedStyle(el).color,
-      borderStyle: getComputedStyle(el).borderTopStyle,
-      className: el.className,
-      text: (el.textContent ?? '').trim(),
-    })),
+  requireNoGlobalVerdict(overviewText);
+  expect(() => requireNoGlobalVerdict(overviewText + ' 100% verified')).toThrow(
+    'T3',
   );
-  expect(nonSuccess.length).toBeGreaterThan(0);
-  for (const item of nonSuccess) {
-    expect(item.tone).not.toBe('success');
-    expect(item.color).not.toBe('rgb(11, 107, 87)');
-    expect(item.text.length).toBeGreaterThan(0);
-    expect(item.text).not.toContain('✓');
+  await expect(page.locator('.legal-kpi')).toHaveCount(4);
+
+  // T2/T4/T5: assertions identify expected rows by their input identity.
+  const initial = await findingTruth(page);
+  requireFindingTruth(initial, 'EN');
+  expect(() =>
+    requireFindingTruth(
+      initial.map((r, i) => (i === 2 ? { ...r, tone: 'success' } : r)),
+      'EN',
+    ),
+  ).toThrow('T2/T4/T5');
+  expect(() =>
+    requireFindingTruth(
+      initial.map((r, i) => (i === 2 ? { ...r, text: 'unmapped' } : r)),
+      'EN',
+    ),
+  ).toThrow('T2/T4/T5');
+  expect(() =>
+    requireFindingTruth(
+      initial.map((r, i) => (i === 2 ? { ...r, icon: initial[0]!.icon } : r)),
+      'EN',
+    ),
+  ).toThrow('T2/T4/T5');
+
+  // T6: visible narrow scope on the exact-match finding, not merely a generic banner.
+  const scopeText = page.locator('.finding-scope-note');
+  await expect(scopeText).toBeVisible();
+  const requireNarrowScope = (s: string) => {
     if (
-      item.tone === 'impossible' &&
-      item.className.includes('finding-category-pill')
-    ) {
-      expect(item.borderStyle).toBe('dashed');
-    }
-  }
+      !/page representation/i.test(s) ||
+      !/legal reasoning/i.test(s) ||
+      !/not assessed/i.test(s)
+    )
+      throw Error('T6: literal check scope omitted');
+  };
+  requireNarrowScope((await scopeText.textContent()) ?? '');
+  expect(() => requireNarrowScope('Everything verified.')).toThrow('T6');
 
-  // T6: Visible scope limitation on PASS / exact_match finding in Verification view.
-  await expect(page.locator('.finding-scope-note')).toBeVisible();
-
-  // T5: Distinct category pills have visible text labels under grayscale(1).
-  await page.evaluate(() => {
-    document.documentElement.style.filter = 'grayscale(1)';
+  // T5: actual grayscale screenshot of the populated screen (screenshot-only styling,
+  // never install grayscale on the real reviewer document).
+  const grayscale = await page.screenshot({
+    path: testInfo.outputPath('truth-grayscale.png'),
+    style: 'html { filter: grayscale(1); }',
   });
-  const pillLabels = await page
-    .locator('.finding-category-pill')
-    .allTextContents();
-  expect(new Set(pillLabels.map((s) => s.trim())).size).toBeGreaterThanOrEqual(
-    4,
-  );
-  await page.evaluate(() => {
-    document.documentElement.style.filter = '';
+  await testInfo.attach('truth-grayscale', {
+    body: grayscale,
+    contentType: 'image/png',
   });
 
   // T7: Saved human decision displays actor and Brussels timestamp.
   const reviewHistory =
     (await page.locator('.review-panel').textContent()) ?? '';
-  expect(reviewHistory).toContain('reviewer-be-01');
-  expect(reviewHistory).toContain('2026-12-24T10:15:00+01:00');
+  const requireHumanAttribution = (s: string) => {
+    if (
+      !s.includes('reviewer-be-01') ||
+      !s.includes('2026-12-24T10:15:00+01:00')
+    )
+      throw Error('T7: missing human attribution');
+  };
+  requireHumanAttribution(reviewHistory);
+  expect(() =>
+    requireHumanAttribution(reviewHistory.replace('reviewer-be-01', '')),
+  ).toThrow('T7');
 
-  // T9: Original PDF canvas has computed filter === 'none'.
-  const canvasFilter = await canvas.evaluate(
-    (el) => getComputedStyle(el).filter,
-  );
-  expect(canvasFilter).toBe('none');
-
-  // WCAG 1.4.11: Computed border-color on search input and review textarea.
-  const borders = await page.evaluate(() => {
-    const search = document.querySelector('.queue-search-field input');
-    const area = document.querySelector('.review-panel textarea');
-    return {
-      search: search ? getComputedStyle(search).borderTopColor : null,
-      textarea: area ? getComputedStyle(area).borderTopColor : null,
-    };
+  // T9: a canvas filter of none is not sufficient if an ancestor inverts it.
+  await expect
+    .poll(async () => (await evidenceFilters(page)).nonwhite)
+    .toBeGreaterThan(10);
+  const original = await evidenceFilters(page);
+  requireOriginalVisual(original, original.pixels);
+  await page.evaluate(() => {
+    document.body.style.filter = 'invert(1)';
   });
-  expect(borders.search).toBe('rgb(138, 143, 150)');
-  expect(borders.textarea).toBe('rgb(138, 143, 150)');
+  const tampered = await evidenceFilters(page);
+  expect(() => requireOriginalVisual(tampered, original.pixels)).toThrow('T9');
+  await page.evaluate(() => {
+    document.body.style.filter = '';
+  });
+  requireOriginalVisual(await evidenceFilters(page), original.pixels);
+
+  // 3:1 control boundary, compare resolved foreground/background rather than
+  // a fixed RGB spelling. Browser token tests separately cover all actual surfaces.
+  const contrast = await page
+    .locator('.queue-search-field input')
+    .evaluate((el) => {
+      const css = getComputedStyle(el);
+      const rgb = (value: string) =>
+        value
+          .match(/\d+(?:\.\d+)?/g)
+          ?.slice(0, 3)
+          .map(Number) ?? [];
+      const l = (value: string) =>
+        rgb(value).reduce(
+          (sum, c, i) =>
+            sum +
+            ([0.2126, 0.7152, 0.0722][i] ?? 0) *
+              (c / 255 <= 0.04045
+                ? c / 255 / 12.92
+                : ((c / 255 + 0.055) / 1.055) ** 2.4),
+          0,
+        );
+      const a = l(css.borderTopColor),
+        b = l(css.backgroundColor);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+  expect(contrast).toBeGreaterThanOrEqual(3);
 
   // T4 (EN, FR, NL): zero raw snake_case engine codes leaked into rendered status chips.
   for (const lang of ['EN', 'FR', 'NL'] as const) {
     await page.getByRole('button', { name: lang, exact: true }).click();
+    requireFindingTruth(await findingTruth(page), lang);
     const chipTexts = await page
       .locator('.dimension dd, .finding-category-pill, .status-pill')
       .allTextContents();
@@ -453,19 +728,36 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   await expect(page.locator('[data-origin="ai"]')).toHaveCount(0);
   const legalText = (await page.locator('main').textContent()) ?? '';
   expect(legalText.toLowerCase()).toContain('not assessed');
-  const unverifiedEl = page.locator('[data-tone="unverified"]');
-  await expect(unverifiedEl.first()).toBeVisible();
-  const unverifiedText = (await unverifiedEl.first().textContent()) ?? '';
-  expect(unverifiedText.trim().length).toBeGreaterThan(0);
-  expect(unverifiedText).not.toContain('✓');
+  // T8: scope to the known out-of-corpus citation, even if a buggy
+  // implementation removed its unverified badge.
+  const unverifiedSummary = page
+    .locator('summary')
+    .filter({ hasText: 'Art. 9.999 C. civ.' });
+  await expect(unverifiedSummary).toHaveCount(1);
+  const badge = unverifiedSummary.locator('.unverified-badge');
+  await expect(badge).toBeVisible();
+  const requireOutOfCorpus = (tone: string | null, text: string) => {
+    if (tone !== 'unverified' || !text.trim() || text.includes('✓'))
+      throw Error('T8: out-of-corpus treated as verified');
+  };
+  const corpusTone = await badge.getAttribute('data-tone'),
+    corpusText = (await badge.textContent()) ?? '';
+  requireOutOfCorpus(corpusTone, corpusText);
+  expect(() => requireOutOfCorpus('success', corpusText)).toThrow('T8');
+  await unverifiedSummary.click();
+  const details = unverifiedSummary.locator('..');
+  await expect(details.locator('p').first()).toBeVisible();
+  expect(
+    (await details.locator('p').first().textContent())?.trim().length,
+  ).toBeGreaterThan(10);
+  expect((await badge.textContent()) ?? '').not.toContain('✓');
 
-  // T10: No affirmative QES / constat d'huissier / certified / 100% verified claims or seal SVGs.
-  const fullBody = ((await page.locator('main').textContent()) ?? '')
-    .replaceAll('\u2019', "'")
-    .toLowerCase();
-  expect(fullBody).not.toMatch(/signature électronique qualifiée/);
-  expect(fullBody).not.toMatch(/constat d'huissier/);
-  expect(fullBody).not.toMatch(/\b(certified|certifié|100%\s*verified)\b/);
+  // T10: reject affirmative certification even in otherwise truthful text.
+  const fullBody = (await page.locator('main').textContent()) ?? '';
+  requireNoClaimOfCertification(fullBody);
+  expect(() => requireNoClaimOfCertification(fullBody + ' Certified')).toThrow(
+    'T10',
+  );
   expect(
     await page.locator('svg[data-role="seal"], svg.seal-svg').count(),
   ).toBe(0);
@@ -477,7 +769,7 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
         schema: 'caseproof-reviewed-release-list-v1',
         case_id: caseId,
         brief_id: briefId,
-        releases: [],
+        releases: [releaseFixture()],
       },
     }),
   );
@@ -487,20 +779,52 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   await page.goto(
     `/workspace/matters/${caseId}/exports?brief=${briefId}&snapshot=${snapshot}`,
   );
-  await expect(page.locator('main')).toBeVisible();
-  const exportsBody = ((await page.locator('main').textContent()) ?? '')
-    .replaceAll('\u2019', "'")
-    .toLowerCase();
-  expect(exportsBody).not.toMatch(/\b(certified|certifié|100%\s*verified)\b/);
+  await page.getByRole('button', { name: /Select release/i }).click();
+  const selected = page.locator('.selected-release-card');
+  await expect(selected).toBeVisible();
+  const exportsBody = (await selected.textContent()) ?? '';
+  requireNoClaimOfCertification(exportsBody);
+  expect(exportsBody).toContain(
+    'Synthetic partial scope; legal argument not assessed.',
+  );
+  await expect(
+    selected.locator(`code[title="${'e'.repeat(64)}"]`),
+  ).toBeVisible();
   expect(
-    await page.locator('svg[data-role="seal"], svg.seal-svg').count(),
+    await selected.locator('svg[data-role="seal"], svg.seal-svg').count(),
   ).toBe(0);
+  expect(() =>
+    requireNoClaimOfCertification(exportsBody + ' 100% verified'),
+  ).toThrow('T10');
 });
 
 test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/decline/revoke/not-recalled and AI output never uses success tone', async ({
   page,
 }) => {
   let revokeCalled = false;
+  let checked = false;
+  let granted = false;
+  let dispatches = 0;
+  let selectedGrant = false;
+  let selectedDispatches = 0;
+  const claimId = 'lclaim-' + '1'.repeat(32);
+  const report = {
+    ...dossierWithAllDimensions(),
+    sources: [
+      {
+        role: 'draft',
+        version_id: briefId,
+        sha256: '1'.repeat(64),
+        filename: 'brief.docx',
+      },
+    ],
+  };
+  await page.route('**/dossier/checks', (r) => {
+    checked = true;
+    expect(granted).toBe(false);
+    return r.fulfill({ json: report });
+  });
+  await page.route('**/dossier?*', (r) => r.fulfill({ json: report }));
   await page.route('**/deep-review/consent-policy', (r) =>
     r.fulfill({
       json: {
@@ -526,15 +850,94 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
           queue_item_id: null,
           status: 'revoked',
           recorded_at: '2026-12-24T10:15:00Z',
-          expires_at: '2026-12-24T10:20:00Z',
+          expires_at: null,
         },
       });
     }
-    return r.fulfill({ status: 405, json: { detail: 'unused' } });
+    expect(r.request().method()).toBe('POST');
+    expect(checked).toBe(true);
+    expect(r.request().headers()['if-match']).toBe(`snapshot_id:${snapshot}`);
+    const item = r.request().postDataJSON().queue_item_id;
+    expect(item === null || item === claimId).toBe(true);
+    expect(r.request().postDataJSON()).toEqual({
+      terms_version: 'caseproof-requesty-eu-v1',
+      destination: 'Requesty EU / Azure France Central',
+      queue_item_id: item,
+    });
+    if (item === null) granted = true;
+    else {
+      expect(granted).toBe(true);
+      selectedGrant = true;
+    }
+    return r.fulfill({
+      json: {
+        schema: 'caseproof-deep-review-consent-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        snapshot_hash: snapshot,
+        terms_version: 'caseproof-requesty-eu-v1',
+        destination: 'Requesty EU / Azure France Central',
+        queue_item_id: item,
+        status: 'granted',
+        expires_at: new Date(Date.now() + 300000).toISOString(),
+      },
+    });
   });
-  await page.route('**/deep-review/luna-queue', (r) =>
-    r.fulfill({ json: lunaPayload() }),
-  );
+  await page.route('**/deep-review/luna-queue', (r) => {
+    if (r.request().method() === 'POST') {
+      expect(checked && granted).toBe(true);
+      dispatches++;
+    }
+    return r.fulfill({ json: lunaPayload() });
+  });
+  await page.route('**/deep-review/claims/*/model-advisory', (r) => {
+    if (r.request().method() !== 'POST')
+      return r.fulfill({ status: 404, json: { detail: 'not used' } });
+    expect(selectedGrant).toBe(true);
+    expect(r.request().url()).toContain(`/claims/${claimId}/`);
+    selectedDispatches++;
+    const draft = 'Contrat signé le 12 mars.';
+    const source = 'Changement de circonstances imprévisible.';
+    return r.fulfill({
+      json: {
+        schema: 'caseproof-selected-claim-advisory-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        snapshot_hash: snapshot,
+        queue_item_id: claimId,
+        reference_id: 'law-' + 'f'.repeat(64),
+        source_kind: 'law',
+        tier1_override_permitted: false,
+        advisory: {
+          schema: 'caseproof-dossier-model-advisory-response-v1',
+          brief_id: briefId,
+          snapshot_hash: snapshot,
+          reference_id: claimId,
+          state: 'advisory_only',
+          advisory: {
+            schema: 'caseproof-legal-model-advisory-v1',
+            snapshot_hash: snapshot,
+            reference_id: claimId,
+            disposition: 'no_issue_suggested',
+            article_text_sha256: 'b'.repeat(64),
+            corpus_pack_sha256: corpusHash,
+            legal_support_verified: false,
+            release_authorized: false,
+            draft_span: {
+              start: 0,
+              end: Array.from(draft).length,
+              quote: draft,
+            },
+            source_span: {
+              start: 0,
+              end: Array.from(source).length,
+              quote: source,
+            },
+          },
+        },
+      },
+    });
+  });
   await page.route(`**/v2/workspace/intake/matters/${caseId}`, (r) =>
     r.fulfill({
       json: {
@@ -543,8 +946,8 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
         brief_id: briefId,
         bundle_signature: 'e'.repeat(64),
         readback_complete: true,
-        confirmation_id: null,
-        inventory_complete: false,
+        confirmation_id: '77777777-7777-4777-8777-777777777777',
+        inventory_complete: true,
         total_pdf_pages: 2,
         max_total_dossier_pages: 1000,
         sources: [
@@ -586,14 +989,7 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
             processing: 'preserved',
           },
         ],
-        entries: [
-          {
-            label: 'piece',
-            number: '1',
-            source_version_id: '44444444-4444-4444-8444-444444444444',
-            pages: [],
-          },
-        ],
+        entries: [],
       },
     }),
   );
@@ -604,16 +1000,33 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
   await page.getByRole('button', { name: 'Connect session' }).click();
   await expect(page.locator('.inventory-summary-strip')).toBeVisible();
   const invText = (await page.locator('main').textContent()) ?? '';
-  expect(invText).toContain('Requesty EU');
-  expect(invText).toMatch(/5[\s-]minute/i);
-  expect(invText.toLowerCase()).toMatch(
-    /not\s+(?:be\s+)?recalled|already transmitted/,
-  );
+  const requireConsentDisclosure = (s: string) => {
+    if (
+      !/Requesty EU/.test(s) ||
+      !/5[\s-]minute/i.test(s) ||
+      !/revision/i.test(s) ||
+      !/not\s+(?:be\s+)?recalled|already transmitted/i.test(s)
+    )
+      throw Error('T12: consent scope/recipient/expiry/non-recall missing');
+  };
+  requireConsentDisclosure(invText);
+  expect(() =>
+    requireConsentDisclosure(invText.replaceAll('Requesty EU', '')),
+  ).toThrow('T12');
+  await expect(
+    page.getByRole('button', {
+      name: 'Verify with the engine only',
+      exact: true,
+    }),
+  ).toBeVisible();
 
-  await page.goto(
-    `/workspace/matters/${caseId}/briefs/${briefId}?snapshot=${snapshot}&finding=r-match`,
-  );
-  await page.getByRole('button', { name: 'Connect session' }).click();
+  expect(checked).toBe(false);
+  expect(granted).toBe(false);
+  expect(dispatches).toBe(0);
+  await page
+    .getByRole('button', { name: 'Verify dossier', exact: true })
+    .click();
+  await expect.poll(() => checked && granted).toBe(true);
 
   // Open AI review tab.
   const aiTab = page.getByRole('tab', { name: /AI review/i });
@@ -623,19 +1036,49 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
   // T1: No [data-origin="ai"] carries data-tone="success" or ✓, and uses dashed border.
   const aiCards = page.locator('[data-origin="ai"]');
   await expect(aiCards.first()).toBeVisible();
+  await expect(
+    page.getByText('Contrat signé le 12 mars.', { exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => dispatches).toBe(1);
+  // Actual selected Decision-1 stub with a separately granted exact claim.
+  expect(selectedGrant).toBe(false);
+  expect(selectedDispatches).toBe(0);
+  await page
+    .getByRole('button', { name: 'Examine link to source', exact: true })
+    .click();
+  await expect(
+    page.getByText('No issue suggested; not a legal verification', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(selectedGrant).toBe(true);
+  expect(selectedDispatches).toBe(1);
+
   const aiCheck = await aiCards.evaluateAll((els) =>
     els.map((el) => ({
       tone: el.getAttribute('data-tone'),
-      borderStyle: getComputedStyle(el).borderTopStyle,
       hasSuccessChild: el.querySelector('[data-tone="success"]') !== null,
       text: el.textContent ?? '',
     })),
   );
-  for (const card of aiCheck) {
-    expect(card.tone).not.toBe('success');
-    expect(card.hasSuccessChild).toBe(false);
-    expect(card.text).not.toContain('✓');
-  }
+  const requireAiNonbinding = (cards: typeof aiCheck) => {
+    if (
+      !cards.length ||
+      cards.some(
+        (card) =>
+          card.tone === 'success' ||
+          card.hasSuccessChild ||
+          card.text.includes('✓'),
+      )
+    )
+      throw Error('T1: AI appears as verification');
+  };
+  requireAiNonbinding(aiCheck);
+  expect(() =>
+    requireAiNonbinding(
+      aiCheck.map((card, i) => (i === 0 ? { ...card, tone: 'success' } : card)),
+    ),
+  ).toThrow('T1');
 
   // T12: Consent panel verifies 5-minute expiry, Requesty EU recipient, non-recall hint, and DELETE revoke.
   const aiText = (await page.locator('main').textContent()) ?? '';

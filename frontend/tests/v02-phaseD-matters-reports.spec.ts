@@ -25,14 +25,14 @@ test('named matters show titles with legacy fallback and filter by title or ID',
             case_revision: 3,
             state: 'candidate',
             title: 'Dupont c. SA Exemple — Bail commercial',
-            updated_at: '2026-12-24T09:15:00Z',
+            created_at: '2026-12-24T09:15:00Z',
           },
           {
             case_id: CASE_B,
             case_revision: 1,
             state: 'candidate',
             title: null,
-            updated_at: '2026-12-20T08:00:00Z',
+            created_at: '2026-12-20T08:00:00Z',
           },
         ],
       },
@@ -84,7 +84,7 @@ test('reports page orders newest first with composite keyset cursor and no stale
             case_revision: 1,
             state: 'candidate',
             title: 'Chronological Matter',
-            updated_at: '2026-12-24T12:00:00Z',
+            created_at: '2026-12-24T12:00:00Z',
           },
         ],
       },
@@ -169,4 +169,36 @@ test('reports page fails closed on out-of-order response', async ({ page }) => {
     'Reports are unavailable',
   );
   await expect(page.locator('.report-table-item')).toHaveCount(0);
+});
+
+test('old hash-order bookmark goes to chronological first page without replaying its cursor', async ({
+  page,
+}) => {
+  const dispatched: (string | null)[] = [];
+  await page.route('**/v2/workspace/matters/*/reports*', (route) => {
+    dispatched.push(new URL(route.request().url()).searchParams.get('after'));
+    return route.fulfill({
+      json: {
+        schema: 'caseproof-workspace-reports-v1',
+        case_id: CASE_A,
+        next_cursor: null,
+        reports: [
+          {
+            brief_id: BRIEF,
+            snapshot_hash: 'b'.repeat(64),
+            created_at: '2026-12-24T12:00:00.000000Z',
+          },
+        ],
+      },
+    });
+  });
+  await page.goto(`/workspace/matters/${CASE_A}?after=${'a'.repeat(64)}`);
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByText('This saved page used the former order.'),
+  ).toBeVisible();
+  await expect(page.locator('.report-table-item .hash-chip')).toHaveText(
+    'b'.repeat(64),
+  );
+  expect(dispatched).toEqual([null]);
 });

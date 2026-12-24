@@ -3,14 +3,27 @@
 -- using a strict composite keyset cursor.
 -- Additive, forward-only migration. Never edit sealed historical migrations.
 
--- 1. Nullable title column so legacy rows remain valid without invented backfill.
+-- 1. Exact Unicode title validation (mirrored by application/litigation/matter_title.py).
+-- Preserve internal spaces and legitimate accents, trim only explicit Unicode space
+-- separators, refuse controls and whitespace-only input. Never backfill legacy titles.
+create function caseproof._normalize_matter_title(p_title text)
+returns text language sql immutable strict set search_path='' as $$
+ select case
+  when length(p_title) between 1 and 160
+   and p_title !~ U&'[\0001-\001F\007F-\009F\061C\180E\200B-\200F\2028-\202E\2060-\206F\FEFF]'
+   then nullif(pg_catalog.btrim(p_title, U&' \00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\202F\205F\3000'),'')
+  else null end
+$$;
+revoke all on function caseproof._normalize_matter_title(text) from public,anon,authenticated,service_role;
+
 alter table caseproof.cases
-  add column if not exists title text
-  check (title is null or (length(title) <= 160 and length(btrim(title)) between 1 and 160));
+  add column title text check (title is null or
+    (caseproof._normalize_matter_title(title) is not null and
+     title = caseproof._normalize_matter_title(title)));
 
 -- 2. Update p_action='create' in public.caseproof_dev_journey to persist v_name.
 -- Exact copy of 20261028114522_caseproof_dev_signed_pdf_docx_register_parse_manifest.sql
--- with ONLY the caseproof.cases insert persisting title=v_name.
+-- with ONLY create's validated Unicode title persistence changed.
 create or replace function public.caseproof_dev_journey(
  p_action text,p_case uuid default null,p_request uuid default null,
  p_data jsonb default '{}'::jsonb
@@ -93,8 +106,8 @@ begin
  end if;
 
  if p_action='create' then
-   v_name:=btrim(p_data->>'name');
-   if v_name is null or length(v_name) not between 1 and 160
+   v_name:=caseproof._normalize_matter_title(p_data->>'name');
+   if pg_catalog.jsonb_typeof(p_data->'name') is distinct from 'string' or v_name is null
       then raise exception 'invalid matter name' using errcode='22023'; end if;
    v_doc:=gen_random_uuid();
    insert into caseproof.cases(id,org_id,created_by_user,effective_policy_version,title)
@@ -236,7 +249,7 @@ end $$;
 revoke all on function public.caseproof_dev_journey(text,uuid,uuid,jsonb) from public,anon;
 grant execute on function public.caseproof_dev_journey(text,uuid,uuid,jsonb) to authenticated;
 
--- 3. Extend SECURITY INVOKER view with title and updated_at appended after existing columns.
+-- 3. Extend SECURITY INVOKER view with title and creation time appended after existing columns.
 create or replace view public.caseproof_private_matters
     with (security_invoker = true, security_barrier = true)
 as
@@ -247,10 +260,10 @@ select c.id as case_id,
        c.manifest_revision,
        c.state,
        c.title,
-       c.updated_at
+       c.created_at
 from caseproof.cases c;
 
-revoke all on public.caseproof_private_matters from public, anon, authenticated;
+revoke all on public.caseproof_private_matters from public, anon, authenticated, service_role;
 grant select on public.caseproof_private_matters to authenticated;
 
 do $verify_invoker_matters$
@@ -267,6 +280,7 @@ begin
         and 'security_barrier=true'=any(c.reloptions)
         and has_table_privilege('authenticated',c.oid,'SELECT')
         and not has_table_privilege('anon',c.oid,'SELECT')
+        and not has_table_privilege('service_role',c.oid,'SELECT')
         and not has_table_privilege('authenticated',c.oid,'INSERT,UPDATE,DELETE')
     ) into view_ok;
     if not view_ok then
@@ -276,11 +290,11 @@ begin
 end;
 $verify_invoker_matters$;
 
--- 4. Chronological index and composite keyset paging for workspace reports.
+-- 4. Chronological index and NEW v2 keyset RPC; leave hash-paged v1 intact.
 create index if not exists dossier_snapshots_case_created_desc_idx
   on caseproof.dossier_snapshots(org_id, case_id, created_at desc, snapshot_hash desc);
 
-create or replace function public.caseproof_workspace_reports(p_case uuid, p_after text default null)
+create function public.caseproof_workspace_reports_v2(p_case uuid, p_after text default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  v_actor uuid:=auth.uid();
@@ -299,6 +313,10 @@ begin
   begin
    v_after_ts := pg_catalog.split_part(p_after, '_', 1)::timestamptz;
    v_after_hash := pg_catalog.split_part(p_after, '_', 2);
+   if pg_catalog.to_char(v_after_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+        <> pg_catalog.split_part(p_after, '_', 1) then
+     raise exception 'matter unavailable' using errcode='42501';
+   end if;
   exception when others then
    raise exception 'matter unavailable' using errcode='42501';
   end;
@@ -329,8 +347,8 @@ begin
         from visible order by created_at asc, snapshot_hash asc limit 1)
   else null end
  into v_reports,v_next;
- return jsonb_build_object('schema','caseproof-workspace-reports-v1','case_id',p_case,
+ return jsonb_build_object('schema','caseproof-workspace-reports-v2','case_id',p_case,
   'reports',v_reports,'next_cursor',v_next);
 end $$;
-revoke all on function public.caseproof_workspace_reports(uuid,text) from public,anon,authenticated;
-grant execute on function public.caseproof_workspace_reports(uuid,text) to authenticated;
+revoke all on function public.caseproof_workspace_reports_v2(uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.caseproof_workspace_reports_v2(uuid,text) to authenticated;

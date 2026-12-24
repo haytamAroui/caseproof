@@ -45,7 +45,7 @@ class WorkspaceReports:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED) from None
         con = http.client.HTTPSConnection(supabase_host(), timeout=15)
         try:
-            con.request('POST', '/rest/v1/rpc/caseproof_workspace_reports',
+            con.request('POST', '/rest/v1/rpc/caseproof_workspace_reports_v2',
                         json.dumps({'p_case': case, 'p_after': after}).encode(),
                         {'apikey': self.key, 'Authorization': 'Bearer ' + bearer,
                          'Content-Type': 'application/json', 'Cache-Control': 'no-store'})
@@ -60,7 +60,11 @@ class WorkspaceReports:
         if status != 200 or len(raw) > 32768:
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE)
         try:
-            result = ReportCatalogView.model_validate_json(raw)
+            projection = json.loads(raw)
+            if not isinstance(projection, dict) or projection.get("schema") != "caseproof-workspace-reports-v2":
+                raise ValueError("chronological database contract required")
+            projection["schema"] = "caseproof-workspace-reports-v1"
+            result = ReportCatalogView.model_validate(projection)
             keys = [(_parse_utc(r.created_at), r.snapshot_hash) for r in result.reports]
             hashes = [digest for _, digest in keys]
             if (
@@ -75,7 +79,7 @@ class WorkspaceReports:
             ):
                 raise ValueError()
             return result
-        except (ValueError, ValidationError):
+        except (ValueError, ValidationError, TypeError):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
 
 

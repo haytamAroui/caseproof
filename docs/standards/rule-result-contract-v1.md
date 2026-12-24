@@ -14,7 +14,7 @@ existing rule family. Each rule result is one of exactly four statuses:
 | `PASS` | The rule ran with sufficient evidence and its condition holds. |
 | `FAIL` | The rule ran with sufficient evidence and its condition is violated. |
 | `UNDETERMINED` | The machine cannot decide: evidence insufficient or ambiguous, the check not applicable or not run, an input missing or unreadable, or a human review still pending. |
-| `UNVERIFIED` | The chosen authority set cannot verify the referenced item: a legal article absent from the corpus chosen for the case, an exhibit reference absent from the declared bordereau (`R_ABSENT`), or a lawyer condition with zero matching passages across all targeted fully-read exhibits. |
+| `UNVERIFIED` | The chosen authority set cannot verify the referenced item: a legal article absent from the corpus chosen for the case, an exhibit reference absent from the declared bordereau (`R_ABSENT`), or a lawyer condition with no matching literal term in the searched representations. The signed path requires complete targeted coverage; the historical offline path can search a bounded incomplete subset. |
 
 Every `RuleResult` names: the rule (`rule_id`) and its version (`rule_version`,
 the existing engine/contract constant that produced the check), the assessed
@@ -39,10 +39,19 @@ that have a digest, the `reason`, and the original granular states as
   referenced item: a legal article absent from the case's selected corpus, an
   exhibit reference absent from the declared bordereau (`R_ABSENT` in
   `application/litigation/exhibit_coverage.py`), or a lawyer-defined condition
-  with no matching passage after reading every targeted exhibit. Every
-  missing source file, unconfirmed inventory, unmapped page, failed extraction
-  or unreadable text stays `UNDETERMINED` with its granular reason preserved
-  in the sub-results. `UNVERIFIED` never means the item does not exist.
+  with no matching literal term. The signed condition search
+  (`signed_conditions.match_conditions`) requires that every targeted source
+  has a ready, warning-free readable representation; incomplete/empty targets
+  stay `UNDETERMINED`. Legacy offline condition search
+  (`lawyer_conditions.condition_observations`, reason `R_NONE`) returns
+  `UNVERIFIED` if no term was found in whatever bounded subset was read;
+  missing/unreadable pieces and truncated PDF pages may have been excluded.
+  This legacy result is not an exhaustive search, not evidence that a
+  condition is unmet, and must not be represented otherwise. Other missing
+  source files, open inventory, unmapped pages, failed extraction or
+  unreadable text remain `UNDETERMINED` with granular reasons. Old signed
+  snapshots and offline packs retain their original bytes and states.
+  `UNVERIFIED` never means the item does not exist.
 - Human dispositions (confirm, qualify, reject, waive) are separate records in
   the signed review path. The machine finding they refer to is preserved
   unchanged; this contract does not model waivers and does not decide whether

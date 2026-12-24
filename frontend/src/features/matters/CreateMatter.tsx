@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiClient, parseOrganizations, parseCreated } from '../../shared/api';
+import { normalizeMatterTitle } from '../../shared/api/matters';
 import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
@@ -71,12 +72,15 @@ export function CreateMatter({ api }: { api: ApiClient }) {
             if (lock.current) return;
             const form = event.currentTarget,
               data = new FormData(form);
-            const org = String(data.get('org') ?? ''),
-              name = String(data.get('name') ?? '').trim();
-            if (!org || !name || name.length > 160) {
-              setMessage(
-                'Choose an organization and enter a matter title (up to 160 characters).',
-              );
+            const org = String(data.get('org') ?? '');
+            let name = '';
+            try {
+              name = normalizeMatterTitle(String(data.get('name') ?? ''));
+            } catch {
+              /* Invalid raw input must not be submitted. */
+            }
+            if (!org || !name) {
+              setMessage(t('createMatterTitleInvalid'));
               (
                 form.elements.namedItem(!org ? 'org' : 'name') as HTMLElement
               ).focus();

@@ -15,8 +15,9 @@ def _strip_comments(sql: str) -> str:
 
 def test_migration_is_forward_only_and_preserves_sealed_sources() -> None:
     sql = _strip_comments(MIGRATION.read_text(encoding="utf-8")).lower()
-    assert "add column if not exists title text" in sql
-    assert "check (title is null or (length(title) <= 160 and length(btrim(title)) between 1 and 160))" in sql
+    assert "add column title text" in sql
+    assert "caseproof._normalize_matter_title(title) is not null" in sql
+    assert "title = caseproof._normalize_matter_title(title)" in sql
     assert "insert into caseproof.cases(id,org_id,created_by_user,effective_policy_version,title)" in sql
     assert "values(v_doc,v_org,v_actor,'caseproof-dev-txt-v1',v_name);" in sql
 
@@ -45,9 +46,9 @@ def test_private_matters_view_preserves_invoker_and_barrier_boundary() -> None:
         "c.manifest_revision",
         "c.state",
         "c.title",
-        "c.updated_at",
+        "c.created_at",
     ]
-    assert "revoke all on public.caseproof_private_matters from public, anon, authenticated;" in sql
+    assert "revoke all on public.caseproof_private_matters from public, anon, authenticated, service_role;" in sql
     assert "grant select on public.caseproof_private_matters to authenticated;" in sql
     assert "has_table_privilege('anon',c.oid,'select')" in sql
     assert "has_table_privilege('authenticated',c.oid,'insert,update,delete')" in sql
@@ -60,10 +61,11 @@ def test_workspace_reports_uses_composite_desc_cursor_and_least_privilege() -> N
     assert "security definer set search_path=''" in sql
     assert "order by s.created_at desc, s.snapshot_hash desc limit 21" in sql
     assert "(s.created_at, s.snapshot_hash) < (v_after_ts, v_after_hash)" in sql
-    assert "revoke all on function public.caseproof_workspace_reports(uuid,text) from public,anon,authenticated;" in sql
-    assert "grant execute on function public.caseproof_workspace_reports(uuid,text) to authenticated;" in sql
-    assert "grant execute on function public.caseproof_workspace_reports(uuid,text) to anon" not in sql
-    assert "service_role" not in sql
+    assert "revoke all on function public.caseproof_workspace_reports_v2(uuid,text) from public,anon,authenticated,service_role;" in sql
+    assert "grant execute on function public.caseproof_workspace_reports_v2(uuid,text) to authenticated;" in sql
+    assert "grant execute on function public.caseproof_workspace_reports_v2(uuid,text) to anon" not in sql
+    assert "create or replace function public.caseproof_workspace_reports(" not in sql
+    assert "grant execute on function public.caseproof_workspace_reports_v2(uuid,text) to service_role" not in sql
     assert "'yyyy-mm-dd\"t\"hh24:mi:ss.us\"z\"'" in sql
 
 
@@ -83,6 +85,9 @@ def test_caseproof_dev_journey_copy_differs_only_by_title_persistence() -> None:
     assert prev_fn is not None and curr_fn is not None
     normalized_curr = (
         curr_fn.group(0)
+        .replace("v_name:=caseproof._normalize_matter_title(p_data->>'name');", "v_name:=btrim(p_data->>'name');")
+        .replace("if pg_catalog.jsonb_typeof(p_data->'name') is distinct from 'string' or v_name is null",
+                 "if v_name is null or length(v_name) not between 1 and 160")
         .replace(
             "insert into caseproof.cases(id,org_id,created_by_user,effective_policy_version,title)\n"
             "   values(v_doc,v_org,v_actor,'caseproof-dev-txt-v1',v_name);",

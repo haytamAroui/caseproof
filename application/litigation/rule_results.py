@@ -16,11 +16,13 @@ remain authoritative and are preserved verbatim as sub-results.
   Active producers cover (1) a legal article absent from the corpus chosen
   for the case (`legal_result()` in this module), (2) an exhibit reference
   absent from the declared bordereau (`R_ABSENT` in `exhibit_coverage.py`),
-  and (3) a lawyer-defined condition with zero matching passages across all
-  targeted, fully read exhibits. A missing source file, unconfirmed inventory,
-  unmapped page, failed extraction or unreadable text stays UNDETERMINED with
-  its granular reason preserved, never UNVERIFIED. UNVERIFIED never means the
-  reference or exhibit does not exist.
+  and (3) a lawyer-defined condition with zero matching passages. On the signed
+  conditions path, the latter requires all targets to be read. Legacy offline
+  condition observations return R_NONE when no term was found in the bounded
+  subset actually read; incomplete/empty coverage is possible and the status
+  does NOT establish exhaustive absence. Missing/unreadable/unmapped evidence
+  is otherwise UNDETERMINED with its granular reason preserved. UNVERIFIED
+  never means the reference or exhibit does not exist.
 
 See docs/standards/rule-result-contract-v1.md for the written mapping of every
 existing rule family. Human dispositions (confirm/qualify/reject/waive) live in

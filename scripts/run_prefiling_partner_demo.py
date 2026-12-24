@@ -1036,7 +1036,7 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
                         "case_revision": 1,
                         "state": "synthetic_partner_demo",
                         "title": "Dossier synthétique démo — Bruxelles / Brussel",
-                        "updated_at": "2026-11-01T12:00:00Z",
+                        "created_at": "2026-11-01T12:00:00Z",
                     }
                 ],
             }

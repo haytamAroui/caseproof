@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from application.litigation.matter_title import require_canonical_matter_title
+
 REPORT_CURSOR_PATTERN = (
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z_[0-9a-f]{64}$"
 )
@@ -16,18 +18,16 @@ class MatterView(BaseModel):
     # Descriptive database state, never interpreted as an action permission.
     state: str = Field(min_length=1, max_length=64)
     title: str | None = Field(default=None, min_length=1, max_length=160)
-    updated_at: str | None = Field(default=None, min_length=1, max_length=64)
+    created_at: str | None = Field(default=None, min_length=1, max_length=64)
 
     @field_validator("title")
     @classmethod
     def non_blank_title(cls, value: str | None) -> str | None:
-        if value is not None and not value.strip():
-            raise ValueError("Title cannot be blank")
-        return value
+        return require_canonical_matter_title(value) if value is not None else None
 
-    @field_validator("updated_at")
+    @field_validator("created_at")
     @classmethod
-    def aware_updated_time(cls, value: str | None) -> str | None:
+    def aware_matter_creation(cls, value: str | None) -> str | None:
         if value is None:
             return None
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))

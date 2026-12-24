@@ -176,7 +176,7 @@ def test_runtime_adapters_route_to_configured_project_ref_and_bucket(
             elif path.startswith("/rest/v1/rpc/caseproof_workspace_reports"):
                 self._resp = FakeResp(
                     200,
-                    f'{{"schema":"caseproof-workspace-reports-v1","case_id":"{case_id}","reports":[],"next_cursor":null}}'.encode(),
+                    f'{{"schema":"caseproof-workspace-reports-v2","case_id":"{case_id}","reports":[],"next_cursor":null}}'.encode(),
                 )
             elif path.startswith("/rest/v1/rpc/caseproof_rights_current"):
                 self._resp = FakeResp(200, b'{"policy_status":"missing"}')

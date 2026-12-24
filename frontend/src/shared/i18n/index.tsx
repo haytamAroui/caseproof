@@ -772,7 +772,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     mattersOpenByIdLink: 'Open a report by its identifiers',
     mattersSearchPlaceholder: 'Filter matters by title, ID or state…',
     mattersUntitledFallback: 'Untitled matter',
-    mattersUpdatedPrefix: 'Updated',
+    mattersCreatedPrefix: 'Created',
+    reportsLegacyBookmark:
+      'This saved page used the former order. Showing the first page in chronological order.',
     mattersColMatter: 'Matter',
     mattersColRevision: 'Revision',
     mattersColState: 'State',
@@ -831,6 +833,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     createMatterOrgLabel: 'Organization',
     createMatterOrgPlaceholder: 'Choose organization',
     createMatterTitleLabel: 'Matter title',
+    createMatterTitleInvalid:
+      'Choose an organization and enter a non-blank title of up to 160 characters, without control characters.',
     createMatterSubmitBtn: 'Create matter',
     createMatterSubmittingBtn: 'Creating matter…',
     createMatterReconcileBtn: 'Reconcile creation',
@@ -1791,7 +1795,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     mattersOpenByIdLink: 'Ouvrir un rapport par identifiants',
     mattersSearchPlaceholder: 'Filtrer par titre, identifiant ou état…',
     mattersUntitledFallback: 'Dossier sans titre',
-    mattersUpdatedPrefix: 'Mis à jour le',
+    mattersCreatedPrefix: 'Créé le',
+    reportsLegacyBookmark:
+      'Ce lien enregistré utilisait l’ancien ordre. La première page chronologique est affichée.',
     mattersColMatter: 'Dossier',
     mattersColRevision: 'Révision',
     mattersColState: 'État',
@@ -1852,6 +1858,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     createMatterOrgLabel: 'Organisation',
     createMatterOrgPlaceholder: 'Choisir une organisation',
     createMatterTitleLabel: 'Intitulé du dossier',
+    createMatterTitleInvalid:
+      'Choisissez une organisation et saisissez un titre non vide de 160 caractères maximum, sans caractères de contrôle.',
     createMatterSubmitBtn: 'Créer le dossier',
     createMatterSubmittingBtn: 'Création en cours…',
     createMatterReconcileBtn: 'Vérifier la création',
@@ -2817,7 +2825,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     mattersOpenByIdLink: 'Rapport openen via identificatiecodes',
     mattersSearchPlaceholder: 'Filter op titel, dossier-ID of status…',
     mattersUntitledFallback: 'Dossier zonder titel',
-    mattersUpdatedPrefix: 'Bijgewerkt op',
+    mattersCreatedPrefix: 'Aangemaakt op',
+    reportsLegacyBookmark:
+      'Deze opgeslagen link gebruikte de vorige volgorde. De eerste chronologische pagina wordt getoond.',
     mattersColMatter: 'Dossier',
     mattersColRevision: 'Revisie',
     mattersColState: 'Status',
@@ -2878,6 +2888,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     createMatterOrgLabel: 'Organisatie',
     createMatterOrgPlaceholder: 'Kies een organisatie',
     createMatterTitleLabel: 'Dossiertitel',
+    createMatterTitleInvalid:
+      'Kies een organisatie en vul een niet-lege titel van maximaal 160 tekens in, zonder besturingstekens.',
     createMatterSubmitBtn: 'Dossier aanmaken',
     createMatterSubmittingBtn: 'Dossier aanmaken…',
     createMatterReconcileBtn: 'Aanmaak controleren',

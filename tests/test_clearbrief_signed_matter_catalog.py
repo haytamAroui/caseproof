@@ -44,16 +44,16 @@ def test_catalog_uses_signed_identity_and_limits_returned_fields():
     assert result == [{"case_id": CASE, "case_revision": 1, "state": "open"}]
     assert conn.request_args[1]["headers"]["Authorization"] == "Bearer signed-token"
     assert "caseproof_private_matters" in conn.request_args[0][1]
-    assert "title,updated_at" in conn.request_args[0][1]
+    assert "title,created_at" in conn.request_args[0][1]
 
 
-def test_catalog_passes_title_and_updated_at_and_validates_them():
+def test_catalog_passes_title_and_created_at_and_validates_them():
     payload = [{
         "case_id": CASE,
         "case_revision": 2,
         "state": "candidate",
         "title": "Dossier Dupont c. SA Exemple",
-        "updated_at": "2026-12-24T10:00:00Z",
+        "created_at": "2026-12-24T10:00:00Z",
         "org_id": "ignored",
     }]
     with patch("apps.api.signed_supabase_matter_catalog.http.client.HTTPSConnection",
@@ -64,12 +64,12 @@ def test_catalog_passes_title_and_updated_at_and_validates_them():
         "case_revision": 2,
         "state": "candidate",
         "title": "Dossier Dupont c. SA Exemple",
-        "updated_at": "2026-12-24T10:00:00Z",
+        "created_at": "2026-12-24T10:00:00Z",
     }]
     for bad in (
         [{"case_id": CASE, "case_revision": 1, "state": "open", "title": "   "}],
         [{"case_id": CASE, "case_revision": 1, "state": "open", "title": "x" * 161}],
-        [{"case_id": CASE, "case_revision": 1, "state": "open", "updated_at": "2026-12-24T10:00:00"}],
+        [{"case_id": CASE, "case_revision": 1, "state": "open", "created_at": "2026-12-24T10:00:00"}],
     ):
         with patch("apps.api.signed_supabase_matter_catalog.http.client.HTTPSConnection",
                    return_value=Connection(json.dumps(bad).encode())), pytest.raises(AccessRejected):

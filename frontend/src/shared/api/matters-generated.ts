@@ -2,9 +2,9 @@
 
 export type CaseId = string;
 export type CaseRevision = number;
+export type CreatedAt = string | null;
 export type State = string;
 export type Title = string | null;
-export type UpdatedAt = string | null;
 /**
  * @maxItems 100
  */
@@ -18,7 +18,7 @@ export interface MatterCatalogView {
 export interface MatterView {
   case_id: CaseId;
   case_revision: CaseRevision;
+  created_at?: CreatedAt;
   state: State;
   title?: Title;
-  updated_at?: UpdatedAt;
 }

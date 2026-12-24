@@ -126,13 +126,13 @@ export function MattersScreen({ api }: { api: ApiClient }) {
                               {matter.case_id.slice(0, 8)}
                             </code>
                             {(() => {
-                              if (!matter.updated_at) return null;
-                              const parsed = new Date(matter.updated_at);
+                              if (!matter.created_at) return null;
+                              const parsed = new Date(matter.created_at);
                               if (Number.isNaN(parsed.getTime())) return null;
                               return (
                                 <span className="tabular-nums">
                                   {' · '}
-                                  {t('mattersUpdatedPrefix')}{' '}
+                                  {t('mattersCreatedPrefix')}{' '}
                                   {new Intl.DateTimeFormat(
                                     locale === 'fr'
                                       ? 'fr-BE'
