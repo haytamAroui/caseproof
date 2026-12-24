@@ -48,6 +48,9 @@ export function DossierLegalCheck({
   };
   const [selected, setSelected] = useState<string | null>(null);
   const [inspected, setInspected] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<
+    'ALL' | 'FAIL' | 'UNVERIFIED' | 'UNDETERMINED' | 'PASS'
+  >('ALL');
   const review = findings.find((finding) => finding.reference_id === selected);
   if (!check) return null;
   const priority = { FAIL: 0, UNVERIFIED: 1, UNDETERMINED: 1, PASS: 2 };
@@ -57,6 +60,20 @@ export function DossierLegalCheck({
       Number(Boolean(b.semantic_advisory)) -
         Number(Boolean(a.semantic_advisory)),
   );
+  const counts = {
+    ALL: rows.length,
+    FAIL: rows.filter((r) => r.status === 'FAIL').length,
+    UNVERIFIED: rows.filter((r) => r.status === 'UNVERIFIED').length,
+    UNDETERMINED: rows.filter((r) => r.status === 'UNDETERMINED').length,
+    PASS: rows.filter((r) => r.status === 'PASS').length,
+  };
+  const visibleRows =
+    statusFilter === 'ALL'
+      ? rows
+      : rows.filter((r) => r.status === statusFilter);
+  const routeCount = check.document_article_routes?.locations.length ?? 0;
+  const unassessedCount =
+    check.unassessed_article_inventory?.locations.length ?? 0;
   return (
     <section className="draft-context" aria-labelledby="dossier-legal-heading">
       <h2 id="dossier-legal-heading">{t('legalTitle')}</h2>
@@ -64,48 +81,6 @@ export function DossierLegalCheck({
       {check.dataset_scope === 'synthetic_fixture_not_authority' && (
         <Notice>{t('dossierLegalSyntheticFixture')}</Notice>
       )}
-      {check.document_article_routes &&
-        check.document_article_routes.locations.length > 0 && (
-          <section aria-label={t('lawNamedDocuments')}>
-            <p>{t('lawNamedDocuments')}</p>
-            <ul>
-              {check.document_article_routes.locations.map((loc) => (
-                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
-                  {t(
-                    loc.instrument === 'contract'
-                      ? 'lawDraftContract'
-                      : 'lawDraftInternalRules',
-                  )}{' '}
-                  · Art. {loc.article}
-                </li>
-              ))}
-            </ul>
-            {check.document_article_routes.omitted_locations > 0 && (
-              <Notice>{t('dossierLegalPartial')}</Notice>
-            )}
-          </section>
-        )}
-      {check.unassessed_article_inventory &&
-        (check.unassessed_article_inventory.locations.length > 0 ||
-          check.unassessed_article_inventory.omitted_locations > 0 ||
-          check.unassessed_article_inventory.skipped_regions.length > 0) &&
-        (check.status === 'not_configured' ||
-          check.status === 'corpus_unavailable') && (
-          <section aria-label={t('lawDraftLocationsOnly')}>
-            <p>{t('lawDraftLocationsOnly')}</p>
-            <ul>
-              {check.unassessed_article_inventory.locations.map((loc) => (
-                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
-                  Art. {loc.article} ({loc.language.toUpperCase()}) ·{' '}
-                  {loc.region} [{loc.start}, {loc.end})
-                </li>
-              ))}
-            </ul>
-            {(check.unassessed_article_inventory.omitted_locations > 0 ||
-              check.unassessed_article_inventory.skipped_regions.length >
-                0) && <Notice>{t('dossierLegalPartial')}</Notice>}
-          </section>
-        )}
       {check.status === 'not_configured' ? (
         <Notice>{t('legalNoCorpus')}</Notice>
       ) : check.status === 'corpus_unavailable' ? (
@@ -115,8 +90,43 @@ export function DossierLegalCheck({
           {check.status === 'partial_scope' && (
             <Notice>{t('dossierLegalPartial')}</Notice>
           )}
-          {rows.length === 0 && <p>{t('dossierLegalNoRows')}</p>}
-          {rows.map((row) => (
+          {rows.length > 0 && (
+            <div
+              className="catalog-actions legal-status-filters"
+              role="group"
+              aria-label={t('legalTitle')}
+            >
+              {(
+                [
+                  ['ALL', t('legalFilterAll'), counts.ALL],
+                  ['FAIL', legalStatusLabel('FAIL'), counts.FAIL],
+                  [
+                    'UNVERIFIED',
+                    legalStatusLabel('UNVERIFIED'),
+                    counts.UNVERIFIED,
+                  ],
+                  [
+                    'UNDETERMINED',
+                    legalStatusLabel('UNDETERMINED'),
+                    counts.UNDETERMINED,
+                  ],
+                  ['PASS', legalStatusLabel('PASS'), counts.PASS],
+                ] as const
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="button button-secondary button-compact"
+                  aria-pressed={statusFilter === key}
+                  onClick={() => setStatusFilter(key)}
+                >
+                  {label} ({count})
+                </button>
+              ))}
+            </div>
+          )}
+          {visibleRows.length === 0 && <p>{t('dossierLegalNoRows')}</p>}
+          {visibleRows.map((row) => (
             <details key={row.region + ':' + row.reference_id}>
               <summary>
                 {row.citation} ·{' '}
@@ -253,6 +263,57 @@ export function DossierLegalCheck({
           ))}
         </>
       )}
+      {check.document_article_routes && routeCount > 0 && (
+        <details className="legal-secondary-disclosure">
+          <summary>
+            {t('lawRoutesSummary')} ({routeCount})
+          </summary>
+          <section aria-label={t('lawNamedDocuments')}>
+            <p>{t('lawNamedDocuments')}</p>
+            <ul>
+              {check.document_article_routes.locations.map((loc) => (
+                <li key={loc.region + ':' + loc.start + ':' + loc.end}>
+                  {t(
+                    loc.instrument === 'contract'
+                      ? 'lawDraftContract'
+                      : 'lawDraftInternalRules',
+                  )}{' '}
+                  · Art. {loc.article}
+                </li>
+              ))}
+            </ul>
+            {check.document_article_routes.omitted_locations > 0 && (
+              <Notice>{t('dossierLegalPartial')}</Notice>
+            )}
+          </section>
+        </details>
+      )}
+      {check.unassessed_article_inventory &&
+        (unassessedCount > 0 ||
+          check.unassessed_article_inventory.omitted_locations > 0 ||
+          check.unassessed_article_inventory.skipped_regions.length > 0) &&
+        (check.status === 'not_configured' ||
+          check.status === 'corpus_unavailable') && (
+          <details className="legal-secondary-disclosure">
+            <summary>
+              {t('lawUnassessedSummary')} ({unassessedCount})
+            </summary>
+            <section aria-label={t('lawDraftLocationsOnly')}>
+              <p>{t('lawDraftLocationsOnly')}</p>
+              <ul>
+                {check.unassessed_article_inventory.locations.map((loc) => (
+                  <li key={loc.region + ':' + loc.start + ':' + loc.end}>
+                    Art. {loc.article} ({loc.language.toUpperCase()}) ·{' '}
+                    {loc.region} [{loc.start}, {loc.end})
+                  </li>
+                ))}
+              </ul>
+              {(check.unassessed_article_inventory.omitted_locations > 0 ||
+                check.unassessed_article_inventory.skipped_regions.length >
+                  0) && <Notice>{t('dossierLegalPartial')}</Notice>}
+            </section>
+          </details>
+        )}
     </section>
   );
 }

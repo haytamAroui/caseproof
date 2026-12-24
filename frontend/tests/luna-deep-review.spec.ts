@@ -475,7 +475,17 @@ for (const lang of ['fr', 'nl'] as const) {
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
 
-    // 1. Engine findings appear IMMEDIATELY before Luna finishes!
+    // 1. Engine findings appear IMMEDIATELY on Legal sources before Luna finishes!
+    const legalTab = page.getByRole('tab', {
+      name: lang === 'fr' ? /Sources juridiques/ : /Juridische bronnen/,
+    });
+    const aiTab = page.getByRole('tab', {
+      name: lang === 'fr' ? /Revue IA/ : /AI-beoordeling/,
+    });
+    const reviewTab = page.getByRole('tab', {
+      name: lang === 'fr' ? /Vérification/ : /Verificatie/,
+    });
+    await legalTab.click();
     await expect(
       page.getByRole('heading', { name: copy.engineHeading }),
     ).toBeVisible();
@@ -488,6 +498,7 @@ for (const lang of ['fr', 'nl'] as const) {
       ),
     ).toBeVisible();
     // Luna automatically started in background (no "Activate Luna" button, no model selector).
+    await aiTab.click();
     const passagesRegion = page.getByRole('region', {
       name: copy.passagesHeading,
     });
@@ -495,7 +506,8 @@ for (const lang of ['fr', 'nl'] as const) {
     await expect(page.getByText('Activer Luna')).toHaveCount(0);
     await expect(page.getByText('azure/gpt-6-luna')).toHaveCount(0);
 
-    // 2. Release Luna background response.
+    // 2. Filtering on Verification tab does NOT abort or re-dispatch in-flight Luna!
+    await reviewTab.click();
     const search = page.getByLabel(
       lang === 'fr'
         ? 'Filtrer les renvois (session en cours)'
@@ -503,6 +515,7 @@ for (const lang of ['fr', 'nl'] as const) {
     );
     await search.fill('x');
     await search.clear();
+    await aiTab.click();
     releaseLuna();
     await expect(
       passagesRegion.getByText(copy.analyzedLabel, { exact: true }),
@@ -595,6 +608,7 @@ for (const lang of ['fr', 'nl'] as const) {
       .click();
     expect(revoked).toBe(true);
     await expect(passagesRegion.getByText(copy.conflictBanner)).toHaveCount(0);
+    await legalTab.click();
     await expect(
       page.getByRole('heading', { name: copy.engineHeading }),
     ).toBeVisible();
@@ -644,7 +658,7 @@ for (const lang of ['fr', 'nl'] as const) {
       return route.fulfill({ json: makeQueue(lang, briefV1, snapV1, opts) });
     });
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${briefV1}?snapshot=${snapV1}&lang=${lang}`,
+      `/workspace/matters/${caseId}/briefs/${briefV1}?snapshot=${snapV1}&lang=${lang}&view=ai`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const region = page.getByRole('region', { name: copy.passagesHeading });
@@ -819,9 +833,21 @@ for (const lang of ['fr', 'nl'] as const) {
       expect(granted).toBe(false);
       expect(providerStubDispatches).toBe(0);
       await button.click();
+      await page
+        .getByRole('tab', {
+          name: lang === 'fr' ? /Sources juridiques/ : /Juridische bronnen/,
+        })
+        .click();
       await expect(
         page.getByRole('heading', { name: copy.engineHeading }),
       ).toBeVisible();
+      if (mode === 'grant') {
+        await page
+          .getByRole('tab', {
+            name: lang === 'fr' ? /Revue IA/ : /AI-beoordeling/,
+          })
+          .click();
+      }
       const region = page.getByRole('region', { name: copy.passagesHeading });
       if (mode === 'grant') {
         await expect(
@@ -917,13 +943,18 @@ for (const lang of ['fr', 'nl'] as const) {
 
     // 1. Open v1 where AI fails with provider_error -> engine findings still fully rendered + clear notice!
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${briefV1}?snapshot=${snapV1}&lang=${lang}`,
+      `/workspace/matters/${caseId}/briefs/${briefV1}?snapshot=${snapV1}&lang=${lang}&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     await expect(
       page.getByRole('heading', { name: copy.engineHeading }),
     ).toBeVisible();
     await expect(page.getByText(copy.articleCite).first()).toBeVisible();
+    await page
+      .getByRole('tab', {
+        name: lang === 'fr' ? /Revue IA/ : /AI-beoordeling/,
+      })
+      .click();
     const passagesV1 = page.getByRole('region', { name: copy.passagesHeading });
     await expect(
       passagesV1.getByText(copy.providerErrorNotice, { exact: false }),
@@ -931,7 +962,7 @@ for (const lang of ['fr', 'nl'] as const) {
 
     // 2. Reimport Word (v2 / snapV2) -> old v1 provider error & v1 claims completely gone, only v2 appears!
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${briefV2}?snapshot=${snapV2}&lang=${lang}`,
+      `/workspace/matters/${caseId}/briefs/${briefV2}?snapshot=${snapV2}&lang=${lang}&view=ai`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const passagesV2 = page.getByRole('region', { name: copy.passagesHeading });

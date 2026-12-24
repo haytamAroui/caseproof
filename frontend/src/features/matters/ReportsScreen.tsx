@@ -74,10 +74,10 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
       ) : query.data.reports.length === 0 ? (
         <div className="empty-state-card" role="status">
           <IconInbox size={22} />
-          <p>
-            No preserved reports were returned for this matter. Intake and
-            running a new check are not available in this screen yet.
-          </p>
+          <p>{t('reportsEmptyBody')}</p>
+          <Link className="button" to={`/matters/${caseId}/sources`}>
+            {t('reportsEmptyCta')}
+          </Link>
         </div>
       ) : (
         <>

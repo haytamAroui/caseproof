@@ -4817,6 +4817,197 @@ input[type='radio'] {
   }
 }
 
+/* Phase 3: overview bar, URL-synced workspace tabs, container queries, mobile pane switcher. */
+.report-overview-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.report-provenance-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.overview-hash-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.overview-copy-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.report-overview-counts {
+  margin: 0;
+}
+.workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 10px 0 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.workspace-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.workspace-tab:hover {
+  color: var(--ink);
+  background: var(--cp-surface-hover);
+}
+.workspace-tab[aria-selected='true'] {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--control-line);
+}
+.workspace-tabpanel {
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  gap: 12px;
+}
+.legal-status-filters {
+  margin: 8px 0 10px;
+}
+.legal-secondary-disclosure {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.legal-inline-provenance {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.workbench-shell {
+  container-type: inline-size;
+  container-name: workbench;
+  min-width: 0;
+  max-width: 100%;
+}
+.workbench-shell .inspection {
+  container-type: inline-size;
+  container-name: inspection;
+  min-width: 0;
+}
+.mobile-pane-switcher {
+  display: none;
+}
+@container workbench (max-width: 980px) {
+  .review-layout {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .cockpit-queue-splitter {
+    display: none;
+  }
+}
+@container inspection (max-width: 720px) {
+  .cockpit-inspection.cockpit-mode-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cockpit-draft-splitter {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .app-shell:not(.app-shell-unauth) .app-sidebar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey {
+    padding: 4px 0;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey > p {
+    display: none;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey ol {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    padding-bottom: 2px;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey li {
+    flex: 0 0 auto;
+  }
+  .app-shell:not(.app-shell-unauth) .cockpit-journey li > a,
+  .app-shell:not(.app-shell-unauth) .cockpit-journey li > span {
+    padding: 4px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .report-overview-counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .report-overview-counts .legal-kpi {
+    padding: 6px 8px;
+  }
+  .mobile-pane-switcher {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+    display: flex;
+    gap: 6px;
+    padding: 6px 8px;
+    margin: 0 0 10px;
+    background: var(--cp-floating);
+    border: 1px solid var(--control-line);
+    border-radius: 10px;
+    box-shadow: var(--cp-shadow-subtle);
+  }
+  .mobile-pane-switcher button {
+    flex: 1 1 0;
+  }
+  .review-layout[data-mobile-pane] {
+    display: block;
+  }
+  .review-layout[data-mobile-pane] .cockpit-queue-splitter,
+  .review-layout[data-mobile-pane] .cockpit-draft-splitter,
+  .review-layout[data-mobile-pane] .cockpit-toolbar {
+    display: none;
+  }
+  .review-layout[data-mobile-pane='queue'] .inspection {
+    display: none;
+  }
+  .review-layout[data-mobile-pane='draft'] .queue,
+  .review-layout[data-mobile-pane='draft']
+    .cockpit-inspection
+    .cockpit-evidence {
+    display: none;
+  }
+  .review-layout[data-mobile-pane='draft'] .cockpit-inspection .cockpit-draft {
+    display: block;
+  }
+  .review-layout[data-mobile-pane='source'] .queue,
+  .review-layout[data-mobile-pane='source'] .cockpit-inspection .cockpit-draft {
+    display: none;
+  }
+  .review-layout[data-mobile-pane='source']
+    .cockpit-inspection
+    .cockpit-evidence {
+    display: block;
+  }
+}
+
 .source-rights-section h4 {
   margin: 0;
   font-family: var(--font-display);

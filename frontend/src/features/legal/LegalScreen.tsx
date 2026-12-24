@@ -42,6 +42,9 @@ export function LegalScreen({ api }: { api: ApiClient }) {
   const { t, legalStatusLabel } = useLocale();
   const [open, setOpen] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [activeTab, setActiveTab] = useState<
+    'citations' | 'exhibits' | 'conditions' | 'rules'
+  >('citations');
   const valid = uuid.test(caseId) && uuid.test(briefId);
   const base = `/v2/matters/${encodeURIComponent(caseId)}/briefs/${encodeURIComponent(briefId)}/legal-references`;
   const refs = useQuery({
@@ -124,249 +127,305 @@ export function LegalScreen({ api }: { api: ApiClient }) {
             </Notice>
           )}
           <div
-            className="legal-kpi-strip"
-            role="group"
-            aria-label="Filter by status"
+            className="workspace-tabs"
+            role="tablist"
+            aria-label={t('legalTitle')}
           >
             {(
               [
-                ['ALL', t('legalAll'), refs.data.coverage.detected, 'neutral'],
                 [
-                  'FAIL',
-                  legalStatusLabel('FAIL'),
-                  refs.data.coverage.by_status.FAIL,
-                  'error',
+                  'citations',
+                  t('legalTabCitations'),
+                  refs.data.references.length,
                 ],
-                [
-                  'UNVERIFIED',
-                  legalStatusLabel('UNVERIFIED'),
-                  refs.data.coverage.by_status.UNVERIFIED,
-                  'impossible',
-                ],
-                [
-                  'UNDETERMINED',
-                  legalStatusLabel('UNDETERMINED'),
-                  refs.data.coverage.by_status.UNDETERMINED,
-                  'warning',
-                ],
-                [
-                  'PASS',
-                  legalStatusLabel('PASS'),
-                  refs.data.coverage.by_status.PASS,
-                  'neutral',
-                ],
+                ['exhibits', t('legalTabExhibits'), null],
+                ['conditions', t('legalTabConditions'), null],
+                ['rules', t('legalTabRules'), refs.data.suitability.length],
               ] as const
-            ).map(([key, title, count, tone]) => (
+            ).map(([key, label, count]) => (
               <button
                 key={key}
                 type="button"
-                className="legal-kpi"
-                data-tone={tone}
-                aria-pressed={statusFilter === key}
-                onClick={() => setStatusFilter(key)}
+                role="tab"
+                className="workspace-tab"
+                aria-selected={activeTab === key}
+                onClick={() => setActiveTab(key)}
               >
-                <span className="legal-kpi-count">{count}</span>
-                <span className="legal-kpi-label">{title}</span>
+                {label}
+                {count !== null ? ` (${count})` : ''}
               </button>
             ))}
           </div>
-          <details className="legal-coverage-disclosure">
-            <summary>
-              {t('legalCoverage')} ({refs.data.coverage.detected} ·{' '}
-              {refs.data.coverage.analysed})
-            </summary>
-            <p className="small">
-              {t('legalDetectedPrefix')} {refs.data.coverage.detected} (
-              {(['PASS', 'FAIL', 'UNVERIFIED', 'UNDETERMINED'] as const)
-                .map((s) => `${s} ${refs.data.coverage.by_status[s]}`)
-                .join(', ')}
-              ). {t('legalLookedAtPrefix')} {refs.data.coverage.analysed}.
-            </p>
-            <p className="small">
-              {t('legalNotLookedAtPrefix')}{' '}
-              {refs.data.coverage.not_analysed.join('; ')}.{' '}
-              {t('legalNotDetectedDisclaimer')}
-            </p>
-          </details>
-          {refs.data.references.length === 0 ? (
-            <Notice>No explicit article citation was detected.</Notice>
-          ) : (
-            <ul
-              className="matter-list legal-list"
-              aria-label="Detected citations"
-            >
-              {[...refs.data.references]
-                .filter(
-                  (r) => statusFilter === 'ALL' || r.status === statusFilter,
-                )
-                .sort(
-                  (a, b) =>
-                    (STATUS_ORDER[a.status] ?? 9) -
-                    (STATUS_ORDER[b.status] ?? 9),
-                )
-                .map((r) => (
-                  <li
-                    key={r.reference_id}
-                    className="legal-card"
-                    data-tone={STATUS_TONE[r.status] ?? 'neutral'}
+          {activeTab === 'citations' && (
+            <>
+              <div
+                className="legal-kpi-strip"
+                role="group"
+                aria-label="Filter by status"
+              >
+                {(
+                  [
+                    [
+                      'ALL',
+                      t('legalAll'),
+                      refs.data.coverage.detected,
+                      'neutral',
+                    ],
+                    [
+                      'FAIL',
+                      legalStatusLabel('FAIL'),
+                      refs.data.coverage.by_status.FAIL,
+                      'error',
+                    ],
+                    [
+                      'UNVERIFIED',
+                      legalStatusLabel('UNVERIFIED'),
+                      refs.data.coverage.by_status.UNVERIFIED,
+                      'impossible',
+                    ],
+                    [
+                      'UNDETERMINED',
+                      legalStatusLabel('UNDETERMINED'),
+                      refs.data.coverage.by_status.UNDETERMINED,
+                      'warning',
+                    ],
+                    [
+                      'PASS',
+                      legalStatusLabel('PASS'),
+                      refs.data.coverage.by_status.PASS,
+                      'neutral',
+                    ],
+                  ] as const
+                ).map(([key, title, count, tone]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="legal-kpi"
+                    data-tone={tone}
+                    aria-pressed={statusFilter === key}
+                    onClick={() => setStatusFilter(key)}
                   >
-                    <div className="legal-card-head">
-                      {r.status === 'UNVERIFIED' ? (
-                        <UnverifiedBadge>
-                          <strong>{legalStatusLabel(r.status)}</strong>{' '}
-                          <code>{r.status}</code>
-                        </UnverifiedBadge>
-                      ) : (
-                        <span
-                          className="legal-badge"
-                          data-tone={STATUS_TONE[r.status] ?? 'neutral'}
-                        >
-                          <span aria-hidden="true">
-                            {STATUS_ICON[r.status] ?? '·'}
-                          </span>{' '}
-                          <strong>
-                            {r.status === 'PASS' &&
-                            r.reason ===
-                              'quotation_found_verbatim_in_corpus_article'
-                              ? t('legalPassReference')
-                              : legalStatusLabel(r.status)}
-                          </strong>{' '}
-                          <code>{r.status}</code>
-                          {r.claim_support === 'not_assessed'
-                            ? ` · ${t('legalArgumentNotChecked')}`
-                            : ''}
+                    <span className="legal-kpi-count">{count}</span>
+                    <span className="legal-kpi-label">{title}</span>
+                  </button>
+                ))}
+              </div>
+              <details className="legal-coverage-disclosure">
+                <summary>
+                  {t('legalCoverage')} ({refs.data.coverage.detected} ·{' '}
+                  {refs.data.coverage.analysed})
+                </summary>
+                <p className="small">
+                  {t('legalDetectedPrefix')} {refs.data.coverage.detected} (
+                  {(['PASS', 'FAIL', 'UNVERIFIED', 'UNDETERMINED'] as const)
+                    .map((s) => `${s} ${refs.data.coverage.by_status[s]}`)
+                    .join(', ')}
+                  ). {t('legalLookedAtPrefix')} {refs.data.coverage.analysed}.
+                </p>
+                <p className="small">
+                  {t('legalNotLookedAtPrefix')}{' '}
+                  {refs.data.coverage.not_analysed.join('; ')}.{' '}
+                  {t('legalNotDetectedDisclaimer')}
+                </p>
+              </details>
+              {refs.data.references.length === 0 ? (
+                <Notice>No explicit article citation was detected.</Notice>
+              ) : (
+                <ul
+                  className="matter-list legal-list"
+                  aria-label="Detected citations"
+                >
+                  {[...refs.data.references]
+                    .filter(
+                      (r) =>
+                        statusFilter === 'ALL' || r.status === statusFilter,
+                    )
+                    .sort(
+                      (a, b) =>
+                        (STATUS_ORDER[a.status] ?? 9) -
+                        (STATUS_ORDER[b.status] ?? 9),
+                    )
+                    .map((r) => (
+                      <li
+                        key={r.reference_id}
+                        className="legal-card"
+                        data-tone={STATUS_TONE[r.status] ?? 'neutral'}
+                      >
+                        <div className="legal-card-head">
+                          {r.status === 'UNVERIFIED' ? (
+                            <UnverifiedBadge>
+                              <strong>{legalStatusLabel(r.status)}</strong>{' '}
+                              <code>{r.status}</code>
+                            </UnverifiedBadge>
+                          ) : (
+                            <span
+                              className="legal-badge"
+                              data-tone={STATUS_TONE[r.status] ?? 'neutral'}
+                            >
+                              <span aria-hidden="true">
+                                {STATUS_ICON[r.status] ?? '·'}
+                              </span>{' '}
+                              <strong>
+                                {r.status === 'PASS' &&
+                                r.reason ===
+                                  'quotation_found_verbatim_in_corpus_article'
+                                  ? t('legalPassReference')
+                                  : legalStatusLabel(r.status)}
+                              </strong>{' '}
+                              <code>{r.status}</code>
+                              {r.claim_support === 'not_assessed'
+                                ? ` · ${t('legalArgumentNotChecked')}`
+                                : ''}
+                            </span>
+                          )}
+                          <span className="legal-ref-title">
+                            {r.act_code ?? 'unknown act'} art.{' '}
+                            {r.article ?? '?'}
+                            {r.language ? ` (${r.language})` : ''}: {r.raw_text}
+                          </span>
+                        </div>
+                        <span className="small">
+                          {t('legalReasonLabelPrefix')} <code>{r.reason}</code>.{' '}
+                          {t('legalClaimSupportUnassessed')}
                         </span>
-                      )}
-                      <span className="legal-ref-title">
-                        {r.act_code ?? 'unknown act'} art. {r.article ?? '?'}
-                        {r.language ? ` (${r.language})` : ''}: {r.raw_text}
-                      </span>
-                    </div>
-                    <span className="small">
-                      {t('legalReasonLabelPrefix')} <code>{r.reason}</code>.{' '}
-                      {t('legalClaimSupportUnassessed')}
-                    </span>
-                    {cueRows
-                      .filter((c) => c.reference_id === r.reference_id)
-                      .map((c) => (
-                        <Notice key={c.reference_id}>
-                          <strong>{t('reservationCueAdvisory')}</strong>{' '}
-                          {cues.data?.note}
-                          <ul>
-                            {c.cues.map((q) => (
-                              <li key={q.kind + q.cue}>
-                                {q.kind === 'reservation'
-                                  ? t('reservationCueOutside')
-                                  : t('reservationCueNegation')}
-                                : “{q.cue}”. {t('reservationCueAround')} “…
-                                {q.article_context}…”
-                              </li>
-                            ))}
-                          </ul>
-                        </Notice>
-                      ))}
-                    <Button
-                      className="button-secondary button-compact"
-                      aria-expanded={open === r.reference_id}
-                      onClick={() =>
-                        setOpen(open === r.reference_id ? null : r.reference_id)
-                      }
-                    >
-                      {open === r.reference_id
-                        ? t('legalHide')
-                        : t('legalCompare')}
-                    </Button>
-                    {open === r.reference_id && (
-                      <div aria-live="polite" className="legal-detail-panel">
-                        {passage.isPending ? (
-                          <Notice>Loading passage…</Notice>
-                        ) : passage.isError ? (
-                          <Notice error>
-                            The stored article cannot be shown. The corpus may
-                            have changed since this run; run the check again.
-                          </Notice>
-                        ) : (
-                          <div className="legal-compare">
-                            <div className="legal-compare-pane">
-                              <h3>{t('legalDraft')}</h3>
-                              <DraftExcerpt p={passage.data} />
-                            </div>
-                            <div className="legal-compare-pane">
-                              <h3>{t('legalStored')}</h3>
-                              <p className="legal-prose">
-                                {passage.data.article_text ??
-                                  t('legalNoArticleStored')}
-                              </p>
-                              <p className="small legal-provenance">
-                                {t('legalSourcePrefix')}{' '}
-                                {passage.data.corpus_source_uri ?? 'n/a'};
-                                version {passage.data.corpus_version ?? 'n/a'};
-                                text SHA-256{' '}
-                                <code>
-                                  {passage.data.corpus_text_sha256 ?? 'n/a'}
-                                </code>
-                              </p>
-                            </div>
+                        {cueRows
+                          .filter((c) => c.reference_id === r.reference_id)
+                          .map((c) => (
+                            <Notice key={c.reference_id}>
+                              <strong>{t('reservationCueAdvisory')}</strong>{' '}
+                              {cues.data?.note}
+                              <ul>
+                                {c.cues.map((q) => (
+                                  <li key={q.kind + q.cue}>
+                                    {q.kind === 'reservation'
+                                      ? t('reservationCueOutside')
+                                      : t('reservationCueNegation')}
+                                    : “{q.cue}”. {t('reservationCueAround')} “…
+                                    {q.article_context}…”
+                                  </li>
+                                ))}
+                              </ul>
+                            </Notice>
+                          ))}
+                        <Button
+                          className="button-secondary button-compact"
+                          aria-expanded={open === r.reference_id}
+                          onClick={() =>
+                            setOpen(
+                              open === r.reference_id ? null : r.reference_id,
+                            )
+                          }
+                        >
+                          {open === r.reference_id
+                            ? t('legalHide')
+                            : t('legalCompare')}
+                        </Button>
+                        {open === r.reference_id && (
+                          <div
+                            aria-live="polite"
+                            className="legal-detail-panel"
+                          >
+                            {passage.isPending ? (
+                              <Notice>Loading passage…</Notice>
+                            ) : passage.isError ? (
+                              <Notice error>
+                                The stored article cannot be shown. The corpus
+                                may have changed since this run; run the check
+                                again.
+                              </Notice>
+                            ) : (
+                              <div className="legal-compare">
+                                <div className="legal-compare-pane">
+                                  <h3>{t('legalDraft')}</h3>
+                                  <DraftExcerpt p={passage.data} />
+                                </div>
+                                <div className="legal-compare-pane">
+                                  <h3>{t('legalStored')}</h3>
+                                  <p className="legal-prose">
+                                    {passage.data.article_text ??
+                                      t('legalNoArticleStored')}
+                                  </p>
+                                  <p className="small legal-provenance">
+                                    {t('legalSourcePrefix')}{' '}
+                                    {passage.data.corpus_source_uri ?? 'n/a'};
+                                    version{' '}
+                                    {passage.data.corpus_version ?? 'n/a'}; text
+                                    SHA-256{' '}
+                                    <code>
+                                      {passage.data.corpus_text_sha256 ?? 'n/a'}
+                                    </code>
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                            <ReviewBox
+                              api={api}
+                              caseId={caseId}
+                              briefId={briefId}
+                              snapshot={snapshot}
+                              observationId={`legal:${r.reference_id}`}
+                            />
                           </div>
                         )}
-                        <ReviewBox
-                          api={api}
-                          caseId={caseId}
-                          briefId={briefId}
-                          snapshot={snapshot}
-                          observationId={`legal:${r.reference_id}`}
-                        />
-                      </div>
-                    )}
-                  </li>
-                ))}
-            </ul>
+                      </li>
+                    ))}
+                </ul>
+              )}
+              {refs.data.corpus === 'configured' && (
+                <PackDownload
+                  api={api}
+                  caseId={caseId}
+                  briefId={briefId}
+                  snapshot={refs.data.snapshot_hash}
+                />
+              )}
+            </>
           )}
-          {refs.data.corpus === 'configured' && (
-            <PackDownload
+          {activeTab === 'exhibits' && (
+            <ExhibitsSection
               api={api}
               caseId={caseId}
               briefId={briefId}
               snapshot={refs.data.snapshot_hash}
             />
           )}
-          <ExhibitsSection
-            api={api}
-            caseId={caseId}
-            briefId={briefId}
-            snapshot={refs.data.snapshot_hash}
-          />
-          <ConditionsSection api={api} caseId={caseId} briefId={briefId} />
-          <h2>{t('legalRulesHeading')}</h2>
-          {refs.data.suitability.length === 0 ? (
-            <Notice>{t('legalNoRulesEvaluated')}</Notice>
-          ) : (
-            <ul className="matter-list legal-list" aria-label="Rules">
-              {refs.data.suitability.map((x) => (
-                <li key={x.observation_id}>
-                  <strong>{legalStatusLabel(x.status)}</strong>{' '}
-                  <code>{x.status}</code>
-                  <span className="small">
-                    Rule {x.rule_id} v{x.rule_version}: {x.reference}
-                  </span>
-                  <span className="small">
-                    Reason: <code>{x.reason}</code>
-                  </span>
-                  {x.missing.length > 0 && (
-                    <span className="small">
-                      Missing inputs: {x.missing.join(', ')}
-                    </span>
-                  )}
-                  <span className="small">
-                    Facts used (declared by a person, never confirmed by the
-                    system unless marked):{' '}
-                    {x.facts
-                      .map((f) => `${String(f[0])}=${String(f[1])}`)
-                      .join('; ') || 'none'}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          {activeTab === 'conditions' && (
+            <ConditionsSection api={api} caseId={caseId} briefId={briefId} />
+          )}
+          {activeTab === 'rules' && (
+            <>
+              <h2>{t('legalRulesHeading')}</h2>
+              {refs.data.suitability.length === 0 ? (
+                <Notice>{t('legalNoRulesEvaluated')}</Notice>
+              ) : (
+                <ul className="matter-list legal-list" aria-label="Rules">
+                  {refs.data.suitability.map((x) => (
+                    <li key={x.observation_id}>
+                      <strong>{legalStatusLabel(x.status)}</strong>{' '}
+                      <code>{x.status}</code>
+                      <span className="small">
+                        Rule {x.rule_id} v{x.rule_version}: {x.reference}
+                      </span>
+                      <span className="small">
+                        Reason: <code>{x.reason}</code>
+                      </span>
+                      {x.missing.length > 0 && (
+                        <span className="small">
+                          Missing inputs: {x.missing.join(', ')}
+                        </span>
+                      )}
+                      <span className="small">
+                        Facts used (declared by a person, never confirmed by the
+                        system unless marked):{' '}
+                        {x.facts
+                          .map((f) => `${String(f[0])}=${String(f[1])}`)
+                          .join('; ') || 'none'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </>
       )}

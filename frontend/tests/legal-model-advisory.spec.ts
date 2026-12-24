@@ -172,7 +172,7 @@ for (const scenario of [
       });
     });
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
@@ -182,7 +182,7 @@ for (const scenario of [
     if (scenario === 'advice') {
       await page.getByText('Inspect this edition', { exact: true }).click();
       await expect(
-        page.getByText('Synthetic test source', { exact: true }),
+        page.getByText('Synthetic test source', { exact: true }).first(),
       ).toBeVisible();
       await expect(
         page.getByText('e'.repeat(64), { exact: true }),
@@ -328,7 +328,7 @@ for (const [locale, quoteLabel, scopeLabel, leadLabel, rule, help] of [
       }),
     );
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
@@ -418,7 +418,7 @@ test('the adjacent paragraph must be previewed and explicitly selected', async (
     });
   });
   await page.goto(
-    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=legal`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
   await page.locator('summary').filter({ hasText: 'Article 8.4' }).click();
@@ -488,7 +488,7 @@ for (const [locale, reason, label] of [
       }),
     );
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const row = page.locator('summary').filter({ hasText: 'Article 8.4' });
@@ -613,7 +613,7 @@ for (const [locale, inspect, download, refused] of [
       });
     });
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     await page.locator('summary').filter({ hasText: 'Article 8.4' }).click();

@@ -1,0 +1,342 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ApiError,
+  changeDeepReviewConsent,
+  readDeepReviewConsentPolicy,
+  type ApiClient,
+  type DeepReviewConsentPolicy,
+  type DossierView,
+} from '../../shared/api';
+import { useSession, useSessionController } from '../../shared/session';
+import {
+  parseExhibitDecision1Advisory,
+  parseLunaMultipassQueue,
+  parseSelectionEnvelope,
+  type ExhibitDecision1Advisory,
+  type LunaMultipassQueue,
+  type LunaMultipassScope,
+  type LunaQueueClaim,
+} from './lunaMultipassContract';
+import {
+  parseModelAdvisory,
+  type ModelAdvisory,
+  type ModelLegalRow,
+} from './modelAdvisoryContract';
+
+export type LunaSourceLinkState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'error' }
+  | {
+      kind: 'legal_advisory';
+      advisory: ModelAdvisory;
+      unresolved: boolean;
+      conflictWithTier1Rejection: boolean;
+    }
+  | {
+      kind: 'exhibit_advisory';
+      advisory: ExhibitDecision1Advisory;
+    };
+
+export type LunaPhase =
+  'idle' | 'unavailable' | 'running' | 'ready' | 'stale' | 'error';
+
+export function canSelectForAdvice(claim: LunaQueueClaim): boolean {
+  return (
+    claim.decision1Eligibility === 'eligible_on_selection' &&
+    Boolean(claim.tier1Context?.referenceId) &&
+    !claim.quoteOmitsParagraphQualifier
+  );
+}
+
+export interface LunaDeepReviewState {
+  enabled: boolean;
+  phase: LunaPhase;
+  queue: LunaMultipassQueue | null;
+  linkStates: Record<string, LunaSourceLinkState>;
+  withdrawal: 'idle' | 'pending' | 'confirmed' | 'error';
+  consentPolicy: DeepReviewConsentPolicy | null;
+  refreshQueue: () => void;
+  withdrawAuthorization: () => Promise<void>;
+  examineSourceLink: (claim: LunaQueueClaim) => Promise<void>;
+  /** Hide the AI review tab completely when unavailable/disabled (T11). */
+  showAiTab: boolean;
+}
+
+/**
+ * Lifted Luna & Decision-1 state owned above workspace tab boundaries (M3.1).
+ * Switching between Verification / Coverage / Legal / AI review never aborts
+ * an in-flight Requesty call and never re-dispatches POST /luna-queue.
+ */
+export function useLunaDeepReview({
+  api,
+  scope,
+  enabled,
+  legalCheck,
+}: {
+  api: ApiClient;
+  scope: LunaMultipassScope;
+  enabled: boolean;
+  legalCheck?: DossierView['legal_check'];
+}): LunaDeepReviewState {
+  const session = useSession();
+  const controller = useSessionController();
+  const { caseId, briefId, snapshot } = scope;
+  const active = enabled && session.connected;
+
+  const [refresh, setRefresh] = useState(0);
+  const requestScope = useRef<AbortController | null>(null);
+  const pendingSelections = useRef(new Set<string>());
+  const withdrawLock = useRef(false);
+  const [withdrawal, setWithdrawal] = useState<
+    'idle' | 'pending' | 'confirmed' | 'error'
+  >('idle');
+  const [phase, setPhase] = useState<LunaPhase>('idle');
+  const [queue, setQueue] = useState<LunaMultipassQueue | null>(null);
+  const [linkStates, setLinkStates] = useState<
+    Record<string, LunaSourceLinkState>
+  >({});
+
+  const consentQuery = useQuery({
+    queryKey: ['deep-review-consent-policy', session.epoch, caseId, briefId],
+    enabled: active,
+    retry: false,
+    queryFn: ({ signal }) =>
+      readDeepReviewConsentPolicy(api, { caseId, briefId }, signal),
+  });
+
+  const basePath = `/v2/matters/${encodeURIComponent(caseId)}/briefs/${encodeURIComponent(briefId)}/dossier/snapshots/${encodeURIComponent(snapshot)}/deep-review`;
+
+  useEffect(() => {
+    if (!active) {
+      pendingSelections.current.clear();
+      return;
+    }
+    const abort = new AbortController();
+    requestScope.current = abort;
+    const epoch = controller.getSnapshot().epoch;
+    const activeScope = { caseId, briefId, snapshot };
+    void Promise.resolve().then(async () => {
+      if (abort.signal.aborted) return;
+      setPhase('running');
+      setQueue(null);
+      setLinkStates({});
+      setWithdrawal('idle');
+      pendingSelections.current.clear();
+      try {
+        const response = await api.post(
+          `${basePath}/luna-queue`,
+          { enable_pass2: true },
+          abort.signal,
+          { snapshot },
+        );
+        if (abort.signal.aborted) return;
+        controller.assert(epoch);
+        const parsed = parseLunaMultipassQueue(response, activeScope);
+        if (!parsed) {
+          setPhase('error');
+          return;
+        }
+        setQueue(parsed);
+        setPhase('ready');
+      } catch (err) {
+        if (abort.signal.aborted) return;
+        if (
+          err instanceof ApiError &&
+          (err.status === 412 || err.status === 409)
+        ) {
+          setPhase('stale');
+        } else if (
+          err instanceof ApiError &&
+          [403, 404, 405].includes(err.status)
+        ) {
+          setPhase('unavailable');
+        } else {
+          setPhase('error');
+        }
+      }
+    });
+    return () => {
+      abort.abort();
+      requestScope.current = null;
+    };
+  }, [
+    active,
+    api,
+    basePath,
+    caseId,
+    briefId,
+    snapshot,
+    controller,
+    session.epoch,
+    refresh,
+  ]);
+
+  const legalRows: ModelLegalRow[] = legalCheck?.rows ?? [];
+  const corpusHash = legalCheck?.corpus_pack_sha256 ?? '';
+  const consentPolicy =
+    !consentQuery.isError &&
+    consentQuery.data &&
+    (!queue || queue.destination === consentQuery.data.destination)
+      ? consentQuery.data
+      : null;
+
+  async function withdrawAuthorization() {
+    const current = requestScope.current;
+    if (
+      !current ||
+      current.signal.aborted ||
+      !consentPolicy ||
+      withdrawLock.current
+    )
+      return;
+    withdrawLock.current = true;
+    setWithdrawal('pending');
+    const epoch = controller.getSnapshot().epoch;
+    try {
+      await changeDeepReviewConsent(
+        api,
+        scope,
+        consentPolicy,
+        null,
+        'revoke',
+        current.signal,
+      );
+      controller.assert(epoch);
+      if (current.signal.aborted) return;
+      current.abort();
+      setQueue(null);
+      setLinkStates({});
+      setWithdrawal('confirmed');
+    } catch {
+      if (!current.signal.aborted && controller.getSnapshot().epoch === epoch) {
+        setWithdrawal('error');
+      }
+    } finally {
+      withdrawLock.current = false;
+    }
+  }
+
+  async function examineSourceLink(claim: LunaQueueClaim) {
+    const { queueItemId, tier1Context } = claim;
+    const refId = tier1Context?.referenceId;
+    const pending = requestScope.current;
+    if (
+      !pending ||
+      pending.signal.aborted ||
+      withdrawal !== 'idle' ||
+      pendingSelections.current.has(queueItemId) ||
+      !canSelectForAdvice(claim) ||
+      !refId ||
+      !consentPolicy ||
+      withdrawLock.current
+    )
+      return;
+    pendingSelections.current.add(queueItemId);
+    setLinkStates((prev) => ({ ...prev, [queueItemId]: { kind: 'loading' } }));
+    const epoch = controller.getSnapshot().epoch;
+    try {
+      await changeDeepReviewConsent(
+        api,
+        scope,
+        consentPolicy,
+        queueItemId,
+        'grant',
+        pending.signal,
+      );
+      controller.assert(epoch);
+      if (pending.signal.aborted || withdrawLock.current) return;
+      const response = await api.post(
+        `${basePath}/claims/${encodeURIComponent(queueItemId)}/model-advisory`,
+        {},
+        pending.signal,
+        { snapshot },
+      );
+      if (pending.signal.aborted) return;
+      controller.assert(epoch);
+      const envelope = parseSelectionEnvelope(response, scope, claim);
+      if (!envelope) throw Error('unbound response');
+      let next: LunaSourceLinkState;
+      if (envelope.sourceKind === 'law') {
+        const rows = legalRows.filter((r) => r.reference_id === refId);
+        if (rows.length !== 1 || !rows[0] || !corpusHash)
+          throw Error('source unavailable');
+        const row = rows[0];
+        const advice = parseModelAdvisory(
+          envelope.advisory,
+          { ...scope, corpusHash },
+          {
+            ...row,
+            reference_id: queueItemId,
+            draft_context: claim.exactQuote,
+            draft_context_truncated: false,
+          },
+        );
+        if (!advice) throw Error('invalid advisory');
+        next = {
+          kind: 'legal_advisory',
+          advisory: advice,
+          unresolved:
+            row.status === 'UNDETERMINED' ||
+            tier1Context?.tier1Status === 'UNDETERMINED',
+          conflictWithTier1Rejection:
+            (tier1Context?.tier1RejectedMustRemainVisible === true ||
+              row.status === 'FAIL') &&
+            advice.state === 'advisory_only' &&
+            advice.disposition === 'no_issue_suggested',
+        };
+      } else {
+        const advice = parseExhibitDecision1Advisory(
+          envelope.advisory,
+          scope,
+          queueItemId,
+        );
+        if (
+          !advice ||
+          (advice.state === 'advisory_only' &&
+            advice.draftQuote !== claim.exactQuote)
+        )
+          throw Error('invalid advisory');
+        next = { kind: 'exhibit_advisory', advisory: advice };
+      }
+      setLinkStates((prev) => ({ ...prev, [queueItemId]: next }));
+    } catch (err) {
+      if (pending.signal.aborted) return;
+      if (
+        err instanceof ApiError &&
+        (err.status === 409 || err.status === 412)
+      ) {
+        pending.abort();
+        setQueue(null);
+        setLinkStates({});
+        setPhase('stale');
+        return;
+      }
+      setLinkStates((prev) => ({ ...prev, [queueItemId]: { kind: 'error' } }));
+    }
+  }
+
+  const effectivePhase: LunaPhase = active ? phase : 'idle';
+  const effectiveQueue = active ? queue : null;
+  const effectiveLinkStates = active ? linkStates : {};
+  const effectiveWithdrawal = active ? withdrawal : 'idle';
+  const showAiTab =
+    active &&
+    effectivePhase !== 'idle' &&
+    effectivePhase !== 'unavailable' &&
+    !(effectivePhase === 'error' && !effectiveQueue && !consentPolicy);
+
+  return {
+    enabled: active,
+    phase: effectivePhase,
+    queue: effectiveQueue,
+    linkStates: effectiveLinkStates,
+    withdrawal: effectiveWithdrawal,
+    consentPolicy,
+    refreshQueue: () => setRefresh((n) => n + 1),
+    withdrawAuthorization,
+    examineSourceLink,
+    showAiTab,
+  };
+}

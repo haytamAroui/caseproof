@@ -100,7 +100,7 @@ for (const mode of ['held', 'revoked', 'mismatched', 'absent']) {
         brief +
         '?snapshot=' +
         snapshot +
-        '&lang=en',
+        '&lang=en&view=legal',
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const panel = page.getByRole('region', { name: 'Vlaamse Codex' });

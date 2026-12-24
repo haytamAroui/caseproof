@@ -71,12 +71,22 @@ test('P6 NL/FR/EN, keyboard, reflow, reduced motion, forced colors and axe', asy
   await expect(
     page.getByRole('heading', { name: 'Review the evidence' }),
   ).toBeVisible();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: /Queue/ })
+    .click();
   const english = page.getByRole('button', { name: examples[2]! });
   await english.focus();
   await expect(english).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(english).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: examples[2]! })).toBeVisible();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: /Queue/ })
+    .click();
+  await expect(
+    page.getByRole('button', { name: examples[2]! }),
+  ).toHaveAttribute('aria-current', 'true');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -44,6 +44,8 @@ import { JudgmentEvidencePanel } from './JudgmentEvidencePanel';
 import { DossierLegalCheck } from './DossierLegalCheck';
 import { ReviewedEuCheck } from './ReviewedEuCheck';
 import { LunaDeepReview } from './LunaDeepReview';
+import { useLunaDeepReview } from './useLunaDeepReview';
+import { ReportOverviewBar } from './ReportOverviewBar';
 import { RegionalClause } from './RegionalClause';
 import { CoverageSource } from './CoverageSource';
 import { OriginalDraftDownload } from './OriginalDraftDownload';
@@ -132,6 +134,9 @@ function ReportScreenContent({
   const [readingMode, setReadingMode] = useState<'split' | 'draft' | 'source'>(
     'split',
   );
+  const [mobilePane, setMobilePane] = useState<'queue' | 'draft' | 'source'>(
+    'draft',
+  );
   const focusReference = useRef<string | null>(null);
   const focusExhibitKey = useRef<string | null>(null);
   const [filter, setFilter] = useState<
@@ -140,11 +145,33 @@ function ReportScreenContent({
   const [showInlineInventory, setShowInlineInventory] = useState(false);
   const [showOmissionShortcut, setShowOmissionShortcut] = useState(false);
   const [search, setSearch] = useState('');
+  const [skippedAiKeys, setSkippedAiKeys] = useState<string[]>([]);
+  const snapshotKey = `${session.epoch}:${caseId}:${briefId}:${snapshot}`;
+  const stateSkipsAi = location.state?.skipAdditionalReview === true;
+  if (stateSkipsAi && !skippedAiKeys.includes(snapshotKey)) {
+    setSkippedAiKeys((prev) =>
+      prev.includes(snapshotKey) ? prev : [...prev, snapshotKey],
+    );
+  }
+  const skipAdditionalReview =
+    stateSkipsAi || skippedAiKeys.includes(snapshotKey);
   const query = useQuery({
     queryKey: ['report', session.epoch, caseId, briefId, snapshot],
     queryFn: ({ signal }) =>
       readReport(api, { caseId, briefId, snapshot }, signal),
     enabled: valid && session.connected,
+  });
+  const loadedReport = query.data?.report;
+  const loadedHistorical = query.data?.mode === 'historical_read_only';
+  const luna = useLunaDeepReview({
+    api,
+    scope: { caseId, briefId, snapshot },
+    enabled:
+      valid &&
+      Boolean(loadedReport) &&
+      !loadedHistorical &&
+      !skipAdditionalReview,
+    legalCheck: loadedReport?.legal_check,
   });
   useEffect(() => {
     if (focusReference.current) {
@@ -178,6 +205,37 @@ function ReportScreenContent({
   if (query.isError) return <Notice error>{query.error.message}</Notice>;
   const { report, mode } = query.data;
   const historical = mode === 'historical_read_only';
+  const rawView = params.get('view');
+  const activeView: 'review' | 'coverage' | 'legal' | 'ai' =
+    rawView === 'coverage'
+      ? 'coverage'
+      : rawView === 'legal'
+        ? 'legal'
+        : rawView === 'ai' && luna.showAiTab
+          ? 'ai'
+          : 'review';
+  function switchView(
+    nextView: 'review' | 'coverage' | 'legal' | 'ai',
+    restoreFocus?: HTMLElement | null,
+  ) {
+    if (nextView === activeView) return;
+    dirtyGuard.requestTransition(
+      () => {
+        setParams(
+          (p) => {
+            if (nextView === 'review') p.delete('view');
+            else p.set('view', nextView);
+            return p;
+          },
+          { replace: true, state: location.state },
+        );
+      },
+      {
+        scope: activeView === 'legal' ? 'page' : 'finding',
+        restoreFocus,
+      },
+    );
+  }
   const exhibitFindings = report.findings.filter(
     (finding) => finding.finding_kind !== 'legal',
   );
@@ -220,11 +278,12 @@ function ReportScreenContent({
       }
       setParams(
         (p) => {
+          p.delete('view');
           p.set('finding', referenceId);
           p.set('page', String(target.page));
           return p;
         },
-        { replace: true },
+        { replace: true, state: location.state },
       );
     };
     // Revealing the already-selected finding in the queue never unmounts its form.
@@ -251,7 +310,7 @@ function ReportScreenContent({
           if (first) p.set('finding', first.reference_id);
           return p;
         },
-        { replace: true },
+        { replace: true, state: location.state },
       );
     };
     if (!first || first.reference_id === selected?.reference_id) {
@@ -274,7 +333,7 @@ function ReportScreenContent({
         p.set('page', '0');
         return p;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
   }
   return (
@@ -359,77 +418,137 @@ function ReportScreenContent({
           ? t('snapshotHistoricalNotice')
           : t('snapshotCurrentNotice')}
       </Notice>
-      <h2>{t('engineVerifiedFindingsTitle')}</h2>
-      {!historical && (
-        <JudgmentEvidencePanel
-          key={`be-judgment:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
-          api={api}
-          caseId={caseId}
-          briefId={briefId}
-          snapshot={snapshot}
-        />
-      )}
-      <DossierLegalCheck
-        key={`be-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
-        check={report.legal_check}
-        api={api}
-        scope={{ caseId, briefId, snapshot }}
-        findings={report.findings.filter(
-          (finding) => finding.finding_kind === 'legal',
-        )}
-        historical={historical}
-        renderReview={renderReview}
+      <ReportOverviewBar
+        snapshotHash={report.snapshot_hash}
+        corpusHash={report.legal_check?.corpus_pack_sha256}
+        triageCounts={triageCounts}
+        showCounts={exhibitFindings.length > 0}
+        activeFilter={filter}
+        onToggleCategory={(category) => {
+          setFilter((current) =>
+            current === category ? 'attention' : category,
+          );
+          resetPage();
+          if (activeView !== 'review') switchView('review');
+        }}
       />
-      {!historical && (
-        <ReviewedEuCheck
-          key={`eu-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
-          api={api}
-          scope={{ caseId, briefId, snapshot }}
-        />
-      )}
-      <RegionalClause
-        key={`be-region:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
-        api={api}
-        scope={{ caseId, briefId, snapshot }}
-        binding={report.coverage.reviewed_vlaamse_codex}
-        history={historical}
-      />
-      {exhibitFindings.length > 0 && (
-        <div
-          className="legal-kpi-strip report-triage-strip"
-          role="group"
-          aria-label={t('triageSummaryLabel')}
+      <div
+        className="workspace-tabs"
+        role="tablist"
+        aria-label={t('wbTabsLabel')}
+      >
+        <button
+          type="button"
+          role="tab"
+          className="workspace-tab"
+          aria-selected={activeView === 'review'}
+          onClick={(e) => switchView('review', e.currentTarget)}
         >
-          {(
-            [
-              ['ecart', triageCounts.ecart],
-              ['impossible', triageCounts.impossible],
-              ['appreciation', triageCounts.appreciation],
-              ['correspondance', triageCounts.correspondance],
-            ] as const
-          ).map(([category, count]) => (
-            <button
-              key={category}
-              type="button"
-              className="legal-kpi"
-              data-tone={TRIAGE_TONE[category]}
-              aria-pressed={filter === category}
-              onClick={() => {
-                setFilter((current) =>
-                  current === category ? 'attention' : category,
-                );
-                resetPage();
-              }}
-            >
-              <span className="legal-kpi-count">
-                <IconTone tone={TRIAGE_TONE[category]} size={14} /> {count}
-              </span>
-              <span className="legal-kpi-label">{categoryLabel(category)}</span>
-            </button>
-          ))}
-        </div>
+          {t('wbTabReview')} ({exhibitFindings.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="workspace-tab"
+          aria-selected={activeView === 'coverage'}
+          onClick={(e) => switchView('coverage', e.currentTarget)}
+        >
+          {t('wbTabCoverage')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="workspace-tab"
+          aria-selected={activeView === 'legal'}
+          onClick={(e) => switchView('legal', e.currentTarget)}
+        >
+          {t('wbTabLegal')}
+          {report.legal_check ? ` (${report.legal_check.rows.length})` : ''}
+        </button>
+        {luna.showAiTab && (
+          <button
+            type="button"
+            role="tab"
+            className="workspace-tab"
+            aria-selected={activeView === 'ai'}
+            onClick={(e) => switchView('ai', e.currentTarget)}
+          >
+            {t('wbTabAi')}
+            {luna.phase === 'running' ? ' …' : ''}
+          </button>
+        )}
+      </div>
+      {activeView === 'legal' && (
+        <section
+          className="workspace-tabpanel"
+          role="tabpanel"
+          aria-label={t('wbTabLegal')}
+        >
+          <h2>{t('engineVerifiedFindingsTitle')}</h2>
+          {!historical && (
+            <JudgmentEvidencePanel
+              key={`be-judgment:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+              api={api}
+              caseId={caseId}
+              briefId={briefId}
+              snapshot={snapshot}
+            />
+          )}
+          <DossierLegalCheck
+            key={`be-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+            check={report.legal_check}
+            api={api}
+            scope={{ caseId, briefId, snapshot }}
+            findings={report.findings.filter(
+              (finding) => finding.finding_kind === 'legal',
+            )}
+            historical={historical}
+            renderReview={renderReview}
+          />
+          {!historical && (
+            <ReviewedEuCheck
+              key={`eu-statute:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+              api={api}
+              scope={{ caseId, briefId, snapshot }}
+            />
+          )}
+          <RegionalClause
+            key={`be-region:${session.epoch}:${caseId}:${briefId}:${snapshot}`}
+            api={api}
+            scope={{ caseId, briefId, snapshot }}
+            binding={report.coverage.reviewed_vlaamse_codex}
+            history={historical}
+          />
+        </section>
       )}
-      {failureBanners.length > 0 && (
+      {activeView === 'coverage' && (
+        <section
+          className="workspace-tabpanel"
+          role="tabpanel"
+          aria-label={t('wbTabCoverage')}
+        >
+          <CoverageSummary
+            key={`${session.epoch}:${caseId}:${briefId}:${snapshot}:${historical}`}
+            api={api}
+            scope={{ caseId, briefId, snapshot, historical }}
+            sources={report.sources}
+            coverage={report.coverage}
+            crossExhibitReconciliation={report.cross_exhibit_reconciliation}
+            findings={exhibitFindings}
+            onSelectReference={selectReference}
+          />
+        </section>
+      )}
+      {activeView === 'ai' && luna.showAiTab && (
+        <section
+          className="workspace-tabpanel"
+          role="tabpanel"
+          aria-label={t('wbTabAi')}
+        >
+          <LunaDeepReview state={luna} />
+        </section>
+      )}
+      {activeView === 'review' && failureBanners.length > 0 && (
         <div
           className="report-failure-banners"
           role="region"
@@ -532,322 +651,341 @@ function ReportScreenContent({
           </Link>
         </section>
       )}
-      <div
-        className="review-layout"
-        ref={layoutRef}
-        data-queue-width={queueWidth}
-      >
-        <section
-          className="queue"
-          aria-label={t('ariaReferencesQueue')}
-          ref={queueRef}
-          onKeyDown={(event) => {
-            if (
-              event.defaultPrevented ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey ||
-              event.nativeEvent.isComposing ||
-              !(event.target instanceof HTMLButtonElement) ||
-              !event.target.classList.contains('finding') ||
-              (event.key !== 'j' && event.key !== 'k' && event.key !== ' ')
-            )
-              return;
-            if (event.key === ' ') {
-              event.preventDefault();
-              const referenceId = event.target.dataset.referenceId;
-              const trigger = event.target;
-              if (referenceId && referenceId !== selected?.reference_id) {
-                dirtyGuard.requestTransition(
-                  () => {
-                    setParams(
-                      (current) => {
-                        current.set('finding', referenceId);
-                        return current;
-                      },
-                      { replace: true },
-                    );
-                    inspectionRef.current?.focus();
-                  },
-                  { scope: 'finding', restoreFocus: trigger },
-                );
-                return;
-              }
-              inspectionRef.current?.focus();
-              return;
-            }
-            const currentReference = event.target.dataset.referenceId;
-            const index = filtered.findIndex(
-              (finding) => finding.reference_id === currentReference,
-            );
-            const nextIndex = index + (event.key === 'j' ? 1 : -1);
-            const next = index < 0 ? undefined : filtered[nextIndex];
-            if (next) {
-              event.preventDefault();
-              const trigger = event.target;
-              dirtyGuard.requestTransition(
-                () => {
-                  focusReference.current = next.reference_id;
-                  setParams(
-                    (current) => {
-                      current.set('finding', next.reference_id);
-                      current.set(
-                        'page',
-                        String(Math.floor(nextIndex / pageSize)),
-                      );
-                      return current;
-                    },
-                    { replace: true },
-                  );
-                },
-                { scope: 'finding', restoreFocus: trigger },
-              );
-            }
-          }}
+      {activeView === 'review' && (
+        <div
+          className="workbench-shell"
+          role="tabpanel"
+          aria-label={t('wbTabReview')}
         >
-          <h2>
-            {t('findingsHeading')} <span>{exhibitFindings.length}</span>
-          </h2>
-          <p role="status">
-            {exhibitFindings.filter(needsAttention).length}{' '}
-            {t('queueAttentionCount')} {exhibitFindings.length}{' '}
-            {t('queueDetectedSuffix')}
-          </p>
-          <p role="status">
-            {filtered.length} {t('queueFilteredSuffix')}
-            {selected &&
-            !filtered.some((f) => f.reference_id === selected.reference_id)
-              ? t('queueOutsideFilterNote')
-              : ''}
-          </p>
-          <div className="catalog-actions queue-filter-group">
-            <button
-              className="button button-secondary button-compact"
-              aria-pressed={filter === 'attention'}
-              onClick={() => {
-                setFilter('attention');
-                resetPage();
-              }}
-            >
-              {t('filterAttention')}
-            </button>
-            <button
-              className="button button-secondary button-compact"
-              aria-pressed={filter === 'all'}
-              onClick={() => {
-                setFilter('all');
-                resetPage();
-              }}
-            >
-              {t('filterAll')}
-            </button>
+          <div
+            className="mobile-pane-switcher"
+            role="group"
+            aria-label={t('wbMobilePaneLabel')}
+          >
+            {(
+              [
+                ['queue', `${t('wbMobileQueue')} (${filtered.length})`],
+                ['draft', t('wbMobileDraft')],
+                ['source', t('wbMobileSource')],
+              ] as const
+            ).map(([pane, label]) => (
+              <button
+                key={pane}
+                type="button"
+                className="button button-secondary button-compact"
+                aria-pressed={mobilePane === pane}
+                onClick={() => setMobilePane(pane)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <label className="queue-search-field">
-            {t('searchLabel')}
-            <input
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                resetPage();
-              }}
-              placeholder={t('searchPlaceholder')}
-              maxLength={200}
-            />
-          </label>
-          {search && (
-            <button
-              className="button button-secondary button-compact"
-              onClick={() => {
-                setSearch('');
-                resetPage();
+          <div
+            className="review-layout"
+            ref={layoutRef}
+            data-queue-width={queueWidth}
+            data-mobile-pane={mobilePane}
+          >
+            <section
+              className="queue"
+              aria-label={t('ariaReferencesQueue')}
+              ref={queueRef}
+              onKeyDown={(event) => {
+                if (
+                  event.defaultPrevented ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  !(event.target instanceof HTMLButtonElement) ||
+                  !event.target.classList.contains('finding') ||
+                  (event.key !== 'j' && event.key !== 'k' && event.key !== ' ')
+                )
+                  return;
+                if (event.key === ' ') {
+                  event.preventDefault();
+                  const referenceId = event.target.dataset.referenceId;
+                  const trigger = event.target;
+                  if (referenceId && referenceId !== selected?.reference_id) {
+                    dirtyGuard.requestTransition(
+                      () => {
+                        setParams(
+                          (current) => {
+                            current.set('finding', referenceId);
+                            return current;
+                          },
+                          { replace: true, state: location.state },
+                        );
+                        inspectionRef.current?.focus();
+                      },
+                      { scope: 'finding', restoreFocus: trigger },
+                    );
+                    return;
+                  }
+                  inspectionRef.current?.focus();
+                  return;
+                }
+                const currentReference = event.target.dataset.referenceId;
+                const index = filtered.findIndex(
+                  (finding) => finding.reference_id === currentReference,
+                );
+                const nextIndex = index + (event.key === 'j' ? 1 : -1);
+                const next = index < 0 ? undefined : filtered[nextIndex];
+                if (next) {
+                  event.preventDefault();
+                  const trigger = event.target;
+                  dirtyGuard.requestTransition(
+                    () => {
+                      focusReference.current = next.reference_id;
+                      setParams(
+                        (current) => {
+                          current.set('finding', next.reference_id);
+                          current.set(
+                            'page',
+                            String(Math.floor(nextIndex / pageSize)),
+                          );
+                          return current;
+                        },
+                        { replace: true, state: location.state },
+                      );
+                    },
+                    { scope: 'finding', restoreFocus: trigger },
+                  );
+                }
               }}
             >
-              {t('clearReferenceSearch')}
-            </button>
-          )}
-          <p className="small">{t('queueShortcutHint')}</p>
-          {exhibitFindings.length === 0 ? (
-            <p>{t('noRefsDetected')}</p>
-          ) : visible.length === 0 ? (
-            <p>{t('noRefsInFilter')}</p>
-          ) : (
-            <ul>
-              {visible.map((f) => (
-                <li key={f.reference_id}>
+              <h2>
+                {t('findingsHeading')} <span>{exhibitFindings.length}</span>
+              </h2>
+              <p role="status">
+                {exhibitFindings.filter(needsAttention).length}{' '}
+                {t('queueAttentionCount')} {exhibitFindings.length}{' '}
+                {t('queueDetectedSuffix')}
+              </p>
+              <p role="status">
+                {filtered.length} {t('queueFilteredSuffix')}
+                {selected &&
+                !filtered.some((f) => f.reference_id === selected.reference_id)
+                  ? t('queueOutsideFilterNote')
+                  : ''}
+              </p>
+              <div className="catalog-actions queue-filter-group">
+                <button
+                  className="button button-secondary button-compact"
+                  aria-pressed={filter === 'attention'}
+                  onClick={() => {
+                    setFilter('attention');
+                    resetPage();
+                  }}
+                >
+                  {t('filterAttention')}
+                </button>
+                <button
+                  className="button button-secondary button-compact"
+                  aria-pressed={filter === 'all'}
+                  onClick={() => {
+                    setFilter('all');
+                    resetPage();
+                  }}
+                >
+                  {t('filterAll')}
+                </button>
+              </div>
+              <label className="queue-search-field">
+                {t('searchLabel')}
+                <input
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    resetPage();
+                  }}
+                  placeholder={t('searchPlaceholder')}
+                  maxLength={200}
+                />
+              </label>
+              {search && (
+                <button
+                  className="button button-secondary button-compact"
+                  onClick={() => {
+                    setSearch('');
+                    resetPage();
+                  }}
+                >
+                  {t('clearReferenceSearch')}
+                </button>
+              )}
+              <p className="small">{t('queueShortcutHint')}</p>
+              {exhibitFindings.length === 0 ? (
+                <p>{t('noRefsDetected')}</p>
+              ) : visible.length === 0 ? (
+                <p>{t('noRefsInFilter')}</p>
+              ) : (
+                <ul>
+                  {visible.map((f) => (
+                    <li key={f.reference_id}>
+                      <button
+                        className={`finding ${needsAttention(f) ? 'finding-attention' : 'finding-unflagged'}`}
+                        data-reference-id={f.reference_id}
+                        aria-current={
+                          f.reference_id === selected?.reference_id
+                            ? 'true'
+                            : undefined
+                        }
+                        onClick={(event) => {
+                          if (f.reference_id === selected?.reference_id) {
+                            if (window.innerWidth < 768) setMobilePane('draft');
+                            return;
+                          }
+                          dirtyGuard.requestTransition(
+                            () => {
+                              if (window.innerWidth < 768)
+                                setMobilePane('draft');
+                              setParams(
+                                (p) => {
+                                  p.set('finding', f.reference_id);
+                                  return p;
+                                },
+                                { replace: true, state: location.state },
+                              );
+                            },
+                            {
+                              scope: 'finding',
+                              restoreFocus: event.currentTarget,
+                            },
+                          );
+                        }}
+                      >
+                        {f.reference_id === selected?.reference_id && (
+                          <motion.span
+                            className="cockpit-selected-outline"
+                            aria-hidden="true"
+                            initial={reduceMotion ? false : { opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: reduceMotion ? 0 : 0.16 }}
+                          />
+                        )}
+                        {f.literal}
+                        <small>
+                          <span
+                            className="finding-category-pill"
+                            data-tone={TRIAGE_TONE[triageCategoryOf(f)]}
+                          >
+                            <IconTone
+                              tone={TRIAGE_TONE[triageCategoryOf(f)]}
+                              size={12}
+                            />{' '}
+                            {categoryLabel(triageCategoryOf(f))}
+                          </span>{' '}
+                          ·{' '}
+                          {secondaryDimensionCue(
+                            f,
+                            locale,
+                            dimensionLabel,
+                            stateLabel,
+                          )}
+                        </small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {filtered.length > pageSize && (
+                <nav aria-label={t('queueRefPagesLabel')}>
+                  <p className="tabular-nums">
+                    {page * pageSize + 1}–
+                    {Math.min((page + 1) * pageSize, filtered.length)} /{' '}
+                    {filtered.length}
+                  </p>
                   <button
-                    className={`finding ${needsAttention(f) ? 'finding-attention' : 'finding-unflagged'}`}
-                    data-reference-id={f.reference_id}
-                    aria-current={
-                      f.reference_id === selected?.reference_id
-                        ? 'true'
+                    className="button"
+                    disabled={page === 0}
+                    onClick={(event) => movePage(page - 1, event.currentTarget)}
+                  >
+                    {t('queuePrevRefs')}
+                  </button>
+                  <button
+                    className="button"
+                    disabled={(page + 1) * pageSize >= filtered.length}
+                    onClick={(event) => movePage(page + 1, event.currentTarget)}
+                  >
+                    {t('queueNextRefs')}
+                  </button>
+                </nav>
+              )}
+            </section>
+            <SplitHandle
+              containerRef={layoutRef}
+              label="Resize findings queue"
+              value={queueWidth}
+              min={240}
+              max={420}
+              step={10}
+              unit="px"
+              reset={300}
+              onChange={setQueueWidth}
+              className="cockpit-queue-splitter"
+            />
+            <section
+              className="inspection"
+              id="inspection"
+              aria-labelledby="finding-title"
+              ref={inspectionRef}
+              tabIndex={-1}
+            >
+              {selected ? (
+                <>
+                  <FindingInspection
+                    key={`${session.epoch}:${caseId}:${briefId}:${snapshot}:${selected.reference_id}:${historical}`}
+                    finding={selected}
+                    findings={projection.orderedAll}
+                    onSelectReference={selectReference}
+                    historical={historical}
+                    sourceWidth={sourceWidth}
+                    onSourceWidthChange={setSourceWidth}
+                    readingMode={readingMode}
+                    onReadingModeChange={setReadingMode}
+                    renderSource={renderSource}
+                    renderDraft={renderDraft}
+                    renderReview={renderReview}
+                    onNext={
+                      nextFinding
+                        ? () => {
+                            dirtyGuard.requestTransition(
+                              () => {
+                                setParams(
+                                  (p) => {
+                                    p.set('finding', nextFinding.reference_id);
+                                    p.set(
+                                      'page',
+                                      String(
+                                        Math.floor(
+                                          (selectedQueueIndex + 1) / pageSize,
+                                        ),
+                                      ),
+                                    );
+                                    return p;
+                                  },
+                                  { replace: true, state: location.state },
+                                );
+                              },
+                              { scope: 'finding' },
+                            );
+                          }
                         : undefined
                     }
-                    onClick={(event) => {
-                      if (f.reference_id === selected?.reference_id) return;
-                      dirtyGuard.requestTransition(
-                        () => {
-                          setParams(
-                            (p) => {
-                              p.set('finding', f.reference_id);
-                              return p;
-                            },
-                            { replace: true },
-                          );
-                        },
-                        {
-                          scope: 'finding',
-                          restoreFocus: event.currentTarget,
-                        },
-                      );
-                    }}
-                  >
-                    {f.reference_id === selected?.reference_id && (
-                      <motion.span
-                        className="cockpit-selected-outline"
-                        aria-hidden="true"
-                        initial={reduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: reduceMotion ? 0 : 0.16 }}
-                      />
-                    )}
-                    {f.literal}
-                    <small>
-                      <span
-                        className="finding-category-pill"
-                        data-tone={TRIAGE_TONE[triageCategoryOf(f)]}
-                      >
-                        <IconTone
-                          tone={TRIAGE_TONE[triageCategoryOf(f)]}
-                          size={12}
-                        />{' '}
-                        {categoryLabel(triageCategoryOf(f))}
-                      </span>{' '}
-                      ·{' '}
-                      {secondaryDimensionCue(
-                        f,
-                        locale,
-                        dimensionLabel,
-                        stateLabel,
-                      )}
-                    </small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {filtered.length > pageSize && (
-            <nav aria-label={t('queueRefPagesLabel')}>
-              <p className="tabular-nums">
-                {page * pageSize + 1}–
-                {Math.min((page + 1) * pageSize, filtered.length)} /{' '}
-                {filtered.length}
+                  />
+                </>
+              ) : (
+                <h2 id="finding-title">No reference selected</h2>
+              )}
+              <p className="small">
+                Snapshot <code>{report.snapshot_hash}</code>
               </p>
-              <button
-                className="button"
-                disabled={page === 0}
-                onClick={(event) => movePage(page - 1, event.currentTarget)}
-              >
-                {t('queuePrevRefs')}
-              </button>
-              <button
-                className="button"
-                disabled={(page + 1) * pageSize >= filtered.length}
-                onClick={(event) => movePage(page + 1, event.currentTarget)}
-              >
-                {t('queueNextRefs')}
-              </button>
-            </nav>
-          )}
-        </section>
-        <SplitHandle
-          containerRef={layoutRef}
-          label="Resize findings queue"
-          value={queueWidth}
-          min={240}
-          max={420}
-          step={10}
-          unit="px"
-          reset={300}
-          onChange={setQueueWidth}
-          className="cockpit-queue-splitter"
-        />
-        <section
-          className="inspection"
-          id="inspection"
-          aria-labelledby="finding-title"
-          ref={inspectionRef}
-          tabIndex={-1}
-        >
-          {selected ? (
-            <>
-              <FindingInspection
-                key={`${session.epoch}:${caseId}:${briefId}:${snapshot}:${selected.reference_id}:${historical}`}
-                finding={selected}
-                findings={projection.orderedAll}
-                onSelectReference={selectReference}
-                historical={historical}
-                sourceWidth={sourceWidth}
-                onSourceWidthChange={setSourceWidth}
-                readingMode={readingMode}
-                onReadingModeChange={setReadingMode}
-                renderSource={renderSource}
-                renderDraft={renderDraft}
-                renderReview={renderReview}
-                onNext={
-                  nextFinding
-                    ? () => {
-                        dirtyGuard.requestTransition(
-                          () => {
-                            setParams(
-                              (p) => {
-                                p.set('finding', nextFinding.reference_id);
-                                p.set(
-                                  'page',
-                                  String(
-                                    Math.floor(
-                                      (selectedQueueIndex + 1) / pageSize,
-                                    ),
-                                  ),
-                                );
-                                return p;
-                              },
-                              { replace: true },
-                            );
-                          },
-                          { scope: 'finding' },
-                        );
-                      }
-                    : undefined
-                }
-              />
-            </>
-          ) : (
-            <h2 id="finding-title">No reference selected</h2>
-          )}
-          <CoverageSummary
-            key={`${session.epoch}:${caseId}:${briefId}:${snapshot}:${historical}`}
-            api={api}
-            scope={{ caseId, briefId, snapshot, historical }}
-            sources={report.sources}
-            coverage={report.coverage}
-            crossExhibitReconciliation={report.cross_exhibit_reconciliation}
-            findings={exhibitFindings}
-            onSelectReference={selectReference}
-          />
-          {!historical && location.state?.skipAdditionalReview !== true && (
-            <LunaDeepReview
-              key={`${session.epoch}:${caseId}:${briefId}:${snapshot}`}
-              api={api}
-              scope={{ caseId, briefId, snapshot }}
-              legalCheck={report.legal_check}
-            />
-          )}
-          <p className="small">
-            Snapshot <code>{report.snapshot_hash}</code>
-          </p>
-        </section>
-      </div>
+            </section>
+          </div>
+        </div>
+      )}
     </>
   );
 }

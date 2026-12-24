@@ -172,6 +172,10 @@ test('real worker pixels, repeated search, zoom/rotate/resize, page navigation a
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: 'Source' })
+    .click();
   await expect(
     page.getByText('Source page rendered.', { exact: true }),
   ).toBeVisible();
@@ -180,7 +184,15 @@ test('real worker pixels, repeated search, zoom/rotate/resize, page navigation a
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: /Queue/ })
+    .click();
   await page.getByRole('button', { name: 'Stuk 2' }).click();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: 'Source' })
+    .click();
   await expect(
     page.getByText(
       'Page 1 is an exploration starting point, not a mapped reference.',
@@ -914,7 +926,10 @@ test('Storyteller visual acceptance captures desktop and mobile reading modes', 
     animations: 'disabled',
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Split view' }).click();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: 'Draft' })
+    .click();
   await expect(page.locator('.cockpit-inspection')).toBeVisible();
   await page.screenshot({
     path: 'test-results/storyteller-mobile-split.png',

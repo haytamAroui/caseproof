@@ -31,11 +31,25 @@ export function FrozenStatutorySource({
     row.reason === 'quotation_found_verbatim_in_corpus_article'
       ? uniqueMatch(row.article_excerpt ?? '', row.quote)
       : null;
+  const sourceTierLabel = edition
+    ? edition.source_kind === 'synthetic'
+      ? t('lawSynthetic')
+      : edition.consolidated
+        ? t('lawConsolidated')
+        : t('lawCaptureOnly')
+    : null;
   return (
     <section className="legal-compare-pane" aria-label={t('legalStored')}>
       <h3>{t('legalStored')}</h3>
+      {edition && (
+        <p className="legal-inline-provenance small">
+          <strong>{edition.act}</strong> · Art. {edition.article} ·{' '}
+          <span lang={edition.language}>{edition.language.toUpperCase()}</span>{' '}
+          · {edition.edition} · <span>{sourceTierLabel}</span>
+        </p>
+      )}
       {row.article_excerpt && (
-        <blockquote>
+        <blockquote lang={edition?.language}>
           {match ? (
             <>
               {match.before}
@@ -66,13 +80,7 @@ export function FrozenStatutorySource({
             <dt>{t('lawCapture')}</dt>
             <dd>{edition.acquired_at}</dd>
             <dt>{t('lawSourceKind')}</dt>
-            <dd>
-              {edition.source_kind === 'synthetic'
-                ? t('lawSynthetic')
-                : edition.consolidated
-                  ? t('lawConsolidated')
-                  : t('lawCaptureOnly')}
-            </dd>
+            <dd>{sourceTierLabel}</dd>
             <dt>{t('lawCaptureHash')}</dt>
             <dd>
               <code>{edition.original_sha256}</code>

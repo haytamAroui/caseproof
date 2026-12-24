@@ -839,7 +839,7 @@ test('coverage details distinguish regions and only navigate to an existing exac
       },
     }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
@@ -935,6 +935,7 @@ test('coverage navigation reveals a filtered reference on its queue page', async
   await page
     .getByLabel('Search reference text (this session only)')
     .fill('Stuk 1');
+  await page.getByRole('tab', { name: /Coverage/ }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
   });
@@ -1162,7 +1163,7 @@ test('unmatched coverage page opens the snapshot-bound original and clears on si
       },
     }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
@@ -1234,7 +1235,7 @@ test('unanchored DOCX region offers only a snapshot-bound preserved original', a
       },
     }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
@@ -1334,7 +1335,7 @@ test('processing progress and remaining coverage render honestly with zero axe v
   await page.route('**/dossier?*', (route) =>
     route.fulfill({ json: progressReport }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const section = page.getByRole('region', {
     name: 'Processing progress and remaining coverage',
@@ -1443,7 +1444,7 @@ test('cross-exhibit contradiction displays all three linked exhibits with zero a
   await page.route('**/dossier?*', (route) =>
     route.fulfill({ json: crossReport }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const section = page.getByRole('region', {
     name: 'Cross-exhibit reconciliation (advisory)',

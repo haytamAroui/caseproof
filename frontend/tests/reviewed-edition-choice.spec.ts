@@ -115,7 +115,7 @@ for (const lang of ['fr', 'nl'] as const) {
       });
     });
     await page.goto(
-      `/workspace/matters/${matter}/briefs/${brief}?snapshot=${parent}&lang=${lang}`,
+      `/workspace/matters/${matter}/briefs/${brief}?snapshot=${parent}&lang=${lang}&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     await page
