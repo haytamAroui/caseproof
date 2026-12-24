@@ -42,6 +42,8 @@ jobs:
       - name: Enforce M3 design, database and security policy
         run: npm run policy:check
         working-directory: frontend
+      - name: Enforce WCAG contrast audit on canonical palette pairs
+        run: uv run --locked python scripts/contrast_audit.py frontend/src/app/contrast-pairs.v1.json
       - run: npm run contracts:check && npm run lint && npm test && npm run build
         working-directory: frontend
       - name: Check generated TypeScript and AJV artifacts are committed

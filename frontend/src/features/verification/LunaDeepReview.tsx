@@ -79,7 +79,11 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
     : null;
 
   return (
-    <section aria-label={t('lunaDeepReviewTitle')} className="ai-review-panel">
+    <section
+      aria-label={t('lunaDeepReviewTitle')}
+      className="ai-review-panel"
+      data-origin="ai"
+    >
       <h2>{t('lunaDeepReviewTitle')}</h2>
       {withdrawal === 'confirmed' && (
         <Notice>{t('lunaConsentWithdrawn')}</Notice>
@@ -215,7 +219,7 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
                   kind: 'idle',
                 };
                 return (
-                  <li key={claim.queueItemId}>
+                  <li key={claim.queueItemId} data-origin="ai">
                     <p>
                       <strong>§{claim.paragraphOrdinal}</strong> ·{' '}
                       {claim.discoveredBy === 'pass2_omission_recovery'
