@@ -74,7 +74,7 @@ test('FE-01/02/03: lexical appraisal card, inline unconfirmed inventory drawer, 
     page.getByRole('link', { name: 'Conditions & legal articles' }),
   ).toHaveAttribute(
     'href',
-    `/workspace/matters/${matter}/briefs/${brief}/legal`,
+    `/workspace/matters/${matter}/briefs/${brief}/legal?snapshot=${snapshot}`,
   );
   await page.getByRole('button', { name: 'Report missed passage' }).click();
   await expect(

@@ -62,7 +62,7 @@ def test_real_local_browser_four_legal_collections(tmp_path, monkeypatch, langua
                     page.route("**/*", local_only)
                     page.add_init_script("window.caseproofSession = {getBearer: async () => 'fixture-token'}")
                     page.goto(
-                        f"{host}/workspace/matters/{s.case}/briefs/{s.brief}?snapshot={s.snap}&lang={language}"
+                        f"{host}/workspace/matters/{s.case}/briefs/{s.brief}?snapshot={s.snap}&lang={language}&view=legal"
                     )
                     page.get_by_role("button", name="Connect session").click()
                     # Check a federal finding from the real POST/read-back report in the same page;

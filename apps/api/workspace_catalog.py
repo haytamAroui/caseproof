@@ -17,7 +17,7 @@ def create_workspace_catalog_router(catalog: MatterCatalog | None) -> APIRouter:
     router = APIRouter()
 
     @router.get("/v2/workspace/matters", response_model=MatterCatalogView,
-                response_model_by_alias=True)
+                response_model_by_alias=True, response_model_exclude_unset=True)
     def matters(authorization: str | None = Header(default=None)) -> MatterCatalogView:
         bearer = _token(authorization)
         if catalog is None:

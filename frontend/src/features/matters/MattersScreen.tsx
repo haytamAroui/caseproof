@@ -7,7 +7,7 @@ import { useSession } from '../../shared/session';
 import { Button, IconFolder, IconInbox, Notice } from '../../shared/ui';
 
 export function MattersScreen({ api }: { api: ApiClient }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -23,6 +23,7 @@ export function MattersScreen({ api }: { api: ApiClient }) {
   const matters = needle
     ? allMatters.filter(
         (m) =>
+          (m.title ?? '').toLowerCase().includes(needle) ||
           m.case_id.toLowerCase().includes(needle) ||
           m.state.toLowerCase().includes(needle),
       )
@@ -63,27 +64,16 @@ export function MattersScreen({ api }: { api: ApiClient }) {
         </div>
         <p>{t('mattersLead')}</p>
       </header>
-      <Notice>
-        This development catalog lists up to 100 matters. Matter access does not
-        grant permission to review, correct or export. Each request is
-        authorized separately. Select a matter to browse preserved reports.
-        Source intake and inventory confirmation are available separately.
-      </Notice>
+      <Notice>{t('mattersCatalogNotice')}</Notice>
       <div aria-busy={query.isFetching}>
         {query.isPending ? (
-          <Notice>Loading permitted matters…</Notice>
+          <Notice>{t('mattersLoadingNotice')}</Notice>
         ) : query.isError ? (
-          <Notice error>
-            The matter catalog is unavailable. Refresh to try again. No cached
-            matters are shown.
-          </Notice>
+          <Notice error>{t('mattersUnavailableNotice')}</Notice>
         ) : allMatters.length === 0 ? (
           <div className="empty-state-card" role="status">
             <IconInbox size={22} />
-            <p>
-              No permitted matters were returned. Ask your workspace owner to
-              check your matter access, or refresh after access is granted.
-            </p>
+            <p>{t('mattersEmptyNotice')}</p>
           </div>
         ) : (
           <>
@@ -107,7 +97,7 @@ export function MattersScreen({ api }: { api: ApiClient }) {
                 {matters.length === 0
                   ? '0'
                   : `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, matters.length)}`}{' '}
-                of {matters.length} returned matters
+                / {matters.length} {t('mattersReturnedCountSuffix')}
               </p>
             </div>
             <div className="matter-table-head" aria-hidden="true">
@@ -119,41 +109,73 @@ export function MattersScreen({ api }: { api: ApiClient }) {
               {matters
                 .slice(page * pageSize, (page + 1) * pageSize)
                 .map((matter) => (
-                  <li key={matter.case_id}>
+                  <li key={matter.case_id} data-case-id={matter.case_id}>
                     <Link
                       className="matter-table-row"
                       to={`/matters/${encodeURIComponent(matter.case_id)}`}
                     >
                       <span className="matter-cell-primary">
                         <IconFolder size={15} />
-                        <span>
-                          Matter <code>{matter.case_id}</code>
+                        <span className="matter-cell-text">
+                          <span className="matter-cell-title">
+                            {matter.title?.trim() ||
+                              t('mattersUntitledFallback')}
+                          </span>
+                          <span className="matter-cell-meta small">
+                            <code title={matter.case_id}>
+                              {matter.case_id.slice(0, 8)}
+                            </code>
+                            {(() => {
+                              if (!matter.created_at) return null;
+                              const parsed = new Date(matter.created_at);
+                              if (Number.isNaN(parsed.getTime())) return null;
+                              return (
+                                <span className="tabular-nums">
+                                  {' · '}
+                                  {t('mattersCreatedPrefix')}{' '}
+                                  {new Intl.DateTimeFormat(
+                                    locale === 'fr'
+                                      ? 'fr-BE'
+                                      : locale === 'nl'
+                                        ? 'nl-BE'
+                                        : 'en-GB',
+                                    {
+                                      dateStyle: 'medium',
+                                      timeStyle: 'short',
+                                      timeZone: 'Europe/Brussels',
+                                    },
+                                  ).format(parsed)}{' '}
+                                  {t('reportsTzLabel')}
+                                </span>
+                              );
+                            })()}
+                          </span>
                         </span>
                       </span>
                       <span className="small">
-                        Revision {matter.case_revision}
+                        {t('mattersVersionLabel')} {matter.case_revision}
                       </span>
                       <span className="small matter-state-pill">
-                        Recorded state: {matter.state}
+                        {t('mattersStateLabel')}: {matter.state}
                       </span>
                     </Link>
                   </li>
                 ))}
             </ul>
-            <nav aria-label="Matter pages" className="catalog-actions">
+            <nav aria-label={t('mattersPagesNav')} className="catalog-actions">
               <Button
                 className="button-secondary button-compact"
                 disabled={page === 0}
                 onClick={() => move(page - 1)}
               >
-                Previous matters
+                {t('mattersPrevBtn')}
               </Button>
               <Button
                 className="button-secondary button-compact"
                 disabled={(page + 1) * pageSize >= matters.length}
                 onClick={() => move(page + 1)}
               >
-                Next matters
+                {t('mattersNextBtn')}
               </Button>
             </nav>
           </>

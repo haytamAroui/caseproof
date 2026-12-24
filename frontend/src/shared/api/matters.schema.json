@@ -13,11 +13,39 @@
           "title": "Case Revision",
           "type": "integer"
         },
+        "created_at": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created At"
+        },
         "state": {
           "maxLength": 64,
           "minLength": 1,
           "title": "State",
           "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
         }
       },
       "required": [

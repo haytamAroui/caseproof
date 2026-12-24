@@ -25,6 +25,7 @@ from application.capacity_envelope import MAX_BASE64_CHARS, MAX_PDF_PAGES
 from application.data_rights import Action
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
+from application.litigation.matter_title import normalize_matter_title
 from apps.api.access_control import (
     AccessFailure,
     AccessRejected,
@@ -133,6 +134,11 @@ class MatterCreate(BaseModel):
     org_id: UUID
     name: str = Field(min_length=1, max_length=160)
     request_id: UUID
+
+    @field_validator("name")
+    @classmethod
+    def normalize_title(cls, value: str) -> str:
+        return normalize_matter_title(value)
 
 
 def safe_original_filename(value: str) -> str:

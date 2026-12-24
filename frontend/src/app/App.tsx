@@ -5,7 +5,8 @@ import { ExportsScreen } from '../features/exports';
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  RouterProvider,
   Link,
   Route,
   Routes,
@@ -33,9 +34,16 @@ import {
 } from '../shared/session';
 import type { SessionHost } from '../shared/session';
 import { LanguageSwitcher, LocaleProvider, useLocale } from '../shared/i18n';
-import { Button, IconBrandMark, Notice } from '../shared/ui';
+import {
+  Button,
+  DirtyGuardProvider,
+  IconBrandMark,
+  Notice,
+  useDirtyGuard,
+} from '../shared/ui';
 import { createQueryClient } from './query';
 import { MatterJourney } from './MatterJourney';
+import { DESIGN_VERSION } from './designVersion';
 import { PrimaryNavigation } from './PrimaryNavigation';
 import { recoveryDestination } from './recovery';
 declare global {
@@ -44,20 +52,17 @@ declare global {
   }
 }
 function OpenReport() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const { caseId } = useParams();
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState<string[]>([]);
   return (
     <section className="open-report">
-      <p className="eyebrow">Evidence workspace</p>
-      <h1>Open a preserved report</h1>
-      <p>
-        Open an existing snapshot by its identifiers. You can also select a
-        permitted matter to browse its preserved reports. Access is checked
-        again when a report opens.
-      </p>
-      <Link to="/">Back to permitted matters</Link>
+      <p className="eyebrow">{t('openReportEyebrow')}</p>
+      <h1>{t('openReportHeading')}</h1>
+      <p>{t('openReportLead')}</p>
+      <Link to="/">{t('openReportBack')}</Link>
       <form
         noValidate
         onSubmit={(event) => {
@@ -67,7 +72,7 @@ function OpenReport() {
             String(data.get(k) ?? '').trim(),
           );
           if (!values.every(Boolean)) {
-            setError('Enter all three report identifiers.');
+            setError(t('openReportErrorMissing'));
             const missing = ['matter', 'brief', 'snapshot'].filter(
               (_, i) => !values[i],
             );
@@ -86,8 +91,10 @@ function OpenReport() {
         {['matter', 'brief', 'snapshot'].map((name) => (
           <label key={name}>
             {name === 'snapshot'
-              ? 'Snapshot SHA-256'
-              : `${name === 'matter' ? 'Matter' : 'Brief version'} ID`}
+              ? t('openReportSnapshotLabel')
+              : name === 'matter'
+                ? t('openReportMatterLabel')
+                : t('openReportBriefLabel')}
             <input
               name={name}
               defaultValue={name === 'matter' ? caseId : undefined}
@@ -108,7 +115,7 @@ function OpenReport() {
             <Notice error>{error}</Notice>
           </div>
         )}
-        <Button type="submit">Open report</Button>
+        <Button type="submit">{t('openReportSubmitBtn')}</Button>
       </form>
     </section>
   );
@@ -118,6 +125,7 @@ function ScopedOpenReport() {
   return <OpenReport key={caseId ?? 'manual'} />;
 }
 function ReviewWorkspace({ api }: { api: ApiClient }) {
+  const { t } = useLocale();
   const { caseId = '', briefId = '' } = useParams();
   const [params] = useSearchParams();
   const snapshot = params.get('snapshot') ?? '';
@@ -153,10 +161,7 @@ function ReviewWorkspace({ api }: { api: ApiClient }) {
       }
       renderReview={(finding, historical, inspected, onNext) =>
         historical ? null : finding.visual_assessment === undefined ? (
-          <Notice error>
-            Visual review metadata is unavailable. Human disposition is disabled
-            for this snapshot.
-          </Notice>
+          <Notice error>{t('visualReviewUnavailable')}</Notice>
         ) : (
           <ReviewPanel
             key={`${caseId}:${briefId}:${snapshot}:${finding.reference_id}`}
@@ -186,13 +191,28 @@ function ReviewWorkspace({ api }: { api: ApiClient }) {
     />
   );
 }
+function GuardedWorkspace({ api }: { api: ApiClient }) {
+  const session = useSession();
+  const controller = useSessionController();
+  return (
+    <DirtyGuardProvider
+      canBlock={() => controller.getSnapshot().connected}
+      sessionActive={session.connected}
+      subscribeSessionClear={controller.onClear}
+    >
+      <Workspace api={api} />
+    </DirtyGuardProvider>
+  );
+}
 function Workspace({ api }: { api: ApiClient }) {
+  const dirtyGuard = useDirtyGuard();
   const session = useSession();
   const controller = useSessionController();
   const navigate = useNavigate();
   const [logoutMessage, setLogoutMessage] = useState('');
   const location = useLocation();
   const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [railCollapsed, setRailCollapsed] = useState(false);
   useEffect(() => {
     if (!location.hash && typeof window.scrollTo === 'function') {
       window.scrollTo(0, 0);
@@ -221,8 +241,13 @@ function Workspace({ api }: { api: ApiClient }) {
         {t('skip')}
       </a>
       <div
+        data-design-version={DESIGN_VERSION}
         className={
-          session.connected ? 'app-shell' : 'app-shell app-shell-unauth'
+          session.connected
+            ? railCollapsed
+              ? 'app-shell app-shell-rail-collapsed'
+              : 'app-shell'
+            : 'app-shell app-shell-unauth'
         }
       >
         <header
@@ -231,13 +256,29 @@ function Workspace({ api }: { api: ApiClient }) {
           }
         >
           <div className="sidebar-top">
-            <Link to="/" className="brand">
-              <span className="brand-lockup">
-                <IconBrandMark size={22} />
-                <strong>CaseProof</strong>
-              </span>
-              <span className="brand-subtitle">{t('brandSubtitle')}</span>
-            </Link>
+            <div className="sidebar-brand-row">
+              <Link to="/" className="brand">
+                <span className="brand-lockup">
+                  <IconBrandMark size={22} />
+                  <strong>CaseProof</strong>
+                </span>
+                <span className="brand-subtitle">{t('brandSubtitle')}</span>
+              </Link>
+              {session.connected && (
+                <Button
+                  className="button-secondary button-compact sidebar-collapse-btn"
+                  aria-expanded={!railCollapsed}
+                  aria-label={
+                    railCollapsed
+                      ? t('railExpandLabel')
+                      : t('railCollapseLabel')
+                  }
+                  onClick={() => setRailCollapsed((c) => !c)}
+                >
+                  {railCollapsed ? '→' : '←'}
+                </Button>
+              )}
+            </div>
             {session.connected && (
               <PrimaryNavigation
                 pathname={location.pathname}
@@ -257,7 +298,12 @@ function Workspace({ api }: { api: ApiClient }) {
             {session.connected && (
               <Button
                 className="button-secondary button-compact"
-                onClick={() => controller.clear()}
+                onClick={(event) =>
+                  dirtyGuard.requestTransition(() => controller.clear(), {
+                    scope: 'all',
+                    restoreFocus: event.currentTarget,
+                  })
+                }
               >
                 {t('endSession')}
               </Button>
@@ -267,11 +313,8 @@ function Workspace({ api }: { api: ApiClient }) {
         <div className="app-content-column">
           <main id="main" tabIndex={-1}>
             {session.connected && returnTo && (
-              <section aria-label="Session recovery">
-                <Notice>
-                  Your previous session ended. Private views were cleared. You
-                  can reopen the previous location with a fresh access check.
-                </Notice>
+              <section aria-label={t('sessionRecoveryLabel')}>
+                <Notice>{t('sessionRecoveryNotice')}</Notice>
                 <Button
                   onClick={() => {
                     const target = returnTo;
@@ -279,10 +322,10 @@ function Workspace({ api }: { api: ApiClient }) {
                     void navigate(target);
                   }}
                 >
-                  Reopen previous location
+                  {t('sessionRecoveryOpen')}
                 </Button>
                 <Button onClick={() => setReturnTo(null)}>
-                  Dismiss recovery
+                  {t('sessionRecoveryDismiss')}
                 </Button>
               </section>
             )}
@@ -393,14 +436,18 @@ export function App() {
     });
     return { session, query, api: new ApiClient(session) };
   });
+  const [router] = useState(() =>
+    createBrowserRouter(
+      [{ path: '*', element: <GuardedWorkspace api={composition.api} /> }],
+      { basename: '/workspace' },
+    ),
+  );
   useEffect(() => () => composition.session.clear(), [composition]);
   return (
     <LocaleProvider>
       <SessionContext.Provider value={composition.session}>
         <QueryClientProvider client={composition.query}>
-          <BrowserRouter basename="/workspace">
-            <Workspace api={composition.api} />
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </QueryClientProvider>
       </SessionContext.Provider>
     </LocaleProvider>

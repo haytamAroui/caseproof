@@ -189,6 +189,7 @@ export function IconTone({
     | 'error'
     | 'warning'
     | 'impossible'
+    | 'unverified'
     | 'recheck'
     | 'success'
     | 'derived'
@@ -230,10 +231,18 @@ export function IconTone({
       </BaseIcon>
     );
   }
-  if (tone === 'derived') {
+  if (tone === 'unverified') {
     return (
       <BaseIcon size={size}>
         <path d="M12 3 20 12 12 21 4 12 12 3Z" />
+      </BaseIcon>
+    );
+  }
+  if (tone === 'derived') {
+    return (
+      <BaseIcon size={size}>
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M5 20a7 7 0 0 1 14 0" />
       </BaseIcon>
     );
   }

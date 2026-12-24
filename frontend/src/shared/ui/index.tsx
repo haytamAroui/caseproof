@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useRegisterDirty } from './DirtyGuard';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { useLocale } from '../i18n';
 import { IconTone } from './Icons';
 
 export * from './Icons';
+export {
+  DirtyGuardProvider,
+  useDirtyGuard,
+  useRegisterDirty,
+} from './DirtyGuard';
 export function Button(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
@@ -34,6 +40,7 @@ type StatusTone =
   | 'error'
   | 'warning'
   | 'impossible'
+  | 'unverified'
   | 'recheck'
   | 'success'
   | 'derived'
@@ -51,12 +58,12 @@ function classifyStatusTone(value: string): StatusTone {
     key === 'mismatch_detected'
   )
     return 'error';
+  if (key === 'unverified') return 'unverified';
   if (
     key === 'source_missing' ||
     key === 'unmapped' ||
     key === 'ocr_unreliable' ||
     key === 'not_assessed' ||
-    key === 'unverified' ||
     key === 'cannot_verify'
   )
     return 'impossible';
@@ -82,9 +89,34 @@ function classifyStatusTone(value: string): StatusTone {
   return 'neutral';
 }
 
-export function StateValue({ label, value }: { label: string; value: string }) {
-  const tone = classifyStatusTone(value);
+export function StateValue({
+  label,
+  value,
+  dimension,
+}: {
+  label: string;
+  value: string;
+  dimension?: string;
+}) {
   const { dimensionLabel, stateLabel } = useLocale();
+  const resolvedDimension =
+    dimension ??
+    (label.toLowerCase().includes('support')
+      ? 'support'
+      : label.toLowerCase().includes('identity')
+        ? 'identity'
+        : label.toLowerCase().includes('page')
+          ? 'page_mapping'
+          : label.toLowerCase().includes('fidelity')
+            ? 'fidelity'
+            : undefined);
+  // Section 4.2 / 5.2: human support never shares green/red machine tones.
+  const tone: StatusTone =
+    resolvedDimension === 'support'
+      ? 'derived'
+      : resolvedDimension === 'identity' && value === 'ambiguous'
+        ? 'impossible'
+        : classifyStatusTone(value);
   return (
     <div className="dimension" data-tone={tone}>
       <dt>{dimensionLabel(label)}</dt>
@@ -92,21 +124,76 @@ export function StateValue({ label, value }: { label: string; value: string }) {
         <span className="dimension-icon" aria-hidden="true">
           <IconTone tone={tone} size={13} />
         </span>{' '}
-        {stateLabel(value)}
+        {stateLabel(value, resolvedDimension)}
       </dd>
+    </div>
+  );
+}
+
+/** Engine verdict silhouette: rounded pill with icon + label (T5, §5.3). */
+export function StatusPill({
+  tone,
+  children,
+}: {
+  tone: 'success' | 'error' | 'warning' | 'impossible' | 'neutral';
+  children: ReactNode;
+}) {
+  return (
+    <span className="status-pill" data-tone={tone}>
+      <IconTone tone={tone} size={12} />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Reserved/out-of-corpus silhouette: double hairline, never dashed or green (T2, T8, §5.3). */
+export function UnverifiedBadge({ children }: { children: ReactNode }) {
+  return (
+    <span className="unverified-badge" data-tone="unverified">
+      <span aria-hidden="true">◇</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Human decision silhouette: 2px square corner + derived purple (never green, T7, §5.3). */
+export function HumanDecisionBadge({ children }: { children: ReactNode }) {
+  return (
+    <span className="human-decision-badge" data-tone="derived">
+      <span aria-hidden="true">■</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Advisory AI silhouette: dotted outline, no fill, always marked non-binding (T1, §5.3). */
+export function AiAdvisoryCard({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ai-advisory-card" data-origin="ai">
+      <span className="ai-advisory-label">{label}</span>
+      {children}
     </div>
   );
 }
 
 /** Guard ephemeral form work; session loss still clears it immediately. */
 export function UnsavedChanges({ dirty }: { dirty: boolean }) {
+  const id = useId();
+  const registered = useRegisterDirty(`route-form:${id}`, dirty, 'page');
+  const { t } = useLocale();
   const [destination, setDestination] = useState<HTMLAnchorElement | null>(
     null,
   );
   const dialog = useRef<HTMLDialogElement>(null),
     bypass = useRef(false);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || registered) return;
     function leave(event: MouseEvent) {
       if (
         bypass.current ||
@@ -144,11 +231,12 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
       document.removeEventListener('click', leave, true);
       window.removeEventListener('beforeunload', unload);
     };
-  }, [dirty]);
+  }, [dirty, registered]);
   useEffect(() => {
-    if (destination && dirty) dialog.current?.showModal();
+    if (destination && dirty && !registered) dialog.current?.showModal();
     else dialog.current?.close();
-  }, [destination, dirty]);
+  }, [destination, dirty, registered]);
+  if (registered) return null;
   return (
     <dialog
       ref={dialog}
@@ -159,12 +247,8 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
         setDestination(null);
       }}
     >
-      <h2 id="leave-title">Leave unsaved work?</h2>
-      <p id="leave-description">
-        Form values and selected files will be cleared. A stopped remote
-        operation may already have committed; reopen its current state to
-        reconcile.
-      </p>
+      <h2 id="leave-title">{t('leaveUnsavedTitle')}</h2>
+      <p id="leave-description">{t('leaveUnsavedBody')}</p>
       <div className="catalog-actions">
         <Button
           autoFocus
@@ -173,7 +257,7 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
             setDestination(null);
           }}
         >
-          Stay here
+          {t('leaveUnsavedStay')}
         </Button>
         <Button
           onClick={() => {
@@ -185,7 +269,7 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
             bypass.current = false;
           }}
         >
-          Leave and discard form
+          {t('leaveUnsavedDiscard')}
         </Button>
       </div>
     </dialog>

@@ -134,6 +134,10 @@ def _checked_artifacts(report: dict[str, Any], original: bytes) -> dict[str, byt
     """One frozen source report generates all formats without machine reassessment."""
     try:
         projected, _ = project_reviewed_release(report)
+        # v1 release has no typed, authorized AI-summary contract. Do not copy
+        # arbitrary advisory content into any signed derivative. Frozen input
+        # remains unchanged; historic stored artifacts are never regenerated.
+        projected.pop("ai_summary", None)
         artifacts = {
             "json": render_dossier_export(projected, "json").encode("utf-8"),
             "markdown": render_dossier_export(projected, "markdown").encode("utf-8"),

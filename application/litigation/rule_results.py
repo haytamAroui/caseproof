@@ -12,12 +12,17 @@ remain authoritative and are preserved verbatim as sub-results.
   the checked representation), never a legal conclusion.
 - UNDETERMINED: the machine cannot decide: evidence insufficient or ambiguous,
   the check not applicable or not run, or a human review still pending.
-- UNVERIFIED is RESERVED: it names exactly one situation, a legal article absent
-  from the corpus chosen for the case. No current rule family returns it; it
-  becomes active when legal-source rules are wired (later roadmap task). A
-  missing source, unconfirmed inventory, unmapped page, failed extraction or
-  unreadable text is UNDETERMINED with its granular reason preserved, never
-  UNVERIFIED. UNVERIFIED never means the reference does not exist.
+- UNVERIFIED: the chosen authority set cannot verify the referenced item.
+  Active producers cover (1) a legal article absent from the corpus chosen
+  for the case (`legal_result()` in this module), (2) an exhibit reference
+  absent from the declared bordereau (`R_ABSENT` in `exhibit_coverage.py`),
+  and (3) a lawyer-defined condition with zero matching passages. On the signed
+  conditions path, the latter requires all targets to be read. Legacy offline
+  condition observations return R_NONE when no term was found in the bounded
+  subset actually read; incomplete/empty coverage is possible and the status
+  does NOT establish exhaustive absence. Missing/unreadable/unmapped evidence
+  is otherwise UNDETERMINED with its granular reason preserved. UNVERIFIED
+  never means the reference or exhibit does not exist.
 
 See docs/standards/rule-result-contract-v1.md for the written mapping of every
 existing rule family. Human dispositions (confirm/qualify/reject/waive) live in
@@ -266,8 +271,8 @@ _LITERAL_STATUS: dict[str, RuleStatus] = {
 
 # Visual fidelity is never a machine PASS or FAIL: agreement is uncalibrated and
 # a not-run or unreliable assessment is pending human confirmation. Every known
-# visual state is therefore UNDETERMINED; UNVERIFIED is reserved (absent corpus
-# article) and never applies to visual fidelity.
+# visual state is therefore UNDETERMINED; UNVERIFIED never applies to visual
+# fidelity.
 _VISUAL_STATES = {"ocr_unreliable", "representation_conflict", "not_assessed"}
 
 
@@ -509,7 +514,7 @@ def legal_result(
     brief_sha256: str | None = None,
     representation_sha256: str | None = None,
 ) -> RuleResult:
-    """Project a legal-reference check. UNVERIFIED keeps its single meaning."""
+    """Project a legal-reference check onto the shared four-status contract."""
     status = RuleStatus(observation.status)
     corpus_ok = observation.status != RuleStatus.UNVERIFIED.value
     return RuleResult(

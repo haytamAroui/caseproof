@@ -400,7 +400,22 @@ async function checkCorrectionAfterLostAck(
         correspondence_basis:
           'unique_region_and_start_offset_candidate_not_identity_proof',
         review_transfer: 'never',
-        rows: [],
+        rows: [
+          {
+            previous_reference_id: 'ref-one',
+            current_reference_id: null,
+            status: 'uncertain',
+            reasons: ['locator_missing_or_ambiguous'],
+            review_transfer: 'never',
+          },
+          {
+            previous_reference_id: null,
+            current_reference_id: 'ref-one',
+            status: 'uncertain',
+            reasons: ['unpaired_current_reference_review_required'],
+            review_transfer: 'never',
+          },
+        ],
         exhibit_changes: {
           status: 'compared',
           items: [
@@ -531,6 +546,7 @@ async function checkCorrectionAfterLostAck(
     }),
   ).toHaveCount(0);
   expect(paragraphComparisons).toBe(2);
+  await correction.locator('.recheck-tech-details > summary').click();
   await expect(
     correction.getByRole('heading', { name: 'Previous report', exact: true }),
   ).toBeVisible();
@@ -839,7 +855,7 @@ test('coverage details distinguish regions and only navigate to an existing exac
       },
     }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
@@ -935,6 +951,7 @@ test('coverage navigation reveals a filtered reference on its queue page', async
   await page
     .getByLabel('Search reference text (this session only)')
     .fill('Stuk 1');
+  await page.getByRole('tab', { name: /Coverage/ }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
   });
@@ -1102,16 +1119,16 @@ test('next saved decision follows the active filtered queue', async ({
     .getByRole('button', { name: 'Reconcile durable receipt' })
     .click();
   await expect(
-    review.getByRole('button', { name: 'Save & Next finding' }),
+    review.getByRole('button', { name: 'Next finding' }),
   ).toBeVisible();
   await page
     .getByLabel('Search reference text (this session only)')
     .fill('Stuk 1');
   await expect(
-    review.getByRole('button', { name: 'Save & Next finding' }),
+    review.getByRole('button', { name: 'Next finding' }),
   ).toHaveCount(0);
   await page.getByLabel('Search reference text (this session only)').clear();
-  await page.getByRole('button', { name: 'Save & Next finding' }).click();
+  await page.getByRole('button', { name: 'Next finding' }).click();
   await expect(
     page.getByRole('heading', { name: 'Stuk next', exact: true }),
   ).toBeVisible();
@@ -1162,7 +1179,7 @@ test('unmatched coverage page opens the snapshot-bound original and clears on si
       },
     }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
@@ -1234,7 +1251,7 @@ test('unanchored DOCX region offers only a snapshot-bound preserved original', a
       },
     }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const coverage = page.getByRole('region', {
     name: 'Verification and processing coverage',
@@ -1334,7 +1351,7 @@ test('processing progress and remaining coverage render honestly with zero axe v
   await page.route('**/dossier?*', (route) =>
     route.fulfill({ json: progressReport }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const section = page.getByRole('region', {
     name: 'Processing progress and remaining coverage',
@@ -1443,7 +1460,7 @@ test('cross-exhibit contradiction displays all three linked exhibits with zero a
   await page.route('**/dossier?*', (route) =>
     route.fulfill({ json: crossReport }),
   );
-  await page.goto(scope);
+  await page.goto(`${scope}&view=coverage`);
   await page.getByRole('button', { name: 'Connect session' }).click();
   const section = page.getByRole('region', {
     name: 'Cross-exhibit reconciliation (advisory)',
@@ -1464,4 +1481,88 @@ test('cross-exhibit contradiction displays all three linked exhibits with zero a
     .include('.cross-exhibit-reconciliation')
     .analyze();
   expect(axe.violations).toEqual([]);
+});
+
+test('Save & Next waits for the exact durable receipt; skip never writes a human decision', async ({
+  page,
+}) => {
+  const findings = [
+    finding,
+    { ...finding, reference_id: 'ref-next', literal: 'Stuk next' },
+    { ...finding, reference_id: 'ref-third', literal: 'Stuk third' },
+  ];
+  let posts = 0;
+  let releaseReadback!: () => void;
+  const readbackGate = new Promise<void>((resolve) => {
+    releaseReadback = resolve;
+  });
+  await page.route('**/dossier?*', (route) =>
+    route.fulfill({ json: { ...report, findings } }),
+  );
+  await page.route('**/reviews?*', async (route) => {
+    if (posts) await readbackGate;
+    await route.fulfill({ json: ledger });
+  });
+  await page.route('**/dossier/reviews', (route) => {
+    posts += 1;
+    const command = route.request().postDataJSON() as {
+      reference_id: string;
+      request_id: string;
+      decision: 'CONFIRMED_QUALIFIED';
+      rationale: string;
+      reviewed_region_ids: string[];
+    };
+    ledger.decisions.push({
+      reference_id: command.reference_id,
+      request_id: command.request_id,
+      decision: command.decision,
+      rationale: command.rationale,
+      reviewed_region_ids: command.reviewed_region_ids,
+      reviewer_id: 'reviewer',
+      timestamp: '2026-11-02T17:00:00Z',
+    });
+    // Exact acknowledge, but browser cannot advance before independent readback.
+    return route.fulfill({
+      json: {
+        request_id: command.request_id,
+        reference_id: command.reference_id,
+        decision: command.decision,
+        reviewer_id: 'reviewer',
+      },
+    });
+  });
+  try {
+    await page.goto(scope);
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    const review = page.getByRole('region', { name: 'Human review' });
+    await expect(
+      review.getByRole('button', { name: 'Save & Next finding' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByText('Source page rendered.', { exact: true }),
+    ).toBeVisible();
+    await review.getByRole('checkbox', { name: /Region 1/ }).check();
+    await review
+      .getByLabel('Rationale (required, visible to authorized reviewers)')
+      .fill('Viewed preserved pixels');
+    await review.getByRole('radio', { name: 'Qualify the support' }).check();
+    await review.getByRole('button', { name: 'Save & Next finding' }).click();
+    await expect.poll(() => posts).toBe(1);
+    await expect(page.locator('#finding-title')).toHaveText('Stuk 1');
+    await expect(
+      review.getByRole('button', { name: 'Skip for now (no decision)' }),
+    ).toHaveCount(0);
+    releaseReadback();
+    await expect(page.locator('#finding-title')).toHaveText('Stuk next');
+    await page
+      .getByRole('button', { name: 'Skip for now (no decision)' })
+      .click();
+    await expect(page.locator('#finding-title')).toHaveText('Stuk third');
+    expect(posts).toBe(1);
+    expect(ledger.decisions.map((row) => row.reference_id)).toEqual([
+      'ref-one',
+    ]);
+  } finally {
+    releaseReadback();
+  }
 });

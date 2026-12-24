@@ -387,16 +387,33 @@ def test_partner_demo_cockpit_v2_routes_validate_against_frontend_schemas() -> N
     assert comp_resp.status_code == 200
     assert comp_resp.json()["schema"] == "caseproof-finding-drift-v1"
 
-    # Reports catalog MUST stay strictly sorted ascending by snapshot_hash after multiple runs.
+    # Reports catalog MUST stay strictly ordered newest-first by (created_at DESC, snapshot_hash DESC).
     reports_after = client.get(f"/v2/workspace/matters/{DEMO_CASE_ID}/reports")
     assert reports_after.status_code == 200
     _assert_matches_frontend_schema("reports.schema.json", reports_after.json())
-    hashes = [r["snapshot_hash"] for r in reports_after.json()["reports"]]
+    rows = reports_after.json()["reports"]
+    hashes = [r["snapshot_hash"] for r in rows]
     assert len(hashes) >= 3
-    assert hashes == sorted(set(hashes))
+    assert len(hashes) == len(set(hashes))
+    keys = [(r["created_at"], r["snapshot_hash"]) for r in rows]
+    assert keys == sorted(keys, reverse=True)
     assert recheck_dossier["snapshot_hash"] in hashes
+    # Legacy bare 64-hex cursor MUST be rejected with 422 (never HTTP 500).
+    assert (
+        client.get(
+            f"/v2/workspace/matters/{DEMO_CASE_ID}/reports?after={hashes[0]}"
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            f"/v2/workspace/matters/{DEMO_CASE_ID}/reports?after=2026-99-99T99:99:99.000000Z_{hashes[0]}"
+        ).status_code
+        == 422
+    )
+    first_cursor = f"{rows[0]['created_at']}_{rows[0]['snapshot_hash']}"
     after_page = client.get(
-        f"/v2/workspace/matters/{DEMO_CASE_ID}/reports?after={hashes[0]}"
+        f"/v2/workspace/matters/{DEMO_CASE_ID}/reports?after={first_cursor}"
     )
     assert after_page.status_code == 200
     assert [r["snapshot_hash"] for r in after_page.json()["reports"]] == hashes[1:]

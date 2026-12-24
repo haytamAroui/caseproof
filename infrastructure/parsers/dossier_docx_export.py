@@ -15,6 +15,16 @@ from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
 from application.litigation.report_projection import AUTOMATED_COVERAGE_SCOPE, export_scope_preamble
+from application.litigation.review_receipt import (
+    INTEGRITY_NOTICES,
+    PARTS,
+    count_line,
+    count_scope_lines,
+    localized_label,
+    localized_scope_lines,
+    localized_state,
+    receipt_locale,
+)
 from infrastructure.parsers.docx_edit_targets import select_editable_paragraph
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -128,6 +138,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
     from application.litigation.statutory_release import citation_only_export
 
     report = citation_only_export(report)
+    language = receipt_locale(report)
     _validate_derivative_package(original)
     extracted = extract_docx_text_regions(original)
     if not any(r.part == "word/document.xml" for r in extracted.regions):
@@ -176,6 +187,24 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                     node.appendChild(document.createTextNode(part))
                     run.appendChild(node)
 
+        def style_run(run: Any, *, label: bool, heading: bool, mono: bool = False) -> None:
+            properties = element("rPr")
+            fonts = element("rFonts")
+            family = "Source Serif 4" if heading else "JetBrains Mono" if mono else "Inter"
+            for attribute in ("ascii", "hAnsi", "cs"):
+                fonts.setAttributeNS(NS, prefix + attribute, family)
+            properties.appendChild(fonts)
+            if label:
+                properties.appendChild(element("b"))
+            color = element("color")
+            color.setAttributeNS(NS, prefix + "val", "000000")
+            properties.appendChild(color)
+            for tag in ("sz", "szCs"):
+                size = element(tag)
+                size.setAttributeNS(NS, prefix + "val", "28" if heading else "20" if mono else "22")
+                properties.appendChild(size)
+            run.appendChild(properties)
+
         def line(label: str, value: Any = None, *, heading: bool = False, indent: int = 0) -> None:
             nonlocal written
             written += 1
@@ -183,25 +212,27 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 raise ValueError("annotation exceeds supported paragraph count")
             paragraph = element("p")
             properties = element("pPr")
+            if heading:
+                properties.appendChild(element("keepNext"))
+            if written == 1:
+                properties.appendChild(element("pageBreakBefore"))
+            spacing = element("spacing")
+            spacing.setAttributeNS(NS, prefix + "before", "180" if heading else "0")
+            spacing.setAttributeNS(NS, prefix + "after", "100")
+            properties.appendChild(spacing)
             if indent:
                 indentation = element("ind")
                 indentation.setAttributeNS(NS, prefix + "left", str(min(indent, 3) * 360))
                 properties.appendChild(indentation)
-            if heading:
-                spacing = element("spacing")
-                spacing.setAttributeNS(NS, prefix + "before", "180")
-                properties.appendChild(spacing)
-            if properties.childNodes:
-                paragraph.appendChild(properties)
+            paragraph.appendChild(properties)
             header = element("r")
-            header_properties = element("rPr")
-            header_properties.appendChild(element("b"))
-            header.appendChild(header_properties)
-            run_text(header, label + (": " if value is not None else ""))
+            style_run(header, label=True, heading=heading)
+            run_text(header, localized_label(label, language) + (" : " if language == "fr" and value is not None else ": " if value is not None else ""))
             paragraph.appendChild(header)
             if value is not None:
                 content = element("r")
-                run_text(content, scalar(value))
+                style_run(content, label=False, heading=False, mono="SHA-256" in label)
+                run_text(content, scalar(localized_state(label, value, language)))
                 paragraph.appendChild(content)
             body.insertBefore(paragraph, section)
 
@@ -230,7 +261,11 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             else:
                 line(label, value, indent=min(depth, 2))
 
-        line("CaseProof — scoped review annotations / overzicht / annexe", heading=True)
+        line(
+            "CaseProof — scoped review annotations / overzicht / annexe — "
+            + PARTS[0],
+            heading=True,
+        )
         for label, notice in export_scope_preamble(report):
             line(label, notice)
         line(
@@ -239,6 +274,12 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             "authenticity, filing or fidelity certificate is issued.",
         )
         line("Snapshot SHA-256", report["snapshot_hash"])
+        if isinstance(report.get("findings"), list):
+            line(*count_line(report))
+            for label, notice in count_scope_lines(report):
+                line(label, notice)
+            for label, notice in localized_scope_lines(report):
+                line(label, notice)
         scope = report.get("review_completeness")
         if isinstance(scope, dict):
             line("Reviewed release scope", scope.get("release_type", "unknown"))
@@ -310,29 +351,14 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
         if not isinstance(abstentions, list):
             raise ValueError("invalid abstentions structure")
         details("Abstentions / onthoudingen / abstentions", abstentions)
-        if "statutory_export" in report:
-            line("Cited legislation: frozen edition metadata only (not legal applicability).", heading=True)
-            law = report["statutory_export"]["evidence"]
-            line("Law corpus SHA-256", law["corpus_pack_sha256"])
-            if law.get("dataset_scope") == "synthetic_fixture_not_authority":
-                line("Synthetic fixture / dossier fictif / fictief dossier: not legal authority.")
-            if law.get("reviewed_manifest_sha256"):
-                line("Reviewed corpus manifest SHA-256", law["reviewed_manifest_sha256"])
-            for bound in law["rows"]:
-                edition = bound["edition_source"]
-                scope = (f'{edition["act"]} / {edition["article"]} / {edition["language"]} / {edition["edition"]}; '
-                         f'capture {edition["original_sha256"]}; article {edition["derived_sha256"]}'
-                         if edition else "edition unresolved")
-                choice = bound.get("lawyer_edition_choice")
-                if choice:
-                    line("Lawyer-selected edition (not approval of legal applicability)", choice["edition_id"])
-                    line("Parent review snapshot SHA-256", choice["parent_snapshot_hash"])
-                line("Statutory reference", f'{bound["reference_id"]}, {bound["region"]}:{bound["start"]}-{bound["end"]}; {scope}')
-            line("Omitted legal observations", law["omitted_rows"])
         findings = report["findings"]
         decisions = report["human_decisions"]
         if not isinstance(findings, list) or not isinstance(decisions, list):
             raise ValueError("invalid findings or decisions")
+        line(
+            PARTS[1],
+            heading=True,
+        )
         line("Findings / vaststellingen / constatations", heading=True)
         line("Number of detected references", len(findings))
         for index, finding in enumerate(findings, 1):
@@ -422,6 +448,43 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 "confirmation that this actor reviewed every finding, or proof of court filing.",
                 indent=1,
             )
+        line(
+            PARTS[2],
+            heading=True,
+        )
+        sources = report.get("sources")
+        if isinstance(sources, list):
+            line("Preserved source count", len(sources))
+            for source_row in sources:
+                if not isinstance(source_row, dict):
+                    raise ValueError("invalid preserved source row")
+                values = [str(source_row[key]) for key in ("role", "version_id", "sha256") if key in source_row]
+                line("Preserved source", " · ".join(values))
+        if "statutory_export" in report:
+            line("Cited legislation: frozen edition metadata only (not legal applicability).", heading=True)
+            law = report["statutory_export"]["evidence"]
+            line("Law corpus SHA-256", law["corpus_pack_sha256"])
+            if law.get("dataset_scope") == "synthetic_fixture_not_authority":
+                line("Synthetic fixture / dossier fictif / fictief dossier: not legal authority.")
+            if law.get("reviewed_manifest_sha256"):
+                line("Reviewed corpus manifest SHA-256", law["reviewed_manifest_sha256"])
+            for bound in law["rows"]:
+                edition = bound["edition_source"]
+                scope = (f'{edition["act"]} / {edition["article"]} / {edition["language"]} / {edition["edition"]}; '
+                         f'capture {edition["original_sha256"]}; article {edition["derived_sha256"]}'
+                         if edition else "edition unresolved")
+                choice = bound.get("lawyer_edition_choice")
+                if choice:
+                    line("Lawyer-selected edition (not approval of legal applicability)", choice["edition_id"])
+                    line("Parent review snapshot SHA-256", choice["parent_snapshot_hash"])
+                line("Statutory reference", f'{bound["reference_id"]}, {bound["region"]}:{bound["start"]}-{bound["end"]}; {scope}')
+            line("Omitted legal observations", law["omitted_rows"])
+        else:
+            line("Statutory evidence", "not attached to this release")
+        # No untyped Luna/Decision-1 summary may enter this signed review record.
+        line(PARTS[3], heading=True)
+        for label, notice in INTEGRITY_NOTICES:
+            line(label, notice)
         output = io.BytesIO()
         with ZipFile(output, "w", ZIP_DEFLATED) as target:
             for entry in source.infolist():

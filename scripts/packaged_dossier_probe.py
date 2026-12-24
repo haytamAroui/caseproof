@@ -78,22 +78,23 @@ def _record_all_source_rights_in_ui(page: Page, filenames: tuple[str, ...]) -> N
         panel.locator('input[name="authorization_reference"]').fill("Synthetic fixture mandate")
         panel.get_by_label("Process (verify, extract text & OCR)").check()
         panel.get_by_label("Export within this matter").check()
-        panel.get_by_role("button", name="Record processing rights (v1)").click()
-        panel.get_by_text("Processing rights saved and confirmed as version v1", exact=False).wait_for(
+        panel.get_by_role("button", name="Record processing rights (version 1)").click()
+        panel.get_by_text("Processing rights saved and confirmed as version 1", exact=False).wait_for(
             timeout=30_000
         )
 
 
 def _confirm_inventory_in_ui(page: Page) -> None:
     for num, filename in (("1", "exhibit1.pdf"), ("2", "exhibit2.pdf")):
-        fieldset = page.locator("fieldset").filter(
-            has=page.locator(f'xpath=./legend[normalize-space(.)="piece {num}"]')
-        ).first
-        fieldset.get_by_label("Preserved exhibit").select_option(label=filename)
-        fieldset.locator('input[name="page-label"]').fill("1")
-        fieldset.locator('input[name="pdf-page"]').fill("1")
-        fieldset.locator('input[name="mapping-rationale"]').fill("Synthetic page mapping")
-        fieldset.get_by_role("button", name="Add inspected mapping").click()
+        edit_btn = page.get_by_role("button", name=re.compile(rf"^(Edit|Editing) piece {num}$"))
+        edit_btn.first.click()
+        editor = page.locator(f'fieldset.inventory-editor-card[data-exhibit-key="piece:{num}"]').first
+        editor.wait_for(timeout=30_000)
+        editor.get_by_label("Preserved exhibit").select_option(label=filename)
+        editor.locator('input[name="page-label"]').fill("1")
+        editor.locator('input[name="pdf-page"]').fill("1")
+        editor.locator('input[name="mapping-rationale"]').fill("Synthetic page mapping")
+        editor.get_by_role("button", name="Add inspected mapping").click()
     page.get_by_label("I reviewed the inventory and declare it complete", exact=False).check()
     page.get_by_role("button", name="Save inventory confirmation").click()
     page.get_by_text("Inventory confirmation saved and freshly read back.", exact=False).wait_for(
@@ -101,7 +102,26 @@ def _confirm_inventory_in_ui(page: Page) -> None:
     )
 
 
+def _select_report_tab(page: Page, pattern: str) -> None:
+    tab = page.get_by_role("tab", name=re.compile(pattern, re.I)).first
+    tab.wait_for(timeout=30_000)
+    if tab.get_attribute("aria-selected") != "true":
+        tab.click()
+
+
+def _open_matter_catalog(page: Page) -> None:
+    """Use the sole contextual navigation, including its collapsed mobile state."""
+    journey = page.get_by_role("navigation", name="Matter workflow")
+    journey.wait_for(timeout=30_000)
+    matter_link = journey.get_by_role("link", name="Matter", exact=True)
+    if not matter_link.is_visible():
+        journey.locator("button.cockpit-journey-toggle").click()
+    matter_link.click()
+    page.wait_for_url(re.compile(r"/workspace/?$"), timeout=30_000)
+
+
 def _review_exhibit_and_legal_in_ui(page: Page, *, rationale_suffix: str) -> None:
+    _select_report_tab(page, r"^Verification\b")
     # 1. Inspect exhibit PDF page via pdfjs-dist and record human decision.
     review_section = page.locator('#inspection section.review-panel[aria-label="Human review"]').first
     review_section.wait_for(timeout=30_000)
@@ -145,6 +165,7 @@ def _review_exhibit_and_legal_in_ui(page: Page, *, rationale_suffix: str) -> Non
     ).wait_for(timeout=30_000)
 
     # 2. Expand Article 8.5 legal finding, inspect, and confirm contradiction.
+    _select_report_tab(page, r"^Legal sources\b")
     legal_section = page.locator('section[aria-labelledby="dossier-legal-heading"]').first
     legal_details = legal_section.locator("details").filter(has_text="Article 8.5").first
     if not legal_details.evaluate("(node) => node.open"):
@@ -162,6 +183,7 @@ def _review_exhibit_and_legal_in_ui(page: Page, *, rationale_suffix: str) -> Non
     legal_review.get_by_text(
         "Decision saved and confirmed from the current signed ledger.", exact=False
     ).wait_for(timeout=30_000)
+    _select_report_tab(page, r"^Verification\b")
 
 
 def _sign_in_browser(page: Page, origin: str, email: str, password: str) -> str:
@@ -396,8 +418,11 @@ def exercise(
         initial_snapshot = re.search(r"snapshot=([0-9a-f]{64})", initial_url).group(1)  # type: ignore[union-attr]
 
         # 5. Verify deterministic findings + Luna Pass 1 & Pass 2 extraction.
+        _select_report_tab(page, r"^Legal sources\b")
         legal_section = page.locator('section[aria-labelledby="dossier-legal-heading"]').first
         legal_section.get_by_text("Article 8.5", exact=False).first.wait_for(timeout=30_000)
+        assert legal_section.locator("summary").filter(has_text="7.1").count() == 0
+        _select_report_tab(page, r"^AI review\b")
         deep_section = page.locator('section[aria-label="Passages to review"]').first
         deep_section.wait_for(timeout=60_000)
         deep_section.get_by_text("Pass 2 omission candidates", exact=False).wait_for(timeout=60_000)
@@ -434,7 +459,6 @@ def exercise(
         rows = report["legal_check"]["rows"]
         assert any(row["article"] == "8.5" and row["status"] == "FAIL" for row in rows)
         assert not any("7.1" in row["citation"] for row in rows)
-        assert legal_section.locator("summary").filter(has_text="7.1").count() == 0
         pages = exhibit_pages(report)
         assert any(page == 1 for page, _ in pages)
         print(f"Snapshot exhibits={len(pages)} mapped={sum(p is not None for p, _ in pages)} "
@@ -501,6 +525,7 @@ def exercise(
         assert corrected_brief != initial_brief, "Expected a new draft version ID after correction"
 
         # Verify old AI opinions invalidated & ZERO automatic AI calls fired.
+        _select_report_tab(page, r"^AI review\b")
         page.get_by_text(
             "no recorded authorization covers this revision", exact=False
         ).wait_for(timeout=30_000)
@@ -519,6 +544,7 @@ def exercise(
             set_stub_fail_next(1)
         page.get_by_role("button", name="Verify dossier").click()
         page.wait_for_url(re.compile(r"/workspace/matters/.+/briefs/.+\?snapshot=[0-9a-f]{64}"), timeout=90_000)
+        _select_report_tab(page, r"^AI review\b")
         page.get_by_text(
             "could not finish due to a provider error", exact=False
         ).wait_for(timeout=30_000)
@@ -582,19 +608,15 @@ def exercise(
         print("Browser-downloaded DOCX verified against manifest SHA-256 and reopened", flush=True)
 
         # Navigate via in-app catalog links (memory-only session clears on full reload).
-        page.get_by_role("navigation", name="Primary workspace").get_by_role(
-            "link", name="Matter"
-        ).click()
-        page.locator("a.matter-table-row").filter(has_text=case).first.click()
+        _open_matter_catalog(page)
+        page.locator(f'li[data-case-id="{case}"] a.matter-table-row').click()
         page.locator("a.report-table-row").filter(has_text=initial_snapshot).first.click()
         page.get_by_text("Historical report · read-only", exact=False).wait_for(timeout=30_000)
         print("Historical read-only report reopened via browser UI", flush=True)
 
         # 10b. Verify per-dossier confidentiality isolation & live reclassification on the same stack.
         if register_ai_classification is not None:
-            page.get_by_role("navigation", name="Primary workspace").get_by_role(
-                "link", name="Matter"
-            ).click()
+            _open_matter_catalog(page)
             page.get_by_role("link", name="Create a private matter").click()
             conf_org = page.get_by_label("Organization")
             conf_org.wait_for(timeout=30_000)
@@ -639,6 +661,7 @@ def exercise(
             page.wait_for_url(re.compile(r"/workspace/matters/.+/briefs/.+\?snapshot=[0-9a-f]{64}"), timeout=90_000)
             conf_brief = re.search(r"/briefs/([0-9a-f-]{36})", page.url).group(1)  # type: ignore[union-attr]
             conf_snap = re.search(r"snapshot=([0-9a-f]{64})", page.url).group(1)  # type: ignore[union-attr]
+            _select_report_tab(page, r"^Legal sources\b")
             page.locator('section[aria-labelledby="dossier-legal-heading"]').first.wait_for(timeout=30_000)
             assert page.get_by_role("button", name="Sign in", exact=True).count() == 0
             conf_base = f"/v2/matters/{conf_case}/briefs/{conf_brief}/dossier"

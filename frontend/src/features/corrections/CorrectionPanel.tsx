@@ -5,14 +5,21 @@ import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { ApiError, parseDossier } from '../../shared/api';
 import validateLocator from '../../shared/api/docx-locator-v1-generated-validator';
 import { useLocale } from '../../shared/i18n';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
-import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
+import {
+  Button,
+  Notice,
+  UnsavedChanges,
+  useDirtyGuard,
+  useRegisterDirty,
+} from '../../shared/ui';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
 import { ParagraphComparison } from './ParagraphComparison';
 import { FrozenEditionComparison } from './FrozenEditionComparison';
-import { comparisonCounts, findingReasons } from './comparison';
+import { comparisonCounts } from './comparison';
 import { boundedRedline } from './boundedRedline';
+import { RecheckDeltaTable } from './RecheckDeltaTable';
+import type { DriftRow } from './deltaRows';
 
 type Scope = { caseId: string; briefId: string; snapshot: string };
 type Preview = {
@@ -89,13 +96,6 @@ function commitReceipt(x: unknown): Commit {
     throw Error('Activation not confirmed');
   return r as Commit;
 }
-type DriftRow = {
-  previous_reference_id: string | null;
-  current_reference_id: string | null;
-  status: 'unchanged' | 'changed' | 'uncertain' | 'added' | 'removed';
-  reasons: string[];
-  review_transfer: 'never';
-};
 type Drift = {
   schema: 'caseproof-finding-drift-v1';
   previous_brief_id: string;
@@ -211,6 +211,8 @@ function parseDrift(
 
   const oldIds = new Set(previous.findings.map((item) => item.reference_id));
   const newIds = new Set(current.findings.map((item) => item.reference_id));
+  const oldSeen = new Set<string>();
+  const newSeen = new Set<string>();
   for (const entry of envelope.rows) {
     const row = record(entry);
     const before = row.previous_reference_id;
@@ -233,7 +235,20 @@ function parseDrift(
       )
     )
       throw Error('Unverified reference correspondence row');
+    if (
+      (typeof before === 'string' && oldSeen.has(before)) ||
+      (typeof after === 'string' && newSeen.has(after)) ||
+      ((row.status === 'unchanged' || row.status === 'changed') &&
+        (before === null || after === null)) ||
+      (row.status === 'added' && (before !== null || after === null)) ||
+      (row.status === 'removed' && (before === null || after !== null))
+    )
+      throw Error('Duplicate or malformed reference correspondence');
+    if (typeof before === 'string') oldSeen.add(before);
+    if (typeof after === 'string') newSeen.add(after);
   }
+  if (oldSeen.size !== oldIds.size || newSeen.size !== newIds.size)
+    throw Error('Incomplete reference correspondence');
   return envelope as Drift;
 }
 
@@ -251,6 +266,7 @@ export function CorrectionPanel({
 }) {
   const { t } = useLocale();
   const navigate = useNavigate();
+  const dirtyGuard = useDirtyGuard();
   const session = useSession();
   const before = finding.literal;
   const [after, setAfter] = useState('');
@@ -541,13 +557,18 @@ export function CorrectionPanel({
     }
   }
   const redline = preview ? boundedRedline(before, after) : null;
+  const dirty = Boolean((after.trim() || preview) && !command) || unknown;
+  const registeredInGuard = useRegisterDirty(
+    `correction:${scope.snapshot}:${finding.reference_id}`,
+    dirty,
+  );
   return (
     <section
       className="draft-context correction-card"
       aria-label="Correction preview and recheck"
       aria-busy={busy}
     >
-      <UnsavedChanges dirty={Boolean(preview && !command)} />
+      {!registeredInGuard && <UnsavedChanges dirty={dirty} />}
       <h3>{t('correctionTitle')}</h3>
       {stale && <p role="alert">Stale draft. Reopen the current report.</p>}
       <CorrectionRecovery
@@ -656,8 +677,12 @@ export function CorrectionPanel({
       {rechecked && !busy && !comparison && (
         <Button
           onClick={() =>
-            navigate(
-              `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
+            dirtyGuard.requestTransition(
+              () =>
+                navigate(
+                  `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
+                ),
+              { scope: 'all' },
             )
           }
         >
@@ -698,20 +723,25 @@ export function CorrectionPanel({
                 and unsupported citations require renewed human inspection. No
                 prior signed decision is carried forward.
               </Notice>
-              <ul>
-                {drift.rows.map((row, index) => (
-                  <li
-                    key={`${row.previous_reference_id ?? 'new'}-${row.current_reference_id ?? 'gone'}-${index}`}
-                  >
-                    <strong>{row.status}</strong> — previous{' '}
-                    {row.previous_reference_id ?? 'none'}; rechecked{' '}
-                    {row.current_reference_id ?? 'none'}.
-                    {row.reasons.length > 0 && (
-                      <span> Reasons: {row.reasons.join(', ')}.</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <details className="recheck-drift-details">
+                <summary>
+                  {t('recheckTechDetailsSummary')} ({drift.rows.length})
+                </summary>
+                <ul>
+                  {drift.rows.map((row, index) => (
+                    <li
+                      key={`${row.previous_reference_id ?? 'new'}-${row.current_reference_id ?? 'gone'}-${index}`}
+                    >
+                      <strong>{row.status}</strong> — previous{' '}
+                      {row.previous_reference_id ?? 'none'}; rechecked{' '}
+                      {row.current_reference_id ?? 'none'}.
+                      {row.reasons.length > 0 && (
+                        <span> Reasons: {row.reasons.join(', ')}.</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </section>
           ) : (
             <Notice>
@@ -719,58 +749,25 @@ export function CorrectionPanel({
               Previous review cannot be transferred to the new draft.
             </Notice>
           )}
-          {(
-            [
-              ['Previous report', comparison.old],
-              ['Rechecked report', comparison.current],
-            ] as const
-          ).map(([label, report]) => (
-            <section key={report.snapshot_hash}>
-              <h4>{label}</h4>
-              <p>
-                Draft: {report.brief_id} · Snapshot: {report.snapshot_hash}
-              </p>
-              <h5>Coverage</h5>
-              <WordParagraphScope value={report.coverage.word_paragraph_scan} />
-              <pre>{JSON.stringify(report.coverage, null, 2)}</pre>
-              <h5>Findings</h5>
-              {report.findings.map((item) => (
-                <div key={item.reference_id}>
-                  <p>
-                    {item.literal} ({item.reference_id})
-                  </p>
-                  <p>
-                    Identity: {item.identity} · Page: {item.page_mapping} ·
-                    Fidelity: {item.fidelity} · Support: {item.support}
-                  </p>
-                  {findingReasons(item).length > 0 && (
-                    <ul
-                      aria-label={`Reasons for ${item.reference_id} in ${label}`}
-                    >
-                      {findingReasons(item).map(([name, reason]) => (
-                        <li key={name}>
-                          {name}: {reason}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Button
-                    onClick={() =>
-                      navigate(
-                        `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(report.brief_id)}?snapshot=${encodeURIComponent(report.snapshot_hash)}&finding=${encodeURIComponent(item.reference_id)}`,
-                      )
-                    }
-                  >
-                    Open {item.reference_id} in {label.toLowerCase()}
-                  </Button>
-                </div>
-              ))}
-            </section>
-          ))}
+          <RecheckDeltaTable
+            caseId={scope.caseId}
+            previous={comparison.old}
+            current={comparison.current}
+            drift={drift?.rows ?? null}
+            onOpenFinding={(url) =>
+              dirtyGuard.requestTransition(() => navigate(url), {
+                scope: 'all',
+              })
+            }
+          />
           <Button
             onClick={() =>
-              navigate(
-                `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(comparison.current.brief_id)}?snapshot=${comparison.current.snapshot_hash}`,
+              dirtyGuard.requestTransition(
+                () =>
+                  navigate(
+                    `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(comparison.current.brief_id)}?snapshot=${comparison.current.snapshot_hash}`,
+                  ),
+                { scope: 'all' },
               )
             }
           >

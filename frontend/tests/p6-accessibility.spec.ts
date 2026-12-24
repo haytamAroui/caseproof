@@ -30,10 +30,11 @@ const report = {
 };
 test('P6 NL/FR/EN, keyboard, reflow, reduced motion, forced colors and axe', async ({
   page,
+  baseURL,
 }) => {
   const external: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).origin !== 'http://127.0.0.1:4173')
+    if (new URL(request.url()).origin !== new URL(baseURL!).origin)
       external.push(request.url());
   });
   await page.addInitScript(() => {
@@ -71,12 +72,22 @@ test('P6 NL/FR/EN, keyboard, reflow, reduced motion, forced colors and axe', asy
   await expect(
     page.getByRole('heading', { name: 'Review the evidence' }),
   ).toBeVisible();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: /Queue/ })
+    .click();
   const english = page.getByRole('button', { name: examples[2]! });
   await english.focus();
   await expect(english).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(english).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { name: examples[2]! })).toBeVisible();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: /Queue/ })
+    .click();
+  await expect(
+    page.getByRole('button', { name: examples[2]! }),
+  ).toHaveAttribute('aria-current', 'true');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -1,27 +1,30 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiClient, parseReports } from '../../shared/api';
+import { REPORT_CURSOR_RE } from '../../shared/api/reports';
 import { useLocale } from '../../shared/i18n';
 import { useSession } from '../../shared/session';
 import { Button, IconFileCheck, IconInbox, Notice } from '../../shared/ui';
 export function ReportsScreen({ api }: { api: ApiClient }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { caseId = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const after = params.get('after');
+  const rawAfter = params.get('after');
+  const legacyBookmark = rawAfter !== null && /^[0-9a-f]{64}$/.test(rawAfter);
+  const after = legacyBookmark ? null : rawAfter;
   const session = useSession();
   const valid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
       caseId,
     ) &&
-    (after === null || /^[0-9a-f]{64}$/.test(after));
+    (after === null || REPORT_CURSOR_RE.test(after));
   const query = useQuery({
     queryKey: ['reports', session.epoch, caseId, after],
     enabled: valid && session.connected,
     queryFn: async ({ signal }) =>
       parseReports(
         await api.get(
-          `/v2/workspace/matters/${encodeURIComponent(caseId)}/reports${after ? `?after=${after}` : ''}`,
+          `/v2/workspace/matters/${encodeURIComponent(caseId)}/reports${after ? `?after=${encodeURIComponent(after)}` : ''}`,
           signal,
         ),
         caseId,
@@ -46,21 +49,15 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
           </Link>
         </div>
       </header>
-      <Notice>
-        Reports are ordered by snapshot identifier, not by date. Each is a
-        historical check; opening it rechecks current access and source
-        bindings. No new check runs when you select a report.
-      </Notice>
+      <Notice>{t('reportsChronologicalNotice')}</Notice>
+      {legacyBookmark ? <Notice>{t('reportsLegacyBookmark')}</Notice> : null}
       {!valid ? (
-        <Notice error>This matter link is invalid.</Notice>
+        <Notice error>{t('reportsInvalidLinkNotice')}</Notice>
       ) : query.isPending ? (
-        <Notice>Loading preserved reports…</Notice>
+        <Notice>{t('reportsLoadingNotice')}</Notice>
       ) : query.isError ? (
         <>
-          <Notice error>
-            Reports are unavailable for this matter. No cached reports are
-            shown.
-          </Notice>
+          <Notice error>{t('reportsUnavailableNotice')}</Notice>
           <Button
             className="button-secondary button-compact"
             onClick={() => {
@@ -68,16 +65,16 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
             }}
             disabled={query.isFetching}
           >
-            Refresh reports
+            {t('reportsRefreshBtn')}
           </Button>
         </>
       ) : query.data.reports.length === 0 ? (
         <div className="empty-state-card" role="status">
           <IconInbox size={22} />
-          <p>
-            No preserved reports were returned for this matter. Intake and
-            running a new check are not available in this screen yet.
-          </p>
+          <p>{t('reportsEmptyBody')}</p>
+          <Link className="button" to={`/matters/${caseId}/sources`}>
+            {t('reportsEmptyCta')}
+          </Link>
         </div>
       ) : (
         <>
@@ -105,14 +102,25 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
                       </code>
                     </span>
                   </span>
-                  <span className="small">
-                    Created:{' '}
-                    {new Intl.DateTimeFormat('en-BE', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                      timeZone: 'Europe/Brussels',
-                    }).format(new Date(report.created_at))}{' '}
-                    (Europe/Brussels)
+                  <span className="small tabular-nums">
+                    {t('reportsCreatedPrefix')}{' '}
+                    {(() => {
+                      const parsed = new Date(report.created_at);
+                      if (Number.isNaN(parsed.getTime()))
+                        return report.created_at;
+                      return `${new Intl.DateTimeFormat(
+                        locale === 'fr'
+                          ? 'fr-BE'
+                          : locale === 'nl'
+                            ? 'nl-BE'
+                            : 'en-GB',
+                        {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                          timeZone: 'Europe/Brussels',
+                        },
+                      ).format(parsed)} ${t('reportsTzLabel')}`;
+                    })()}
                   </span>
                 </Link>
                 <Link
@@ -124,13 +132,13 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
               </li>
             ))}
           </ul>
-          <nav className="catalog-actions" aria-label="Report pages">
+          <nav className="catalog-actions" aria-label={t('reportsPagesNav')}>
             <Button
               className="button-secondary button-compact"
               disabled={after === null}
               onClick={() => setParams({})}
             >
-              First reports
+              {t('reportsFirstBtn')}
             </Button>
             <Button
               className="button-secondary button-compact"
@@ -140,7 +148,7 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
                   setParams({ after: query.data.next_cursor });
               }}
             >
-              Next reports
+              {t('reportsNextBtn')}
             </Button>
           </nav>
         </>

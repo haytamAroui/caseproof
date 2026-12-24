@@ -1,0 +1,254 @@
+[
+  {
+    "name": "ink on surface",
+    "fg": "--ink",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "ink on paper",
+    "fg": "--ink",
+    "bg": "--paper",
+    "kind": "text"
+  },
+  {
+    "name": "ink on cp-canvas",
+    "fg": "--ink",
+    "bg": "--cp-canvas",
+    "kind": "text"
+  },
+  {
+    "name": "muted on surface",
+    "fg": "--muted",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "muted on paper",
+    "fg": "--muted",
+    "bg": "--paper",
+    "kind": "text"
+  },
+  {
+    "name": "muted on cp-canvas",
+    "fg": "--muted",
+    "bg": "--cp-canvas",
+    "kind": "text"
+  },
+  {
+    "name": "success on success-bg",
+    "fg": "--success",
+    "bg": "--success-bg",
+    "kind": "text"
+  },
+  {
+    "name": "success on success-background",
+    "fg": "--success",
+    "bg": "--success-background",
+    "kind": "text"
+  },
+  {
+    "name": "success on surface",
+    "fg": "--success",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "danger on danger-bg",
+    "fg": "--danger",
+    "bg": "--danger-bg",
+    "kind": "text"
+  },
+  {
+    "name": "danger on surface",
+    "fg": "--danger",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "warning on warning-bg",
+    "fg": "--warning",
+    "bg": "--warning-bg",
+    "kind": "text"
+  },
+  {
+    "name": "warning on warning-background",
+    "fg": "--warning",
+    "bg": "--warning-background",
+    "kind": "text"
+  },
+  {
+    "name": "warning on surface",
+    "fg": "--warning",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "impossible on impossible-bg",
+    "fg": "--impossible",
+    "bg": "--impossible-bg",
+    "kind": "text"
+  },
+  {
+    "name": "impossible on surface",
+    "fg": "--impossible",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "unverified on unverified-bg",
+    "fg": "--unverified",
+    "bg": "--unverified-bg",
+    "kind": "text"
+  },
+  {
+    "name": "unverified on surface",
+    "fg": "--unverified",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "recheck on recheck-bg",
+    "fg": "--recheck",
+    "bg": "--recheck-bg",
+    "kind": "text"
+  },
+  {
+    "name": "derived (human) on derived-bg",
+    "fg": "--derived",
+    "bg": "--derived-bg",
+    "kind": "text"
+  },
+  {
+    "name": "derived (human) on surface",
+    "fg": "--derived",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "brand-petrol on surface",
+    "fg": "--brand-petrol",
+    "bg": "--surface",
+    "kind": "text"
+  },
+  {
+    "name": "focus on surface",
+    "fg": "--focus",
+    "bg": "--surface",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on paper",
+    "fg": "--focus",
+    "bg": "--paper",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on surface",
+    "fg": "--control-line",
+    "bg": "--surface",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on paper",
+    "fg": "--control-line",
+    "bg": "--paper",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on paper-raised",
+    "fg": "--control-line",
+    "bg": "--paper-raised",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on paper-raised",
+    "fg": "--focus",
+    "bg": "--paper-raised",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on cp-canvas",
+    "fg": "--control-line",
+    "bg": "--cp-canvas",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on cp-canvas",
+    "fg": "--focus",
+    "bg": "--cp-canvas",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on cp-surface",
+    "fg": "--control-line",
+    "bg": "--cp-surface",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on cp-surface",
+    "fg": "--focus",
+    "bg": "--cp-surface",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on cp-surface-hover",
+    "fg": "--control-line",
+    "bg": "--cp-surface-hover",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on cp-surface-hover",
+    "fg": "--focus",
+    "bg": "--cp-surface-hover",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on cp-surface-active",
+    "fg": "--control-line",
+    "bg": "--cp-surface-active",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on cp-surface-active",
+    "fg": "--focus",
+    "bg": "--cp-surface-active",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on cp-slab",
+    "fg": "--control-line",
+    "bg": "--cp-slab",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on cp-slab",
+    "fg": "--focus",
+    "bg": "--cp-slab",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on cp-floating",
+    "fg": "--control-line",
+    "bg": "--cp-floating",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on cp-floating",
+    "fg": "--focus",
+    "bg": "--cp-floating",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on viewer-mat",
+    "fg": "--control-line",
+    "bg": "--viewer-mat",
+    "kind": "ui"
+  },
+  {
+    "name": "focus on viewer-mat",
+    "fg": "--focus",
+    "bg": "--viewer-mat",
+    "kind": "ui"
+  }
+]

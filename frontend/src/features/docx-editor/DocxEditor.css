@@ -361,16 +361,40 @@ no fake page-fidelity. */
 .docx-word-handoff {
   background: var(--paper, #f6f6f3);
 }
-.docx-editor-sidebar,
-.docx-editor-revisions,
-.docx-editor-document,
 .docx-editor button,
 .docx-block textarea,
 .docx-revision select,
 .docx-word-review textarea {
   background-color: var(--surface);
   color: var(--ink);
+  border-color: var(--control-line);
+}
+.docx-editor-sidebar,
+.docx-editor-revisions,
+.docx-editor-document {
+  background-color: var(--surface);
+  color: var(--ink);
   border-color: var(--line);
+}
+@media (max-width: 767px) {
+  .docx-editor {
+    padding: 12px 12px 32px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .docx-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docx-editor-heading {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .docx-ribbon {
+    padding: 10px 12px;
+  }
+  .docx-mono {
+    overflow-wrap: anywhere;
+  }
 }
 .docx-editor-toolbar span,
 .docx-block header small,
@@ -409,4 +433,23 @@ no fake page-fidelity. */
   .docx-editor button {
     transition: none;
   }
+}
+
+/* These groups fence mutually exclusive editing modes and unknown commits. */
+.docx-local-tools {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.docx-activated {
+  overflow-wrap: anywhere;
+}
+.docx-activated > button {
+  min-height: 44px;
+}
+.docx-editor button,
+.docx-editor select,
+.docx-word-handoff button {
+  min-height: 44px;
 }

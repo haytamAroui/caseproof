@@ -1,3 +1,4 @@
+import { useIntakeCopy } from './intakeCopy';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,7 +18,14 @@ import type {
 import { hasForbiddenReferenceChar } from '../../shared/api/sourceRights';
 import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
-import { Button, IconTone, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  IconTone,
+  Notice,
+  UnsavedChanges,
+  useRegisterDirty,
+  useDirtyGuard,
+} from '../../shared/ui';
 
 type SourceRightsPanelProps = {
   api: ApiClient;
@@ -25,6 +33,13 @@ type SourceRightsPanelProps = {
   documentId: string;
   versionId: string;
   filename: string;
+  /** Controlled mode used by the single-drawer Intake table (M2.1). */
+  defaultOpen?: boolean;
+  hideToggle?: boolean;
+  onClose?: () => void;
+  onDirtyStateChange?: (dirty: boolean) => void;
+  onSavingChange?: (saving: boolean) => void;
+  onUncertainChange?: (uncertain: boolean) => void;
 };
 
 type WritePhase = 'idle' | 'saving' | 'unknown';
@@ -75,10 +90,17 @@ export function SourceRightsPanel({
   documentId,
   versionId,
   filename,
+  defaultOpen = false,
+  hideToggle = false,
+  onClose,
+  onDirtyStateChange,
+  onSavingChange,
+  onUncertainChange,
 }: SourceRightsPanelProps) {
   const { t, locale } = useLocale();
+  const guard = useDirtyGuard();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [lastReceipt, setLastReceipt] = useState<LastReceipt | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [phase, setPhase] = useState<WritePhase>('idle');
@@ -98,11 +120,30 @@ export function SourceRightsPanel({
 
   useEffect(() => {
     mountedRef.current = true;
+    const holder = abortRef;
     return () => {
       mountedRef.current = false;
-      abortRef.current?.abort();
+      holder.current?.abort();
     };
   }, []);
+
+  const isDirty = editorDirty || phase !== 'idle';
+  const registeredInGuard = useRegisterDirty(
+    `source-rights:${versionId}`,
+    isDirty,
+    'finding',
+  );
+
+  useEffect(() => {
+    onDirtyStateChange?.(isDirty);
+  }, [isDirty, onDirtyStateChange]);
+
+  useEffect(() => {
+    onSavingChange?.(phase === 'saving');
+  }, [phase, onSavingChange]);
+  useEffect(() => {
+    onUncertainChange?.(phase === 'unknown');
+  }, [phase, onUncertainChange]);
 
   const panelId = useId();
   const headingId = useId();
@@ -168,25 +209,27 @@ export function SourceRightsPanel({
       blockReason === 'parent_classification_mismatch');
 
   const editorVersion =
-    phase !== 'idle' && frozenEditorVersion !== null
+    (phase !== 'idle' || editorDirty) && frozenEditorVersion !== null
       ? frozenEditorVersion
       : (current?.recorded.policy_version ?? 0);
 
   return (
     <div className="source-rights-container">
-      <UnsavedChanges dirty={editorDirty || phase !== 'idle'} />
-      <div className="source-rights-trigger">
-        <Button
-          className="source-rights-toggle"
-          disabled={phase === 'saving'}
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={`${toggleText}: ${filename}`}
-          onClick={() => setOpen((prev) => !prev)}
-        >
-          {toggleText}
-        </Button>
-      </div>
+      {!registeredInGuard && <UnsavedChanges dirty={isDirty} />}
+      {!hideToggle && (
+        <div className="source-rights-trigger">
+          <Button
+            className="source-rights-toggle"
+            disabled={phase === 'saving'}
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={`${toggleText}: ${filename}`}
+            onClick={() => setOpen((prev) => !prev)}
+          >
+            {toggleText}
+          </Button>
+        </div>
+      )}
 
       {open && (
         <section
@@ -198,15 +241,33 @@ export function SourceRightsPanel({
             <h3 id={headingId}>
               {t('rightsPanelHeading')} — <span>{filename}</span>
             </h3>
-            <Button
-              disabled={query.isFetching || phase === 'saving'}
-              onClick={() => void handleRefresh()}
-              className="source-rights-refresh"
-            >
-              {query.isFetching
-                ? t('rightsRefreshingBtn')
-                : t('rightsRefreshBtn')}
-            </Button>
+            <div className="catalog-actions">
+              <Button
+                disabled={query.isFetching || phase === 'saving'}
+                onClick={(event) => {
+                  if (phase === 'unknown') void handleRefresh();
+                  else
+                    guard.requestTransition(() => void handleRefresh(), {
+                      scope: 'finding',
+                      restoreFocus: event.currentTarget,
+                    });
+                }}
+                className="source-rights-refresh button-secondary button-compact"
+              >
+                {query.isFetching
+                  ? t('rightsRefreshingBtn')
+                  : t('rightsRefreshBtn')}
+              </Button>
+              {onClose && (
+                <Button
+                  disabled={phase === 'saving'}
+                  className="button-secondary button-compact"
+                  onClick={onClose}
+                >
+                  {t('rightsToggleClose')}
+                </Button>
+              )}
+            </div>
           </div>
 
           <p className="source-rights-scope-note">{t('rightsScopeNote')}</p>
@@ -220,24 +281,39 @@ export function SourceRightsPanel({
           )}
 
           {lastReceipt && (
-            <Notice
-              error={lastReceipt.currentVersion > lastReceipt.policyVersion}
+            <div
+              className={
+                lastReceipt.currentVersion > lastReceipt.policyVersion
+                  ? 'report-failure-banner'
+                  : undefined
+              }
+              data-tone={
+                lastReceipt.currentVersion > lastReceipt.policyVersion
+                  ? 'warning'
+                  : undefined
+              }
             >
-              {lastReceipt.currentVersion > lastReceipt.policyVersion
-                ? `${t('rightsSupersededNoticePrefix')}${lastReceipt.policyVersion}${t('rightsSupersededNoticeMid')}${lastReceipt.currentVersion}.`
-                : lastReceipt.replay
-                  ? `${t('rightsReplayedNoticePrefix')}${lastReceipt.policyVersion}.`
-                  : `${t('rightsSavedNoticePrefix')}${lastReceipt.policyVersion}.`}
-            </Notice>
+              <Notice>
+                {lastReceipt.currentVersion > lastReceipt.policyVersion
+                  ? `${t('rightsSupersededNoticePrefix')}${lastReceipt.policyVersion}${t('rightsSupersededNoticeMid')}${lastReceipt.currentVersion}.`
+                  : lastReceipt.replay
+                    ? `${t('rightsReplayedNoticePrefix')}${lastReceipt.policyVersion}.`
+                    : `${t('rightsSavedNoticePrefix')}${lastReceipt.policyVersion}.`}
+              </Notice>
+            </div>
           )}
 
           {current && (
             <>
               {blockReason === 'parent_missing' && (
-                <Notice error>{t('rightsParentMissingNotice')}</Notice>
+                <div className="report-failure-banner" data-tone="warning">
+                  <Notice>{t('rightsParentMissingNotice')}</Notice>
+                </div>
               )}
               {blockReason === 'parent_classification_mismatch' && (
-                <Notice error>{t('rightsParentMismatchNotice')}</Notice>
+                <div className="report-failure-banner" data-tone="warning">
+                  <Notice>{t('rightsParentMismatchNotice')}</Notice>
+                </div>
               )}
 
               <section
@@ -267,12 +343,19 @@ export function SourceRightsPanel({
                   current.recorded.policy_status === 'present' &&
                   current.recorded_by_user_id &&
                   current.recorded_at && (
-                    <p className="source-rights-meta tabular-nums">
-                      {t('rightsRecordedByPrefix')}
-                      <code>{current.recorded_by_user_id}</code> ·{' '}
-                      {formatRecordedAt(current.recorded_at, locale)} (
-                      {t('rightsTimezoneBrussels')})
-                    </p>
+                    <div className="source-rights-meta tabular-nums">
+                      <p>
+                        {formatRecordedAt(current.recorded_at, locale)} (
+                        {t('rightsTimezoneBrussels')})
+                      </p>
+                      <details className="small">
+                        <summary>{t('rightsIdentifiersSummary')}</summary>
+                        <p>
+                          {t('rightsRecordedByPrefix')}
+                          <code>{current.recorded_by_user_id}</code>
+                        </p>
+                      </details>
+                    </div>
                   )}
                 <ProjectionGrid projection={current.recorded} />
               </section>
@@ -281,14 +364,19 @@ export function SourceRightsPanel({
                 <div className="source-rights-inherited">
                   <h4>{t('rightsInheritedHeading')}</h4>
                   <p>{t('rightsInheritedNote')}</p>
-                  <ul>
-                    {current.effective_parent_policy_versions.map((parent) => (
-                      <li key={parent.version_id} className="tabular-nums">
-                        <code>{parent.version_id}</code> · v
-                        {parent.policy_version}
-                      </li>
-                    ))}
-                  </ul>
+                  <details className="small">
+                    <summary>{t('rightsIdentifiersSummary')}</summary>
+                    <ul>
+                      {current.effective_parent_policy_versions.map(
+                        (parent) => (
+                          <li key={parent.version_id} className="tabular-nums">
+                            <code>{parent.version_id}</code> ·{' '}
+                            {t('rightsVersionWord')} {parent.policy_version}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  </details>
                 </div>
               )}
 
@@ -318,7 +406,16 @@ export function SourceRightsPanel({
                 pendingRequestRef={pendingRequestRef}
                 abortRef={abortRef}
                 mountedRef={mountedRef}
-                onDirtyChange={setEditorDirty}
+                onDirtyChange={(nextDirty) => {
+                  setEditorDirty(nextDirty);
+                  if (nextDirty && frozenEditorVersion === null) {
+                    setFrozenEditorVersion(
+                      current.recorded.policy_version ?? 0,
+                    );
+                  } else if (!nextDirty && phase === 'idle') {
+                    setFrozenEditorVersion(null);
+                  }
+                }}
                 onDraftEdit={() => setLastReceipt(null)}
                 onSaved={handleSaved}
               />
@@ -358,7 +455,7 @@ function ProjectionGrid({
       <div
         className="source-rights-cell"
         data-tone={
-          projection.policy_status === 'present' ? 'success' : 'impossible'
+          projection.policy_status === 'present' ? 'neutral' : 'warning'
         }
       >
         <dt>{t('rightsStatusLabel')}</dt>
@@ -366,9 +463,7 @@ function ProjectionGrid({
           <span className="source-rights-icon" aria-hidden="true">
             <IconTone
               tone={
-                projection.policy_status === 'present'
-                  ? 'success'
-                  : 'impossible'
+                projection.policy_status === 'present' ? 'neutral' : 'warning'
               }
               size={13}
             />
@@ -382,7 +477,10 @@ function ProjectionGrid({
       <div
         className="source-rights-cell"
         data-tone={
-          projection.authorization_reference_present ? 'success' : 'impossible'
+          projection.authorization_reference_present ||
+          (projection.policy_status === 'present' && !projection.process)
+            ? 'neutral'
+            : 'warning'
         }
       >
         <dt>{t('rightsAuthRefStatusLabel')}</dt>
@@ -390,9 +488,10 @@ function ProjectionGrid({
           <span className="source-rights-icon" aria-hidden="true">
             <IconTone
               tone={
-                projection.authorization_reference_present
-                  ? 'success'
-                  : 'impossible'
+                projection.authorization_reference_present ||
+                (projection.policy_status === 'present' && !projection.process)
+                  ? 'neutral'
+                  : 'warning'
               }
               size={13}
             />
@@ -457,13 +556,18 @@ function PermissionCell({
   blockedText: string;
   restrictedNote?: string | undefined;
 }) {
-  const tone = restrictedNote ? 'warning' : allowed ? 'success' : 'impossible';
+  const tone = restrictedNote ? 'warning' : allowed ? 'success' : 'neutral';
   return (
     <div className="source-rights-cell" data-tone={tone}>
       <dt>{label}</dt>
       <dd>
         <span className="source-rights-icon" aria-hidden="true">
-          <IconTone tone={tone} size={13} />
+          <IconTone
+            tone={
+              restrictedNote ? 'warning' : allowed ? 'success' : 'impossible'
+            }
+            size={13}
+          />
         </span>{' '}
         {allowed ? allowedText : blockedText}
         {restrictedNote && (
@@ -517,6 +621,7 @@ function SourceRightsEditor({
 }) {
   const { t } = useLocale();
   const session = useSessionController();
+  const copy = useIntakeCopy();
   const refInputId = useId();
   const refHintId = useId();
   const refErrorId = useId();
@@ -588,6 +693,17 @@ function SourceRightsEditor({
 
     const normalizedRef = trimmedRef.length > 0 ? trimmedRef : null;
     const fingerprint = currentFingerprint(authorizationReference);
+    if (
+      pendingRequestRef.current &&
+      pendingRequestRef.current.fingerprint !== fingerprint
+    ) {
+      setWriteError(
+        copy(
+          'Reconcile the uncertain rights update before submitting different contents.',
+        ),
+      );
+      return;
+    }
 
     const control = new AbortController();
     abortRef.current = control;
@@ -598,6 +714,7 @@ function SourceRightsEditor({
     setWriteError('');
     const epoch = session.getSnapshot().epoch;
 
+    let dispatched = false;
     try {
       let requestId: string;
       if (
@@ -624,6 +741,7 @@ function SourceRightsEditor({
         useAcrossMatters: allowCrossMatter,
       });
 
+      dispatched = true;
       const raw = await api.postSourceRights(
         sourceRightsPath(scope),
         command,
@@ -640,7 +758,7 @@ function SourceRightsEditor({
       }
     } catch (error) {
       if (session.getSnapshot().epoch === epoch && mountedRef.current) {
-        if (error instanceof ContractError) {
+        if (error instanceof ContractError && !dispatched) {
           pendingRequestRef.current = null;
           setPendingFingerprint(null);
           setWriteError(t('rightsErrorInvalidCommand'));
@@ -832,7 +950,7 @@ function SourceRightsEditor({
       )}
 
       <div className="source-rights-actions">
-        <Button type="submit" disabled={busy || refreshing}>
+        <Button type="submit" disabled={busy || refreshing || unknownOutcome}>
           {submitLabel}
         </Button>
       </div>

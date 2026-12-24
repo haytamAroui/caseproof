@@ -169,19 +169,33 @@ The reviewer should feel they are inspecting a preserved dossier, not conversing
 
 Canonical token owner: `src/app/theme.css`. Keep this table and runtime values synchronized when changing the design; do not create a parallel theme in copied components.
 
-| Token/role              | Baseline value                                                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Accent / primary action | `--accent: #16181d`                                                                                                   |
-| Primary text            | `--ink: #16181d`                                                                                                      |
-| Secondary text          | `--muted: #5b6070`                                                                                                    |
-| Reading surface         | `--surface: #ffffff`                                                                                                  |
-| Dividers                | `--line: #dcddd6`                                                                                                     |
-| Error                   | `--danger: #a61b1b` plus text                                                                                         |
-| Focus                   | `--focus: #126a9b`                                                                                                    |
-| Canvas                  | `#f6f6f3`                                                                                                             |
-| Typography              | Self-hosted Inter for UI, Source Serif 4 for draft context, JetBrains Mono for technical provenance; system fallbacks |
-| Scale                   | 16px body; 12px metadata; 20–38px headings in the foundation                                                          |
-| Shape / targets         | 8px controls/cells; minimum 44px foundation controls                                                                  |
+| Token/role                                 | Baseline value                                                                                                                                                                           |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--accent` / primary action                | `#16181d`                                                                                                                                                                                |
+| `--ink` / primary text                     | `#16181d`                                                                                                                                                                                |
+| `--muted` / secondary text                 | `#5b6070`                                                                                                                                                                                |
+| `--surface` / reading surface              | `#ffffff`                                                                                                                                                                                |
+| `--line` / dividers & hairlines            | `#dcddd6` (decorative only, never sole control boundary)                                                                                                                                 |
+| `--control-line` / input & control borders | `#737982` (3.26:1 on white, 3.01:1 on paper — WCAG 1.4.11)                                                                                                                               |
+| `--danger` / error & écart                 | `#a61b1b` plus text                                                                                                                                                                      |
+| `--warning` / appréciation & action needed | `#8a4f00` on `#fff6e0`                                                                                                                                                                   |
+| `--success` / correspondance & allowed     | `#0b6b57` on `#e9f6f1`                                                                                                                                                                   |
+| `--impossible` / check impossible          | `#475569` on `#f1f4f8` (dashed outline)                                                                                                                                                  |
+| `--unverified` / absent from chosen corpus | `#4a3b6b` on `#f5f2fa`, border `#d8d0ea` (double hairline)                                                                                                                               |
+| `--derived` / human decision layer         | `#5b3cc4` on `#f4f1fd` (2px square silhouette, never green)                                                                                                                              |
+| `--focus` / keyboard focus ring            | `#126a9b` (5.90:1 on white)                                                                                                                                                              |
+| `--paper` / canvas                         | `#f6f6f3` (`color-scheme: light` only)                                                                                                                                                   |
+| Typography                                 | Self-hosted `Inter` (UI, weights 400 & 600), `Source Serif 4` (legal reading, `72ch`), `JetBrains Mono` (hashes/IDs); `Space Grotesk` retired from workspace chrome                      |
+| Scale                                      | `16px` UI body, `17px` draft manuscript default, `12px–13px` metadata, `20px–24px` headings; `tabular-nums lining-nums` on counts/dates/pages/denominators                               |
+| Shape / targets                            | 3-layer silhouettes (engine = rounded pill, human = 2px square + person glyph, AI advisory = dotted border no fill); `44px` primary review/consent targets, `>=24×24px` WCAG 2.5.8 floor |
+
+UI token and vocabulary version: 2.0.0 (DESIGN_VERSION in app/designVersion.ts).
+Change the major version for state meaning, label, icon, or silhouette changes; record the reason and review FR/NL terminology before release. This is a UI version only. Never regenerate, re-label or mutate stored historical receipt bytes. Historical output remains bound to its original manifest and receipt. CSS-linked contrast declarations and browser-computed contrast checks are required; a static color-pair table alone is insufficient. Use the existing .catalog-actions pattern for a single action area, and native details/summary as the canonical disclosure: keep labels, keyboard behavior and focus management consistent across features.
+
+### Truth rules (T1–T12) & vocabulary layers
+
+1. **Four separate vocabularies:** (a) Engine states (`PASS`/`FAIL`/`UNDETERMINED`/`UNVERIFIED`), (b) Four finding dimensions (`identity`/`page_mapping`/`fidelity`/`support`), (c) Triage categories (`ecart`/`impossible`/`appreciation`/`correspondance`), and (d) Source processing rights (never use French _"autorisation"_, reserved exclusively for AI consent).
+2. **Non-negotiable visual truth:** AI is never green/verified (**T1**); `UNDETERMINED`/`UNVERIFIED` are never reassuring (**T2**); no global OK/percentage (**T3**); one state → one frozen label (**T4**); colour never stands alone (**T5**); scope statement beside every PASS (**T6**); actor + Brussels timestamp on human actions (**T7**); out-of-corpus flagged (**T8**); original evidence pixels unaltered (**T9**); no seal/stamp/QES/constat d'huissier claims (**T10**); AI-off renders zero AI UI (**T11**); consent shows scope, recipient, 5-min duration, equal-weight decline, revoke, and "not recalled" (**T12**).
 
 Header/content/footer; bounded finding queue beside draft and evidence panes on wide screens. Foundation stacks below 760px. A later brief/source split uses accessible resizable panels and preserves reading space rather than squeezing three unusable columns. Natural document scroll remains available; each bounded panel owns its scrolling. Reserve image geometry and error/loading footprints; no layout jumps or hidden scrollbars. Global standards-based scrollbar styling includes engine fallback and forced-colors behavior. Avoid decorative motion; respect reduced motion. Shared primitives own consistent labels, spacing, intent and feedback.
 
@@ -533,15 +547,15 @@ independent security, representative-source and deployment approval remain open.
 
 F2 engineering receipt: final code `210326c018d95770fdd9ab632698473e639ff1fa` passed all 17 ordinary workflows and protected genuine signed-browser acceptance with zero-residual teardown. The [retained acceptance record](../docs/m3/F2_VIEWER_ACCEPTANCE.md) closes the F2 engineering exits; independent review and deployment approval remain separate. F3–F6 remain open.
 
-## 22. F3 intake implementation — 2 November 2026
+## 23. F3 intake implementation — 2 November 2026
 
 P03 `/workspace/matters/new`, P05 `/workspace/matters/:caseId/sources` and P06 `/workspace/matters/:caseId/inventory` use the loopback `/v2/workspace/intake` adapter and generated organization/create/intake/confirmation contracts. P04 preserved-report navigation links to sources. Canonical dossier confirmation/check endpoints remain the only confirmation/verification authority. [ADR 0029](../docs/adr/0029-workspace-intake.md) records permissions, limits, transaction/recovery boundaries and rollback; [F3 acceptance](../docs/m3/F3_INTAKE_ACCEPTANCE.md) records final code `35cf089`: 18 ordinary checks plus protected genuine signed-browser acceptance passed; PR/human and independent release acceptance remain open.
 
-Installed bundle registration accepts exactly one DOCX, one UTF-8 text inventory and two PDF exhibits; the UI explicitly enforces this bound. Each original is at most 5 MiB, total at most 12 MB; the inventory is at most 1 MiB/512 distinct identities and each PDF at most 64 pages; format/hash/container validation precedes writes. Reservation receipt is not preservation. Fresh signed original readback precedes completion; partial processing remains explicit. Native selects use platform-owned popups with canonical control tokens. No new UI library or token palette.
+Installed bundle registration accepts one DOCX, one UTF-8 text inventory and 1–50 PDF exhibits; the UI enforces `application/capacity_envelope.py` bounds (`capacity-policy.json`): up to 50 MiB per original file, 500 MB combined intake, 1 MiB / 512 distinct Stuk/Pièce identities in the inventory, 300 physical pages per PDF, and 1,000 total dossier pages; format/hash/container validation precedes writes. Reservation receipt is not preservation. Fresh signed original readback precedes completion; partial processing remains explicit. Native selects use platform-owned popups with canonical control tokens. No new UI library or token palette.
 
 Recovery preserves immutable source identity: reselect exact originals to replay a case/metadata-derived registration after cold restart. Creation may retain an opaque `operation` UUID in query state; titles, file names, credentials and organization selections are never persisted there. Session loss clears forms and requests. A stopped transfer may have a partial remote outcome. No browser cleanup/delete permission or automated mutation retry is introduced.
 
-## 23. Workflow v3.1 implementation and F1 audit
+## 24. Workflow v3.1 implementation and F1 audit
 
 [Workflow v3.1](../docs/CASEPROOF_WORKFLOW_BLUEPRINT_V3_1.md) supplies required S0–S13 journey/acceptance traceability, subordinate to this blueprint, constitution, ADRs and generated contracts. It does not create APIs or change finding states.
 
@@ -554,7 +568,7 @@ Recovery preserves immutable source identity: reselect exact originals to replay
 | F5        | S9            | Bounded correction, immutable originals, activation/recheck, stale/competing denial.                                                                                                                                                                                                                                   |
 | F6/M4     | S10–S11       | Authorized reviewed export and exact-byte historical reopening.                                                                                                                                                                                                                                                        |
 
-F1 return navigation retains only a validated matter or matter/brief/snapshot path in memory. It drops arbitrary query values, selection and form state. Fresh sign-in offers an explicit reopen action; reopening uses the existing authorized read and never replays a write. Reload loses the recovery hint and requires fresh sign-in. Session end still clears private queries, requests, viewer tasks and forms. Downloads remain outside browser cleanup control. Unobserved revocation is not continuous monitoring.
+F1 return navigation retains only a validated matter, matter `sources`/`inventory`, matter `exports` (with `brief` + `snapshot`), matter/brief/snapshot report, or matter/brief `legal` (optional `snapshot`) path in memory (`src/app/recovery.ts`). It drops selection, arbitrary query values and form state. Fresh sign-in offers an explicit reopen action; reopening uses the existing authorized read and never replays a write. Reload loses the recovery hint and requires fresh sign-in. Session end still clears private queries, requests, viewer tasks and forms. Downloads remain outside browser cleanup control. Unobserved revocation is not continuous monitoring.
 
 A caller-cancelled read is discarded before HTTP status handling and during streamed-body reads, even if the transport delivers after abort. An obsolete denial cannot clear a still-current signed session after leaving that view. Active 401/403/404 responses retain the fail-closed session policy. No auth, RLS, backend DTO or persistence change.
 

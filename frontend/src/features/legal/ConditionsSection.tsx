@@ -195,13 +195,13 @@ export function ConditionsSection(props: {
           </p>
           <ul className="matter-list legal-list" aria-label="Condition anchors">
             {matches.data.anchors.map((a) => {
-              const tone = a.status === 'UNVERIFIED' ? 'impossible' : 'warning';
+              const tone = a.status === 'UNVERIFIED' ? 'unverified' : 'warning';
               return (
                 <li key={a.anchor_id} className="legal-card" data-tone={tone}>
                   <div className="legal-card-head">
                     <span className="legal-badge" data-tone={tone}>
                       <span aria-hidden="true">
-                        {tone === 'impossible' ? '⊘' : '!'}
+                        {tone === 'unverified' ? '◇' : '!'}
                       </span>{' '}
                       <strong>
                         {a.status === 'UNVERIFIED'

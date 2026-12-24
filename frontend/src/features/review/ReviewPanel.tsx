@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ApiClient, FindingView } from '../../shared/api';
 import {
@@ -10,7 +10,13 @@ import type { VisualDecisionBody } from '../../shared/api/review';
 import { ApiError } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSession, useSessionController } from '../../shared/session';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  Notice,
+  UnsavedChanges,
+  useRegisterDirty,
+  useDirtyGuard,
+} from '../../shared/ui';
 
 type Scope = { caseId: string; briefId: string; snapshot: string };
 type ReviewDecision = VisualDecisionBody['decision'];
@@ -82,8 +88,26 @@ export function ReviewPanel({
   >('idle');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState<VisualDecisionBody | null>(null);
+  const dispatching = useRef(false);
+  const mounted = useRef(false);
+  const nextAfterSave = useRef(onNext);
+  useLayoutEffect(() => {
+    nextAfterSave.current = onNext;
+  }, [onNext]);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const dirtyGuard = useDirtyGuard();
   const regions = requiredRegions(finding);
   const legal = finding.finding_kind === 'legal';
+  const supportUnavailable =
+    finding.page_mapping !== 'mapped' ||
+    finding.identity !== 'resolved' ||
+    (typeof finding.technical_check === 'string' &&
+      finding.technical_check !== 'checked');
   const rows =
     ledger.data?.decisions.filter(
       (row) => row.reference_id === finding.reference_id,
@@ -100,7 +124,16 @@ export function ReviewPanel({
         JSON.stringify(row.reviewed_region_ids) ===
           JSON.stringify(submitted.reviewed_region_ids ?? []),
     );
-  const dirty = Boolean(rationale.trim()) && outcome !== 'saved' && !saved;
+  const dirty =
+    (Boolean(rationale.trim()) || decision !== null || confirmed.length > 0) &&
+    outcome !== 'saved' &&
+    !saved;
+  const dirtyKey = `review:${scope.snapshot}:${finding.reference_id}`;
+  const registeredInGuard = useRegisterDirty(
+    dirtyKey,
+    dirty,
+    legal ? 'page' : 'finding',
+  );
 
   async function reconcile() {
     try {
@@ -137,8 +170,9 @@ export function ReviewPanel({
       );
     }
   }
-  async function send(command: VisualDecisionBody) {
-    if (busy) return;
+  async function send(command: VisualDecisionBody, advance = false) {
+    if (dispatching.current) return;
+    dispatching.current = true;
     const epoch = controller.getSnapshot().epoch;
     setBusy(true);
     setMessage('Submitting the unchanged authorized decision…');
@@ -150,6 +184,7 @@ export function ReviewPanel({
       controller.assert(epoch);
       parseReviewWriteReceipt(response, command);
       const updated = await ledger.refetch();
+      controller.assert(epoch);
       if (
         updated.isError ||
         !updated.data ||
@@ -172,6 +207,12 @@ export function ReviewPanel({
         setMessage(
           'Decision saved and confirmed from the current signed ledger.',
         );
+        // Advance only after both the exact write receipt and an independent
+        // durable readback. The other panel's dirty changes remain guarded.
+        if (advance && mounted.current && nextAfterSave.current) {
+          dirtyGuard.setDirty(dirtyKey, false);
+          nextAfterSave.current();
+        }
       }
     } catch (error) {
       if (
@@ -189,12 +230,42 @@ export function ReviewPanel({
         );
       }
     } finally {
+      dispatching.current = false;
       setBusy(false);
     }
   }
+  const saveDisabled =
+    busy ||
+    legalDecisionRecorded ||
+    ledger.isPending ||
+    ledger.isError ||
+    !inspected ||
+    regions === null ||
+    confirmed.length !== regions.length ||
+    !rationale.trim() ||
+    decision === null ||
+    Boolean(submitted) ||
+    (decision === 'CONFIRMED_SUPPORTED' && supportUnavailable);
+  function submitDecision(advance = false) {
+    if (saveDisabled || dispatching.current) return;
+    try {
+      const command = assertReviewCommand({
+        snapshot_hash: scope.snapshot,
+        reference_id: finding.reference_id,
+        request_id: crypto.randomUUID(),
+        decision,
+        rationale: rationale.trim(),
+        reviewed_region_ids: [...confirmed].sort(),
+      });
+      setSubmitted(command);
+      void send(command, advance);
+    } catch {
+      setMessage('The decision could not be validated. No write was sent.');
+    }
+  }
   return (
-    <section className="review-panel" aria-label="Human review">
-      <UnsavedChanges dirty={dirty} />
+    <section className="review-panel" aria-label={t('reviewHumanReviewLabel')}>
+      {!registeredInGuard && <UnsavedChanges dirty={dirty} />}
       <h3>{t('reviewDecisionTitle')}</h3>
       <Notice>{t('reviewDecisionNotice')}</Notice>
       {ledger.isPending ? (
@@ -206,13 +277,19 @@ export function ReviewPanel({
           {rows.length === 0 ? (
             <p className="small">{t('reviewNoDecisionYet')}</p>
           ) : (
-            <ul aria-label="Saved review history">
+            <ul aria-label={t('reviewHistoryLabel')}>
               {rows.map((row) => (
                 <li key={row.request_id}>
-                  {row.decision.replaceAll('_', ' ')} — {row.rationale}{' '}
+                  {t(
+                    legal && row.decision === 'CONFIRMED_QUALIFIED'
+                      ? 'reviewDispLegalQualified'
+                      : (dispositions.find(({ id }) => id === row.decision)
+                          ?.key ?? 'reviewDecisionUnknown'),
+                  )}{' '}
+                  — {row.rationale}{' '}
                   <small>
-                    Reviewer {row.reviewer_id}, {row.timestamp}, request{' '}
-                    {row.request_id}
+                    {t('reviewReviewerLabel')} {row.reviewer_id},{' '}
+                    {row.timestamp}, {t('reviewRequestLabel')} {row.request_id}
                   </small>
                 </li>
               ))}
@@ -260,6 +337,9 @@ export function ReviewPanel({
       )}
       <fieldset disabled={busy || Boolean(submitted) || legalDecisionRecorded}>
         <legend>{t('reviewDispositionLegend')}</legend>
+        {!legal && supportUnavailable && (
+          <p className="small">{t('reviewSupportUnavailable')}</p>
+        )}
         {decision === null && (
           <p role="status" className="small">
             {t('reviewNotAssessedPrompt')}
@@ -274,10 +354,11 @@ export function ReviewPanel({
                 name={`disposition-${finding.reference_id}`}
                 value={id}
                 checked={decision === id}
+                disabled={id === 'CONFIRMED_SUPPORTED' && supportUnavailable}
                 onChange={() => setDecision(id)}
               />
               {legal && id === 'CONFIRMED_QUALIFIED'
-                ? 'Record a qualification or evidence gap'
+                ? t('reviewDispLegalQualified')
                 : t(key)}
             </label>
           ))}
@@ -298,43 +379,26 @@ export function ReviewPanel({
         </Notice>
       )}
       <div className="catalog-actions">
-        <Button
-          disabled={
-            busy ||
-            legalDecisionRecorded ||
-            ledger.isPending ||
-            ledger.isError ||
-            !inspected ||
-            regions === null ||
-            confirmed.length !== regions.length ||
-            !rationale.trim() ||
-            decision === null ||
-            Boolean(submitted) ||
-            (decision === 'CONFIRMED_SUPPORTED' &&
-              (finding.page_mapping !== 'mapped' ||
-                finding.identity !== 'resolved'))
-          }
-          onClick={() => {
-            try {
-              const command = assertReviewCommand({
-                snapshot_hash: scope.snapshot,
-                reference_id: finding.reference_id,
-                request_id: crypto.randomUUID(),
-                decision,
-                rationale: rationale.trim(),
-                reviewed_region_ids: [...confirmed].sort(),
-              });
-              setSubmitted(command);
-              void send(command);
-            } catch {
-              setMessage(
-                'The decision could not be validated. No write was sent.',
-              );
-            }
-          }}
-        >
+        <Button disabled={saveDisabled} onClick={() => submitDecision()}>
           {t('reviewSaveBtn')}
         </Button>
+        {onNext && !submitted && (
+          <>
+            <Button
+              disabled={saveDisabled}
+              onClick={() => submitDecision(true)}
+            >
+              {t('reviewSaveNextBtn')}
+            </Button>
+            <Button
+              className="button-secondary"
+              disabled={busy}
+              onClick={onNext}
+            >
+              {t('reviewSkipForNowBtn')}
+            </Button>
+          </>
+        )}
         {submitted && outcome !== 'saved' && (
           <>
             <Button disabled={busy} onClick={() => void reconcile()}>
@@ -356,7 +420,7 @@ export function ReviewPanel({
       {(outcome === 'saved' || saved) && (
         <div role="status">
           <p>{t('reviewSavedConfirm')}</p>
-          {onNext && <Button onClick={onNext}>{t('reviewSaveNextBtn')}</Button>}
+          {onNext && <Button onClick={onNext}>{t('reviewNextBtn')}</Button>}
         </div>
       )}
     </section>

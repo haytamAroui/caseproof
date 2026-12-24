@@ -168,7 +168,7 @@ for (const mapped of [false, true]) {
       }),
     );
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     await page.getByRole('button', { name: 'Find passages to review' }).click();
@@ -317,7 +317,7 @@ test('paragraph inventory stays visible with zero assertion candidates', async (
     }),
   );
   await page.goto(
-    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
   await expect(
@@ -409,7 +409,7 @@ test('exhibit reconciliation distinguishes a missing label from an uncited uploa
     }),
   );
   await page.goto(
-    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
   await page.getByText('Exhibit reconciliation', { exact: true }).click();
@@ -498,7 +498,7 @@ test('argument review separates evidence and keeps manual markings session-only'
     });
   });
   await page.goto(
-    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
   );
   const open = async () => {
     await page.getByRole('button', { name: 'Connect session' }).click();
@@ -639,7 +639,7 @@ for (const scenario of [
       });
     });
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const coverage = page.getByRole('region', { name: 'Pleading coverage' });
@@ -901,7 +901,7 @@ for (const scenario of [
       });
     });
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     await page.getByRole('button', { name: 'Find passages to review' }).click();
@@ -1034,7 +1034,7 @@ test('grouped references remain visible and no upload is labelled undetected', a
     }),
   );
   await page.goto(
-    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en`,
+    `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=en&view=coverage`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
   await page.getByText('Exhibit reconciliation', { exact: true }).click();

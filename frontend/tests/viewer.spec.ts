@@ -107,10 +107,11 @@ test.beforeEach(async ({ page }) => {
 });
 test('real worker pixels, repeated search, zoom/rotate/resize, page navigation and signout cleanup', async ({
   page,
+  baseURL,
 }) => {
   const external: string[] = [];
   page.on('request', (r) => {
-    if (new URL(r.url()).origin !== 'http://127.0.0.1:4173')
+    if (new URL(r.url()).origin !== new URL(baseURL!).origin)
       external.push(r.url());
   });
   await page.goto(
@@ -172,6 +173,10 @@ test('real worker pixels, repeated search, zoom/rotate/resize, page navigation a
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: 'Source' })
+    .click();
   await expect(
     page.getByText('Source page rendered.', { exact: true }),
   ).toBeVisible();
@@ -180,7 +185,15 @@ test('real worker pixels, repeated search, zoom/rotate/resize, page navigation a
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: /Queue/ })
+    .click();
   await page.getByRole('button', { name: 'Stuk 2' }).click();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: 'Source' })
+    .click();
   await expect(
     page.getByText(
       'Page 1 is an exploration starting point, not a mapped reference.',
@@ -807,11 +820,14 @@ test('Storyteller cockpit exposes workflow, keyboard-resizable panes and mobile 
     page.getByRole('navigation', { name: 'Matter workflow' }),
   ).toBeVisible();
   const navigation = page.getByRole('navigation', { name: 'Matter workflow' });
+  const journeyToggle = navigation.locator('.cockpit-journey-toggle');
+  if (await journeyToggle.isVisible()) await journeyToggle.click();
   await expect(navigation.locator('li')).toHaveCount(7);
   await expect(
     navigation.getByRole('link', { name: /04 Evidence review/ }),
   ).toHaveAttribute('aria-current', 'step');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  if (await journeyToggle.isVisible()) await journeyToggle.click();
   const width = page.getByRole('slider', {
     name: 'Source evidence panel width',
   });
@@ -897,12 +913,11 @@ test('Storyteller visual acceptance captures desktop and mobile reading modes', 
   expect(Math.round(queueBounds?.width ?? 0)).toBe(300);
   expect(Math.round(evidenceBounds?.width ?? 0)).toBe(400);
   expect((manuscriptBounds?.width ?? 0) > 450).toBe(true);
-  await expect(page.locator('body')).toHaveCSS('font-size', '14px');
-  await expect(
-    page.locator(
-      ".cockpit-draft .draft-context[aria-label='Read-only draft reference']",
-    ),
-  ).toHaveCSS('font-size', '17px');
+  await expect(page.locator('body')).toHaveCSS('font-size', '16px');
+  await expect(page.locator('.cockpit-draft .draft-reference-card')).toHaveCSS(
+    'font-size',
+    '17px',
+  );
   await page.screenshot({
     path: 'test-results/storyteller-desktop-split.png',
     fullPage: true,
@@ -915,7 +930,10 @@ test('Storyteller visual acceptance captures desktop and mobile reading modes', 
     animations: 'disabled',
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Split view' }).click();
+  await page
+    .getByRole('group', { name: 'Reading pane' })
+    .getByRole('button', { name: 'Draft' })
+    .click();
   await expect(page.locator('.cockpit-inspection')).toBeVisible();
   await page.screenshot({
     path: 'test-results/storyteller-mobile-split.png',

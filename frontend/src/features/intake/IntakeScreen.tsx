@@ -1,3 +1,4 @@
+import { useIntakeCopy } from './intakeCopy';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -9,8 +10,15 @@ import {
   parseSourceUploadReceipt,
 } from '../../shared/api';
 import type { IntakeView } from '../../shared/api';
+import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  DirtyGuardProvider,
+  Notice,
+  useDirtyGuard,
+  useRegisterDirty,
+} from '../../shared/ui';
 import capacity from '../../shared/api/capacity-policy.json';
 import {
   IntakeValidationError,
@@ -44,19 +52,32 @@ type FileProgressItem = {
 };
 
 export function IntakeScreen({ api }: { api: ApiClient }) {
+  const copy = useIntakeCopy();
   const { caseId = '' } = useParams();
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
       caseId,
     )
   )
-    return <Notice error>This matter link is invalid.</Notice>;
+    return <Notice error>{copy('This matter link is invalid.')}</Notice>;
   return <IntakeForm key={caseId} caseId={caseId} api={api} />;
 }
 
 function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
+  return (
+    <DirtyGuardProvider>
+      <IntakeFormBody api={api} caseId={caseId} />
+    </DirtyGuardProvider>
+  );
+}
+
+function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
+  const copy = useIntakeCopy();
+  const { t, locale } = useLocale();
   const session = useSessionController();
+  const dirtyGuard = useDirtyGuard();
   const [dirty, setDirty] = useState(false);
+  useRegisterDirty('intake-upload-selection', dirty, 'page');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [fileIssues, setFileIssues] = useState<IntakeFileIssue[]>([]);
@@ -66,10 +87,37 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
   const [selectedExhibits, setSelectedExhibits] = useState<File[]>([]);
   const [progressItems, setProgressItems] = useState<FileProgressItem[]>([]);
   const [receipt, setReceipt] = useState<IntakeView | null>(null);
+  const [sourceSearch, setSourceSearch] = useState('');
+  const [activeRightsVersionId, setActiveRightsVersionId] = useState<
+    string | null
+  >(null);
+  const [rightsSaving, setRightsSaving] = useState(false);
+  const [rightsUncertain, setRightsUncertain] = useState(false);
+  const [pickingFiles, setPickingFiles] = useState(false);
+  const pickingLock = useRef(false);
+  const drawer = useRef<HTMLDivElement>(null);
+  const rightsOpener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (activeRightsVersionId && drawer.current) {
+      drawer.current.scrollIntoView({ block: 'start' });
+      drawer.current.focus({ preventScroll: true });
+    }
+  }, [activeRightsVersionId]);
+  function closeRights() {
+    setRightsSaving(false);
+    setRightsUncertain(false);
+    setActiveRightsVersionId(null);
+    rightsOpener.current?.focus();
+  }
   const abort = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const preflightCache = useRef<Map<string, unknown>>(new Map());
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    const holder = abort;
+    return () => {
+      holder.current?.abort();
+    };
+  }, []);
 
   const query = useQuery({
     queryKey: ['intake', caseId],
@@ -98,26 +146,125 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
     );
   }
 
+  function issueText(issue: IntakeFileIssue | undefined) {
+    if (!issue) return copy('Validation failed');
+    if (locale === 'en') return issue.message;
+    const knownCodes = new Set([
+      'CAPACITY_SOURCE_COUNT',
+      'CAPACITY_INTAKE_BYTES',
+      'DUPLICATE_FILENAME',
+      'EMPTY_FILE',
+      'OVERSIZED_FILE',
+      'FILENAME_INVALID',
+      'MEDIA_TYPE_MISMATCH',
+      'CORRUPT_OR_UNREADABLE',
+      'DIGEST_MISMATCH',
+    ]);
+    return copy(
+      knownCodes.has(issue.code)
+        ? issue.code
+        : 'File validation or preservation failed.',
+    );
+  }
+
+  function invalidateSelection(role: string, names: string[]) {
+    for (const key of preflightCache.current.keys()) {
+      if (names.some((name) => key.startsWith(role + ':' + name + ':')))
+        preflightCache.current.delete(key);
+    }
+    setProgressItems((current) =>
+      current.filter((p) => p.role !== role || !names.includes(p.filename)),
+    );
+    setFileIssues((current) =>
+      current.filter((p) => p.role !== role || !names.includes(p.filename)),
+    );
+    setValidCheckedFiles((current) =>
+      current.filter((name) => !names.includes(name)),
+    );
+  }
+
+  async function appendExhibits(incoming: File[]) {
+    if (!incoming.length || pickingLock.current || lock.current) return;
+    pickingLock.current = true;
+    setPickingFiles(true);
+    const epoch = session.getSnapshot().epoch;
+    try {
+      const byName = new Map(selectedExhibits.map((f) => [f.name, f]));
+      const collisions: string[] = [];
+      for (const file of incoming) {
+        const previous = byName.get(file.name);
+        if (!previous) {
+          byName.set(file.name, file);
+        } else if (
+          previous.size !== file.size ||
+          file.size > capacity.max_source_bytes
+        ) {
+          collisions.push(file.name);
+        } else {
+          const controller = new AbortController();
+          const before = await hashFileSha256(previous, controller.signal);
+          session.assert(epoch);
+          const after = await hashFileSha256(file, controller.signal);
+          session.assert(epoch);
+          if (before.sha256 !== after.sha256) collisions.push(file.name);
+        }
+      }
+      session.assert(epoch);
+      const next = Array.from(byName.values());
+      if (next.length !== selectedExhibits.length) {
+        setSelectedExhibits(next);
+        setDirty(true);
+      }
+      if (collisions.length) {
+        setMessage(
+          copy(
+            'Different contents use the same filename: {names}. The earlier selection was kept. Remove it explicitly before adding the replacement.',
+            { names: Array.from(new Set(collisions)).join(', ') },
+          ),
+        );
+      }
+    } catch {
+      if (session.getSnapshot().epoch === epoch)
+        setMessage(
+          copy(
+            'Could not compare the selected files. The earlier selection was kept.',
+          ),
+        );
+    } finally {
+      pickingLock.current = false;
+      if (session.getSnapshot().epoch === epoch) setPickingFiles(false);
+    }
+  }
+
   async function runStagedUpload() {
-    if (lock.current) return;
+    if (lock.current || pickingLock.current || rightsSaving) return;
+    if (rightsUncertain) {
+      setMessage(
+        copy('Reconcile the uncertain rights update before changing sources.'),
+      );
+      return;
+    }
     const form = document.getElementById(
       'intake-upload-form',
     ) as HTMLFormElement | null;
     const draft = selectedDraft;
     const inventory = selectedInventory;
     if (!draft || draft.size < 1) {
-      setMessage('Choose a DOCX draft before preserving originals.');
+      setMessage(copy('Choose a DOCX draft before preserving originals.'));
       (form?.elements.namedItem('file-0') as HTMLElement | null)?.focus();
       return;
     }
     if (!inventory || inventory.size < 1) {
-      setMessage('Choose a UTF-8 inventory before preserving originals.');
+      setMessage(copy('Choose a UTF-8 inventory before preserving originals.'));
       (form?.elements.namedItem('file-1') as HTMLElement | null)?.focus();
       return;
     }
     if (selectedExhibits.length < capacity.min_exhibits) {
       setMessage(
-        `Choose between ${capacity.min_exhibits} and ${capacity.max_exhibits} PDF exhibits before preserving originals.`,
+        copy(
+          'Choose between {min} and {max} PDF exhibits before preserving originals.',
+          { min: capacity.min_exhibits, max: capacity.max_exhibits },
+        ),
       );
       (form?.elements.namedItem('exhibits') as HTMLElement | null)?.focus();
       return;
@@ -128,7 +275,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       setFileIssues(fileErrors);
       setValidCheckedFiles(validFiles);
       setMessage(
-        'No completed intake receipt was received. One or more files failed fail-closed intake validation; replace the rejected file(s) while keeping valid files selected.',
+        copy(
+          'No completed intake receipt was received. One or more files failed fail-closed intake validation; replace the rejected file(s) while keeping valid files selected.',
+        ),
       );
       return;
     }
@@ -146,11 +295,13 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         byteLength: item.file.size,
         sha256: null,
         status: 'pending',
-        detail: 'Queued',
+        detail: copy('Queued'),
       })),
     );
     setMessage(
-      `Hashing ${selection.length} selected original(s) for manifest registration…`,
+      copy('Hashing {count} selected original(s) for manifest registration…', {
+        count: selection.length,
+      }),
     );
     const epoch = session.getSnapshot().epoch;
     try {
@@ -161,13 +312,20 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         { file: File; sha256: string; mediaType: string; role: string }
       >();
       for (const item of selection) {
-        updateItem(item.file.name, { status: 'hashing', detail: 'Hashing…' });
+        updateItem(item.file.name, {
+          status: 'hashing',
+          detail: copy('Hashing…'),
+        });
         const { bytes, sha256 } = await hashFileSha256(
           item.file,
           control.signal,
         );
         session.assert(epoch);
-        setMessage(`Checking ${item.file.name} before registration…`);
+        setMessage(
+          copy('Checking {filename} before registration…', {
+            filename: item.file.name,
+          }),
+        );
         const preflightKey = `${item.role}:${item.file.name}:${sha256}:${item.file.size}`;
         const cachedReceipt = preflightCache.current.get(preflightKey);
         if (cachedReceipt !== undefined) {
@@ -192,7 +350,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
                   filename: item.file.name,
                   role: item.role,
                   code: 'CORRUPT_OR_UNREADABLE',
-                  message: 'File failed content checks. Replace it and retry.',
+                  message: copy(
+                    'File failed content checks. Replace it and retry.',
+                  ),
                 },
               ],
               manifestItems.map((file) => file.filename),
@@ -216,11 +376,13 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         updateItem(item.file.name, {
           status: 'ready',
           sha256,
-          detail: 'Ready',
+          detail: copy('Ready'),
         });
       }
 
-      setMessage('Registering source manifest and checking prior readback…');
+      setMessage(
+        copy('Registering source manifest and checking prior readback…'),
+      );
       const registered = parseIntake(
         await api.post(
           `/v2/workspace/intake/matters/${caseId}/manifests`,
@@ -262,7 +424,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           updateItem(source.filename, {
             status: 'verified',
             sha256: source.sha256,
-            detail: 'Verified readback',
+            detail: copy('Verified readback'),
           });
           succeededNames.push(source.filename);
           continue;
@@ -280,16 +442,19 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         if (rightsBlocked) {
           updateItem(source.filename, {
             status: 'rights_required',
-            detail: 'Waiting for processing rights',
+            detail: copy('Waiting for processing rights'),
           });
           return;
         }
         updateItem(source.filename, {
           status: 'uploading',
-          detail: 'Uploading and verifying…',
+          detail: copy('Uploading and verifying…'),
         });
         setMessage(
-          `Preserving originals (${succeededNames.length} of ${registered.sources.length} verified)…`,
+          copy('Preserving originals ({done} of {total} verified)…', {
+            done: succeededNames.length,
+            total: registered.sources.length,
+          }),
         );
         try {
           const { bytes, sha256 } = await hashFileSha256(
@@ -301,7 +466,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           if (rightsBlocked) {
             updateItem(source.filename, {
               status: 'rights_required',
-              detail: 'Waiting for processing rights',
+              detail: copy('Waiting for processing rights'),
             });
             return;
           }
@@ -313,7 +478,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
                   filename: source.filename,
                   role: source.role,
                   code: 'DIGEST_MISMATCH',
-                  message: 'File content changed after manifest registration.',
+                  message: copy(
+                    'File content changed after manifest registration.',
+                  ),
                 },
               ],
               succeededNames,
@@ -341,12 +508,17 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             sha256: uploadReceipt.source.sha256,
             detail:
               uploadReceipt.source.page_count != null
-                ? `Verified (${uploadReceipt.source.page_count} p.)`
-                : 'Verified readback',
+                ? copy('Verified ({count} p.)', {
+                    count: uploadReceipt.source.page_count,
+                  })
+                : copy('Verified readback'),
           });
           succeededNames.push(source.filename);
           setMessage(
-            `Preserving originals (${succeededNames.length} of ${registered.sources.length} verified)…`,
+            copy('Preserving originals ({done} of {total} verified)…', {
+              done: succeededNames.length,
+              total: registered.sources.length,
+            }),
           );
         } catch (uploadError) {
           session.assert(epoch);
@@ -357,11 +529,16 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             rightsBlocked = true;
             updateItem(source.filename, {
               status: 'rights_required',
-              detail: 'Processing rights required',
+              detail: copy('Processing rights required'),
             });
             return;
           }
           anyFailed = true;
+          if (uploadError instanceof ApiError && uploadError.status === 409) {
+            preflightCache.current.delete(
+              `${source.role}:${source.filename}:${source.sha256}:${source.byte_length}`,
+            );
+          }
           if (
             uploadError instanceof IntakeValidationError ||
             (uploadError instanceof ApiError &&
@@ -370,15 +547,17 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             failedIssues.push(...uploadError.fileErrors);
             updateItem(source.filename, {
               status: 'failed',
-              detail: uploadError.fileErrors[0]?.message ?? 'Validation failed',
+              detail: issueText(uploadError.fileErrors[0]),
             });
           } else {
             updateItem(source.filename, {
               status: 'failed',
               detail:
                 uploadError instanceof ApiError && uploadError.status === 409
-                  ? 'Re-register the same originals to refresh the manifest proof, then retry.'
-                  : 'Upload interrupted or rejected; retry to reconcile',
+                  ? copy(
+                      'Re-register the same originals to refresh the manifest proof, then retry.',
+                    )
+                  : copy('Upload interrupted or rejected; retry to reconcile'),
             });
           }
         }
@@ -393,7 +572,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           for (const source of remaining) {
             updateItem(source.filename, {
               status: 'rights_required',
-              detail: 'Waiting for processing rights',
+              detail: copy('Waiting for processing rights'),
             });
           }
         } else if (remaining.length > 0) {
@@ -405,7 +584,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               if (rightsBlocked) {
                 updateItem(source.filename, {
                   status: 'rights_required',
-                  detail: 'Waiting for processing rights',
+                  detail: copy('Waiting for processing rights'),
                 });
                 continue;
               }
@@ -426,7 +605,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         setFileIssues([]);
         setValidCheckedFiles(succeededNames);
         setMessage(
-          'Originals are reserved. Record processing and export rights for each registered source below, then submit again to preserve bytes and verify signed readback.',
+          copy(
+            'Originals are reserved. Record processing and export rights for each registered source below, then submit again to preserve bytes and verify signed readback.',
+          ),
         );
         return;
       }
@@ -434,7 +615,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
         setFileIssues(failedIssues);
         setValidCheckedFiles(succeededNames);
         setMessage(
-          'No completed intake receipt was received. Verified files remain preserved; retry unverified uploads or replace rejected file(s).',
+          copy(
+            'No completed intake receipt was received. Verified files remain preserved; retry unverified uploads or replace rejected file(s).',
+          ),
         );
         return;
       }
@@ -459,7 +642,9 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       } catch (error) {
         if (!(error instanceof IntakeReadbackTransient)) throw error;
         setMessage(
-          'Checking the saved originals again. No files are being uploaded.',
+          copy(
+            'Checking the saved originals again. No files are being uploaded.',
+          ),
         );
         finalView = await readFinal();
       }
@@ -471,7 +656,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       setReceipt(finalView);
       setFileIssues([]);
       setValidCheckedFiles([]);
-      setMessage('Original preservation acknowledged by the backend.');
+      setMessage(copy('Original preservation acknowledged by the backend.'));
     } catch (error) {
       if (session.getSnapshot().epoch === epoch) {
         if (
@@ -481,17 +666,25 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           setFileIssues(error.fileErrors);
           setValidCheckedFiles(error.validFiles);
           setMessage(
-            'No completed intake receipt was received. One or more files failed fail-closed intake validation; replace the rejected file(s) while keeping valid files selected.',
+            copy(
+              'No completed intake receipt was received. One or more files failed fail-closed intake validation; replace the rejected file(s) while keeping valid files selected.',
+            ),
           );
         } else if (error instanceof IntakeReadbackTransient) {
           setMessage(
-            'No completed intake receipt was received. All file receipts were received, but the final check is temporarily unavailable. The bundle is not verified.',
+            copy(
+              'No completed intake receipt was received. All file receipts were received, but the final check is temporarily unavailable. The bundle is not verified.',
+            ),
           );
         } else {
           setMessage(
             control.signal.aborted
-              ? 'Transfer stopped. Already-verified files remain preserved. Refresh or resubmit to reconcile remaining originals.'
-              : 'No completed intake receipt was received. Check file names, formats and limits. If transfer was interrupted, resubmit to reconcile remaining originals.',
+              ? copy(
+                  'Transfer stopped. Already-verified files remain preserved. Refresh or resubmit to reconcile remaining originals.',
+                )
+              : copy(
+                  'No completed intake receipt was received. Check file names, formats and limits. If transfer was interrupted, resubmit to reconcile remaining originals.',
+                ),
           );
         }
       }
@@ -501,127 +694,176 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
     }
   }
 
+  const activeRightsSource = query.isError
+    ? undefined
+    : data?.sources.find((s) => s.version_id === activeRightsVersionId);
+  const sourceNeedle = sourceSearch.trim().toLocaleLowerCase();
+  type LocalSelection = { file: File; role: FileProgressItem['role'] };
+  const selected: LocalSelection[] = [
+    ...(selectedDraft ? [{ file: selectedDraft, role: 'draft' as const }] : []),
+    ...(selectedInventory
+      ? [{ file: selectedInventory, role: 'inventory' as const }]
+      : []),
+    ...selectedExhibits.map((file) => ({ file, role: 'exhibit' as const })),
+  ];
+  type SourceRow = {
+    key: string;
+    filename: string;
+    role: FileProgressItem['role'];
+    source?: IntakeView['sources'][number];
+    local?: LocalSelection;
+    progress?: FileProgressItem;
+  };
+  const rows: SourceRow[] = (data?.sources ?? []).map((source) => ({
+    key: `source:${source.version_id}`,
+    filename: source.filename,
+    role: source.role,
+    source,
+  }));
+  for (const local of selected) {
+    const progress = progressItems.find(
+      (item) =>
+        item.filename === local.file.name &&
+        item.role === local.role &&
+        item.byteLength === local.file.size,
+    );
+    // A selected original is joined to a registered version only after an exact
+    // digest match obtained while hashing this selection. Filename alone proves nothing.
+    const matching = progress?.sha256
+      ? rows.find(
+          (row) =>
+            row.source?.sha256 === progress.sha256 &&
+            row.filename === local.file.name &&
+            row.role === local.role &&
+            row.source?.byte_length === local.file.size,
+        )
+      : undefined;
+    if (matching) {
+      matching.local = local;
+      if (progress) matching.progress = progress;
+    } else {
+      rows.push({
+        key: `local:${local.role}:${local.file.name}`,
+        filename: local.file.name,
+        role: local.role,
+        local,
+        ...(progress ? { progress } : {}),
+      });
+    }
+  }
+  const visibleRows = rows.filter(
+    (row) =>
+      !sourceNeedle ||
+      row.filename.toLocaleLowerCase().includes(sourceNeedle) ||
+      row.role.toLocaleLowerCase().includes(sourceNeedle) ||
+      copy(row.role).toLocaleLowerCase().includes(sourceNeedle),
+  );
+  function removeLocal(local: LocalSelection) {
+    setMessage('');
+    invalidateSelection(local.role, [local.file.name]);
+    if (local.role === 'exhibit') {
+      setSelectedExhibits((current) =>
+        current.filter((file) => file !== local.file),
+      );
+    } else if (local.role === 'draft') {
+      setSelectedDraft(null);
+    } else {
+      setSelectedInventory(null);
+    }
+    setDirty(true);
+  }
+
   return (
     <section className="intake">
-      <UnsavedChanges dirty={dirty} />
       <nav className="catalog-actions">
-        <Link to="/">Permitted matters</Link>
-        <Link to={`/matters/${caseId}`}>Preserved reports</Link>
+        <Link to="/">{t('intakeBackMatters')}</Link>
+        <Link to={`/matters/${caseId}`}>{t('intakeBackReports')}</Link>
       </nav>
-      <h1>Preserve the source bundle</h1>
+      <div className="intake-header-bar">
+        <h1>{t('intakeHeading')}</h1>
+        <Button
+          className="button-secondary button-compact"
+          disabled={busy || pickingFiles || rightsSaving || query.isFetching}
+          onClick={(event) => {
+            if (rightsUncertain) {
+              setMessage(
+                copy(
+                  'Reconcile the uncertain rights update before changing sources.',
+                ),
+              );
+              return;
+            }
+            dirtyGuard.requestTransition(
+              () => {
+                closeRights();
+                setReceipt(null);
+                void query.refetch();
+              },
+              { scope: 'finding', restoreFocus: event.currentTarget },
+            );
+          }}
+        >
+          {t('intakeRefreshBtn')}
+        </Button>
+      </div>
       <Notice>
-        Development intake accepts one DOCX draft, one UTF-8 text inventory and{' '}
-        {capacity.min_exhibits}–{capacity.max_exhibits} PDF exhibits (including
-        scans). Policy {capacity.schema}: maximum{' '}
-        {Math.floor(capacity.max_source_bytes / 1048576)} MiB per file,{' '}
-        {capacity.max_intake_bytes.toLocaleString('en-GB')} bytes combined,{' '}
-        {capacity.max_pdf_pages_per_source} physical pages per PDF and{' '}
-        {capacity.max_total_dossier_pages} total dossier pages. Inventory:{' '}
-        {Math.floor(capacity.max_inventory_bytes / 1048576)} MiB and{' '}
-        {capacity.max_inventory_identities} distinct Stuk/Pièce identities.
-        Preservation uploads each file individually with readback verification;
-        it does not confirm inventory or verify claims.
+        {copy(
+          'Development mode sends original document bytes over HTTPS to configured Supabase services (not offline, not zero-egress). Do not upload confidential client files without approved processing rights.',
+        )}
       </Notice>
-      <Notice>
-        Signed development mode sends original document bytes and review/source
-        metadata over HTTPS from this local application to configured Supabase
-        Auth, private Storage and database services. This is not offline or
-        zero-egress. The isolated OCR worker does not restrict the API or
-        browser network paths. Do not upload confidential client files before
-        the data owner has approved processing rights, location, retention,
-        backups, access and contractual terms.
-      </Notice>
-      {query.isPending && <Notice>Reading current source state…</Notice>}
+      <details className="intake-policy-disclosure small">
+        <summary>
+          {copy('Capacity & processing details')} ({capacity.schema})
+        </summary>
+        <p>
+          {copy(
+            'Accepts one DOCX draft, one UTF-8 text inventory and {min}–{max} PDF exhibits (including scans). Maximum {file} MiB per file, {bytes} bytes combined, {pages} physical pages per PDF and {total} total dossier pages. Inventory: {inventory} MiB and {identities} distinct Stuk/Pièce identities. Preservation uploads each file individually with readback verification; it does not confirm inventory or verify claims. The isolated OCR worker does not restrict API or browser network paths.',
+            {
+              min: capacity.min_exhibits,
+              max: capacity.max_exhibits,
+              file: Math.floor(capacity.max_source_bytes / 1048576),
+              bytes: capacity.max_intake_bytes.toLocaleString(
+                locale === 'fr' ? 'fr-BE' : locale === 'nl' ? 'nl-BE' : 'en-GB',
+              ),
+              pages: capacity.max_pdf_pages_per_source,
+              total: capacity.max_total_dossier_pages,
+              inventory: Math.floor(capacity.max_inventory_bytes / 1048576),
+              identities: capacity.max_inventory_identities,
+            },
+          )}
+        </p>
+      </details>
+      {query.isPending && (
+        <Notice>{copy('Reading current source state…')}</Notice>
+      )}
       {query.isError && receipt && (
         <Notice error>
-          The previous receipt is historical. Current authorization and source
-          availability could not be refreshed; do not treat it as current proof.
+          {copy(
+            'The previous receipt is historical. Current authorization and source availability could not be refreshed; do not treat it as current proof.',
+          )}
         </Notice>
       )}
       {query.isError && (
         <Notice error>
-          Current intake could not be read. Reconnect if needed, then refresh.
-          To recover an interrupted transfer, reselect the exact originals;
-          registration and readback reconcile their immutable identity.
+          {copy(
+            'Current intake could not be read. Reconnect if needed, then refresh. To recover an interrupted transfer, reselect the exact originals; registration and readback reconcile their immutable identity.',
+          )}
         </Notice>
       )}
-      <Button
-        disabled={busy || query.isFetching}
-        onClick={() => {
-          setReceipt(null);
-          void query.refetch();
-        }}
-      >
-        Refresh source state
-      </Button>
       {duplicateContent.length > 0 && (
         <Notice error>
-          Duplicate exhibit content detected (identical SHA-256 across multiple
-          uploaded PDFs):{' '}
+          {copy(
+            'Duplicate exhibit content detected (identical SHA-256 across multiple uploaded PDFs):',
+          )}{' '}
           {duplicateContent.map((g) => g.filenames.join(' = ')).join('; ')}.
         </Notice>
       )}
-      {data && data.sources.length > 0 && (
-        <section aria-label="Registered original status">
-          <h2>Registered originals and signed readback</h2>
-          <Notice>
-            Each original is registered, but registration alone does not prove
-            that its bytes are preserved. Unknown includes missing or masked
-            storage. A mismatch cannot be considered preserved. Processing is
-            separate from source identity and may need OCR review.
-            {data.total_pdf_pages != null && data.total_pdf_pages > 0
-              ? ` Total PDF pages: ${data.total_pdf_pages} / ${data.max_total_dossier_pages ?? capacity.max_total_dossier_pages}.`
-              : ''}
-          </Notice>
-          <ul className="matter-list">
-            {data.sources.map((s) => (
-              <li key={s.version_id}>
-                <strong>{s.filename}</strong>
-                <p>
-                  {s.role} · registered · readback {s.readback ?? 'unknown'}
-                  {' · '}processing {s.processing.replaceAll('_', ' ')}
-                  {s.page_count != null ? ` · ${s.page_count} PDF pages` : ''}
-                </p>
-                {s.processing === 'partial' && (
-                  <p>Some pages still require OCR or processing review.</p>
-                )}
-                {s.processing === 'unavailable' && (
-                  <p>
-                    Processing has not been established. Do not assume OCR
-                    completed.
-                  </p>
-                )}
-                <details>
-                  <summary>Registered original provenance</summary>
-                  <p>
-                    Version <code>{s.version_id}</code>
-                  </p>
-                  <p>
-                    SHA-256 <code>{s.sha256}</code>
-                  </p>
-                </details>
-                <SourceRightsPanel
-                  api={api}
-                  caseId={caseId}
-                  documentId={s.document_id}
-                  versionId={s.version_id}
-                  filename={s.filename}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {data?.readback_complete && !query.isError ? (
-        <>
-          <Notice>
-            All originals passed fresh authorized hash readback. Processing and
-            inventory confirmation remain separate.
-          </Notice>
-          <Link to={`/matters/${caseId}/inventory`}>
-            Review inventory and page mappings
-          </Link>
-        </>
+        <Notice>
+          {copy(
+            'All originals passed fresh authorized hash readback. Processing and inventory confirmation remain separate.',
+          )}
+        </Notice>
       ) : (
         <form
           id="intake-upload-form"
@@ -632,135 +874,418 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           }}
         >
           <label>
-            DOCX draft
+            {copy('DOCX draft')}
             <input
               name="file-0"
               type="file"
               accept=".docx"
-              disabled={busy}
+              disabled={busy || pickingFiles || rightsSaving}
               aria-describedby="intake-status"
               onChange={(event) => {
+                if (selectedDraft)
+                  invalidateSelection('draft', [selectedDraft.name]);
                 setSelectedDraft(event.currentTarget.files?.[0] ?? null);
                 setDirty(true);
               }}
             />
           </label>
           <label>
-            UTF-8 inventory
+            {copy('UTF-8 inventory')}
             <input
               name="file-1"
               type="file"
               accept=".txt"
-              disabled={busy}
+              disabled={busy || pickingFiles || rightsSaving}
               aria-describedby="intake-status"
               onChange={(event) => {
+                if (selectedInventory)
+                  invalidateSelection('inventory', [selectedInventory.name]);
                 setSelectedInventory(event.currentTarget.files?.[0] ?? null);
                 setDirty(true);
               }}
             />
           </label>
           <label>
-            PDF exhibits ({capacity.min_exhibits}–{capacity.max_exhibits} files)
+            {copy('PDF exhibits ({min}–{max} files)', {
+              min: capacity.min_exhibits,
+              max: capacity.max_exhibits,
+            })}
             <input
               name="exhibits"
               type="file"
               accept=".pdf"
               multiple
-              disabled={busy}
+              disabled={busy || pickingFiles || rightsSaving}
               aria-describedby="intake-status"
               onChange={(event) => {
-                setSelectedExhibits(
-                  Array.from(event.currentTarget.files ?? []),
-                );
-                setDirty(true);
+                const incoming = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = '';
+                void appendExhibits(incoming);
               }}
             />
           </label>
           <p className="small tabular-nums">
-            Selected: {selectedExhibits.length} / {capacity.max_exhibits} PDF
-            exhibit(s) · {formatBytes(combinedBytes)} /{' '}
-            {capacity.max_intake_bytes.toLocaleString('en-GB')} bytes combined
-          </p>
-          {selectedExhibits.length > 0 && (
-            <ul
-              className="intake-progress-list"
-              aria-label="Queued PDF exhibits"
-            >
-              {selectedExhibits.map((file, idx) => (
-                <li key={`${file.name}:${idx}`} className="intake-progress-row">
-                  <span>
-                    <strong>{file.name}</strong> ({formatBytes(file.size)})
-                  </span>
-                  <Button
-                    disabled={busy}
-                    onClick={() => {
-                      setSelectedExhibits((current) =>
-                        current.filter((_, i) => i !== idx),
-                      );
-                      setDirty(true);
-                    }}
-                  >
-                    Remove {file.name}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="catalog-actions">
-            <Button type="submit" disabled={busy}>
-              {busy
-                ? 'Preserving originals…'
-                : 'Preserve or reconcile originals'}
-            </Button>
-            {busy && (
-              <Button onClick={() => abort.current?.abort()}>
-                Stop transfer
-              </Button>
+            {copy(
+              'Selected: {count} / {max} PDF exhibit(s) · {bytes} / {limit} bytes combined',
+              {
+                count: selectedExhibits.length,
+                max: capacity.max_exhibits,
+                bytes: formatBytes(combinedBytes),
+                limit: capacity.max_intake_bytes.toLocaleString(
+                  locale === 'fr'
+                    ? 'fr-BE'
+                    : locale === 'nl'
+                      ? 'nl-BE'
+                      : 'en-GB',
+                ),
+              },
             )}
-          </div>
+          </p>
+          {(selectedExhibits.length > 0 && !busy) || busy ? (
+            <div className="catalog-actions">
+              {selectedExhibits.length > 0 && !busy && (
+                <Button
+                  className="button-secondary button-compact"
+                  disabled={pickingFiles || rightsSaving}
+                  onClick={() => {
+                    invalidateSelection(
+                      'exhibit',
+                      selectedExhibits.map((file) => file.name),
+                    );
+                    setSelectedExhibits([]);
+                    setDirty(true);
+                  }}
+                >
+                  {copy('Clear PDF queue')}
+                </Button>
+              )}
+              {busy && (
+                <Button onClick={() => abort.current?.abort()}>
+                  {t('intakeStopBtn')}
+                </Button>
+              )}
+            </div>
+          ) : null}
         </form>
       )}
-      {progressItems.length > 0 && (
-        <section aria-label="Upload progress">
-          <h2>
-            Upload progress ({verifiedCount} / {progressItems.length})
-          </h2>
-          <progress
-            className="intake-progress-bar"
-            max={progressItems.length}
-            value={verifiedCount}
-          />
-          <ul className="intake-progress-list">
-            {progressItems.map((item) => (
-              <li key={item.filename} className="intake-progress-row">
-                <span>
-                  <strong>{item.filename}</strong> ({item.role},{' '}
-                  {formatBytes(item.byteLength)})
+      {rows.length > 0 && (
+        <section
+          aria-label={
+            data?.sources.length
+              ? copy('Registered original status')
+              : copy('Selected originals')
+          }
+        >
+          <div className="intake-table-toolbar">
+            <h2>
+              {data?.sources.length
+                ? `${t('intakeRegisteredHeading')} (${data.sources.length})`
+                : copy('Selected originals')}
+            </h2>
+            {rows.length > 6 && (
+              <label className="matter-search-field">
+                <span className="sr-only">
+                  {copy('Filter registered originals')}
                 </span>
-                <span>
-                  <code>{item.status}</code> — {item.detail}
-                </span>
-              </li>
-            ))}
-          </ul>
+                <input
+                  type="search"
+                  value={sourceSearch}
+                  placeholder={copy('Filter originals…')}
+                  onChange={(e) => setSourceSearch(e.target.value)}
+                  maxLength={120}
+                />
+              </label>
+            )}
+          </div>
+          {progressItems.length > 0 && (
+            <section aria-label={copy('Upload progress')}>
+              <h3 className="tabular-nums">
+                {copy('Upload progress ({done} / {total})', {
+                  done: verifiedCount,
+                  total: progressItems.length,
+                })}
+              </h3>
+              <progress
+                className="intake-progress-bar"
+                max={progressItems.length}
+                value={verifiedCount}
+              />
+            </section>
+          )}
+          {activeRightsSource && (
+            <div
+              className="intake-rights-drawer"
+              id="active-source-rights"
+              ref={drawer}
+              tabIndex={-1}
+              role="region"
+              aria-label={`${t('rightsToggleOpen')}: ${activeRightsSource.filename}`}
+            >
+              {rightsUncertain && (
+                <Notice error>
+                  {copy(
+                    'Reconcile the uncertain rights update before changing sources.',
+                  )}
+                </Notice>
+              )}
+              <SourceRightsPanel
+                key={activeRightsSource.version_id}
+                api={api}
+                caseId={caseId}
+                documentId={activeRightsSource.document_id}
+                versionId={activeRightsSource.version_id}
+                filename={activeRightsSource.filename}
+                defaultOpen
+                hideToggle
+                onSavingChange={setRightsSaving}
+                onUncertainChange={setRightsUncertain}
+                onClose={() => {
+                  if (rightsUncertain) {
+                    setMessage(
+                      copy(
+                        'Reconcile the uncertain rights update before changing sources.',
+                      ),
+                    );
+                    return;
+                  }
+                  dirtyGuard.requestTransition(closeRights, {
+                    scope: 'finding',
+                    restoreFocus: rightsOpener.current,
+                  });
+                }}
+              />
+            </div>
+          )}
+          <div
+            className="intake-table-scroll source-ledger-scroll"
+            role="region"
+            aria-label={copy('Source status list')}
+            tabIndex={0}
+          >
+            <table className="intake-table source-unified-table">
+              <thead>
+                <tr>
+                  <th>{copy('Filename')}</th>
+                  <th>{copy('Role')}</th>
+                  <th>{copy('Pages')}</th>
+                  <th>{copy('Readback')}</th>
+                  <th>{copy('Processing')}</th>
+                  <th>{copy('Transfer')}</th>
+                  <th>{copy('Provenance')}</th>
+                  <th>{copy('Rights')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((row) => {
+                  const source = row.source;
+                  const isSelected =
+                    source && activeRightsVersionId === source.version_id;
+                  const currentProof = source && !query.isError;
+                  return (
+                    <tr
+                      key={row.key}
+                      data-selected={isSelected ? 'true' : undefined}
+                    >
+                      <td data-label={copy('Filename')}>
+                        <strong>{row.filename}</strong>
+                        {row.local && (
+                          <div className="small">
+                            {formatBytes(row.local.file.size)} ·{' '}
+                            {source
+                              ? copy('Selected original')
+                              : copy('Local selection (unregistered)')}
+                          </div>
+                        )}
+                        {source?.processing === 'partial' && (
+                          <div className="small">
+                            {copy('Some pages still require OCR review.')}
+                          </div>
+                        )}
+                        {source?.processing === 'unavailable' && (
+                          <div className="small">
+                            {copy('Processing has not been established.')}
+                          </div>
+                        )}
+                      </td>
+                      <td data-label={copy('Role')}>{copy(row.role)}</td>
+                      <td data-label={copy('Pages')} className="tabular-nums">
+                        {source?.page_count ?? '—'}
+                      </td>
+                      <td data-label={copy('Readback')}>
+                        {currentProof
+                          ? copy(source.readback ?? 'unknown')
+                          : source
+                            ? copy('Historical only')
+                            : copy('Not registered')}
+                      </td>
+                      <td data-label={copy('Processing')}>
+                        {currentProof
+                          ? copy(source.processing)
+                          : copy('Not established')}
+                      </td>
+                      <td data-label={copy('Transfer')}>
+                        {row.progress ? (
+                          <span>
+                            <span>{copy(row.progress.status)}</span> —{' '}
+                            {row.progress.detail}
+                          </span>
+                        ) : row.local ? (
+                          copy('Queued')
+                        ) : (
+                          '—'
+                        )}
+                        {row.local && !data?.readback_complete && (
+                          <Button
+                            className="button-secondary button-compact"
+                            disabled={busy || pickingFiles || rightsSaving}
+                            onClick={() => removeLocal(row.local!)}
+                          >
+                            {copy('Remove')} {row.filename}
+                          </Button>
+                        )}
+                      </td>
+                      <td data-label={copy('Provenance')}>
+                        {source ? (
+                          <details className="small">
+                            <summary>SHA-256</summary>
+                            <div>
+                              {copy('Version')} <code>{source.version_id}</code>
+                            </div>
+                            <div>
+                              SHA-256 <code>{source.sha256}</code>
+                            </div>
+                          </details>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td data-label={copy('Rights')}>
+                        {source ? (
+                          <Button
+                            className="button-secondary button-compact source-rights-toggle"
+                            disabled={rightsSaving || busy || query.isError}
+                            aria-expanded={Boolean(isSelected)}
+                            aria-controls={
+                              isSelected ? 'active-source-rights' : undefined
+                            }
+                            aria-label={`${t('rightsToggleOpen')}: ${source.filename}`}
+                            onClick={(event) => {
+                              const target = event.currentTarget;
+                              if (rightsUncertain) {
+                                setMessage(
+                                  copy(
+                                    'Reconcile the uncertain rights update before changing sources.',
+                                  ),
+                                );
+                                return;
+                              }
+                              dirtyGuard.requestTransition(
+                                () => {
+                                  if (isSelected) closeRights();
+                                  else {
+                                    rightsOpener.current = target;
+                                    setRightsSaving(false);
+                                    setActiveRightsVersionId(source.version_id);
+                                  }
+                                },
+                                { scope: 'finding', restoreFocus: target },
+                              );
+                            }}
+                          >
+                            {t('rightsToggleOpen')}
+                          </Button>
+                        ) : (
+                          copy('Not registered')
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
+      <div
+        className="intake-sticky-bar"
+        role="region"
+        aria-label={copy('Next action')}
+      >
+        {data?.readback_complete && !query.isError ? (
+          <>
+            <span className="small tabular-nums">
+              {copy('{count} originals preserved', {
+                count: data.sources.length,
+              })}
+              {data.total_pdf_pages != null && data.total_pdf_pages > 0
+                ? ' · ' +
+                  copy('Total PDF pages: {count} / {max}', {
+                    count: data.total_pdf_pages,
+                    max:
+                      data.max_total_dossier_pages ??
+                      capacity.max_total_dossier_pages,
+                  })
+                : ''}
+            </span>
+            <Link
+              className="button button-compact"
+              to={`/matters/${caseId}/inventory`}
+            >
+              {t('intakeContinueInventory')}
+            </Link>
+          </>
+        ) : (
+          <>
+            <span className="small tabular-nums">
+              {copy('Selected: {count} / {max} PDFs · {bytes}', {
+                count: selectedExhibits.length,
+                max: capacity.max_exhibits,
+                bytes: formatBytes(combinedBytes),
+              })}
+            </span>
+            <Button
+              type="submit"
+              form="intake-upload-form"
+              className="button-compact"
+              disabled={busy || pickingFiles || rightsSaving}
+            >
+              {busy ? t('intakePreservingBtn') : t('intakePreserveBtn')}
+            </Button>
+          </>
+        )}
+      </div>
       <div id="intake-status">
         {message && <Notice error={fileIssues.length > 0}>{message}</Notice>}
         {fileIssues.length > 0 && (
-          <section className="draft-context" aria-label="Rejected intake files">
-            <h2>Files rejected during preflight (no originals written)</h2>
+          <section
+            className="draft-context"
+            aria-label={copy('Rejected intake files')}
+          >
+            <h2>
+              {copy(
+                progressItems.some((item) => item.status === 'verified') ||
+                  data?.sources.some((source) => source.readback === 'verified')
+                  ? 'Rejected files (already preserved originals remain separate)'
+                  : 'Files rejected during preflight (no originals written)',
+              )}
+            </h2>
             <ul className="matter-list">
               {fileIssues.map((issue) => (
                 <li key={`${issue.role}:${issue.filename}:${issue.code}`}>
-                  <strong>{issue.filename}</strong> ({issue.role}) ·{' '}
-                  <code>{issue.code}</code> — {issue.message}
+                  <strong>{issue.filename}</strong> ({copy(issue.role)}) ·{' '}
+                  <details className="small">
+                    <summary>{copy('Technical details')}</summary>
+                    <code>{issue.code}</code>
+                  </details>{' '}
+                  — {issue.message}
                 </li>
               ))}
             </ul>
             {validCheckedFiles.length > 0 && (
               <p className="small">
-                Valid files passed preflight and can be kept as selected:{' '}
+                {copy(
+                  'Valid files passed preflight and can be kept as selected:',
+                )}{' '}
                 {validCheckedFiles.join(', ')}.
               </p>
             )}

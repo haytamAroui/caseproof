@@ -17,10 +17,12 @@ export function SelectedClaimAdvisory({
   api,
   scope,
   row,
+  aiEnabled = true,
 }: {
   api: ApiClient;
   scope: ModelAdvisoryScope;
   row: ModelLegalRow;
+  aiEnabled?: boolean;
 }) {
   const { t } = useLocale();
   const controller = useSessionController();
@@ -76,8 +78,14 @@ export function SelectedClaimAdvisory({
     }
   }
 
+  if (!aiEnabled) return null;
+
   return (
-    <section aria-label={t('modelClaimPreview')}>
+    <section
+      aria-label={t('modelClaimPreview')}
+      className="ai-advisory-card"
+      data-origin="ai"
+    >
       {preview === undefined && (
         <Button disabled={loading} onClick={() => void showPreview()}>
           {t('modelClaimPreview')}

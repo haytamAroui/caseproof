@@ -128,7 +128,7 @@ def _verify_rights_snapshot_concurrency(guest, owner, org, case, doc, version, r
     print("RIGHTS_SNAPSHOT_CONCURRENT_POLICY_AND_GRANT_REVOCATION_PASSED", flush=True)
 
 
-def main():
+def main(*, before_final_migration=None):
     env = _env()
     _run(SCHEMA_BOOTSTRAP + """
 create role service_role nologin;
@@ -154,7 +154,9 @@ grant select,insert on storage.objects to authenticated;
 """, env)
     paths = sorted((ROOT / 'supabase/migrations').glob('*.sql'))
     for path in paths:
-        _run(path.read_text(), env)
+        if path == paths[-1] and before_final_migration is not None:
+            before_final_migration(env, path)
+        _run(path.read_text(encoding="utf-8"), env)
         _run(f"insert into supabase_migrations.schema_migrations values('{path.name.split('_')[0]}');", env)
     print('RETENTION_FULL_SCHEMA_INSTALLED', flush=True)
     owner, guest, org, case, other, doc, version = (str(uuid4()) for _ in range(7))

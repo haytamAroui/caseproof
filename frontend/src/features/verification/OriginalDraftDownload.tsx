@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ApiClient } from '../../shared/api';
+import { useLocale } from '../../shared/i18n';
 
 export function OriginalDraftDownload({
   api,
@@ -18,6 +19,7 @@ export function OriginalDraftDownload({
   sha256: string;
   length: number;
 }) {
+  const { t } = useLocale();
   const pending = useRef<AbortController | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,14 +59,9 @@ export function OriginalDraftDownload({
       } finally {
         URL.revokeObjectURL(url);
       }
-      setMessage(
-        'Download started. The saved file is outside the application session.',
-      );
+      setMessage('covDocxDownloadStarted');
     } catch {
-      if (!controller.signal.aborted)
-        setMessage(
-          'The preserved original is unavailable or access has changed.',
-        );
+      if (!controller.signal.aborted) setMessage('covDocxDownloadUnavailable');
     } finally {
       pending.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -78,9 +75,9 @@ export function OriginalDraftDownload({
         disabled={busy}
         onClick={() => void download()}
       >
-        Download preserved original DOCX
+        {t('covDownloadDocx')}
       </button>
-      <p role="status">{message}</p>
+      <p role="status">{message ? t(message) : ''}</p>
     </div>
   );
 }

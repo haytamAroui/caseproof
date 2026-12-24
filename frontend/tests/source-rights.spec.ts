@@ -270,7 +270,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
 
   await page.getByLabel('Process (verify, extract text & OCR)').check();
   await page
-    .getByRole('button', { name: 'Record processing rights (v1)' })
+    .getByRole('button', { name: 'Record processing rights (version 1)' })
     .click();
   await expect(
     page.getByText(
@@ -285,13 +285,13 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     .fill(privateRefV1);
   await page.getByLabel('Export within this matter').check();
   await page
-    .getByRole('button', { name: 'Record processing rights (v1)' })
+    .getByRole('button', { name: 'Record processing rights (version 1)' })
     .click();
 
   await expect(
-    page.getByText('Processing rights saved and confirmed as version v1.'),
+    page.getByText('Processing rights saved and confirmed as version 1.'),
   ).toBeVisible();
-  await expect(page.getByText('Recorded · v1').first()).toBeVisible();
+  await expect(page.getByText('Recorded · version 1').first()).toBeVisible();
   await expect(
     page.getByText('On file (never displayed)').first(),
   ).toBeVisible();
@@ -320,7 +320,7 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
   await page.getByLabel('Index for matter search').check();
   const refresh = page.getByRole('button', { name: 'Refresh rights' });
   const toggle = page.locator('.source-rights-toggle[aria-expanded="true"]');
-  await page.getByRole('button', { name: 'Record update (v2)' }).click();
+  await page.getByRole('button', { name: 'Record update (version 2)' }).click();
   try {
     await expect.poll(() => postLog.length).toBe(2);
     await expect(refresh).toBeDisabled();
@@ -344,12 +344,25 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
   // while collapsing/reopening or editing-and-reverting preserves the frozen request_id.
   await expect(refresh).toBeEnabled();
   await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(page.locator('.source-rights-panel')).toHaveCount(1);
+  await expect(
+    page
+      .getByText(
+        'Reconcile the uncertain rights update before changing sources.',
+      )
+      .first(),
+  ).toBeVisible();
+  expect(postLog).toHaveLength(2);
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill(`${privateRefV2}-tmp`);
   await expect(
     page.getByRole('button', { name: 'Retry unchanged submission' }),
   ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Record update (version 2)' }),
+  ).toBeDisabled();
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill(privateRefV2);
@@ -361,9 +374,9 @@ test('records v1 rights without echoing firm reference, handles lost-ack retry t
     .getByRole('button', { name: 'Retry unchanged submission' })
     .click();
   await expect(
-    page.getByText('Duplicate submission ignored for version v2.'),
+    page.getByText('Duplicate submission ignored for version 2.'),
   ).toBeVisible();
-  await expect(page.getByText('Recorded · v2').first()).toBeVisible();
+  await expect(page.getByText('Recorded · version 2').first()).toBeVisible();
   expect(postLog).toHaveLength(3);
   await expect(refresh).toBeEnabled();
   await expect(toggle).toBeEnabled();
@@ -481,6 +494,7 @@ test('separates recorded vs parent-restricted effective rights, preserves record
   await expect(
     page.getByText('Earlier versions also restricting this file'),
   ).toBeVisible();
+  await page.locator('.source-rights-inherited details > summary').click();
   await expect(page.getByText(parentVersionId)).toBeVisible();
 
   // Form starts from recorded (export=true), NOT effective (export=false).
@@ -491,9 +505,9 @@ test('separates recorded vs parent-restricted effective rights, preserves record
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-DERIVED-V2');
   await page.getByLabel('Index for matter search').check();
-  await page.getByRole('button', { name: 'Record update (v2)' }).click();
+  await page.getByRole('button', { name: 'Record update (version 2)' }).click();
   await expect(
-    page.getByText('Processing rights saved and confirmed as version v2.'),
+    page.getByText('Processing rights saved and confirmed as version 2.'),
   ).toBeVisible();
   expect(savedPayloads[0]).toMatchObject({
     expected_version: 1,
@@ -505,23 +519,36 @@ test('separates recorded vs parent-restricted effective rights, preserves record
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-CONFLICT');
-  await page.getByRole('button', { name: 'Record update (v3)' }).click();
+  await page.getByRole('button', { name: 'Record update (version 3)' }).click();
   await expect(
     page.getByText('Another update was saved before yours.', { exact: false }),
   ).toBeVisible();
   await expect(page.locator('.source-rights-panel')).not.toContainText('409');
 
   await page.getByRole('button', { name: 'Refresh rights' }).click();
-  await expect(page.getByText('Recorded · v3').first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Stay here' })
+    .click();
   await expect(
-    page.getByRole('button', { name: 'Record update (v4)' }),
+    page.getByLabel('Firm mandate reference (engagement letter or mandate ID)'),
+  ).toHaveValue('ENGAGEMENT-CONFLICT');
+  await page.getByRole('button', { name: 'Refresh rights' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
+  await expect(page.getByText('Recorded · version 3').first()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Record update (version 4)' }),
   ).toBeVisible();
 
   // Trigger 403 permission denial and confirm session stays connected.
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-FORBIDDEN');
-  await page.getByRole('button', { name: 'Record update (v4)' }).click();
+  await page.getByRole('button', { name: 'Record update (version 4)' }).click();
   await expect(
     page.getByText(
       'Your account does not have permission to change processing rights on this matter. Your workspace session remains active.',
@@ -574,6 +601,7 @@ test('renders FR and NL locales cleanly with plain legal wording, non-QES notice
       exact: true,
     }),
   ).toBeVisible();
+  await page.locator('.source-rights-meta details > summary').click();
   await expect(
     page.getByText('Enregistré par 55555555-5555-4555-8555-555555555555', {
       exact: false,
@@ -721,10 +749,10 @@ test('labels auto-inherited trigger rows, distinguishes parent mismatch, and rep
   await page
     .getByLabel('Firm mandate reference (engagement letter or mandate ID)')
     .fill('ENGAGEMENT-SUPERSEDED');
-  await page.getByRole('button', { name: 'Record update (v2)' }).click();
+  await page.getByRole('button', { name: 'Record update (version 2)' }).click();
   await expect(
     page.getByText(
-      'Your update was saved as version v2, but a newer version is already active now: v3.',
+      'Your update was saved as version 2, but a newer version is already active now: version 3.',
     ),
   ).toBeVisible();
 });

@@ -241,7 +241,8 @@ test('create through returned organization, staged upload recovery, inventory an
     .getByRole('button', { name: 'Add alternative source binding' })
     .first()
     .click();
-  await expect(page.getByLabel('Preserved exhibit')).toHaveCount(2);
+  await expect(page.getByLabel('Preserved exhibit')).toHaveCount(1);
+  await expect(page.getByLabel('Candidate binding')).toHaveValue('1');
   await page
     .getByRole('button', {
       name: 'Remove alternative binding for stuk 1',
@@ -467,8 +468,8 @@ test('a same-version HTTP 200 with a wrong digest is not verified; retry only th
   ).toBeVisible();
   await expect(
     page
-      .getByRole('region', { name: 'Upload progress' })
-      .getByRole('listitem')
+      .getByRole('region', { name: 'Registered original status' })
+      .getByRole('row')
       .filter({ hasText: 'scan.pdf' }),
   ).toContainText('failed');
   expect(posts).toHaveLength(4);
@@ -681,6 +682,11 @@ test('denied intake clears private forms and stale confirmation never shows save
   await page
     .getByRole('button', { name: 'Refresh inventory', exact: true })
     .click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
   await expect(
     page.getByRole('button', { name: 'Sign in', exact: true }),
   ).toBeVisible();
@@ -729,7 +735,8 @@ test('definite validation rejection permits correction with a new operation', as
     .getByRole('button', { name: 'Add alternative source binding' })
     .first()
     .click();
-  await expect(page.getByLabel('Preserved exhibit')).toHaveCount(2);
+  await expect(page.getByLabel('Preserved exhibit')).toHaveCount(1);
+  await expect(page.getByLabel('Candidate binding')).toHaveValue('1');
   await page
     .getByRole('button', {
       name: 'Remove alternative binding for stuk 1',
@@ -773,14 +780,13 @@ test('registered originals show independent unknown and signed verified readback
   await expect(
     page.getByRole('region', { name: 'Registered original status' }),
   ).toBeVisible();
+  const readbackCells = page
+    .getByRole('region', { name: 'Registered original status' })
+    .locator('tbody tr td:nth-child(4)');
+  await expect(readbackCells.filter({ hasText: /^verified$/ })).toHaveCount(1);
+  await expect(readbackCells.filter({ hasText: /^unknown$/ })).toHaveCount(2);
   await expect(
-    page.getByText('readback verified', { exact: false }),
-  ).toHaveCount(1);
-  await expect(
-    page.getByText('readback unknown', { exact: false }),
-  ).toHaveCount(2);
-  await expect(
-    page.getByText('readback integrity_mismatch', { exact: false }),
+    readbackCells.filter({ hasText: /^integrity mismatch$/ }),
   ).toHaveCount(1);
   await expect(
     page.getByRole('link', { name: 'Review inventory and page mappings' }),
@@ -841,6 +847,7 @@ test('Roman printed page and detector miss remain review-needed after durable co
   await expect(
     page.getByText('printed iv → PDF 6:', { exact: false }),
   ).toBeVisible();
+  await page.locator('.inventory-exceptions-disclosure > summary').click();
   await page.getByLabel('Exact inventory excerpt').fill('Annex 9');
   await page
     .getByLabel('Reason for human review')
@@ -1391,3 +1398,80 @@ for (const mode of [
     expect(registrations).toBe(1);
   });
 }
+
+test('same-name different bytes are refused and explicit replacement changes the manifest digest without reusing progress', async ({
+  page,
+}) => {
+  const manifests: Array<{ filename: string; sha256: string }[]> = [];
+  await page.route('**/v2/workspace/intake/matters/' + caseId, (route) =>
+    route.fulfill({ json: intake(false) }),
+  );
+  await page.route(
+    '**/v2/workspace/intake/matters/' + caseId + '/manifests',
+    async (route) => {
+      manifests.push(route.request().postDataJSON().files);
+      await route.fulfill({ status: 422, json: { error: 'synthetic_stop' } });
+    },
+  );
+  await connect(page, '/workspace/matters/' + caseId + '/sources');
+  await page.getByLabel('DOCX draft', { exact: true }).setInputFiles({
+    name: 'draft.docx',
+    mimeType: docx,
+    buffer: Buffer.from('DOCX'),
+  });
+  await page.getByLabel('UTF-8 inventory', { exact: true }).setInputFiles({
+    name: 'inventory.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Pièce 1\nPièce 2'),
+  });
+  const input = page.locator('input[name="exhibits"]');
+  const first = Buffer.from('%PDF-1.4\nA');
+  const replacement = Buffer.from('%PDF-1.4\nB');
+  await input.setInputFiles([
+    { name: 'same.pdf', mimeType: 'application/pdf', buffer: first },
+    {
+      name: 'other.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\nOTHER'),
+    },
+  ]);
+  await expect(
+    page.getByText('Selected: 2 / 50 PDF exhibit(s)', { exact: false }),
+  ).toBeVisible();
+  await input.setInputFiles({
+    name: 'same.pdf',
+    mimeType: 'application/pdf',
+    buffer: replacement,
+  });
+  await expect(
+    page.getByText(/Different contents use the same filename: same.pdf/),
+  ).toBeVisible();
+  const preserve = page.getByRole('button', {
+    name: 'Preserve or reconcile originals',
+  });
+  await preserve.click();
+  await expect.poll(() => manifests.length).toBe(1);
+  await expect(preserve).toBeEnabled();
+  expect(manifests[0]?.find((f) => f.filename === 'same.pdf')?.sha256).toBe(
+    createHash('sha256').update(first).digest('hex'),
+  );
+  await page
+    .getByRole('button', { name: 'Remove same.pdf', exact: true })
+    .click();
+  await input.setInputFiles({
+    name: 'same.pdf',
+    mimeType: 'application/pdf',
+    buffer: replacement,
+  });
+  await expect(
+    page.getByRole('row').filter({ hasText: 'same.pdf' }),
+  ).toContainText('Queued');
+  await preserve.click();
+  await expect.poll(() => manifests.length).toBe(2);
+  expect(manifests[1]?.filter((f) => f.filename === 'same.pdf')).toHaveLength(
+    1,
+  );
+  expect(manifests[1]?.find((f) => f.filename === 'same.pdf')?.sha256).toBe(
+    createHash('sha256').update(replacement).digest('hex'),
+  );
+});

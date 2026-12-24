@@ -22,7 +22,7 @@ from scripts.verify_s2_002_database import ROOT, SCHEMA_BOOTSTRAP
 
 PORT = "56427"
 DB = "caseproof_302_synthetic"
-LAST_MIGRATION = "20261223160000_caseproof_signed_rights_bundle_snapshot.sql"
+LAST_MIGRATION = "20261224120000_caseproof_matter_title_and_report_order.sql"
 GEOMETRY_TESTS = frozenset({
     "test_geometry_batch_order_and_exact_payload_mapped_300",
     "test_geometry_batch_actor_case_digest_and_process_denials",
@@ -42,10 +42,10 @@ TESTS = GEOMETRY_TESTS | RIGHTS_TESTS | frozenset({
 
 def literal_paths() -> list[Path]:
     paths = replay_plan()
-    if (len(paths) != 85 or paths != sorted(MIGRATIONS.glob("*.sql"))
+    if (len(paths) != 86 or paths != sorted(MIGRATIONS.glob("*.sql"))
             or paths[-1].name != LAST_MIGRATION
             or any(p.is_symlink() or p.resolve().parent != MIGRATIONS.resolve() for p in paths)):
-        raise ValueError("This runner expects the exact reviewed 85-file literal inventory")
+        raise ValueError("This runner expects the exact reviewed 86-file literal inventory")
     return paths
 
 
@@ -121,7 +121,7 @@ def run(bindir: Path, libdir: Path | None = None) -> None:
         versions = invoke(psql, sql="select version from supabase_migrations.schema_migrations order by version;")
         if versions.splitlines() != expected:
             raise RuntimeError("Migration receipts do not match exact literal inventory")
-        print("85/85 literal migration receipts matched in fresh local PostgreSQL", flush=True)
+        print(f"{len(paths)}/{len(paths)} literal migration receipts matched in fresh local PostgreSQL", flush=True)
         junit = root / "edition-choice-results.xml"
         print(invoke([sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider",
                       f"--junitxml={junit}", "tests/test_reviewed_edition_postgres.py",

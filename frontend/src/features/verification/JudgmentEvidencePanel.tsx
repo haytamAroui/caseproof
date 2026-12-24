@@ -246,11 +246,21 @@ export function JudgmentEvidencePanel({
     <section className="draft-context" aria-label={title}>
       <h2>{title}</h2>
       <p>{human}</p>
-      <button disabled={busy} onClick={() => void read(false)}>
+      <button
+        type="button"
+        className="button button-secondary button-compact"
+        disabled={busy}
+        onClick={() => void read(false)}
+      >
         {inspect}
       </button>
       {results && !results.unavailable && (
-        <button disabled={busy} onClick={() => void read(true)}>
+        <button
+          type="button"
+          className="button button-secondary button-compact"
+          disabled={busy}
+          onClick={() => void read(true)}
+        >
           {exportLabel}
         </button>
       )}

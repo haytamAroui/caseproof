@@ -95,7 +95,7 @@ for (const fixture of [
       });
     });
     await page.goto(
-      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${fixture.lang}`,
+      `/workspace/matters/${caseId}/briefs/${brief}?snapshot=${snapshot}&lang=${fixture.lang}&view=legal`,
     );
     await page.getByRole('button', { name: 'Connect session' }).click();
     const region = page.getByRole('region', {

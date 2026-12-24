@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import http.client
 import json
+from datetime import datetime
 from uuid import UUID
 
+from application.litigation.matter_title import require_canonical_matter_title
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.supabase_config import supabase_host
 
@@ -28,7 +30,8 @@ class SignedMatterCatalog:
         conn = http.client.HTTPSConnection(supabase_host(), timeout=12)
         try:
             path = ("/rest/v1/caseproof_private_matters?"
-                    "select=case_id,case_revision,state&order=case_id&limit=101")
+                    "select=case_id,case_revision,state,title,created_at"
+                    "&order=created_at.desc,case_id.asc&limit=101")
             conn.request("GET", path, headers={
                 "apikey": self._key, "Authorization": "Bearer " + bearer,
                 "Accept": "application/json", "Cache-Control": "no-store",
@@ -54,7 +57,28 @@ class SignedMatterCatalog:
                         or UUID(case_id).int == 0 or type(revision) is not int or revision < 1
                         or not isinstance(state, str) or len(state) > 64):
                     raise ValueError("invalid matter")
-                result.append({"case_id": case_id, "case_revision": revision, "state": state})
+                entry: dict[str, object] = {
+                    "case_id": case_id,
+                    "case_revision": revision,
+                    "state": state,
+                }
+                if "title" in row:
+                    title = row["title"]
+                    if title is not None:
+                        if not isinstance(title, str):
+                            raise ValueError("invalid matter title")
+                        require_canonical_matter_title(title)
+                    entry["title"] = title
+                if "created_at" in row:
+                    created_at = row["created_at"]
+                    if created_at is not None:
+                        if not isinstance(created_at, str) or not 1 <= len(created_at) <= 64:
+                            raise ValueError("invalid matter created_at")
+                        parsed = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+                        if parsed.tzinfo is None or parsed.utcoffset() is None:
+                            raise ValueError("invalid matter created_at timezone")
+                    entry["created_at"] = created_at
+                result.append(entry)
             return result
         except (ValueError, TypeError, KeyError):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None

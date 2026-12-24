@@ -14,7 +14,7 @@ existing rule family. Each rule result is one of exactly four statuses:
 | `PASS` | The rule ran with sufficient evidence and its condition holds. |
 | `FAIL` | The rule ran with sufficient evidence and its condition is violated. |
 | `UNDETERMINED` | The machine cannot decide: evidence insufficient or ambiguous, the check not applicable or not run, an input missing or unreadable, or a human review still pending. |
-| `UNVERIFIED` | Reserved: a legal article absent from the corpus chosen for the case. No current rule family returns it. |
+| `UNVERIFIED` | The chosen authority set cannot verify the referenced item: a legal article absent from the corpus chosen for the case, an exhibit reference absent from the declared bordereau (`R_ABSENT`), or a lawyer condition with no matching literal term in the searched representations. The signed path requires complete targeted coverage; the historical offline path can search a bounded incomplete subset. |
 
 Every `RuleResult` names: the rule (`rule_id`) and its version (`rule_version`,
 the existing engine/contract constant that produced the check), the assessed
@@ -35,12 +35,23 @@ that have a digest, the `reason`, and the original granular states as
   never upgraded silently: a result only moves when the underlying check is
   re-run on new input. `UNVERIFIED` never means that a reference, article or
   source does not exist; it means the chosen corpus cannot verify it.
-- `UNVERIFIED` keeps the exact meaning of the product concept: a legal article
-  absent from the case's selected corpus. That rule family is wired by a later
-  task; until then every existing family resolves to `PASS`, `FAIL` or
-  `UNDETERMINED` only, and a missing source, unconfirmed inventory, unmapped
-  page, failed extraction or unreadable text stays `UNDETERMINED` with its
-  granular reason preserved in the sub-results.
+- `UNVERIFIED` is used when the chosen authority set cannot verify the
+  referenced item: a legal article absent from the case's selected corpus, an
+  exhibit reference absent from the declared bordereau (`R_ABSENT` in
+  `application/litigation/exhibit_coverage.py`), or a lawyer-defined condition
+  with no matching literal term. The signed condition search
+  (`signed_conditions.match_conditions`) requires that every targeted source
+  has a ready, warning-free readable representation; incomplete/empty targets
+  stay `UNDETERMINED`. Legacy offline condition search
+  (`lawyer_conditions.condition_observations`, reason `R_NONE`) returns
+  `UNVERIFIED` if no term was found in whatever bounded subset was read;
+  missing/unreadable pieces and truncated PDF pages may have been excluded.
+  This legacy result is not an exhaustive search, not evidence that a
+  condition is unmet, and must not be represented otherwise. Other missing
+  source files, open inventory, unmapped pages, failed extraction or
+  unreadable text remain `UNDETERMINED` with granular reasons. Old signed
+  snapshots and offline packs retain their original bytes and states.
+  `UNVERIFIED` never means the item does not exist.
 - Human dispositions (confirm, qualify, reject, waive) are separate records in
   the signed review path. The machine finding they refer to is preserved
   unchanged; this contract does not model waivers and does not decide whether
@@ -136,7 +147,7 @@ result per independent dimension.
 
 `support.human`: fixed `UNDETERMINED` (`human_only_pending_lawyer_disposition`).
 Semantic support is a human decision; the machine never assesses it, and a
-pending lawyer disposition is `UNDETERMINED`, never the reserved `UNVERIFIED`.
+pending lawyer disposition is `UNDETERMINED`, never `UNVERIFIED`.
 
 ### Paraphrase guard (`paraphrase.guarded_terms`, version `caseproof-paraphrase-review-guard-v1`)
 
@@ -165,11 +176,12 @@ declared scope is a recorded claim, not proof of real-world completeness.
 ### Statute parser (syntax only)
 
 `statute_parser.py` validates NL/FR citation syntax only; it does not verify
-source, version or entry into force, so it produces no rule results yet. When
-legal-source rules are wired to the dossier path (later task), an article
-absent from the case's chosen corpus is `UNVERIFIED`, never "nonexistent" —
-the original and only meaning of this status in the product concept, which this
-contract reserves: the corpus chosen for the case cannot verify the article.
+source, version or entry into force, so it produces no rule results yet. An
+article absent from the case's chosen corpus is `UNVERIFIED`, never
+"nonexistent" — the chosen authority set cannot verify the article. By
+contrast, `exhibit.identity: not_in_inventory` (above) maps to `FAIL` because
+the lawyer confirmed the dossier inventory as complete; an offline bordereau
+absence (`R_ABSENT` in `exhibit_coverage.py`) maps to `UNVERIFIED`.
 
 ## Scope and input hashes
 

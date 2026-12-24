@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import type { ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
-import { Button, Notice } from '../../shared/ui';
+import { Button, Notice, useDirtyGuard } from '../../shared/ui';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
 
 export function ReviewedEditionChoice({
@@ -13,6 +14,7 @@ export function ReviewedEditionChoice({
   edition,
   catalog,
   requestedDate,
+  resetParentReview,
 }: {
   api: ApiClient;
   scope: Omit<ModelAdvisoryScope, 'corpusHash'>;
@@ -20,12 +22,21 @@ export function ReviewedEditionChoice({
   edition: string;
   catalog: string;
   requestedDate: string | null;
+  resetParentReview: () => void;
 }) {
   const { t } = useLocale();
   const controller = useSessionController();
+  const dirtyGuard = useDirtyGuard();
   const [, setParams] = useSearchParams();
   const request = useRef<string | null>(null);
   const busy = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -50,6 +61,7 @@ export function ReviewedEditionChoice({
         { snapshot: scope.snapshot, idempotencyKey: id },
       );
       controller.assert(epoch);
+      if (!mounted.current) return;
       const r = response as Record<string, unknown> | null;
       if (
         !r ||
@@ -75,10 +87,12 @@ export function ReviewedEditionChoice({
         return next;
       });
     } catch {
-      if (controller.getSnapshot().epoch === epoch) setFailed(true);
+      if (mounted.current && controller.getSnapshot().epoch === epoch)
+        setFailed(true);
     } finally {
       busy.current = false;
-      if (controller.getSnapshot().epoch === epoch) setPending(false);
+      if (mounted.current && controller.getSnapshot().epoch === epoch)
+        setPending(false);
     }
   }
 
@@ -88,7 +102,22 @@ export function ReviewedEditionChoice({
         {t('dossierChooseEditionScope')} {requestedDate} ·{' '}
         <code>{edition}</code>
       </p>
-      <Button disabled={pending} onClick={() => void select()}>
+      <Button
+        disabled={pending}
+        onClick={(event) => {
+          // The edition endpoint creates a new revision. Ask before the write,
+          // not only when the child report is opened. Discard precisely the
+          // old selected review once the user approves; any newly composed
+          // draft during readback is still independently protected.
+          dirtyGuard.requestTransition(
+            () => {
+              flushSync(resetParentReview);
+              void select();
+            },
+            { scope: 'all', restoreFocus: event.currentTarget },
+          );
+        }}
+      >
         {t('dossierChooseEdition')}
       </Button>
       {failed && <Notice>{t('dossierChooseEditionRefused')}</Notice>}

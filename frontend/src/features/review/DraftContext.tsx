@@ -45,7 +45,10 @@ export function DraftContext({
     enabled: session.connected,
   });
   return (
-    <section className="draft-context" aria-label="Read-only draft reference">
+    <section
+      className="draft-context draft-reference-card"
+      aria-label={t('ariaDraftReference')}
+    >
       <h3>{t('draftContextTitle')}</h3>
       <Notice>{t('draftContextNotice')}</Notice>
       {excerpt.isPending && <p>{t('draftContextLoading')}</p>}

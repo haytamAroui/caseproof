@@ -229,8 +229,8 @@ function SourceInspection({
           setResult(null);
           setError(
             reason instanceof InspectionTimeout
-              ? 'Page rendering exceeded its time budget. Reopen this source to retry.'
-              : 'This page could not be rendered. Reduce zoom or select another page.',
+              ? 'svRenderTimeout'
+              : 'svRenderFailed',
           );
         }
       })
@@ -324,7 +324,7 @@ function SourceInspection({
   const formatPageSpace = (raw: string) =>
     raw === 'Not supplied' ? t('notSupplied') : raw;
   return (
-    <section className="source-viewer" aria-label="Preserved PDF inspection">
+    <section className="source-viewer" aria-label={t('svAria')}>
       <div className="source-viewer-header">
         <h3>{t('sourcePixelsHeading')}</h3>
         <details className="source-scope-note">
@@ -334,20 +334,16 @@ function SourceInspection({
       </div>
       {error && (
         <>
-          <Notice error>
-            {error === 'sourceOpenTimeout' || error === 'sourceOpenFailed'
-              ? t(error)
-              : error}
-          </Notice>
+          <Notice error>{t(error)}</Notice>
           <Button onClick={onRetry}>{t('reopenSourceBtn')}</Button>
         </>
       )}
-      {!ready && !error && <Notice>Opening the authorized source…</Notice>}
+      {!ready && !error && <Notice>{t('svOpening')}</Notice>}
       {ready && (
         <>
           <dl
             className="dimensions dimensions-compact"
-            aria-label="Reference page spaces"
+            aria-label={t('svRefPageSpaces')}
           >
             <div
               className="dimension"
@@ -363,8 +359,8 @@ function SourceInspection({
               <dd>
                 {mappedPage ??
                   (mapping === 'conflicting'
-                    ? 'Conflicting mapping'
-                    : 'Unmapped')}
+                    ? t('svMapConflict')
+                    : t('svMapUnmapped'))}
               </dd>
             </div>
             <div className="dimension" data-tone="neutral">
@@ -388,24 +384,19 @@ function SourceInspection({
             finding.fidelity === 'representation_conflict') && (
             <Notice>
               {finding.fidelity === 'ocr_unreliable'
-                ? 'OCR is unreliable for this reference. Inspect the preserved pixels; extracted text does not resolve that uncertainty.'
-                : 'The source representations conflict. Inspect the preserved pixels alongside the literal text; finding states remain unchanged.'}
+                ? t('svOcrUnreliable')
+                : t('svRepresentationConflict')}
             </Notice>
           )}
           {mappedPage !== null && page !== mappedPage && (
             <Notice>
-              Browsing another PDF page. The reference targets PDF page{' '}
-              {mappedPage}; printed and bundle labels above describe that
-              reference target.
+              {t('svBrowsePage')} {mappedPage}; {t('svBrowsePageEnd')}
             </Notice>
           )}
           {(legacy > 0 || unassessed > 0) && (
             <Notice>
-              Legacy and unsupported raster regions are not guessed.{' '}
-              {unassessed}
-              region(s) in this report have unassessed provenance. Overlay
-              outlines are navigation aids, not an assessment or a human
-              decision.
+              {t('svLegacy')} {unassessed}
+              {t('svLegacyEnd')}
             </Notice>
           )}
           {rasterRegions.length > 0 && (
@@ -418,7 +409,7 @@ function SourceInspection({
                     projectRasterBox(region, result),
                 ).length
               }{' '}
-              source-bound raster outline(s) aligned on this page.
+              {t('svRasterOutline')}
             </p>
           )}
           {ocrWords.length > 0 && (
@@ -426,32 +417,25 @@ function SourceInspection({
               <div
                 className="inspection-modes"
                 role="group"
-                aria-label="Source inspection modes"
+                aria-label={t('svModes')}
               >
                 <Button
                   aria-pressed={!showOcr}
                   onClick={() => setShowOcr(false)}
                 >
-                  Original pixels
+                  {t('svOriginalPixels')}
                 </Button>
                 <Button
                   aria-pressed={showOcr}
                   onClick={() => setShowOcr((value) => !value)}
                 >
-                  {showOcr
-                    ? 'Hide OCR word positions'
-                    : 'Show OCR word positions'}
+                  {showOcr ? t('svHideOcrWords') : t('svShowOcrWords')}
                 </Button>
               </div>
               {showOcr && (
                 <div>
-                  <p>
-                    Derived OCR words and numbered positions are navigation
-                    aids, not proof of accuracy or support. Only available valid
-                    positions are shown; omissions do not establish complete
-                    OCR. Compare them with the preserved pixels.
-                  </p>
-                  <ol aria-label="OCR words on this page">
+                  <p>{t('svOcrScope')}</p>
+                  <ol aria-label={t('svOcrWordsAria')}>
                     {ocrWords.map(({ region }) => (
                       <li key={region.region_id}>{region.ocr_word!.text}</li>
                     ))}
@@ -466,15 +450,10 @@ function SourceInspection({
             ocrWords.length <
               rasterRegions.filter(
                 (region) => region.page_number === page && region.ocr_word,
-              ).length && (
-              <Notice>
-                Some OCR positions cannot be aligned with this PDF page and are
-                not displayed.
-              </Notice>
-            )}
+              ).length && <Notice>{t('svOcrPositionMissing')}</Notice>}
           <div
             className="viewer-controls viewer-controls-compact"
-            aria-label="Source page controls"
+            aria-label={t('svPageControls')}
           >
             <div className="viewer-control-group">
               <Button
@@ -588,17 +567,14 @@ function SourceInspection({
           </div>
           {search && (
             <p role="status" className="viewer-meta-line">
-              {matches} derived text locations in this page. All occurrences are
-              retained; none is a verified match.
+              {matches} {t('svSearchOccurrences')}
             </p>
           )}
           <div className="viewer-status-bar">
             <span>
               {historical ? `${t('historicalOriginalPrefix')} ` : ''}
               {t('refPageMappingLabel')} {stateLabel(mapping)}.
-              {mapping !== 'mapped'
-                ? ' Page 1 is an exploration starting point, not a mapped reference.'
-                : ''}
+              {mapping !== 'mapped' ? ' ' + t('svExploreOnly') : ''}
             </span>
             <p role="status">
               {rendering
@@ -614,19 +590,15 @@ function SourceInspection({
         ref={frame}
         className="viewer-scroll"
         role="region"
-        aria-label="Scrollable source page"
+        aria-label={t('svScroll')}
         tabIndex={0}
       >
         <div
           className={`viewer-page viewer-zoom-${zoom * 100}`}
           aria-busy={rendering}
         >
-          <canvas
-            role="img"
-            ref={canvas}
-            aria-label="Preserved PDF page pixels"
-          >
-            Use extracted text below or inspect the original document.
+          <canvas role="img" ref={canvas} aria-label={t('svPixelsAria')}>
+            {t('svCanvasFallback')}
           </canvas>
           <canvas ref={overlay} className="viewer-overlay" aria-hidden="true" />
         </div>
@@ -634,16 +606,11 @@ function SourceInspection({
       {result && (
         <>
           <details>
-            <summary>
-              Extracted text — derived, not an OCR or fidelity assessment
-            </summary>
-            <pre>
-              {result.text ||
-                'No selectable text was extracted. This does not establish OCR coverage or verification.'}
-            </pre>
+            <summary>{t('svDerivedText')}</summary>
+            <pre>{result.text || t('svNoText')}</pre>
           </details>
           <details>
-            <summary>Page geometry and provenance</summary>
+            <summary>{t('svGeometry')}</summary>
             <pre>
               {JSON.stringify(
                 {

@@ -23,6 +23,163 @@ export function detectInitialLocale(
 
 const MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
+    resizeFindingsQueue: 'Resize findings queue',
+    resizeDraftSourcePanels: 'Resize draft and source panels',
+    svAria: 'Preserved PDF inspection',
+    svOpening: 'Opening the authorized source…',
+    svRefPageSpaces: 'Reference page spaces',
+    svMapConflict: 'Conflicting mapping',
+    svMapUnmapped: 'Unmapped',
+    svOcrUnreliable:
+      'OCR is unreliable for this reference. Inspect the preserved pixels; extracted text does not resolve that uncertainty.',
+    svRepresentationConflict:
+      'The source representations conflict. Inspect the preserved pixels alongside the literal text; finding states remain unchanged.',
+    svBrowsePage: 'Browsing another PDF page. The reference targets PDF page',
+    svBrowsePageEnd:
+      'printed and bundle labels above describe that reference target.',
+    svLegacy: 'Legacy and unsupported raster regions are not guessed.',
+    svLegacyEnd:
+      'region(s) in this report have unassessed provenance. Overlay outlines are navigation aids, not an assessment or a human decision.',
+    svRasterOutline: 'source-bound raster outline(s) aligned on this page.',
+    svModes: 'Source inspection modes',
+    svOriginalPixels: 'Original pixels',
+    svHideOcrWords: 'Hide OCR word positions',
+    svShowOcrWords: 'Show OCR word positions',
+    svOcrWordsAria: 'OCR words on this page',
+    svOcrScope:
+      'Derived OCR words and numbered positions are navigation aids, not proof of accuracy or support. Only available valid positions are shown; omissions do not establish complete OCR. Compare them with the preserved pixels.',
+    svOcrPositionMissing:
+      'Some OCR positions cannot be aligned with this PDF page and are not displayed.',
+    svPageControls: 'Source page controls',
+    svSearchOccurrences:
+      'derived text locations in this page. All occurrences are retained; none is a verified match.',
+    svExploreOnly:
+      'Page 1 is an exploration starting point, not a mapped reference.',
+    svScroll: 'Scrollable source page',
+    svPixelsAria: 'Preserved PDF page pixels',
+    svCanvasFallback:
+      'Use extracted text below or inspect the original document.',
+    svDerivedText:
+      'Extracted text — derived, not an OCR or fidelity assessment',
+    svNoText:
+      'No selectable text was extracted. This does not establish OCR coverage or verification.',
+    svGeometry: 'Page geometry and provenance',
+    svRenderTimeout:
+      'Page rendering exceeded its time budget. Reopen this source to retry.',
+    svRenderFailed:
+      'This page could not be rendered. Reduce zoom or select another page.',
+    covOriginalOpening: 'Opening the authorized original.',
+    covOriginalRenderedLead: 'Original PDF page',
+    covOriginalRenderedEnd:
+      'rendered. This is coverage navigation, not a mapped reference or review.',
+    covOriginalUnavailable:
+      'This preserved source page could not be opened or authorized.',
+    covOriginalAria: 'Coverage original source',
+    covOriginalPdfTitle: 'Preserved original: PDF page',
+    covOriginalClose: 'Close coverage original',
+    covOriginalScroll: 'Scrollable coverage source page',
+    covOriginalCanvas: 'Preserved original PDF page',
+    covDocxChecking: 'Checking access and original bytes.',
+    covDocxDownloadStarted:
+      'Download started. The saved file is outside the application session.',
+    covDocxDownloadUnavailable:
+      'The preserved original is unavailable or access has changed.',
+    covDownloadDocx: 'Download preserved original DOCX',
+    guardUnsupported:
+      'Unsupported guarded-term assessment. Review the original.',
+    guardAria: 'Deterministic paraphrase review warnings',
+    guardTitle: 'Guarded-term review — human assessment required',
+    guardScope:
+      'No automated claim verification. These lexical signals are warnings, never contradictions, support findings, or authenticated PDF locations.',
+    guardPhysicalPage: 'physical PDF page',
+    guardNoPinpoint: 'pinpoint unavailable',
+    guardHumanScope: 'Human support: not assessed by this guard',
+    guardTermsAria: 'Guarded terms requiring attention',
+    guardTermMissing:
+      'not found in the nearby derived passage; inspect original pixels and adjacent paragraphs',
+    guardUnreliable:
+      'Guarded terms could not be compared reliably. Inspect the original page and adjoining evidence.',
+    guardNoDiscrepancy:
+      'No lexical discrepancy identified. This does not establish semantic support.',
+    guardUnassessed: 'Unassessed guarded terms from the draft',
+    guardInspectAria: 'Guarded terms requiring original source inspection',
+    guardDraftOnly:
+      'These terms were extracted only from the draft, not confirmed absent from any original exhibit.',
+    guardLimits: 'Review limitations',
+    guardAdjacentContext: 'Read adjacent derived source context',
+    guardDerivedOnly:
+      'Derived page text for navigation only. The original PDF remains authoritative for inspection.',
+    sourceEvidenceWidth: 'Source evidence panel width',
+    preferredSourceWidth: 'Preferred source panel width',
+    covDetected: 'Detected references',
+    covChecked: 'Checked identity and pinpoint',
+    covUnresolved: 'Unresolved',
+    covUnsupported: 'Unsupported notation',
+    covRegions: 'Unprocessed DOCX regions',
+    covInvPending: 'Pending inventory exceptions',
+    covKnownSource: 'Known source pages',
+    covTotalSource: 'Total source pages',
+    covOcrPages: 'Pages processed by OCR worker',
+    covFailedPages: 'Pages failed or not processed',
+    covVisualPages: 'Visual pages completed',
+    covVisualUnassessed: 'Visual findings not assessed',
+    covTitle: 'Coverage and exclusions',
+    covDenominator:
+      'These denominators describe assessed scope, not legal support or full reference recall.',
+    covNotSupplied: 'Not supplied',
+    covRecall:
+      'Reference detection recall has not been measured; an absence of references cannot mean all claims were checked.',
+    covPartialDocx:
+      'DOCX text coverage is partial or unknown. Unsupported regions may contain additional assertions.',
+    covDocxRegionTitle: 'DOCX region coverage',
+    covRegionUnknown: 'Region coverage is unavailable or unknown.',
+    covRegionInvalid: 'Some region entries could not be displayed safely.',
+    covRegionLimited: 'Only the first 1,000 region entries are shown.',
+    covRegionEmpty:
+      'No region entries are available. This does not prove complete coverage.',
+    covRegionAria: 'DOCX coverage regions',
+    covOpenRefRegion: 'Open detected reference in this region',
+    covNoRegionRef:
+      'No detected reference is available for navigation in this region.',
+    covRegionScope:
+      'Text extraction, visual inspection and editability are separate; a listed region is not a verified finding.',
+    covNoDocx: 'Preserved original DOCX access is unavailable for this report.',
+    covSourceProcessing: 'Source-page processing',
+    covPageUnknown:
+      'The total source-page count is unavailable, unknown or inconsistent.',
+    covPageInvalid: 'Some page entries could not be displayed safely.',
+    covPageLimited: 'Only the first 1,000 page entries are shown.',
+    covPageEmpty: 'No source-page entries are available.',
+    covPageAria: 'Source-page processing ledger',
+    covOpenRefPage: 'Open reference on this source page',
+    covNoPageRef: 'No mapped reference is available for this source page.',
+    covPageUnavailable:
+      'Preserved PDF page access is unavailable for this entry.',
+    covProcessingScope:
+      'Page processing is not proof of source identity, fidelity or human support.',
+    covMachineRecord: 'Machine-readable coverage record',
+    covState: 'Status',
+    covReason: 'Reason',
+    covSourceVersion: 'Source version',
+    covPdfPage: 'PDF page',
+    covProcessing: 'Processing',
+    covOpenPdf: 'Open preserved PDF page',
+    quoteHideHighlights: 'Hide exact text highlights',
+    quoteShowHighlights: 'Highlight exact text occurrences',
+    quoteHighlightScope:
+      'exact occurrences in the supplied derived text. Highlights are text navigation only, not verified source locations.',
+    quoteDerivedScope:
+      'Derived page text; it may contain OCR errors and does not identify a verified crop.',
+    quotePartial: 'The supplied text may be incomplete.',
+    primaryWorkspaceNavigation: 'Primary workspace',
+    matterWorkflowNavigation: 'Matter workflow',
+    sessionRecoveryLabel: 'Session recovery',
+    sessionRecoveryNotice:
+      'Your previous session ended. Private views were cleared. You can reopen the previous location with a fresh access check.',
+    sessionRecoveryOpen: 'Reopen previous location',
+    sessionRecoveryDismiss: 'Dismiss recovery',
+    visualReviewUnavailable:
+      'Visual review metadata is unavailable. Human disposition is disabled for this snapshot.',
     skip: 'Skip to content',
     brandSubtitle: 'Evidence workspace',
     endSession: 'End session',
@@ -733,10 +890,22 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Not assessed. Select a disposition only after examining the preserved source and relevant context.',
     reviewDispSupported: 'Confirm supported after inspection',
     reviewDispQualified: 'Qualify the support',
+    reviewDispLegalQualified: 'Record a qualification or evidence gap',
     reviewDispContradicted: 'Confirm contradiction',
     reviewRationaleLabel:
       'Rationale (required, visible to authorized reviewers)',
     reviewSaveBtn: 'Save human decision',
+    reviewNextBtn: 'Next finding',
+    reviewSkipForNowBtn: 'Skip for now (no decision)',
+    reviewHumanReviewLabel: 'Human review',
+    reviewHistoryLabel: 'Saved review history',
+    reviewDecisionUnknown: 'Unknown decision',
+    reviewSupportUnavailable:
+      'Confirming support requires resolved source identity and a checked source location.',
+    reviewReviewerLabel: 'Reviewer',
+    reviewRequestLabel: 'request',
+    exhibitIdentityUnresolved: 'source identity unconfirmed',
+    exhibitReferenceGroupsSuffix: 'exhibit/reference groups',
     reviewSavedConfirm:
       'Saved. Your decision is confirmed from the durable ledger.',
     reviewSaveNextBtn: 'Save & Next finding',
@@ -758,12 +927,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     mattersRefreshBtn: 'Refresh matters',
     mattersRefreshingBtn: 'Refreshing matters…',
     mattersOpenByIdLink: 'Open a report by its identifiers',
-    mattersSearchPlaceholder: 'Filter matters by ID or state…',
+    mattersSearchPlaceholder: 'Filter matters by title, ID or state…',
+    mattersUntitledFallback: 'Untitled matter',
+    mattersCreatedPrefix: 'Created',
+    reportsLegacyBookmark:
+      'This saved page used the former order. Showing the first page in chronological order.',
     mattersColMatter: 'Matter',
     mattersColRevision: 'Revision',
     mattersColState: 'State',
     reportsBackLink: 'Back to permitted matters',
     reportsHeading: 'Preserved reports',
+    reportsChronologicalNotice:
+      'Reports are ordered newest first (Europe/Brussels). Each is a historical check; opening it rechecks current access and source bindings. No new check runs when you select a report.',
     reportsSourcesLink: 'Sources and intake',
     reportsOpenLabel: 'Open preserved report',
     reportsReviewedExportsLink: 'Reviewed exports',
@@ -771,6 +946,69 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Created (Brussels)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Detected exhibit tabs',
+    exhibitSelectLabel: 'Exhibit',
+    exhibitFilterLabel: 'Filter exhibits',
+    exhibitFilterPlaceholder: 'Filter exhibits…',
+    exhibitCountSuffix: 'exhibits',
+    ariaDraftReference: 'Read-only draft reference',
+    reportsCreatedPrefix: 'Created:',
+    queueOutsideFilterNote:
+      ' The selected reference is outside this queue; it remains open for inspection.',
+    queueRefPagesLabel: 'Reference pages',
+    queuePrevRefs: 'Previous references',
+    queueNextRefs: 'Next references',
+    railCollapseLabel: 'Collapse rail',
+    railExpandLabel: 'Expand rail',
+    exportsSelectReleasePrefix: 'Select release',
+    exportsSelectedHeading: 'Selected frozen release',
+    exportsOutputFormatLabel: 'Output format',
+    exportsVerifyDownloadPrefix: 'Verify SHA-256 and download',
+    exportsHmacTerm: 'Server-Signed HMAC Receipt',
+    exportsHmacDesc:
+      ' (authenticated release bound to this snapshot and manifest SHA-256) — distinct from an ',
+    exportsDigestTerm: 'Offline SHA-256 Digest',
+    exportsDigestDesc: ' (disconnected ZIP byte check). ',
+    exportsNotQesPrefix: 'Neither is a qualified electronic signature or ',
+    exportsConstatTerm: 'constat d’huissier',
+    exportsReleasedByPrefix: 'Released by authenticated account:',
+    exportsReleaseIntentNote:
+      ' This records release intent, not legal certification or signature.',
+    exportsOriginalsLabel: 'Referenced preserved originals:',
+    exportsDestinationsHeading: 'Frozen reference destinations',
+    openReportEyebrow: 'Evidence workspace',
+    openReportHeading: 'Open a preserved report',
+    openReportLead:
+      'Open an existing snapshot by its identifiers. You can also select a permitted matter to browse its preserved reports. Access is checked again when a report opens.',
+    openReportBack: 'Back to permitted matters',
+    openReportErrorMissing: 'Enter all three report identifiers.',
+    openReportMatterLabel: 'Matter ID',
+    openReportBriefLabel: 'Brief version ID',
+    openReportSnapshotLabel: 'Snapshot SHA-256',
+    openReportSubmitBtn: 'Open report',
+    createMatterBack: 'Back to permitted matters',
+    createMatterHeading: 'Create a private matter',
+    createMatterOrgLabel: 'Organization',
+    createMatterOrgPlaceholder: 'Choose organization',
+    createMatterTitleLabel: 'Matter title',
+    createMatterTitleInvalid:
+      'Choose an organization and enter a non-blank title of up to 160 characters, without control characters.',
+    createMatterSubmitBtn: 'Create matter',
+    createMatterSubmittingBtn: 'Creating matter…',
+    createMatterReconcileBtn: 'Reconcile creation',
+    intakeBackMatters: 'Permitted matters',
+    intakeBackReports: 'Preserved reports',
+    intakeHeading: 'Preserve the source bundle',
+    intakeRefreshBtn: 'Refresh source state',
+    intakeRegisteredHeading: 'Registered originals and signed readback',
+    intakeContinueInventory: 'Review inventory and page mappings',
+    intakePreserveBtn: 'Preserve or reconcile originals',
+    intakePreservingBtn: 'Preserving originals…',
+    intakeStopBtn: 'Stop transfer',
+    leaveUnsavedTitle: 'Leave unsaved work?',
+    leaveUnsavedBody:
+      'Form values and selected files will be cleared. A stopped remote operation may already have committed; reopen its current state to reconcile.',
+    leaveUnsavedStay: 'Stay here',
+    leaveUnsavedDiscard: 'Leave and discard form',
     rightsToggleOpen: 'Processing rights',
     rightsToggleClose: 'Hide processing rights',
     rightsPanelHeading: 'Source processing rights',
@@ -791,7 +1029,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsTimezoneBrussels: 'Brussels',
     rightsStatusLabel: 'Decision status',
     rightsStatusMissing: 'Not recorded (blocked by default)',
-    rightsStatusPresentPrefix: 'Recorded · v',
+    rightsStatusPresentPrefix: 'Recorded · version ',
     rightsAuthRefStatusLabel: 'Firm mandate reference',
     rightsAuthRefPresent: 'On file (never displayed)',
     rightsAuthRefAbsent: 'Not recorded',
@@ -820,14 +1058,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRefReenterHint:
       'A reference is already on file. Re-enter your firm mandate reference to save a new version with processing enabled.',
     rightsPermissionsLegend: 'Permissions recorded for this version',
-    rightsSubmitCreateBtn: 'Record processing rights (v1)',
-    rightsSubmitUpdatePrefix: 'Record update (v',
+    rightsSubmitCreateBtn: 'Record processing rights (version 1)',
+    rightsSubmitUpdatePrefix: 'Record update (version ',
     rightsSubmittingBtn: 'Recording rights…',
     rightsSavedNoticePrefix:
-      'Processing rights saved and confirmed as version v',
-    rightsSupersededNoticePrefix: 'Your update was saved as version v',
-    rightsSupersededNoticeMid: ', but a newer version is already active now: v',
-    rightsReplayedNoticePrefix: 'Duplicate submission ignored for version v',
+      'Processing rights saved and confirmed as version ',
+    rightsSupersededNoticePrefix: 'Your update was saved as version ',
+    rightsSupersededNoticeMid:
+      ', but a newer version is already active now: version ',
+    rightsReplayedNoticePrefix: 'Duplicate submission ignored for version ',
+    rightsIdentifiersSummary: 'Technical identifiers',
     rightsErrorRefRequired:
       'Enter a non-empty firm mandate reference before enabling processing.',
     rightsErrorRefInvalid:
@@ -849,8 +1089,265 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsErrorInvalidCommand:
       'This submission could not be validated locally. Check the firm mandate reference and try again.',
     rightsRetryUnchangedBtn: 'Retry unchanged submission',
+    lunaConsentExpiryNote:
+      'Authorization expires automatically after 5 minutes for this exact revision.',
+    lunaConsentNotRecalledHint:
+      'You can withdraw permission at any time; data already sent cannot be recalled from the external provider.',
+    wordRoundtripNoTransfer:
+      'No prior signed decision is carried forward to a new DOCX revision. Re-inspect every modified or affected finding before export.',
+    mattersVersionLabel: 'Revision',
+    mattersStateLabel: 'Recorded state',
+    mattersCatalogNotice:
+      'This development catalog lists up to 100 matters. Matter access does not grant permission to review, correct or export. Each request is authorized separately. Select a matter to browse preserved reports.',
+    mattersLoadingNotice: 'Loading permitted matters…',
+    mattersUnavailableNotice:
+      'The matter catalog is unavailable. Refresh to try again. No cached matters are shown.',
+    mattersEmptyNotice:
+      'No permitted matters were returned. Ask your workspace owner to check your matter access, or refresh after access is granted.',
+    mattersReturnedCountSuffix: 'returned matters',
+    mattersPrevBtn: 'Previous matters',
+    mattersNextBtn: 'Next matters',
+    mattersPagesNav: 'Matter pages',
+    reportsInvalidLinkNotice: 'This matter link is invalid.',
+    reportsLoadingNotice: 'Loading preserved reports…',
+    reportsUnavailableNotice:
+      'Reports are unavailable for this matter. No cached reports are shown.',
+    reportsRefreshBtn: 'Refresh reports',
+    reportsFirstBtn: 'First reports',
+    reportsNextBtn: 'Next reports',
+    reportsPagesNav: 'Report pages',
+    reportsTzLabel: '(Europe/Brussels)',
+    rightsVersionWord: 'version',
+    findingMatchScopeInline:
+      'Literal check within the checked page representation only; legal reasoning and source authenticity are not assessed.',
+    recheckDeltaAria: 'Delta-first recheck comparison',
+    recheckNoTransferNotice:
+      'Previous AI opinions and human decisions are never carried forward to a new draft revision. Re-inspect every changed or unresolved finding.',
+    recheckFilterAria: 'Filter comparison rows',
+    recheckFilterChanged: 'Changed & unresolved',
+    recheckFilterAllPrev: 'All previous',
+    recheckFilterAllCurr: 'All rechecked',
+    recheckEmptyFilter: 'No findings match the current comparison filter.',
+    recheckColStatus: 'Status',
+    recheckColRef: 'Reference',
+    recheckColPrev: 'Previous',
+    recheckColCurr: 'Rechecked',
+    recheckColInspect: 'Inspect',
+    recheckStatusResolved: 'Resolved',
+    recheckStatusNewlyBroken: 'Newly broken',
+    recheckStatusChanged: 'Changed',
+    recheckStatusStillUnresolved: 'Still unresolved',
+    recheckStatusUnchanged: 'Unchanged',
+    recheckStatusAdded: 'Added in recheck',
+    recheckStatusRemoved:
+      'Absent from recheck — verify whether fixed or re-identified',
+    recheckTechDetailsSummary:
+      'Technical comparison details, drift & raw coverage JSON',
+    recheckOpenPrevPrefix: 'Open',
+    recheckOpenPrevSuffix: 'in previous report',
+    recheckOpenCurrSuffix: 'in rechecked report',
+    recheckCountChanged: 'changed',
+    recheckCountResolved: 'resolved',
+    recheckCountNewlyBroken: 'newly broken',
+    recheckCountStillUnresolved: 'still unresolved',
+    recheckCountRemoved: 'absent',
+    legalReasonExactMatch:
+      'Quoted passage matches the stored article verbatim.',
+    legalReasonQuoteMismatch:
+      'Quoted passage does not match the stored article text.',
+    legalReasonUnchecked:
+      'Citation located in corpus; literal quotation comparison was not performed.',
+    legalReasonUnknownPrefix: 'Engine reason',
+    wbTabsLabel: 'Report workspace views',
+    wbTabReview: 'Verification',
+    wbTabCoverage: 'Coverage',
+    wbTabLegal: 'Legal sources',
+    wbTabAi: 'AI review',
+    wbMobilePaneLabel: 'Reading pane',
+    wbMobileQueue: 'Queue',
+    wbMobileDraft: 'Draft',
+    wbMobileSource: 'Source',
+    wbCopyHash: 'Copy',
+    wbCopiedHash: 'Copied',
+    wbSnapshotShortLabel: 'Snapshot',
+    wbCorpusShortLabel: 'Corpus',
+    reportsEmptyBody:
+      'No preserved reports were returned for this matter yet. Preserve your source bundle to start verification.',
+    reportsEmptyCta: 'Start source intake for this matter',
+    lawRoutesSummary: 'Named contracts and internal rules (not legislation)',
+    lawUnassessedSummary: 'Unassessed article mentions detected in draft',
+    legalTabCitations: 'Citations',
+    legalTabExhibits: 'Exhibits',
+    legalTabConditions: 'Conditions',
+    legalTabRules: 'Rules',
+    legalFilterAll: 'All',
   },
   fr: {
+    resizeFindingsQueue: 'Redimensionner la liste des constats',
+    resizeDraftSourcePanels:
+      'Redimensionner les panneaux du projet et de la source',
+    svAria: 'Inspection du PDF conservé',
+    svOpening: 'Ouverture de la source autorisée…',
+    svRefPageSpaces: 'Espaces de pagination de la référence',
+    svMapConflict: 'Correspondance de pages contradictoire',
+    svMapUnmapped: 'Non localisée',
+    svOcrUnreliable:
+      'L’OCR est peu fiable pour cette référence. Inspecter les pixels conservés : le texte extrait ne lève pas cette incertitude.',
+    svRepresentationConflict:
+      'Les représentations de la source sont contradictoires. Comparer les pixels conservés au texte littéral : l’état des constats reste inchangé.',
+    svBrowsePage:
+      'Vous consultez une autre page PDF. La référence vise la page PDF',
+    svBrowsePageEnd:
+      'les numéros imprimés et du dossier ci-dessus décrivent cette page de référence.',
+    svLegacy:
+      'Les zones matricielles anciennes et non prises en charge ne sont pas déduites.',
+    svLegacyEnd:
+      'zone(s) de ce rapport présentent une provenance non évaluée. Les contours superposés sont des aides à la navigation, non une évaluation ni une décision humaine.',
+    svRasterOutline:
+      'contour(s) d’image lié(s) à la source aligné(s) sur cette page.',
+    svModes: 'Modes d’inspection de la source',
+    svOriginalPixels: 'Pixels originaux',
+    svHideOcrWords: 'Masquer les positions des mots OCR',
+    svShowOcrWords: 'Afficher les positions des mots OCR',
+    svOcrWordsAria: 'Mots OCR sur cette page',
+    svOcrScope:
+      'Les mots OCR dérivés et les positions numérotées servent à naviguer, non à prouver l’exactitude ni l’appui. Seules les positions valides disponibles sont affichées ; les omissions ne prouvent pas un OCR complet. Comparer avec les pixels conservés.',
+    svOcrPositionMissing:
+      'Certaines positions OCR ne peuvent pas être alignées sur cette page PDF et ne sont pas affichées.',
+    svPageControls: 'Commandes de la page source',
+    svSearchOccurrences:
+      'emplacement(s) de texte dérivé sur cette page. Toutes les occurrences sont conservées ; aucune n’est une correspondance vérifiée.',
+    svExploreOnly:
+      'La page 1 est un point de départ d’exploration, pas une référence localisée.',
+    svScroll: 'Page source défilable',
+    svPixelsAria: 'Pixels de la page PDF conservée',
+    svCanvasFallback:
+      'Utiliser le texte extrait ci-dessous ou inspecter le document original.',
+    svDerivedText: 'Texte extrait : dérivé, sans évaluation OCR ni de fidélité',
+    svNoText:
+      'Aucun texte sélectionnable n’a été extrait. Cela ne démontre ni la couverture OCR ni une vérification.',
+    svGeometry: 'Géométrie de page et provenance',
+    svRenderTimeout:
+      'L’affichage de la page a dépassé le délai imparti. Rouvrir cette source pour réessayer.',
+    svRenderFailed:
+      'Cette page n’a pas pu être affichée. Réduire le zoom ou sélectionner une autre page.',
+    covOriginalOpening: 'Ouverture de l’original autorisé.',
+    covOriginalRenderedLead: 'Page PDF originale',
+    covOriginalRenderedEnd:
+      'affichée. Il s’agit d’une navigation dans la couverture, pas d’une référence localisée ni d’une revue.',
+    covOriginalUnavailable:
+      'Cette page de source conservée n’a pas pu être ouverte ou autorisée.',
+    covOriginalAria: 'Source originale de couverture',
+    covOriginalPdfTitle: 'Original conservé : page PDF',
+    covOriginalClose: 'Fermer l’original de couverture',
+    covOriginalScroll: 'Page de source de couverture défilable',
+    covOriginalCanvas: 'Page PDF originale conservée',
+    covDocxChecking: 'Contrôle de l’accès et des octets originaux.',
+    covDocxDownloadStarted:
+      'Téléchargement lancé. Le fichier enregistré échappe à la session de l’application.',
+    covDocxDownloadUnavailable:
+      'L’original conservé est indisponible ou les droits d’accès ont changé.',
+    covDownloadDocx: 'Télécharger le DOCX original conservé',
+    guardUnsupported:
+      'Évaluation des termes sensibles non prise en charge. Consulter l’original.',
+    guardAria: 'Avertissements du contrôle déterministe de reformulation',
+    guardTitle: 'Contrôle des termes sensibles : appréciation humaine requise',
+    guardScope:
+      'Aucune vérification automatique des affirmations. Ces signaux lexicaux sont des avertissements, jamais des contradictions, des validations ni des localisations PDF authentifiées.',
+    guardPhysicalPage: 'page PDF physique',
+    guardNoPinpoint: 'localisation indisponible',
+    guardHumanScope: 'Appui humain : non évalué par ce contrôle',
+    guardTermsAria: 'Termes sensibles à examiner',
+    guardTermMissing:
+      'non trouvé dans le passage dérivé voisin ; inspecter les pixels originaux et les paragraphes adjacents',
+    guardUnreliable:
+      'Les termes sensibles n’ont pas pu être comparés de manière fiable. Inspecter la page originale et les preuves adjacentes.',
+    guardNoDiscrepancy:
+      'Aucun écart lexical identifié. Cela n’établit pas l’appui sémantique.',
+    guardUnassessed: 'Termes sensibles non évalués du projet',
+    guardInspectAria:
+      'Termes sensibles nécessitant l’examen de la source originale',
+    guardDraftOnly:
+      'Ces termes ont été extraits uniquement du projet, et leur absence d’une pièce originale n’a pas été confirmée.',
+    guardLimits: 'Limites du contrôle',
+    guardAdjacentContext: 'Lire le contexte dérivé de la source adjacente',
+    guardDerivedOnly:
+      'Texte dérivé de la page, uniquement pour la navigation. Le PDF original reste la référence pour l’inspection.',
+    sourceEvidenceWidth: 'Largeur du panneau de la source',
+    preferredSourceWidth: 'Largeur souhaitée du panneau de la source',
+    covDetected: 'Références détectées',
+    covChecked: 'Identité et localisation contrôlées',
+    covUnresolved: 'Non résolues',
+    covUnsupported: 'Notation non prise en charge',
+    covRegions: 'Zones DOCX non traitées',
+    covInvPending: 'Anomalies du bordereau en attente',
+    covKnownSource: 'Pages de source connues',
+    covTotalSource: 'Nombre total de pages de source',
+    covOcrPages: 'Pages traitées par OCR',
+    covFailedPages: 'Pages en échec ou non traitées',
+    covVisualPages: 'Pages contrôlées visuellement',
+    covVisualUnassessed: 'Constats visuels non évalués',
+    covTitle: 'Couverture et exclusions',
+    covDenominator:
+      'Ces dénominateurs décrivent le périmètre évalué, non le bien-fondé juridique ni l’exhaustivité de la détection.',
+    covNotSupplied: 'Non renseigné',
+    covRecall:
+      'L’exhaustivité de la détection des références n’a pas été mesurée : leur absence ne prouve pas que toutes les affirmations ont été contrôlées.',
+    covPartialDocx:
+      'La couverture du texte DOCX est partielle ou inconnue. Les zones non prises en charge peuvent contenir d’autres affirmations.',
+    covDocxRegionTitle: 'Couverture des zones DOCX',
+    covRegionUnknown: 'La couverture des zones est indisponible ou inconnue.',
+    covRegionInvalid:
+      'Certaines zones ne peuvent pas être affichées de façon sûre.',
+    covRegionLimited: 'Seules les 1 000 premières zones sont affichées.',
+    covRegionEmpty:
+      'Aucune zone n’est disponible. Cela ne prouve pas que la couverture est complète.',
+    covRegionAria: 'Zones de couverture DOCX',
+    covOpenRefRegion: 'Ouvrir la référence détectée dans cette zone',
+    covNoRegionRef:
+      'Aucune référence détectée ne permet de naviguer dans cette zone.',
+    covRegionScope:
+      'L’extraction du texte, l’inspection visuelle et la possibilité de modification sont distinctes : une zone listée n’est pas un constat vérifié.',
+    covNoDocx:
+      'L’accès au DOCX original conservé est indisponible pour ce rapport.',
+    covSourceProcessing: 'Traitement des pages de source',
+    covPageUnknown:
+      'Le total des pages de source est indisponible, inconnu ou incohérent.',
+    covPageInvalid:
+      'Certaines pages ne peuvent pas être affichées de façon sûre.',
+    covPageLimited: 'Seules les 1 000 premières pages sont affichées.',
+    covPageEmpty: 'Aucune entrée de page de source n’est disponible.',
+    covPageAria: 'Registre de traitement des pages de source',
+    covOpenRefPage: 'Ouvrir la référence sur cette page de source',
+    covNoPageRef:
+      'Aucune référence localisée n’est disponible pour cette page de source.',
+    covPageUnavailable:
+      'L’accès à la page PDF conservée est indisponible pour cette entrée.',
+    covProcessingScope:
+      'Le traitement d’une page ne prouve ni l’identité de la source, ni sa fidélité, ni sa validation humaine.',
+    covMachineRecord: 'Relevé de couverture lisible par machine',
+    covState: 'État',
+    covReason: 'Motif',
+    covSourceVersion: 'Version de la source',
+    covPdfPage: 'Page PDF',
+    covProcessing: 'Traitement',
+    covOpenPdf: 'Ouvrir la page PDF conservée',
+    quoteHideHighlights: 'Masquer le surlignage du texte exact',
+    quoteShowHighlights: 'Surligner les occurrences exactes',
+    quoteHighlightScope:
+      'occurrences exactes dans le texte dérivé fourni. Le surlignage sert uniquement à naviguer dans le texte : il ne localise pas une source vérifiée.',
+    quoteDerivedScope:
+      'Texte dérivé de la page : il peut contenir des erreurs OCR et n’identifie pas un recadrage vérifié.',
+    quotePartial: 'Le texte fourni peut être incomplet.',
+    primaryWorkspaceNavigation: 'Espace de travail',
+    matterWorkflowNavigation: 'Parcours du dossier',
+    sessionRecoveryLabel: 'Reprise de session',
+    sessionRecoveryNotice:
+      'Votre session précédente est terminée. Les vues privées ont été effacées. Vous pouvez rouvrir le dossier après un nouveau contrôle d’accès.',
+    sessionRecoveryOpen: 'Rouvrir le dossier précédent',
+    sessionRecoveryDismiss: 'Fermer la reprise',
+    visualReviewUnavailable:
+      'Les métadonnées de contrôle visuel sont indisponibles. La décision humaine est désactivée pour cette révision.',
     skip: 'Aller au contenu',
     brandSubtitle: 'Couche de contrôle avant dépôt',
     endSession: 'Fermer la session',
@@ -1580,10 +2077,22 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Non évalué. Choisissez une appréciation uniquement après examen de la pièce originale et de son contexte.',
     reviewDispSupported: 'Confirmer comme étayé après inspection',
     reviewDispQualified: 'Nuancer le soutien (avec réserve)',
+    reviewDispLegalQualified: 'Consigner une nuance ou une lacune de preuve',
     reviewDispContradicted: 'Confirmer la contradiction',
     reviewRationaleLabel:
       'Motivation (obligatoire, visible par les réviseurs autorisés)',
     reviewSaveBtn: 'Enregistrer la décision humaine',
+    reviewNextBtn: 'Constat suivant',
+    reviewSkipForNowBtn: 'Passer pour le moment (sans décision)',
+    reviewHumanReviewLabel: 'Appréciation humaine',
+    reviewHistoryLabel: 'Historique des décisions enregistrées',
+    reviewDecisionUnknown: 'Décision inconnue',
+    reviewSupportUnavailable:
+      'Confirmer l’appui exige une pièce identifiée et une localisation vérifiée.',
+    reviewReviewerLabel: 'Réviseur',
+    reviewRequestLabel: 'requête',
+    exhibitIdentityUnresolved: 'identité de la source non confirmée',
+    exhibitReferenceGroupsSuffix: 'groupes de pièces et renvois',
     reviewSavedConfirm:
       'Enregistré. Votre décision est confirmée dans le registre durable.',
     reviewSaveNextBtn: 'Enregistrer et passer au suivant',
@@ -1606,12 +2115,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     mattersRefreshBtn: 'Actualiser les dossiers',
     mattersRefreshingBtn: 'Actualisation…',
     mattersOpenByIdLink: 'Ouvrir un rapport par identifiants',
-    mattersSearchPlaceholder: 'Filtrer par identifiant ou état…',
+    mattersSearchPlaceholder: 'Filtrer par titre, identifiant ou état…',
+    mattersUntitledFallback: 'Dossier sans titre',
+    mattersCreatedPrefix: 'Créé le',
+    reportsLegacyBookmark:
+      'Ce lien enregistré utilisait l’ancien ordre. La première page chronologique est affichée.',
     mattersColMatter: 'Dossier',
     mattersColRevision: 'Révision',
     mattersColState: 'État',
     reportsBackLink: 'Retour aux dossiers autorisés',
     reportsHeading: 'Rapports conservés',
+    reportsChronologicalNotice:
+      'Les rapports sont classés du plus récent au plus ancien (Europe/Brussels). Chacun est un contrôle historique ; son ouverture revérifie les accès et liaisons sources sans relancer de contrôle.',
     reportsSourcesLink: 'Pièces sources et import',
     reportsOpenLabel: 'Ouvrir le rapport conservé',
     reportsReviewedExportsLink: 'Exports revus',
@@ -1619,6 +2134,71 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Créé le (Bruxelles)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Onglets des pièces détectées',
+    exhibitSelectLabel: 'Pièce',
+    exhibitFilterLabel: 'Filtrer les pièces',
+    exhibitFilterPlaceholder: 'Filtrer les pièces…',
+    exhibitCountSuffix: 'pièces',
+    ariaDraftReference: 'Référence en lecture seule dans les conclusions',
+    reportsCreatedPrefix: 'Créé le\u00A0:',
+    queueOutsideFilterNote:
+      ' La référence sélectionnée est hors de ce filtre ; elle reste ouverte pour inspection.',
+    queueRefPagesLabel: 'Pages de références',
+    queuePrevRefs: 'Références précédentes',
+    queueNextRefs: 'Références suivantes',
+    railCollapseLabel: 'Réduire',
+    railExpandLabel: 'Développer',
+    exportsSelectReleasePrefix: 'Sélectionner la version',
+    exportsSelectedHeading: 'Version figée sélectionnée',
+    exportsOutputFormatLabel: 'Format de sortie',
+    exportsVerifyDownloadPrefix: 'Vérifier le SHA-256 et télécharger',
+    exportsHmacTerm:
+      'Reçu HMAC signé côté serveur (Server-Signed HMAC Receipt)',
+    exportsHmacDesc:
+      ' (version authentifiée liée à ce cliché et au SHA-256 du manifeste) — distinct d’une ',
+    exportsDigestTerm: 'empreinte SHA-256 hors ligne (Offline SHA-256 Digest)',
+    exportsDigestDesc: ' (vérification locale des octets du ZIP). ',
+    exportsNotQesPrefix:
+      'Ni l’un ni l’autre n’est une signature électronique qualifiée ni un ',
+    exportsConstatTerm: 'constat d’huissier',
+    exportsReleasedByPrefix: 'Diffusé par le compte authentifié\u00A0:',
+    exportsReleaseIntentNote:
+      ' Ceci consigne l’intention de diffusion, non une certification juridique ni une signature.',
+    exportsOriginalsLabel: 'Originaux conservés référencés\u00A0:',
+    exportsDestinationsHeading: 'Destinations figées des références',
+    openReportEyebrow: 'Espace de preuve',
+    openReportHeading: 'Ouvrir un rapport conservé',
+    openReportLead:
+      'Ouvrez un cliché existant par ses identifiants. Vous pouvez aussi sélectionner un dossier autorisé pour parcourir ses rapports conservés. L’accès est revérifié à l’ouverture.',
+    openReportBack: 'Retour aux dossiers autorisés',
+    openReportErrorMissing: 'Saisissez les trois identifiants du rapport.',
+    openReportMatterLabel: 'Identifiant du dossier',
+    openReportBriefLabel: 'Identifiant de la version des conclusions',
+    openReportSnapshotLabel: 'SHA-256 du cliché',
+    openReportSubmitBtn: 'Ouvrir le rapport',
+    createMatterBack: 'Retour aux dossiers autorisés',
+    createMatterHeading: 'Créer un dossier privé',
+    createMatterOrgLabel: 'Organisation',
+    createMatterOrgPlaceholder: 'Choisir une organisation',
+    createMatterTitleLabel: 'Intitulé du dossier',
+    createMatterTitleInvalid:
+      'Choisissez une organisation et saisissez un titre non vide de 160 caractères maximum, sans caractères de contrôle.',
+    createMatterSubmitBtn: 'Créer le dossier',
+    createMatterSubmittingBtn: 'Création en cours…',
+    createMatterReconcileBtn: 'Vérifier la création',
+    intakeBackMatters: 'Dossiers autorisés',
+    intakeBackReports: 'Rapports conservés',
+    intakeHeading: 'Conserver le lot de pièces sources',
+    intakeRefreshBtn: 'Actualiser l’état des sources',
+    intakeRegisteredHeading: 'Originaux enregistrés et relecture signée',
+    intakeContinueInventory: 'Examiner le bordereau et la pagination',
+    intakePreserveBtn: 'Conserver ou réconcilier les originaux',
+    intakePreservingBtn: 'Conservation en cours…',
+    intakeStopBtn: 'Arrêter le transfert',
+    leaveUnsavedTitle: 'Quitter les modifications non enregistrées ?',
+    leaveUnsavedBody:
+      'Les valeurs saisies et les fichiers sélectionnés seront effacés. Une opération distante interrompue a peut-être déjà abouti ; rouvrez l’état actuel pour vérifier.',
+    leaveUnsavedStay: 'Rester ici',
+    leaveUnsavedDiscard: 'Quitter et abandonner',
     rightsToggleOpen: 'Droits de traitement',
     rightsToggleClose: 'Masquer les droits de traitement',
     rightsPanelHeading: 'Droits de traitement de la pièce',
@@ -1639,7 +2219,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsTimezoneBrussels: 'Bruxelles',
     rightsStatusLabel: 'Statut de la décision',
     rightsStatusMissing: 'Non enregistrée (bloqué par défaut)',
-    rightsStatusPresentPrefix: 'Enregistrée · v',
+    rightsStatusPresentPrefix: 'Enregistrée · version ',
     rightsAuthRefStatusLabel: 'Référence du mandat du cabinet',
     rightsAuthRefPresent: 'Enregistrée (jamais réaffichée)',
     rightsAuthRefAbsent: 'Non enregistrée',
@@ -1667,16 +2247,17 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRefReenterHint:
       'Une référence est déjà enregistrée. Saisissez à nouveau la référence du mandat du cabinet pour enregistrer une nouvelle version avec traitement activé.',
     rightsPermissionsLegend: 'Droits enregistrés pour cette version',
-    rightsSubmitCreateBtn: 'Enregistrer les droits de traitement (v1)',
-    rightsSubmitUpdatePrefix: 'Enregistrer la mise à jour (v',
+    rightsSubmitCreateBtn: 'Enregistrer les droits de traitement (version 1)',
+    rightsSubmitUpdatePrefix: 'Enregistrer la mise à jour (version ',
     rightsSubmittingBtn: 'Enregistrement des droits…',
     rightsSavedNoticePrefix:
-      'Droits de traitement enregistrés et confirmés en version v',
+      'Droits de traitement enregistrés et confirmés en version ',
     rightsSupersededNoticePrefix:
-      'Votre mise à jour a été enregistrée en version v',
+      'Votre mise à jour a été enregistrée en version ',
     rightsSupersededNoticeMid:
-      ', mais une version plus récente est déjà active : v',
-    rightsReplayedNoticePrefix: 'Envoi en double ignoré pour la version v',
+      ', mais une version plus récente est déjà active : version ',
+    rightsReplayedNoticePrefix: 'Envoi en double ignoré pour la version ',
+    rightsIdentifiersSummary: 'Identifiants techniques',
     rightsErrorRefRequired:
       'Saisissez une référence du mandat du cabinet non vide avant d’activer le traitement.',
     rightsErrorRefInvalid:
@@ -1698,8 +2279,268 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsErrorInvalidCommand:
       'Cette saisie n’a pas pu être validée localement. Vérifiez la référence du mandat du cabinet et réessayez.',
     rightsRetryUnchangedBtn: 'Relancer la soumission inchangée',
+    lunaConsentExpiryNote:
+      'L’autorisation expire automatiquement après 5 minutes pour cette révision exacte.',
+    lunaConsentNotRecalledHint:
+      'Vous pouvez retirer l’autorisation à tout moment ; les données déjà transmises ne peuvent pas être rappelées auprès du prestataire externe.',
+    wordRoundtripNoTransfer:
+      'Aucune décision humaine antérieure n’est reportée sur une nouvelle révision DOCX. Revérifiez chaque constat modifié ou concerné avant export.',
+    mattersVersionLabel: 'Révision',
+    mattersStateLabel: 'État enregistré',
+    mattersCatalogNotice:
+      'Ce catalogue de développement liste jusqu’à 100 dossiers. L’accès à un dossier ne confère aucun droit de revue, de correction ni d’export. Chaque requête est autorisée séparément.',
+    mattersLoadingNotice: 'Chargement des dossiers autorisés…',
+    mattersUnavailableNotice:
+      'Le catalogue des dossiers est indisponible. Actualisez pour réessayer. Aucun dossier en cache n’est affiché.',
+    mattersEmptyNotice:
+      'Aucun dossier autorisé n’a été retourné. Vérifiez vos accès auprès de l’administrateur ou actualisez.',
+    mattersReturnedCountSuffix: 'dossiers retournés',
+    mattersPrevBtn: 'Dossiers précédents',
+    mattersNextBtn: 'Dossiers suivants',
+    mattersPagesNav: 'Pages de dossiers',
+    reportsInvalidLinkNotice: 'Ce lien de dossier est invalide.',
+    reportsLoadingNotice: 'Chargement des rapports conservés…',
+    reportsUnavailableNotice:
+      'Les rapports sont indisponibles pour ce dossier. Aucun rapport en cache n’est affiché.',
+    reportsRefreshBtn: 'Actualiser les rapports',
+    reportsFirstBtn: 'Premiers rapports',
+    reportsNextBtn: 'Rapports suivants',
+    reportsPagesNav: 'Pages de rapports',
+    reportsTzLabel: '(Europe/Bruxelles)',
+    rightsVersionWord: 'version',
+    findingMatchScopeInline:
+      'Contrôle littéral sur la représentation de page vérifiée uniquement ; le raisonnement juridique et l’authenticité de la source ne sont pas évalués.',
+    recheckDeltaAria: 'Comparaison par écarts après recontrôle',
+    recheckNoTransferNotice:
+      'Les avis IA et décisions humaines précédents ne sont jamais reportés sur une nouvelle révision. Réexaminez chaque constat modifié ou non résolu.',
+    recheckFilterAria: 'Filtrer les lignes de comparaison',
+    recheckFilterChanged: 'Modifiés et non résolus',
+    recheckFilterAllPrev: 'Tous précédents',
+    recheckFilterAllCurr: 'Tous recontrôlés',
+    recheckEmptyFilter: 'Aucun constat ne correspond au filtre actuel.',
+    recheckColStatus: 'Statut',
+    recheckColRef: 'Référence',
+    recheckColPrev: 'Précédent',
+    recheckColCurr: 'Recontrôlé',
+    recheckColInspect: 'Inspecter',
+    recheckStatusResolved: 'Résolu',
+    recheckStatusNewlyBroken: 'Nouvel écart',
+    recheckStatusChanged: 'Modifié',
+    recheckStatusStillUnresolved: 'Toujours non résolu',
+    recheckStatusUnchanged: 'Inchangé',
+    recheckStatusAdded: 'Ajouté au recontrôle',
+    recheckStatusRemoved:
+      'Absent du recontrôle — vérifier s’il est corrigé ou réidentifié',
+    recheckTechDetailsSummary:
+      'Détails techniques, dérive des références et JSON de couverture',
+    recheckOpenPrevPrefix: 'Ouvrir',
+    recheckOpenPrevSuffix: 'dans le rapport précédent',
+    recheckOpenCurrSuffix: 'dans le rapport recontrôlé',
+    recheckCountChanged: 'modifiés',
+    recheckCountResolved: 'résolus',
+    recheckCountNewlyBroken: 'nouveaux écarts',
+    recheckCountStillUnresolved: 'toujours non résolus',
+    recheckCountRemoved: 'absents',
+    legalReasonExactMatch:
+      'Le passage cité correspond littéralement à l’article stocké.',
+    legalReasonQuoteMismatch:
+      'Le passage cité ne correspond pas au texte de l’article stocké.',
+    legalReasonUnchecked:
+      'Citation localisée dans le corpus ; aucune comparaison littérale effectuée.',
+    legalReasonUnknownPrefix: 'Motif moteur',
+    wbTabsLabel: 'Vues du rapport',
+    wbTabReview: 'Vérification',
+    wbTabCoverage: 'Couverture',
+    wbTabLegal: 'Sources juridiques',
+    wbTabAi: 'Revue IA',
+    wbMobilePaneLabel: 'Volet de lecture',
+    wbMobileQueue: 'File',
+    wbMobileDraft: 'Projet',
+    wbMobileSource: 'Pièce',
+    wbCopyHash: 'Copier',
+    wbCopiedHash: 'Copié',
+    wbSnapshotShortLabel: 'Instantané',
+    wbCorpusShortLabel: 'Corpus',
+    reportsEmptyBody:
+      'Aucun rapport conservé n’a encore été renvoyé pour ce dossier. Conservez votre liasse de sources pour lancer le contrôle.',
+    reportsEmptyCta: 'Ouvrir l’import des sources',
+    lawRoutesSummary:
+      'Contrats et règlements internes cités (hors législation)',
+    lawUnassessedSummary: 'Mentions d’articles non évaluées dans le projet',
+    legalTabCitations: 'Citations',
+    legalTabExhibits: 'Pièces',
+    legalTabConditions: 'Conditions',
+    legalTabRules: 'Règles',
+    legalFilterAll: 'Tout',
   },
   nl: {
+    resizeFindingsQueue: 'Breedte van de bevindingenlijst aanpassen',
+    resizeDraftSourcePanels: 'Breedte van de ontwerp- en bronpanelen aanpassen',
+    svAria: 'Inspectie van bewaarde PDF',
+    svOpening: 'De geautoriseerde bron wordt geopend…',
+    svRefPageSpaces: 'Paginastelsels van de verwijzing',
+    svMapConflict: 'Tegenstrijdige paginakoppeling',
+    svMapUnmapped: 'Niet gelokaliseerd',
+    svOcrUnreliable:
+      'OCR is onbetrouwbaar voor deze verwijzing. Controleer de bewaarde pixels; de geëxtraheerde tekst neemt die onzekerheid niet weg.',
+    svRepresentationConflict:
+      'De bronweergaven zijn tegenstrijdig. Vergelijk de bewaarde pixels met de letterlijke tekst; de bevindingsstatussen blijven ongewijzigd.',
+    svBrowsePage:
+      'U bekijkt een andere PDF-pagina. De verwijzing betreft PDF-pagina',
+    svBrowsePageEnd:
+      'de gedrukte en dossierpaginanummers hierboven horen bij dat doel van de verwijzing.',
+    svLegacy:
+      'Historische en niet-ondersteunde rasterzones worden niet geraden.',
+    svLegacyEnd:
+      'zone(s) in dit rapport hebben een niet-beoordeelde herkomst. Overlaycontouren zijn navigatiehulpmiddelen, geen beoordeling of menselijke beslissing.',
+    svRasterOutline:
+      'brongebonden rastercontour(en) uitgelijnd op deze pagina.',
+    svModes: 'Broninspectiemodi',
+    svOriginalPixels: 'Originele pixels',
+    svHideOcrWords: 'OCR-woordposities verbergen',
+    svShowOcrWords: 'OCR-woordposities weergeven',
+    svOcrWordsAria: 'OCR-woorden op deze pagina',
+    svOcrScope:
+      'Afgeleide OCR-woorden en genummerde posities zijn navigatiehulpmiddelen, geen bewijs van juistheid of onderbouwing. Alleen beschikbare geldige posities worden getoond; weglatingen bewijzen geen volledige OCR. Vergelijk met de bewaarde pixels.',
+    svOcrPositionMissing:
+      'Sommige OCR-posities kunnen niet worden uitgelijnd op deze PDF-pagina en worden niet getoond.',
+    svPageControls: 'Bediening van de bronpagina',
+    svSearchOccurrences:
+      'afgeleide tekstlocaties op deze pagina. Alle voorkomens blijven behouden; geen is een geverifieerde overeenkomst.',
+    svExploreOnly:
+      'Pagina 1 is een startpunt voor verkenning, geen gelokaliseerde verwijzing.',
+    svScroll: 'Schuifbare bronpagina',
+    svPixelsAria: 'Pixels van de bewaarde PDF-pagina',
+    svCanvasFallback:
+      'Gebruik de geëxtraheerde tekst hieronder of controleer het originele document.',
+    svDerivedText:
+      'Geëxtraheerde tekst: afgeleid, geen OCR- of getrouwheidsbeoordeling',
+    svNoText:
+      'Er is geen selecteerbare tekst geëxtraheerd. Dit bewijst geen OCR-dekking of verificatie.',
+    svGeometry: 'Paginageometrie en herkomst',
+    svRenderTimeout:
+      'De weergave van de pagina duurde te lang. Open deze bron opnieuw om het nogmaals te proberen.',
+    svRenderFailed:
+      'Deze pagina kon niet worden weergegeven. Verminder de zoom of selecteer een andere pagina.',
+    covOriginalOpening: 'Het geautoriseerde origineel wordt geopend.',
+    covOriginalRenderedLead: 'Originele PDF-pagina',
+    covOriginalRenderedEnd:
+      'weergegeven. Dit is navigatie door de dekking, geen gelokaliseerde verwijzing of beoordeling.',
+    covOriginalUnavailable:
+      'Deze bewaarde bronpagina kon niet worden geopend of geautoriseerd.',
+    covOriginalAria: 'Originele bron voor de dekking',
+    covOriginalPdfTitle: 'Bewaard origineel: PDF-pagina',
+    covOriginalClose: 'Origineel voor dekking sluiten',
+    covOriginalScroll: 'Schuifbare bronpagina voor dekking',
+    covOriginalCanvas: 'Bewaarde originele PDF-pagina',
+    covDocxChecking: 'Toegang en originele bytes worden gecontroleerd.',
+    covDocxDownloadStarted:
+      'Download gestart. Het opgeslagen bestand valt buiten de applicatiesessie.',
+    covDocxDownloadUnavailable:
+      'Het bewaarde origineel is niet beschikbaar of de toegang is gewijzigd.',
+    covDownloadDocx: 'Bewaarde originele DOCX downloaden',
+    guardUnsupported:
+      'Deze beoordeling van gevoelige termen wordt niet ondersteund. Raadpleeg het origineel.',
+    guardAria: 'Waarschuwingen bij de deterministische parafrasecontrole',
+    guardTitle: 'Controle van gevoelige termen: menselijke beoordeling vereist',
+    guardScope:
+      'Geen automatische verificatie van beweringen. Deze lexicale signalen zijn waarschuwingen, nooit tegenstrijdigheden, onderbouwingsbeslissingen of geauthenticeerde PDF-locaties.',
+    guardPhysicalPage: 'fysieke PDF-pagina',
+    guardNoPinpoint: 'vindplaats niet beschikbaar',
+    guardHumanScope:
+      'Menselijke onderbouwing: niet beoordeeld door deze controle',
+    guardTermsAria: 'Gevoelige termen die aandacht vereisen',
+    guardTermMissing:
+      'niet gevonden in de afgeleide passage in de buurt; controleer de originele pixels en aangrenzende alinea’s',
+    guardUnreliable:
+      'De gevoelige termen konden niet betrouwbaar worden vergeleken. Controleer de originele pagina en het aangrenzende bewijs.',
+    guardNoDiscrepancy:
+      'Geen lexicaal verschil gevonden. Dit bewijst geen semantische onderbouwing.',
+    guardUnassessed: 'Niet-beoordeelde gevoelige termen uit het ontwerp',
+    guardInspectAria:
+      'Gevoelige termen waarvoor inspectie van de originele bron vereist is',
+    guardDraftOnly:
+      'Deze termen zijn uitsluitend uit het ontwerp gehaald; hun afwezigheid uit een origineel stuk is niet bevestigd.',
+    guardLimits: 'Beperkingen van de controle',
+    guardAdjacentContext: 'Aangrenzende afgeleide broncontext lezen',
+    guardDerivedOnly:
+      'Afgeleide paginatekst, uitsluitend voor navigatie. De originele PDF blijft leidend voor inspectie.',
+    sourceEvidenceWidth: 'Breedte van het bronpaneel',
+    preferredSourceWidth: 'Gewenste breedte van het bronpaneel',
+    covDetected: 'Gevonden verwijzingen',
+    covChecked: 'Identiteit en vindplaats gecontroleerd',
+    covUnresolved: 'Onopgelost',
+    covUnsupported: 'Niet-ondersteunde notatie',
+    covRegions: 'Niet-verwerkte DOCX-zones',
+    covInvPending: 'Openstaande inventarisafwijkingen',
+    covKnownSource: 'Bekende bronpagina’s',
+    covTotalSource: 'Totaal aantal bronpagina’s',
+    covOcrPages: 'Pagina’s verwerkt met OCR',
+    covFailedPages: 'Mislukte of niet-verwerkte pagina’s',
+    covVisualPages: 'Visueel gecontroleerde pagina’s',
+    covVisualUnassessed: 'Niet-beoordeelde visuele bevindingen',
+    covTitle: 'Dekking en uitsluitingen',
+    covDenominator:
+      'Deze noemers beschrijven het beoordeelde bereik, niet de juridische onderbouwing of volledige detectie van verwijzingen.',
+    covNotSupplied: 'Niet opgegeven',
+    covRecall:
+      'De volledigheid van de verwijzingsdetectie is niet gemeten; geen verwijzingen vinden betekent niet dat alle beweringen zijn gecontroleerd.',
+    covPartialDocx:
+      'De DOCX-tekstdekking is gedeeltelijk of onbekend. Niet-ondersteunde zones kunnen extra beweringen bevatten.',
+    covDocxRegionTitle: 'Dekking van DOCX-zones',
+    covRegionUnknown:
+      'De dekking van de zones is niet beschikbaar of onbekend.',
+    covRegionInvalid:
+      'Sommige zonevermeldingen kunnen niet veilig worden weergegeven.',
+    covRegionLimited: 'Alleen de eerste 1.000 zonevermeldingen worden getoond.',
+    covRegionEmpty:
+      'Er zijn geen zonevermeldingen beschikbaar. Dit bewijst geen volledige dekking.',
+    covRegionAria: 'DOCX-dekkingszones',
+    covOpenRefRegion: 'Gevonden verwijzing in deze zone openen',
+    covNoRegionRef:
+      'Er is geen gevonden verwijzing beschikbaar voor navigatie in deze zone.',
+    covRegionScope:
+      'Tekstextractie, visuele controle en bewerkbaarheid zijn afzonderlijk; een vermelde zone is geen geverifieerde bevinding.',
+    covNoDocx:
+      'Toegang tot de bewaarde originele DOCX is niet beschikbaar voor dit rapport.',
+    covSourceProcessing: 'Verwerking van bronpagina’s',
+    covPageUnknown:
+      'Het totale aantal bronpagina’s is niet beschikbaar, onbekend of inconsistent.',
+    covPageInvalid:
+      'Sommige paginavermeldingen kunnen niet veilig worden weergegeven.',
+    covPageLimited: 'Alleen de eerste 1.000 paginavermeldingen worden getoond.',
+    covPageEmpty: 'Er zijn geen bronpaginavermeldingen beschikbaar.',
+    covPageAria: 'Register van bronpaginaverwerking',
+    covOpenRefPage: 'Verwijzing op deze bronpagina openen',
+    covNoPageRef:
+      'Er is geen gelokaliseerde verwijzing beschikbaar voor deze bronpagina.',
+    covPageUnavailable:
+      'Toegang tot de bewaarde PDF-pagina is niet beschikbaar voor deze vermelding.',
+    covProcessingScope:
+      'Paginaverwerking bewijst geen bronidentiteit, getrouwheid of menselijke onderbouwing.',
+    covMachineRecord: 'Machineleesbaar dekkingsregister',
+    covState: 'Status',
+    covReason: 'Reden',
+    covSourceVersion: 'Bronversie',
+    covPdfPage: 'PDF-pagina',
+    covProcessing: 'Verwerking',
+    covOpenPdf: 'Bewaarde PDF-pagina openen',
+    quoteHideHighlights: 'Exacte tekstmarkeringen verbergen',
+    quoteShowHighlights: 'Exacte tekstvoorkomens markeren',
+    quoteHighlightScope:
+      'exacte voorkomens in de geleverde afgeleide tekst. Markeringen dienen alleen voor tekstnavigatie, niet als geverifieerde bronlocaties.',
+    quoteDerivedScope:
+      'Afgeleide paginatekst; deze kan OCR-fouten bevatten en identificeert geen geverifieerde uitsnede.',
+    quotePartial: 'De geleverde tekst kan onvolledig zijn.',
+    primaryWorkspaceNavigation: 'Werkruimte',
+    matterWorkflowNavigation: 'Dossierverloop',
+    sessionRecoveryLabel: 'Sessie hervatten',
+    sessionRecoveryNotice:
+      'Uw vorige sessie is beëindigd. Privéweergaven zijn gewist. U kunt de vorige locatie opnieuw openen na een nieuwe toegangscontrole.',
+    sessionRecoveryOpen: 'Vorige locatie opnieuw openen',
+    sessionRecoveryDismiss: 'Herstel sluiten',
+    visualReviewUnavailable:
+      'Metagegevens voor de visuele controle zijn niet beschikbaar. Een menselijke beslissing is voor deze revisie uitgeschakeld.',
     skip: 'Naar inhoud',
     brandSubtitle: 'Controlelaag vóór neerlegging',
     endSession: 'Sessie beëindigen',
@@ -2434,10 +3275,22 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Niet beoordeeld. Kies pas een oordeel na inspectie van het originele stuk en de context.',
     reviewDispSupported: 'Bevestigen als onderbouwd na inspectie',
     reviewDispQualified: 'Onderbouwing nuanceren (met voorbehoud)',
+    reviewDispLegalQualified: 'Een nuancering of bewijslacune noteren',
     reviewDispContradicted: 'Tegenspraak bevestigen',
     reviewRationaleLabel:
       'Motivering (verplicht, zichtbaar voor bevoegde beoordelaars)',
     reviewSaveBtn: 'Menselijke beslissing opslaan',
+    reviewNextBtn: 'Volgende bevinding',
+    reviewSkipForNowBtn: 'Voorlopig overslaan (geen beslissing)',
+    reviewHumanReviewLabel: 'Menselijke beoordeling',
+    reviewHistoryLabel: 'Opgeslagen beslissingen',
+    reviewDecisionUnknown: 'Onbekende beslissing',
+    reviewSupportUnavailable:
+      'Onderbouwing bevestigen vereist een geïdentificeerd stuk en gecontroleerde bronlocatie.',
+    reviewReviewerLabel: 'Beoordelaar',
+    reviewRequestLabel: 'verzoek',
+    exhibitIdentityUnresolved: 'bronidentiteit niet bevestigd',
+    exhibitReferenceGroupsSuffix: 'groepen van stukken en verwijzingen',
     reviewSavedConfirm:
       'Opgeslagen. Uw beslissing is bevestigd in het duurzame register.',
     reviewSaveNextBtn: 'Opslaan en volgende',
@@ -2459,12 +3312,18 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     mattersRefreshBtn: 'Dossiers vernieuwen',
     mattersRefreshingBtn: 'Vernieuwen…',
     mattersOpenByIdLink: 'Rapport openen via identificatiecodes',
-    mattersSearchPlaceholder: 'Filter op dossier-ID of status…',
+    mattersSearchPlaceholder: 'Filter op titel, dossier-ID of status…',
+    mattersUntitledFallback: 'Dossier zonder titel',
+    mattersCreatedPrefix: 'Aangemaakt op',
+    reportsLegacyBookmark:
+      'Deze opgeslagen link gebruikte de vorige volgorde. De eerste chronologische pagina wordt getoond.',
     mattersColMatter: 'Dossier',
     mattersColRevision: 'Revisie',
     mattersColState: 'Status',
     reportsBackLink: 'Terug naar toegestane dossiers',
     reportsHeading: 'Bewaarde rapporten',
+    reportsChronologicalNotice:
+      'Rapporten staan van nieuwste naar oudste (Europe/Brussels). Elk rapport is een historische controle; openen hercontroleert toegang en bronkoppelingen zonder een nieuwe controle te starten.',
     reportsSourcesLink: 'Bronstukken en import',
     reportsOpenLabel: 'Bewaard rapport openen',
     reportsReviewedExportsLink: 'Beoordeelde exports',
@@ -2472,6 +3331,72 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Aangemaakt (Brussel)',
     reportsColActions: 'Acties',
     exhibitTabsLabel: 'Tabbladen van gedetecteerde stukken',
+    exhibitSelectLabel: 'Stuk',
+    exhibitFilterLabel: 'Stukken filteren',
+    exhibitFilterPlaceholder: 'Stukken filteren…',
+    exhibitCountSuffix: 'stukken',
+    ariaDraftReference: 'Alleen-lezen verwijzing in de conclusie',
+    reportsCreatedPrefix: 'Aangemaakt:',
+    queueOutsideFilterNote:
+      ' De geselecteerde verwijzing valt buiten dit filter; zij blijft open ter inspectie.',
+    queueRefPagesLabel: 'Verwijzingspagina’s',
+    queuePrevRefs: 'Vorige verwijzingen',
+    queueNextRefs: 'Volgende verwijzingen',
+    railCollapseLabel: 'Invouwen',
+    railExpandLabel: 'Uitvouwen',
+    exportsSelectReleasePrefix: 'Selecteer versie',
+    exportsSelectedHeading: 'Geselecteerde bevroren versie',
+    exportsOutputFormatLabel: 'Uitvoerformaat',
+    exportsVerifyDownloadPrefix: 'SHA-256 verifiëren en downloaden',
+    exportsHmacTerm:
+      'Server-ondertekend HMAC-ontvangstbewijs (Server-Signed HMAC Receipt)',
+    exportsHmacDesc:
+      ' (geauthenticeerde versie gebonden aan deze snapshot en manifest-SHA-256) — onderscheiden van een ',
+    exportsDigestTerm: 'offline SHA-256-digest (Offline SHA-256 Digest)',
+    exportsDigestDesc: ' (losstaande ZIP-bytecontrole). ',
+    exportsNotQesPrefix:
+      'Geen van beide is een gekwalificeerde elektronische handtekening of ',
+    exportsConstatTerm: 'constat d’huissier',
+    exportsReleasedByPrefix: 'Vrijgegeven door geauthenticeerd account:',
+    exportsReleaseIntentNote:
+      ' Dit registreert de vrijgave-intentie, geen juridische certificering of handtekening.',
+    exportsOriginalsLabel: 'Gekoppelde bewaarde originelen:',
+    exportsDestinationsHeading: 'Bevroren verwijzingsbestemmingen',
+    openReportEyebrow: 'Bewijswerkruimte',
+    openReportHeading: 'Een bewaard rapport openen',
+    openReportLead:
+      'Open een bestaande snapshot via de identificatiegegevens. U kunt ook een toegestaan dossier selecteren om de bewaarde rapporten te bekijken. De toegang wordt bij opening opnieuw gecontroleerd.',
+    openReportBack: 'Terug naar toegestane dossiers',
+    openReportErrorMissing: 'Vul alle drie de rapportidentificaties in.',
+    openReportMatterLabel: 'Dossier-ID',
+    openReportBriefLabel: 'Conclusieversie-ID',
+    openReportSnapshotLabel: 'Snapshot SHA-256',
+    openReportSubmitBtn: 'Rapport openen',
+    createMatterBack: 'Terug naar toegestane dossiers',
+    createMatterHeading: 'Een privédossier aanmaken',
+    createMatterOrgLabel: 'Organisatie',
+    createMatterOrgPlaceholder: 'Kies een organisatie',
+    createMatterTitleLabel: 'Dossiertitel',
+    createMatterTitleInvalid:
+      'Kies een organisatie en vul een niet-lege titel van maximaal 160 tekens in, zonder besturingstekens.',
+    createMatterSubmitBtn: 'Dossier aanmaken',
+    createMatterSubmittingBtn: 'Dossier aanmaken…',
+    createMatterReconcileBtn: 'Aanmaak controleren',
+    intakeBackMatters: 'Toegestane dossiers',
+    intakeBackReports: 'Bewaarde rapporten',
+    intakeHeading: 'De bronbundel bewaren',
+    intakeRefreshBtn: 'Bronstatus vernieuwen',
+    intakeRegisteredHeading:
+      'Geregistreerde originelen en ondertekende teruglezing',
+    intakeContinueInventory: 'Inventaris en paginering bekijken',
+    intakePreserveBtn: 'Originelen bewaren of verzoenen',
+    intakePreservingBtn: 'Originelen bewaren…',
+    intakeStopBtn: 'Overdracht stoppen',
+    leaveUnsavedTitle: 'Niet-opgeslagen werk verlaten?',
+    leaveUnsavedBody:
+      'Ingevoerde waarden en geselecteerde bestanden worden gewist. Een gestopte bewerking op afstand kan al zijn opgeslagen; heropen de actuele status ter controle.',
+    leaveUnsavedStay: 'Hier blijven',
+    leaveUnsavedDiscard: 'Verlaten en wissen',
     rightsToggleOpen: 'Verwerkingsrechten',
     rightsToggleClose: 'Verwerkingsrechten verbergen',
     rightsPanelHeading: 'Verwerkingsrechten van het bronstuk',
@@ -2492,7 +3417,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsTimezoneBrussels: 'Brussel',
     rightsStatusLabel: 'Status van de beslissing',
     rightsStatusMissing: 'Niet geregistreerd (standaard geblokkeerd)',
-    rightsStatusPresentPrefix: 'Geregistreerd · v',
+    rightsStatusPresentPrefix: 'Geregistreerd · versie ',
     rightsAuthRefStatusLabel: 'Mandaatreferentie van het kantoor',
     rightsAuthRefPresent: 'Geregistreerd (nooit getoond)',
     rightsAuthRefAbsent: 'Niet geregistreerd',
@@ -2520,14 +3445,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRefReenterHint:
       'Er is al een referentie geregistreerd. Voer de mandaatreferentie van het kantoor opnieuw in om een nieuwe versie met verwerking op te slaan.',
     rightsPermissionsLegend: 'Toestemmingen geregistreerd voor deze versie',
-    rightsSubmitCreateBtn: 'Verwerkingsrechten registreren (v1)',
-    rightsSubmitUpdatePrefix: 'Update registreren (v',
+    rightsSubmitCreateBtn: 'Verwerkingsrechten registreren (versie 1)',
+    rightsSubmitUpdatePrefix: 'Update registreren (versie ',
     rightsSubmittingBtn: 'Rechten registreren…',
     rightsSavedNoticePrefix:
-      'Verwerkingsrechten opgeslagen en bevestigd als versie v',
-    rightsSupersededNoticePrefix: 'Uw update is opgeslagen als versie v',
-    rightsSupersededNoticeMid: ', maar er is al een nieuwere versie actief: v',
-    rightsReplayedNoticePrefix: 'Dubbele inzending genegeerd voor versie v',
+      'Verwerkingsrechten opgeslagen en bevestigd als versie ',
+    rightsSupersededNoticePrefix: 'Uw update is opgeslagen als versie ',
+    rightsSupersededNoticeMid:
+      ', maar er is al een nieuwere versie actief: versie ',
+    rightsReplayedNoticePrefix: 'Dubbele inzending genegeerd voor versie ',
+    rightsIdentifiersSummary: 'Technische identificaties',
     rightsErrorRefRequired:
       'Voer een niet-lege mandaatreferentie van het kantoor in voordat u verwerking inschakelt.',
     rightsErrorRefInvalid:
@@ -2549,56 +3476,193 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsErrorInvalidCommand:
       'Deze invoer kon lokaal niet worden gevalideerd. Controleer de mandaatreferentie van het kantoor en probeer opnieuw.',
     rightsRetryUnchangedBtn: 'Ongewijzigde inzending opnieuw proberen',
+    lunaConsentExpiryNote:
+      'De toestemming vervalt automatisch na 5 minuten voor deze exacte versie.',
+    lunaConsentNotRecalledHint:
+      'U kunt de toestemming op elk moment intrekken; reeds verzonden gegevens kunnen niet bij de externe aanbieder worden teruggehaald.',
+    wordRoundtripNoTransfer:
+      'Geen eerdere menselijke beslissing wordt overgedragen naar een nieuwe DOCX-versie. Controleer elke gewijzigde of betrokken bevinding opnieuw voor export.',
+    mattersVersionLabel: 'Revisie',
+    mattersStateLabel: 'Opgeslagen status',
+    mattersCatalogNotice:
+      'Deze ontwikkelingscatalogus toont maximaal 100 dossiers. Dossiertoegang geeft geen recht tot beoordeling, correctie of export. Elk verzoek wordt afzonderlijk geautoriseerd.',
+    mattersLoadingNotice: 'Toegestane dossiers laden…',
+    mattersUnavailableNotice:
+      'De dossiercatalogus is niet beschikbaar. Vernieuw om opnieuw te proberen. Er worden geen gecachte dossiers getoond.',
+    mattersEmptyNotice:
+      'Er zijn geen toegestane dossiers teruggegeven. Controleer uw rechten bij de beheerder of vernieuw.',
+    mattersReturnedCountSuffix: 'teruggegeven dossiers',
+    mattersPrevBtn: 'Vorige dossiers',
+    mattersNextBtn: 'Volgende dossiers',
+    mattersPagesNav: 'Dossierpagina’s',
+    reportsInvalidLinkNotice: 'Deze dossierlink is ongeldig.',
+    reportsLoadingNotice: 'Bewaarde rapporten laden…',
+    reportsUnavailableNotice:
+      'Rapporten zijn niet beschikbaar voor dit dossier. Er worden geen gecachte rapporten getoond.',
+    reportsRefreshBtn: 'Rapporten vernieuwen',
+    reportsFirstBtn: 'Eerste rapporten',
+    reportsNextBtn: 'Volgende rapporten',
+    reportsPagesNav: 'Rapportpagina’s',
+    reportsTzLabel: '(Europe/Brussel)',
+    rightsVersionWord: 'versie',
+    findingMatchScopeInline:
+      'Letterlijke controle op de gecontroleerde paginaweergave; juridische redenering en echtheid van de bron worden niet beoordeeld.',
+    recheckDeltaAria: 'Verschillenvergelijking na hercontrole',
+    recheckNoTransferNotice:
+      'Eerdere AI-adviezen en menselijke beslissingen worden nooit overgedragen naar een nieuwe revisie. Controleer elke gewijzigde of onopgeloste bevinding opnieuw.',
+    recheckFilterAria: 'Vergelijkingsrijen filteren',
+    recheckFilterChanged: 'Gewijzigd en onopgelost',
+    recheckFilterAllPrev: 'Alle vorige',
+    recheckFilterAllCurr: 'Alle hergecontroleerde',
+    recheckEmptyFilter:
+      'Geen bevindingen komen overeen met het huidige filter.',
+    recheckColStatus: 'Status',
+    recheckColRef: 'Referentie',
+    recheckColPrev: 'Vorig',
+    recheckColCurr: 'Hergecontroleerd',
+    recheckColInspect: 'Inspecteren',
+    recheckStatusResolved: 'Opgelost',
+    recheckStatusNewlyBroken: 'Nieuwe afwijking',
+    recheckStatusChanged: 'Gewijzigd',
+    recheckStatusStillUnresolved: 'Nog onopgelost',
+    recheckStatusUnchanged: 'Ongewijzigd',
+    recheckStatusAdded: 'Toegevoegd bij hercontrole',
+    recheckStatusRemoved:
+      'Afwezig bij hercontrole — controleer of opgelost of hergenummerd',
+    recheckTechDetailsSummary:
+      'Technische details, referentieverloop en ruwe dekkings-JSON',
+    recheckOpenPrevPrefix: 'Open',
+    recheckOpenPrevSuffix: 'in vorig rapport',
+    recheckOpenCurrSuffix: 'in hergecontroleerd rapport',
+    recheckCountChanged: 'gewijzigd',
+    recheckCountResolved: 'opgelost',
+    recheckCountNewlyBroken: 'nieuwe afwijkingen',
+    recheckCountStillUnresolved: 'nog onopgelost',
+    recheckCountRemoved: 'afwezig',
+    legalReasonExactMatch:
+      'Het geciteerde fragment komt letterlijk overeen met het opgeslagen artikel.',
+    legalReasonQuoteMismatch:
+      'Het geciteerde fragment komt niet overeen met de opgeslagen artikeltekst.',
+    legalReasonUnchecked:
+      'Citatie gevonden in het corpus; geen letterlijke vergelijking uitgevoerd.',
+    legalReasonUnknownPrefix: 'Motorreden',
+    wbTabsLabel: 'Rapportweergaven',
+    wbTabReview: 'Verificatie',
+    wbTabCoverage: 'Dekking',
+    wbTabLegal: 'Juridische bronnen',
+    wbTabAi: 'AI-beoordeling',
+    wbMobilePaneLabel: 'Leesvenster',
+    wbMobileQueue: 'Lijst',
+    wbMobileDraft: 'Ontwerp',
+    wbMobileSource: 'Bron',
+    wbCopyHash: 'Kopiëren',
+    wbCopiedHash: 'Gekopieerd',
+    wbSnapshotShortLabel: 'Snapshot',
+    wbCorpusShortLabel: 'Corpus',
+    reportsEmptyBody:
+      'Er zijn nog geen bewaarde rapporten voor dit dossier. Bewaar uw brondocumenten om de controle te starten.',
+    reportsEmptyCta: 'Bronneninvoer starten',
+    lawRoutesSummary:
+      'Genoemde contracten en interne reglementen (geen wetgeving)',
+    lawUnassessedSummary: 'Niet-beoordeelde artikelvermeldingen in het ontwerp',
+    legalTabCitations: 'Citaties',
+    legalTabExhibits: 'Stukken',
+    legalTabConditions: 'Voorwaarden',
+    legalTabRules: 'Regels',
+    legalFilterAll: 'Alles',
   },
 };
 
 const STATE_VALUES: Record<Locale, Record<string, string>> = {
-  en: {},
+  en: {
+    resolved: 'Identified',
+    not_in_inventory: 'Not in the inventory',
+    source_missing: 'Source missing',
+    ambiguous: 'Ambiguous',
+    not_assessed: 'Not assessed',
+    mapped: 'Page located',
+    unmapped: 'Page not located',
+    conflicting: 'Conflicting pagination',
+    exact_match: 'Exact match',
+    quote_not_found: 'Quote not found',
+    representation_conflict: 'Representation conflict',
+    ocr_unreliable: 'OCR unreliable',
+    translation_review_required: 'Translation to review',
+    multiple_matches: 'Multiple matches',
+    supported: 'Support confirmed',
+    qualified: 'Support qualified',
+    contradicted: 'Support contradicted',
+    match_observed: 'Match observed',
+    mismatch_detected: 'Mismatch detected',
+    cannot_verify: 'Cannot verify',
+  },
   fr: {
-    resolved: 'Résolue',
-    not_in_inventory: 'Absent du bordereau',
-    source_missing: 'Pièce manquante',
-    ambiguous: 'Renvoi ambigu',
-    not_assessed: 'Non évalué',
+    resolved: 'Pièce identifiée',
+    not_in_inventory: 'Absente du bordereau',
+    source_missing: 'Source introuvable',
+    ambiguous: 'Identification ambiguë',
+    not_assessed: 'Non évaluée',
     mapped: 'Page localisée',
     unmapped: 'Page non localisée',
-    conflicting: 'Pagination en conflit',
-    exact_match: 'Correspondance constatée',
-    quote_not_found: 'Écart constaté',
-    representation_conflict: 'Écart de source',
-    ocr_unreliable: 'OCR illisible',
-    translation_review_required: 'Traduction à apprécier',
-    multiple_matches: 'Plusieurs passages',
-    supported: 'Confirmé',
-    qualified: 'Confirmé avec réserve',
-    contradicted: 'Contredit',
+    conflicting: 'Pagination contradictoire',
+    exact_match: 'Citation exacte',
+    quote_not_found: 'Citation absente',
+    representation_conflict: 'Représentation contradictoire',
+    ocr_unreliable: 'Texte OCR peu fiable',
+    translation_review_required: 'Traduction à vérifier',
+    multiple_matches: 'Plusieurs correspondances',
+    supported: 'Appui confirmé',
+    qualified: 'Appui nuancé',
+    contradicted: 'Appui contredit',
     match_observed: 'Correspondance constatée',
     mismatch_detected: 'Écart constaté',
     cannot_verify: 'Contrôle impossible',
   },
   nl: {
-    resolved: 'Opgelost',
-    not_in_inventory: 'Niet op inventaris',
-    source_missing: 'Stuk ontbreekt',
-    ambiguous: 'Dubbelzinnig',
+    resolved: 'Stuk geïdentificeerd',
+    not_in_inventory: 'Niet in de inventaris',
+    source_missing: 'Bron niet gevonden',
+    ambiguous: 'Identificatie dubbelzinnig',
     not_assessed: 'Niet beoordeeld',
-    mapped: 'Pagina gekoppeld',
-    unmapped: 'Niet gekoppeld',
-    conflicting: 'Paginaconflict',
-    exact_match: 'Overeenstemming vastgesteld',
-    quote_not_found: 'Afwijking vastgesteld',
-    representation_conflict: 'Bronconflict',
-    ocr_unreliable: 'OCR onbetrouwbaar',
-    translation_review_required: 'Vertaling te beoordelen',
-    multiple_matches: 'Meerdere passages',
-    supported: 'Bevestigd',
-    qualified: 'Met voorbehoud',
-    contradicted: 'Tegengesproken',
+    mapped: 'Pagina gevonden',
+    unmapped: 'Pagina niet gevonden',
+    conflicting: 'Paginering tegenstrijdig',
+    exact_match: 'Citaat exact',
+    quote_not_found: 'Citaat niet gevonden',
+    representation_conflict: 'Weergave tegenstrijdig',
+    ocr_unreliable: 'OCR-tekst onbetrouwbaar',
+    translation_review_required: 'Vertaling te controleren',
+    multiple_matches: 'Meerdere overeenkomsten',
+    supported: 'Ondersteuning bevestigd',
+    qualified: 'Ondersteuning genuanceerd',
+    contradicted: 'Ondersteuning tegengesproken',
     match_observed: 'Overeenstemming vastgesteld',
     mismatch_detected: 'Afwijking vastgesteld',
     cannot_verify: 'Controle onmogelijk',
   },
 };
+
+const SUPPORT_NOT_ASSESSED_LABEL: Record<Locale, string> = {
+  en: 'No decision',
+  fr: 'Aucune décision',
+  nl: 'Geen beslissing',
+};
+
+/** Use the dimension namespace: a human decision is not machine verification. */
+export function localizeStateLabel(
+  locale: Locale,
+  raw: string,
+  dimension?: string,
+): string {
+  const key = raw.toLowerCase();
+  if (dimension === 'support' && key === 'not_assessed')
+    return SUPPORT_NOT_ASSESSED_LABEL[locale];
+  return (
+    STATE_VALUES[locale][key] ??
+    STATE_VALUES.en[key] ??
+    raw.replaceAll('_', ' ')
+  );
+}
 
 const DIMENSION_LABELS: Record<Locale, Record<string, string>> = {
   en: {},
@@ -2623,7 +3687,7 @@ export interface LocaleContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
   t: (key: string) => string;
-  stateLabel: (value: string) => string;
+  stateLabel: (value: string, dimension?: string) => string;
   dimensionLabel: (label: string) => string;
   legalStatusLabel: (status: string) => string;
   categoryLabel: (category: ResultCategory) => string;
@@ -2653,8 +3717,8 @@ export function LocaleProvider({
       locale,
       setLocale,
       t: (key: string) => dict[key] ?? MESSAGES.en[key] ?? key,
-      stateLabel: (raw: string) =>
-        STATE_VALUES[locale][raw.toLowerCase()] ?? raw.replaceAll('_', ' '),
+      stateLabel: (raw: string, dimension?: string) =>
+        localizeStateLabel(locale, raw, dimension),
       dimensionLabel: (label: string) =>
         DIMENSION_LABELS[locale][label] ?? label,
       legalStatusLabel: (status: string) => {
@@ -2688,7 +3752,8 @@ export function useLocale(): LocaleContextValue {
     locale: 'en',
     setLocale: () => {},
     t: (key: string) => MESSAGES.en[key] ?? key,
-    stateLabel: (raw: string) => raw.replaceAll('_', ' '),
+    stateLabel: (raw: string, dimension?: string) =>
+      localizeStateLabel('en', raw, dimension),
     dimensionLabel: (label: string) => label,
     legalStatusLabel: (status: string) => {
       if (status === 'PASS') return MESSAGES.en.legalPass ?? status;

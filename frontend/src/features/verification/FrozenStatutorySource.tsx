@@ -1,4 +1,5 @@
 import type { DossierView } from '../../shared/api';
+import { workbenchCopy } from './workbenchCopy';
 import { useLocale } from '../../shared/i18n';
 
 type Row = NonNullable<DossierView['legal_check']>['rows'][number];
@@ -23,19 +24,58 @@ export function FrozenStatutorySource({
   row: Row;
   pack?: string | null;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const copy = workbenchCopy[locale];
+  const resolution = row.edition_resolution;
   const edition = row.edition_source;
-  if (!row.article_excerpt && !edition) return null;
+  if (!row.article_excerpt && !edition && !resolution) return null;
   const match =
     row.status === 'PASS' &&
     row.reason === 'quotation_found_verbatim_in_corpus_article'
       ? uniqueMatch(row.article_excerpt ?? '', row.quote)
       : null;
+  const sourceTierLabel = edition
+    ? edition.source_kind === 'synthetic'
+      ? t('lawSynthetic')
+      : edition.consolidated
+        ? t('lawConsolidated')
+        : t('lawCaptureOnly')
+    : null;
   return (
     <section className="legal-compare-pane" aria-label={t('legalStored')}>
       <h3>{t('legalStored')}</h3>
+      {edition && (
+        <p className="legal-inline-provenance small">
+          <strong>{edition.act}</strong> · Art. {edition.article} ·{' '}
+          <span lang={edition.language}>{edition.language.toUpperCase()}</span>{' '}
+          · {edition.edition} · <span>{sourceTierLabel}</span>
+        </p>
+      )}
+      {resolution && (
+        <p className="small">
+          {resolution.requested_date ? (
+            <>
+              {copy.dateRequested}:{' '}
+              <time dateTime={resolution.requested_date}>
+                {resolution.requested_date}
+              </time>
+              {resolution.date_basis === 'draft_stated_date'
+                ? ' · ' + copy.fromDraft
+                : resolution.date_basis === 'lawyer_selected_date'
+                  ? ' · ' + copy.lawyerSelected
+                  : ''}
+            </>
+          ) : (
+            copy.noDate
+          )}
+          {resolution.state !== 'pinned_text' &&
+            ' · ' + copy.editionUnavailable}
+          {' · '}
+          {copy.legalReview}
+        </p>
+      )}
       {row.article_excerpt && (
-        <blockquote>
+        <blockquote lang={edition?.language}>
           {match ? (
             <>
               {match.before}
@@ -63,16 +103,20 @@ export function FrozenStatutorySource({
               </span>{' '}
               · {edition.edition}
             </dd>
+            {resolution?.coverage_until_exclusive && (
+              <>
+                <dt>{copy.coverageReviewedThrough}</dt>
+                <dd>
+                  <time dateTime={resolution.coverage_until_exclusive}>
+                    {resolution.coverage_until_exclusive}
+                  </time>
+                </dd>
+              </>
+            )}
             <dt>{t('lawCapture')}</dt>
             <dd>{edition.acquired_at}</dd>
             <dt>{t('lawSourceKind')}</dt>
-            <dd>
-              {edition.source_kind === 'synthetic'
-                ? t('lawSynthetic')
-                : edition.consolidated
-                  ? t('lawConsolidated')
-                  : t('lawCaptureOnly')}
-            </dd>
+            <dd>{sourceTierLabel}</dd>
             <dt>{t('lawCaptureHash')}</dt>
             <dd>
               <code>{edition.original_sha256}</code>
