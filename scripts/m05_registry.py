@@ -21,18 +21,26 @@ def call(key: str, action: str, run_id: str, kind=None, resource=None, state=Non
         headers["Authorization"] = "Bearer " + key
     payload = {"p_action": action, "p_run": run_id, "p_kind": kind,
                "p_resource": resource, "p_state": state, "p_cutoff": cutoff}
-    endpoint = "/rest/v1/rpc/caseproof_m05_verify_empty" if action == "verify" else RPC
-    if action == "verify":
+    # Explicit, pinned service-only endpoints; never construct a path from input.
+    endpoints = {
+        "verify": "/rest/v1/rpc/caseproof_m05_verify_empty",
+        "recovery_manifest": "/rest/v1/rpc/caseproof_m05_recovery_manifest",
+        "finish_empty": "/rest/v1/rpc/caseproof_m05_finish_empty",
+    }
+    endpoint = endpoints.get(action, RPC)
+    if action in endpoints:
         payload = {"p_run": run_id}
     conn = http.client.HTTPSConnection(HOST, timeout=20)
     try:
         conn.request("POST", endpoint, json.dumps(payload).encode(), headers)
         res = conn.getresponse()
-        status, raw = res.status, res.read(100000)
+        status, raw = res.status, res.read(100001)
     finally:
         conn.close()
     if status != 200:
         raise RuntimeError(f"protected registry RPC failed: HTTP {status}")
+    if len(raw) > 100000:
+        raise RuntimeError("oversized protected registry response")
     return json.loads(raw)
 
 

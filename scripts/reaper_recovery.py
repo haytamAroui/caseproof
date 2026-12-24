@@ -1,0 +1,141 @@
+"""Exact-owned stale DEV recovery. Active dossier teardown is a separate path."""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from enum import Enum
+from uuid import UUID
+
+from apps.api.signed_supabase_originals import OriginalRef
+from scripts.m05_registry import call, forget, rows
+from scripts.teardown_test_run import verify_storage_empty
+from scripts.verify_dev_ephemeral_auth import GoTrueDevAdmin
+from scripts.verify_dev_live_txt_journey import admin_rpc
+from scripts.verify_m1_live_positive_original import _remove_original
+
+
+class Stage(Enum):
+    MANIFEST = "ownership_manifest"
+    OBJECTS = "storage_delete"
+    EMPTY = "storage_absence"
+    MATTER = "journey_cleanup"
+    AUTH = "auth_cleanup"
+    FINALIZE = "atomic_zero_residual"
+
+
+class RecoveryFailure(RuntimeError):
+    def __init__(self, stage: Stage) -> None:
+        self.stage = stage
+        super().__init__(stage.value)
+
+
+@contextmanager
+def _at(stage: Stage) -> Iterator[None]:
+    try:
+        yield
+    except Exception:
+        # Never surface provider bodies, UUIDs, addresses, paths, or credentials.
+        raise RecoveryFailure(stage) from None
+
+
+def _strings(value: object) -> set[str]:
+    if not isinstance(value, list) or not all(type(s) is str for s in value):
+        raise ValueError("invalid manifest list")
+    result = set(value)
+    if len(result) != len(value):
+        raise ValueError("duplicate manifest entry")
+    return result
+
+
+def _original(path: str) -> OriginalRef:
+    org, matter, doc, ver, digest = path.split("/")
+    ref = OriginalRef(UUID(org), UUID(matter), UUID(doc), UUID(ver), digest, "application/pdf")
+    if ref.path != path:
+        raise ValueError("noncanonical object path")
+    return ref
+
+
+def recover_stale_run(run_id: str, key: str) -> None:
+    with _at(Stage.MANIFEST):
+        if str(UUID(run_id)) != run_id:
+            raise ValueError("noncanonical run")
+        # This RPC verifies stale age, ownership and absence of unexpected data
+        # independently; it MUST succeed before any destructive operation.
+        plan = call(key, "recovery_manifest", run_id)
+        if not isinstance(plan, dict) or set(plan) != {"storage_paths", "absent_email_reservations"}:
+            raise ValueError("invalid recovery manifest")
+        existing = _strings(plan["storage_paths"])
+        absent_emails = _strings(plan["absent_email_reservations"])
+        entries = rows(key, run_id)
+        if not isinstance(entries, list) or any(row["run_id"] != run_id for row in entries):
+            raise ValueError("wrong ledger")
+        kinds = {"run", "auth_user", "matter", "storage_file"}
+        if any(row["resource_type"] not in kinds for row in entries):
+            raise ValueError("invalid resource")
+        owned = {kind: {r["resource_id"] for r in entries if r["resource_type"] == kind} for kind in kinds}
+        if owned["run"] != {run_id} or len(owned["matter"]) > 1:
+            raise ValueError("ambiguous root or matter")
+
+        refs = {p: _original(p) for p in existing | owned["storage_file"]}
+        if any(str(ref.case_id) not in owned["matter"] for ref in refs.values()):
+            raise ValueError("object outside registered matter")
+
+        accounts: dict[str, str] = {}
+        owners: list[str] = []
+        pending = set()
+        for resource in sorted(owned["auth_user"]):
+            role, identity = resource.split(":", 1)
+            if role not in {"owner", "ungranted", "foreign"}:
+                raise ValueError("unknown fixture role")
+            if "@" in identity:
+                if identity != f"caseproof-ci-{role}-{run_id}@example.com":
+                    raise ValueError("unscoped reservation")
+                pending.add(resource)
+            else:
+                if str(UUID(identity)) != identity:
+                    raise ValueError("invalid fixture identity")
+                if any(old.startswith(role + ":") for old in accounts) or identity in accounts.values():
+                    raise ValueError("ambiguous fixture account")
+                accounts[resource] = identity
+                if role == "owner":
+                    owners.append(identity)
+        if pending != absent_emails or (owned["matter"] and len(owners) != 1):
+            raise ValueError("unproved ownership")
+
+    with _at(Stage.OBJECTS):
+        for path in sorted(existing):
+            # Never mutate a merely journalled path not proven by the server.
+            _remove_original(key, refs[path])
+    with _at(Stage.EMPTY):
+        verify_storage_empty(key, sorted(refs))
+        # The second database read is independent of the Storage list receipt.
+        again = call(key, "recovery_manifest", run_id)
+        if not isinstance(again, dict) or set(again) != set(plan) or again["storage_paths"] != []:
+            raise ValueError("owned objects still exist")
+        if _strings(again["absent_email_reservations"]) != absent_emails:
+            raise ValueError("reservation changed")
+        for path in sorted(owned["storage_file"]):
+            forget(key, run_id, "storage_file", path)
+
+    with _at(Stage.MATTER):
+        if owners:
+            receipt = admin_rpc(key, "cleanup", {"p_run": run_id, "p_owner": owners[0]})
+            if type(receipt) is not bool or (owned["matter"] and receipt is not True):
+                raise ValueError("unconfirmed cleanup")
+        for matter in owned["matter"]:
+            forget(key, run_id, "matter", matter)
+
+    with _at(Stage.AUTH):
+        for resource in sorted(absent_emails):
+            forget(key, run_id, "auth_user", resource)
+        if accounts:
+            admin = GoTrueDevAdmin(key)
+            for resource, identity in accounts.items():
+                admin.delete(identity)
+                forget(key, run_id, "auth_user", resource)
+
+    with _at(Stage.FINALIZE):
+        # The root must remain discoverable across a crash or a failed proof.
+        # Only the protected transaction checks residuals and releases it.
+        if call(key, "finish_empty", run_id) is not True:
+            raise ValueError("run not finalized")

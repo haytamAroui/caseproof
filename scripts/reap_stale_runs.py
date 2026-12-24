@@ -7,7 +7,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 
 from scripts.m05_registry import stale_runs
-from scripts.teardown_test_run import teardown
+from scripts.reaper_recovery import RecoveryFailure, recover_stale_run
 
 
 def main():
@@ -22,10 +22,13 @@ def main():
     failed = 0
     for run_id in runs:
         try:
-            teardown(run_id, key)
-        except Exception as exc:
+            recover_stale_run(run_id, key)
+        except RecoveryFailure as exc:
             failed += 1
-            print(f"REAPER_RUN_FAILED:{type(exc).__name__}", file=sys.stderr)
+            print(f"REAPER_RUN_FAILED:{exc.stage.value}", file=sys.stderr)
+        except Exception:
+            failed += 1
+            print("REAPER_RUN_FAILED:unexpected", file=sys.stderr)
     if failed:
         raise RuntimeError(f"{failed} owned stale runs not cleaned")
     print(f"M05_REAPER_OK: processed {len(runs)} stale runs")
