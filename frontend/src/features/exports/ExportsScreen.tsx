@@ -512,7 +512,8 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
                     setMessage('');
                   }}
                 >
-                  Select release {release.release_id.slice(0, 8)}
+                  {t('exportsSelectReleasePrefix')}{' '}
+                  {release.release_id.slice(0, 8)}
                 </Button>
                 <span className="small">
                   {' '}
@@ -535,13 +536,14 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
       </section>
       {selected && (
         <section className="draft-context" aria-label="Selected release">
-          <h2>Selected frozen release</h2>
+          <h2>{t('exportsSelectedHeading')}</h2>
           <Notice>
-            <strong>Server-Signed HMAC Receipt</strong> (authenticated release
-            bound to this snapshot and manifest SHA-256) — distinct from an{' '}
-            <strong>Offline SHA-256 Digest</strong> (disconnected ZIP byte
-            check). Neither is a qualified electronic signature or{' '}
-            <em>constat d’huissier</em>.
+            <strong>{t('exportsHmacTerm')}</strong>
+            {t('exportsHmacDesc')}
+            <strong>{t('exportsDigestTerm')}</strong>
+            {t('exportsDigestDesc')}
+            {t('exportsNotQesPrefix')}
+            <em>{t('exportsConstatTerm')}</em>.
           </Notice>
           <p>
             Snapshot <code>{selected.snapshot_hash}</code>
@@ -551,12 +553,12 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
           </p>
           {selected.manifest.release_acknowledgement ? (
             <p>
-              Released by authenticated account:{' '}
+              {t('exportsReleasedByPrefix')}{' '}
               <strong>
                 {selected.manifest.release_acknowledgement.actor_label}
               </strong>{' '}
-              on {selected.manifest.release_acknowledgement.acknowledged_at}.
-              This records release intent, not legal certification or signature.
+              ({selected.manifest.release_acknowledgement.acknowledged_at}).
+              {t('exportsReleaseIntentNote')}
             </p>
           ) : (
             <Notice>
@@ -586,7 +588,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
               the current policy; do not infer a complete review.
             </Notice>
           )}
-          <p>Referenced preserved originals:</p>
+          <p>{t('exportsOriginalsLabel')}</p>
           <ul>
             {selected.manifest.sources.map((source) => (
               <li key={source.version_id}>
@@ -595,7 +597,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
               </li>
             ))}
           </ul>
-          <h3>Frozen reference destinations</h3>
+          <h3>{t('exportsDestinationsHeading')}</h3>
           {selected.manifest.reference_links.length === 0 ? (
             <Notice>
               No mapped source destinations were recorded for this release.
@@ -631,7 +633,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
             Inspect preserved findings and source navigation
           </Link>
           <label>
-            Output format
+            {t('exportsOutputFormatLabel')}
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value as ExportFormat)}
@@ -647,14 +649,14 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
               ))}
             </select>
           </label>
-          <p className="small">
+          <p className="small tabular-nums">
             Length{' '}
             {selected.manifest.artifacts[format].byte_length.toLocaleString()}{' '}
             bytes; SHA-256{' '}
             <code>{selected.manifest.artifacts[format].sha256}</code>
           </p>
           <Button disabled={working} onClick={() => void download()}>
-            Verify SHA-256 and download {format.toUpperCase()}
+            {t('exportsVerifyDownloadPrefix')} {format.toUpperCase()}
           </Button>
         </section>
       )}

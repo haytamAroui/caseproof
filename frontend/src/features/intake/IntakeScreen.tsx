@@ -9,6 +9,7 @@ import {
   parseSourceUploadReceipt,
 } from '../../shared/api';
 import type { IntakeView } from '../../shared/api';
+import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
 import capacity from '../../shared/api/capacity-policy.json';
@@ -55,6 +56,7 @@ export function IntakeScreen({ api }: { api: ApiClient }) {
 }
 
 function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
+  const { t } = useLocale();
   const session = useSessionController();
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -505,10 +507,10 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
     <section className="intake">
       <UnsavedChanges dirty={dirty} />
       <nav className="catalog-actions">
-        <Link to="/">Permitted matters</Link>
-        <Link to={`/matters/${caseId}`}>Preserved reports</Link>
+        <Link to="/">{t('intakeBackMatters')}</Link>
+        <Link to={`/matters/${caseId}`}>{t('intakeBackReports')}</Link>
       </nav>
-      <h1>Preserve the source bundle</h1>
+      <h1>{t('intakeHeading')}</h1>
       <Notice>
         Development intake accepts one DOCX draft, one UTF-8 text inventory and{' '}
         {capacity.min_exhibits}–{capacity.max_exhibits} PDF exhibits (including
@@ -552,7 +554,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           void query.refetch();
         }}
       >
-        Refresh source state
+        {t('intakeRefreshBtn')}
       </Button>
       {duplicateContent.length > 0 && (
         <Notice error>
@@ -563,7 +565,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       )}
       {data && data.sources.length > 0 && (
         <section aria-label="Registered original status">
-          <h2>Registered originals and signed readback</h2>
+          <h2>{t('intakeRegisteredHeading')}</h2>
           <Notice>
             Each original is registered, but registration alone does not prove
             that its bytes are preserved. Unknown includes missing or masked
@@ -619,7 +621,7 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             inventory confirmation remain separate.
           </Notice>
           <Link to={`/matters/${caseId}/inventory`}>
-            Review inventory and page mappings
+            {t('intakeContinueInventory')}
           </Link>
         </>
       ) : (
@@ -708,13 +710,11 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           )}
           <div className="catalog-actions">
             <Button type="submit" disabled={busy}>
-              {busy
-                ? 'Preserving originals…'
-                : 'Preserve or reconcile originals'}
+              {busy ? t('intakePreservingBtn') : t('intakePreserveBtn')}
             </Button>
             {busy && (
               <Button onClick={() => abort.current?.abort()}>
-                Stop transfer
+                {t('intakeStopBtn')}
               </Button>
             )}
           </div>

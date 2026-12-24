@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiClient, parseOrganizations, parseCreated } from '../../shared/api';
+import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
 export function CreateMatter({ api }: { api: ApiClient }) {
+  const { t } = useLocale();
   const session = useSessionController();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -38,8 +40,8 @@ export function CreateMatter({ api }: { api: ApiClient }) {
   return (
     <section className="open-report">
       <UnsavedChanges dirty={dirty && !busy} />
-      <Link to="/">Back to permitted matters</Link>
-      <h1>Create a private matter</h1>
+      <Link to="/">{t('createMatterBack')}</Link>
+      <h1>{t('createMatterHeading')}</h1>
       <p>
         Choose an organization available to your signed account. Matter creation
         does not upload files or run verification.
@@ -126,9 +128,9 @@ export function CreateMatter({ api }: { api: ApiClient }) {
             }
           }}
         >
-          <label htmlFor="create-org">Organization</label>
+          <label htmlFor="create-org">{t('createMatterOrgLabel')}</label>
           <select id="create-org" name="org" disabled={busy} defaultValue="">
-            <option value="">Choose organization</option>
+            <option value="">{t('createMatterOrgPlaceholder')}</option>
             {query.data.organizations.map((o) => (
               <option key={o.org_id} value={o.org_id}>
                 {o.name}
@@ -136,7 +138,7 @@ export function CreateMatter({ api }: { api: ApiClient }) {
             ))}
           </select>
           <label>
-            Matter title
+            {t('createMatterTitleLabel')}
             <input
               name="name"
               onChange={() => setDirty(true)}
@@ -147,10 +149,10 @@ export function CreateMatter({ api }: { api: ApiClient }) {
           </label>
           <Button type="submit" disabled={busy}>
             {busy
-              ? 'Creating matter…'
+              ? t('createMatterSubmittingBtn')
               : uncertain
-                ? 'Reconcile creation'
-                : 'Create matter'}
+                ? t('createMatterReconcileBtn')
+                : t('createMatterSubmitBtn')}
           </Button>
         </form>
       )}

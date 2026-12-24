@@ -618,7 +618,7 @@ function ReportScreenContent({
             {filtered.length} {t('queueFilteredSuffix')}
             {selected &&
             !filtered.some((f) => f.reference_id === selected.reference_id)
-              ? ' The selected reference is outside this queue; it remains open for inspection.'
+              ? t('queueOutsideFilterNote')
               : ''}
           </p>
           <div className="catalog-actions queue-filter-group">
@@ -737,10 +737,10 @@ function ReportScreenContent({
             </ul>
           )}
           {filtered.length > pageSize && (
-            <nav aria-label="Reference pages">
-              <p>
+            <nav aria-label={t('queueRefPagesLabel')}>
+              <p className="tabular-nums">
                 {page * pageSize + 1}–
-                {Math.min((page + 1) * pageSize, filtered.length)} of{' '}
+                {Math.min((page + 1) * pageSize, filtered.length)} /{' '}
                 {filtered.length}
               </p>
               <button
@@ -748,14 +748,14 @@ function ReportScreenContent({
                 disabled={page === 0}
                 onClick={(event) => movePage(page - 1, event.currentTarget)}
               >
-                Previous references
+                {t('queuePrevRefs')}
               </button>
               <button
                 className="button"
                 disabled={(page + 1) * pageSize >= filtered.length}
                 onClick={(event) => movePage(page + 1, event.currentTarget)}
               >
-                Next references
+                {t('queueNextRefs')}
               </button>
             </nav>
           )}
@@ -1014,7 +1014,10 @@ function QuoteContext({ finding }: { finding: FindingView }) {
             ? t('lexicalCueContradictoryTitle')
             : t('lexicalCueReservationTitle');
   return (
-    <section className="draft-context" aria-label={t('ariaQuotationDerived')}>
+    <section
+      className="draft-context quote-derived-section"
+      aria-label={t('ariaQuotationDerived')}
+    >
       <h3>{t('quoteCardTitle')}</h3>
       <ParaphraseGuardPanel finding={finding} />
       {unresolved && <p className="small">{t('evidenceStatusUnresolved')}</p>}
@@ -1397,7 +1400,7 @@ function CoverageSummary({
     <section
       aria-label={t('ariaVerificationCoverage')}
       id="coverage"
-      className="draft-context"
+      className="draft-context coverage-summary-section"
     >
       <h3>Coverage and exclusions</h3>
       <p>

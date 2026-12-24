@@ -54,7 +54,7 @@ export function ExhibitsSection(props: {
             >
               {q.data.references.map((r) => {
                 const tone =
-                  r.status === 'UNVERIFIED' ? 'impossible' : 'warning';
+                  r.status === 'UNVERIFIED' ? 'unverified' : 'warning';
                 const word =
                   r.status === 'UNVERIFIED'
                     ? t('exhibitNotInInventory')
@@ -68,7 +68,7 @@ export function ExhibitsSection(props: {
                     <div className="legal-card-head">
                       <span className="legal-badge" data-tone={tone}>
                         <span aria-hidden="true">
-                          {tone === 'impossible' ? '⊘' : '!'}
+                          {tone === 'unverified' ? '◇' : '!'}
                         </span>{' '}
                         <strong>{word}</strong> <code>{r.status}</code>
                       </span>

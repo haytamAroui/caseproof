@@ -39,6 +39,7 @@ type StatusTone =
   | 'error'
   | 'warning'
   | 'impossible'
+  | 'unverified'
   | 'recheck'
   | 'success'
   | 'derived'
@@ -56,12 +57,12 @@ function classifyStatusTone(value: string): StatusTone {
     key === 'mismatch_detected'
   )
     return 'error';
+  if (key === 'unverified') return 'unverified';
   if (
     key === 'source_missing' ||
     key === 'unmapped' ||
     key === 'ocr_unreliable' ||
     key === 'not_assessed' ||
-    key === 'unverified' ||
     key === 'cannot_verify'
   )
     return 'impossible';
@@ -96,7 +97,6 @@ export function StateValue({
   value: string;
   dimension?: string;
 }) {
-  const tone = classifyStatusTone(value);
   const { dimensionLabel, stateLabel } = useLocale();
   const resolvedDimension =
     dimension ??
@@ -109,6 +109,9 @@ export function StateValue({
           : label.toLowerCase().includes('fidelity')
             ? 'fidelity'
             : undefined);
+  // Section 4.2 / 5.2: human support never shares green/red machine tones.
+  const tone: StatusTone =
+    resolvedDimension === 'support' ? 'derived' : classifyStatusTone(value);
   return (
     <div className="dimension" data-tone={tone}>
       <dt>{dimensionLabel(label)}</dt>
@@ -118,6 +121,58 @@ export function StateValue({
         </span>{' '}
         {stateLabel(value, resolvedDimension)}
       </dd>
+    </div>
+  );
+}
+
+/** Engine verdict silhouette: rounded pill with icon + label (T5, §5.3). */
+export function StatusPill({
+  tone,
+  children,
+}: {
+  tone: 'success' | 'error' | 'warning' | 'impossible' | 'neutral';
+  children: ReactNode;
+}) {
+  return (
+    <span className="status-pill" data-tone={tone}>
+      <IconTone tone={tone} size={12} />
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Reserved/out-of-corpus silhouette: double hairline, never dashed or green (T2, T8, §5.3). */
+export function UnverifiedBadge({ children }: { children: ReactNode }) {
+  return (
+    <span className="unverified-badge" data-tone="unverified">
+      <span aria-hidden="true">◇</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Human decision silhouette: 2px square corner + derived purple (never green, T7, §5.3). */
+export function HumanDecisionBadge({ children }: { children: ReactNode }) {
+  return (
+    <span className="human-decision-badge" data-tone="derived">
+      <span aria-hidden="true">■</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** Advisory AI silhouette: dotted outline, no fill, always marked non-binding (T1, §5.3). */
+export function AiAdvisoryCard({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ai-advisory-card" data-origin="ai">
+      <span className="ai-advisory-label">{label}</span>
+      {children}
     </div>
   );
 }

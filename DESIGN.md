@@ -27,6 +27,8 @@ components:
   field:
     height: "44px"
 ---
+> **ARCHIVED LEGACY REFERENCE:** This file describes the historical ExceptionDesk finance prototype and legacy ClearBrief HTML client. For the official React product in `frontend/`, read [`frontend/BLUEPRINT.md`](frontend/BLUEPRINT.md) as the single authoritative UI specification.
+
 # ExceptionDesk workbench
 
 ## Overview

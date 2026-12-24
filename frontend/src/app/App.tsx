@@ -44,20 +44,17 @@ declare global {
   }
 }
 function OpenReport() {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const { caseId } = useParams();
   const [error, setError] = useState('');
   const [invalid, setInvalid] = useState<string[]>([]);
   return (
     <section className="open-report">
-      <p className="eyebrow">Evidence workspace</p>
-      <h1>Open a preserved report</h1>
-      <p>
-        Open an existing snapshot by its identifiers. You can also select a
-        permitted matter to browse its preserved reports. Access is checked
-        again when a report opens.
-      </p>
-      <Link to="/">Back to permitted matters</Link>
+      <p className="eyebrow">{t('openReportEyebrow')}</p>
+      <h1>{t('openReportHeading')}</h1>
+      <p>{t('openReportLead')}</p>
+      <Link to="/">{t('openReportBack')}</Link>
       <form
         noValidate
         onSubmit={(event) => {
@@ -67,7 +64,7 @@ function OpenReport() {
             String(data.get(k) ?? '').trim(),
           );
           if (!values.every(Boolean)) {
-            setError('Enter all three report identifiers.');
+            setError(t('openReportErrorMissing'));
             const missing = ['matter', 'brief', 'snapshot'].filter(
               (_, i) => !values[i],
             );
@@ -86,8 +83,10 @@ function OpenReport() {
         {['matter', 'brief', 'snapshot'].map((name) => (
           <label key={name}>
             {name === 'snapshot'
-              ? 'Snapshot SHA-256'
-              : `${name === 'matter' ? 'Matter' : 'Brief version'} ID`}
+              ? t('openReportSnapshotLabel')
+              : name === 'matter'
+                ? t('openReportMatterLabel')
+                : t('openReportBriefLabel')}
             <input
               name={name}
               defaultValue={name === 'matter' ? caseId : undefined}
@@ -108,7 +107,7 @@ function OpenReport() {
             <Notice error>{error}</Notice>
           </div>
         )}
-        <Button type="submit">Open report</Button>
+        <Button type="submit">{t('openReportSubmitBtn')}</Button>
       </form>
     </section>
   );
@@ -193,6 +192,7 @@ function Workspace({ api }: { api: ApiClient }) {
   const [logoutMessage, setLogoutMessage] = useState('');
   const location = useLocation();
   const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [railCollapsed, setRailCollapsed] = useState(false);
   useEffect(() => {
     if (!location.hash && typeof window.scrollTo === 'function') {
       window.scrollTo(0, 0);
@@ -222,7 +222,11 @@ function Workspace({ api }: { api: ApiClient }) {
       </a>
       <div
         className={
-          session.connected ? 'app-shell' : 'app-shell app-shell-unauth'
+          session.connected
+            ? railCollapsed
+              ? 'app-shell app-shell-rail-collapsed'
+              : 'app-shell'
+            : 'app-shell app-shell-unauth'
         }
       >
         <header
@@ -231,13 +235,29 @@ function Workspace({ api }: { api: ApiClient }) {
           }
         >
           <div className="sidebar-top">
-            <Link to="/" className="brand">
-              <span className="brand-lockup">
-                <IconBrandMark size={22} />
-                <strong>CaseProof</strong>
-              </span>
-              <span className="brand-subtitle">{t('brandSubtitle')}</span>
-            </Link>
+            <div className="sidebar-brand-row">
+              <Link to="/" className="brand">
+                <span className="brand-lockup">
+                  <IconBrandMark size={22} />
+                  <strong>CaseProof</strong>
+                </span>
+                <span className="brand-subtitle">{t('brandSubtitle')}</span>
+              </Link>
+              {session.connected && (
+                <Button
+                  className="button-secondary button-compact sidebar-collapse-btn"
+                  aria-expanded={!railCollapsed}
+                  aria-label={
+                    railCollapsed
+                      ? t('railExpandLabel')
+                      : t('railCollapseLabel')
+                  }
+                  onClick={() => setRailCollapsed((c) => !c)}
+                >
+                  {railCollapsed ? '→' : '←'}
+                </Button>
+              )}
+            </div>
             {session.connected && (
               <PrimaryNavigation
                 pathname={location.pathname}

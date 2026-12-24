@@ -1,0 +1,148 @@
+[
+  {
+    "name": "ink on surface",
+    "fg": "#16181d",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  { "name": "ink on paper", "fg": "#16181d", "bg": "#f6f6f3", "kind": "text" },
+  {
+    "name": "ink on cp-canvas",
+    "fg": "#16181d",
+    "bg": "#f9fafb",
+    "kind": "text"
+  },
+  {
+    "name": "muted on surface",
+    "fg": "#5b6070",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "muted on paper",
+    "fg": "#5b6070",
+    "bg": "#f6f6f3",
+    "kind": "text"
+  },
+  {
+    "name": "muted on cp-canvas",
+    "fg": "#5b6070",
+    "bg": "#f9fafb",
+    "kind": "text"
+  },
+  {
+    "name": "success on success-bg",
+    "fg": "#0b6b57",
+    "bg": "#e9f6f1",
+    "kind": "text"
+  },
+  {
+    "name": "success on success-background",
+    "fg": "#0b6b57",
+    "bg": "#e3f4ee",
+    "kind": "text"
+  },
+  {
+    "name": "success on surface",
+    "fg": "#0b6b57",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "danger on danger-bg",
+    "fg": "#a61b1b",
+    "bg": "#fdf1f1",
+    "kind": "text"
+  },
+  {
+    "name": "danger on surface",
+    "fg": "#a61b1b",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "warning on warning-bg",
+    "fg": "#8a4f00",
+    "bg": "#fff6e0",
+    "kind": "text"
+  },
+  {
+    "name": "warning on warning-background",
+    "fg": "#8a4f00",
+    "bg": "#fff1d6",
+    "kind": "text"
+  },
+  {
+    "name": "warning on surface",
+    "fg": "#8a4f00",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "impossible on impossible-bg",
+    "fg": "#475569",
+    "bg": "#f1f4f8",
+    "kind": "text"
+  },
+  {
+    "name": "impossible on surface",
+    "fg": "#475569",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "unverified on unverified-bg",
+    "fg": "#4a3b6b",
+    "bg": "#f5f2fa",
+    "kind": "text"
+  },
+  {
+    "name": "unverified on surface",
+    "fg": "#4a3b6b",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "recheck on recheck-bg",
+    "fg": "#1d4ed8",
+    "bg": "#eff6ff",
+    "kind": "text"
+  },
+  {
+    "name": "derived (human) on derived-bg",
+    "fg": "#5b3cc4",
+    "bg": "#f4f1fd",
+    "kind": "text"
+  },
+  {
+    "name": "derived (human) on surface",
+    "fg": "#5b3cc4",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "brand-petrol on surface",
+    "fg": "#0f3d4c",
+    "bg": "#ffffff",
+    "kind": "text"
+  },
+  {
+    "name": "focus on surface",
+    "fg": "#126a9b",
+    "bg": "#ffffff",
+    "kind": "ui"
+  },
+  { "name": "focus on paper", "fg": "#126a9b", "bg": "#f6f6f3", "kind": "ui" },
+  {
+    "name": "control-line on surface",
+    "fg": "#8a8f96",
+    "bg": "#ffffff",
+    "kind": "ui"
+  },
+  {
+    "name": "control-line on paper",
+    "fg": "#8a8f96",
+    "bg": "#f6f6f3",
+    "kind": "ui"
+  }
+]

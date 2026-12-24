@@ -5,7 +5,7 @@ import { useLocale } from '../../shared/i18n';
 import { useSession } from '../../shared/session';
 import { Button, IconFileCheck, IconInbox, Notice } from '../../shared/ui';
 export function ReportsScreen({ api }: { api: ApiClient }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { caseId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const after = params.get('after');
@@ -105,13 +105,20 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
                       </code>
                     </span>
                   </span>
-                  <span className="small">
-                    Created:{' '}
-                    {new Intl.DateTimeFormat('en-BE', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                      timeZone: 'Europe/Brussels',
-                    }).format(new Date(report.created_at))}{' '}
+                  <span className="small tabular-nums">
+                    {t('reportsCreatedPrefix')}{' '}
+                    {new Intl.DateTimeFormat(
+                      locale === 'fr'
+                        ? 'fr-BE'
+                        : locale === 'nl'
+                          ? 'nl-BE'
+                          : 'en-GB',
+                      {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                        timeZone: 'Europe/Brussels',
+                      },
+                    ).format(new Date(report.created_at))}{' '}
                     (Europe/Brussels)
                   </span>
                 </Link>

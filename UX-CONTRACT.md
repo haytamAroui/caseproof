@@ -1,3 +1,5 @@
+> **ARCHIVED LEGACY REFERENCE:** This file describes the historical ExceptionDesk finance prototype and legacy ClearBrief HTML client. For the official React product in `frontend/`, read [`frontend/BLUEPRINT.md`](frontend/BLUEPRINT.md) as the single authoritative UI specification.
+
 # Reviewer workbench interaction contract
 
 Business authority: CONSTITUTION.md C01/C05/C07/C14/C19, ADR 0011 installed action catalog, ADRs 0012–0013. UI can record review requests/recommendations only; no installed approval permission, production upload, notification or payment action. Visual authority: DESIGN.md.

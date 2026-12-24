@@ -112,7 +112,12 @@ export function ReviewedEuCheck({
             ? 'Checks explicit citations against the source approved at inspection time. It does not change the signed dossier or determine legal applicability.'
             : 'Contrôle les citations explicites selon la source approuvée au moment de la vérification. Le dossier signé n’est pas modifié et l’applicabilité juridique n’est pas évaluée.'}
       </p>
-      <button type="button" disabled={busy} onClick={() => void check()}>
+      <button
+        type="button"
+        className="button button-secondary button-compact"
+        disabled={busy}
+        onClick={() => void check()}
+      >
         {nl
           ? 'Controleer EU-citaten'
           : en

@@ -7,7 +7,7 @@ import { ReviewedEditionChoice } from './ReviewedEditionChoice';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
-import { Notice } from '../../shared/ui';
+import { Notice, UnverifiedBadge } from '../../shared/ui';
 
 export function DossierLegalCheck({
   check,
@@ -120,10 +120,17 @@ export function DossierLegalCheck({
             <details key={row.region + ':' + row.reference_id}>
               <summary>
                 {row.citation} ·{' '}
-                {row.status === 'PASS' &&
-                row.reason === 'quotation_found_verbatim_in_corpus_article'
-                  ? t('legalPassReference')
-                  : legalStatusLabel(row.status)}
+                {row.status === 'UNVERIFIED' ? (
+                  <UnverifiedBadge>
+                    {legalStatusLabel(row.status)}
+                  </UnverifiedBadge>
+                ) : row.status === 'PASS' &&
+                  row.reason ===
+                    'quotation_found_verbatim_in_corpus_article' ? (
+                  t('legalPassReference')
+                ) : (
+                  legalStatusLabel(row.status)
+                )}
                 {check.claim_support === 'not_assessed'
                   ? ` · ${t('legalArgumentNotChecked')}`
                   : ''}

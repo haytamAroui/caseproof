@@ -10,7 +10,7 @@ import {
 } from '../../shared/api/legal';
 import { useSession } from '../../shared/session';
 import { useLocale } from '../../shared/i18n';
-import { Button, Notice } from '../../shared/ui';
+import { Button, Notice, UnverifiedBadge } from '../../shared/ui';
 import { ConditionsSection } from './ConditionsSection';
 import { ExhibitsSection } from './ExhibitsSection';
 import { PackDownload } from './PackDownload';
@@ -25,13 +25,13 @@ const STATUS_ORDER: Record<string, number> = {
 };
 const STATUS_TONE: Record<string, string> = {
   FAIL: 'error',
-  UNVERIFIED: 'impossible',
+  UNVERIFIED: 'unverified',
   UNDETERMINED: 'warning',
   PASS: 'neutral',
 };
 const STATUS_ICON: Record<string, string> = {
   FAIL: '✕',
-  UNVERIFIED: '⊘',
+  UNVERIFIED: '◇',
   UNDETERMINED: '!',
   PASS: '=',
 };
@@ -211,25 +211,32 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                     data-tone={STATUS_TONE[r.status] ?? 'neutral'}
                   >
                     <div className="legal-card-head">
-                      <span
-                        className="legal-badge"
-                        data-tone={STATUS_TONE[r.status] ?? 'neutral'}
-                      >
-                        <span aria-hidden="true">
-                          {STATUS_ICON[r.status] ?? '·'}
-                        </span>{' '}
-                        <strong>
-                          {r.status === 'PASS' &&
-                          r.reason ===
-                            'quotation_found_verbatim_in_corpus_article'
-                            ? t('legalPassReference')
-                            : legalStatusLabel(r.status)}
-                        </strong>{' '}
-                        <code>{r.status}</code>
-                        {r.claim_support === 'not_assessed'
-                          ? ` · ${t('legalArgumentNotChecked')}`
-                          : ''}
-                      </span>
+                      {r.status === 'UNVERIFIED' ? (
+                        <UnverifiedBadge>
+                          <strong>{legalStatusLabel(r.status)}</strong>{' '}
+                          <code>{r.status}</code>
+                        </UnverifiedBadge>
+                      ) : (
+                        <span
+                          className="legal-badge"
+                          data-tone={STATUS_TONE[r.status] ?? 'neutral'}
+                        >
+                          <span aria-hidden="true">
+                            {STATUS_ICON[r.status] ?? '·'}
+                          </span>{' '}
+                          <strong>
+                            {r.status === 'PASS' &&
+                            r.reason ===
+                              'quotation_found_verbatim_in_corpus_article'
+                              ? t('legalPassReference')
+                              : legalStatusLabel(r.status)}
+                          </strong>{' '}
+                          <code>{r.status}</code>
+                          {r.claim_support === 'not_assessed'
+                            ? ` · ${t('legalArgumentNotChecked')}`
+                            : ''}
+                        </span>
+                      )}
                       <span className="legal-ref-title">
                         {r.act_code ?? 'unknown act'} art. {r.article ?? '?'}
                         {r.language ? ` (${r.language})` : ''}: {r.raw_text}

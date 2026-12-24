@@ -44,6 +44,7 @@
 }
 /* Canonical client tokens, mapped in DESIGN.md. */
 :root {
+  color-scheme: light;
   font-family:
     'CaseProof Inter',
     system-ui,
@@ -56,18 +57,28 @@
   --ink: #16181d;
   --muted: #5b6070;
   --accent: #16181d;
-  --surface: #fff;
+  --surface: #ffffff;
   --line: #dcddd6;
+  --control-line: #8a8f96;
   --danger: #a61b1b;
   --danger-bg: #fdf1f1;
   --danger-border: #e6b3b3;
+  --danger-tint: var(--danger-bg);
   --warning: #8a4f00;
   --warning-background: #fff1d6;
   --warning-bg: #fff6e0;
   --warning-border: #e6c885;
+  --warn: var(--warning);
+  --warn-tint: var(--warning-bg);
+  --warn-border: var(--warning-border);
   --impossible: #475569;
   --impossible-bg: #f1f4f8;
   --impossible-border: #cbd5e1;
+  --slate-impossible: var(--impossible);
+  --slate-tint: var(--impossible-bg);
+  --unverified: #4a3b6b;
+  --unverified-bg: #f5f2fa;
+  --unverified-border: #d8d0ea;
   --recheck: #1d4ed8;
   --recheck-bg: #eff6ff;
   --recheck-border: #bfdbfe;
@@ -75,6 +86,7 @@
   --success-background: #e3f4ee;
   --success-bg: #e9f6f1;
   --success-border: #a7d8c9;
+  --ok: var(--success);
   --derived: #5b3cc4;
   --derived-bg: #f4f1fd;
   --derived-border: #d4c8f7;
@@ -82,7 +94,32 @@
   --brand-petrol-hover: #092a35;
   --paper: #f6f6f3;
   --paper-raised: #edede8;
+  --reading-width: 72ch;
+  --panel-radius: 12px;
   --focus: #126a9b;
+  --cp-canvas: #f9fafb;
+  --cp-surface: #fdfdfe;
+  --cp-surface-hover: #f4f5f7;
+  --cp-surface-active: #eff0f3;
+  --cp-floating: #fefefe;
+  --cp-slab: #f5f6f8;
+  --cp-hairline: rgba(22, 24, 29, 0.085);
+  --cp-hairline-strong: rgba(22, 24, 29, 0.14);
+  --cp-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --cp-shadow-flat: var(--cp-specular), 0 1px 2px rgba(22, 24, 29, 0.04);
+  --cp-shadow-subtle:
+    var(--cp-specular), 0 1px 2px rgba(22, 24, 29, 0.05),
+    0 2px 6px rgba(22, 24, 29, 0.03);
+  --cp-shadow-float:
+    var(--cp-specular), 0 1px 3px rgba(22, 24, 29, 0.05),
+    0 10px 30px rgba(22, 24, 29, 0.06);
+  --cp-shadow-sheet:
+    0 1px 3px rgba(22, 24, 29, 0.06), 0 10px 26px rgba(22, 24, 29, 0.08);
+  --viewer-mat: #eaecf0;
+  --petrol-tint: #eef5f8;
+  --petrol-border: #bfd4df;
+  --font-display: 'CaseProof Inter', system-ui, sans-serif;
+  --font-legal-serif: 'CaseProof Source Serif', Georgia, serif;
   --dur-instant: 80ms;
   --dur-fast: 160ms;
   --dur-moderate: 240ms;
@@ -124,7 +161,7 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 input {
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   padding: 10px;
   width: 100%;
@@ -483,7 +520,7 @@ select {
   padding: 10px;
   min-height: 44px;
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
@@ -569,7 +606,7 @@ dialog::backdrop {
 }
 .review-panel textarea {
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   padding: 10px;
   font: inherit;
@@ -634,14 +671,14 @@ dialog::backdrop {
 }
 .intake input[type='file'] {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   padding: 12px;
 }
 .intake input[type='file']::file-selector-button {
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   padding: 8px 12px;
   margin-right: 12px;
@@ -711,12 +748,6 @@ dialog::backdrop {
 }
 
 /* Storyteller responsive cockpit refinements: preserve light-mode semantics. */
-:root {
-  --paper: #f6f6f3;
-  --paper-raised: #edede8;
-  --reading-width: 72ch;
-  --panel-radius: 12px;
-}
 @media (min-width: 1500px) {
   main {
     max-width: 1760px;
@@ -796,12 +827,6 @@ textarea {
 
 /* CaseProof Storyteller cockpit v3.1 — document-first, light-mode baseline.
    No evidence, OCR overlay or PDF pixel transitions are animated. */
-:root {
-  color-scheme: light;
-  --warning: #86590d;
-  --warning-background: #fff8e9;
-  --success: #226044;
-}
 .app-header {
   position: relative;
   z-index: 2;
@@ -1612,7 +1637,7 @@ main {
 .cockpit-pane-heading span {
   font-size: 11px;
 }
-.cockpit-draft .draft-context[aria-label='Read-only draft reference'] {
+.cockpit-draft .draft-reference-card {
   max-width: 640px;
   min-height: 360px;
   margin: 0 auto;
@@ -1626,17 +1651,17 @@ main {
   line-height: 1.8;
   box-shadow: 0 2px 7px #16181d0d;
 }
-.cockpit-draft .draft-context[aria-label='Read-only draft reference'] h3 {
+.cockpit-draft .draft-reference-card h3 {
   font-family: 'CaseProof Source Serif', Georgia, serif;
   font-size: 19px;
   font-weight: 600;
 }
-.cockpit-draft .draft-context[aria-label='Read-only draft reference'] .notice {
+.cockpit-draft .draft-reference-card .notice {
   font-family: 'CaseProof Inter', system-ui, sans-serif;
   font-size: 12px;
   line-height: 1.55;
 }
-.cockpit-draft .draft-context[aria-label='Quotation and derived source text'] {
+.cockpit-draft .quote-derived-section {
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -1654,7 +1679,7 @@ main {
 .cockpit-evidence .source-viewer .viewer-controls {
   gap: 7px;
 }
-.inspection > [aria-label='Verification and processing coverage'] {
+.inspection > .coverage-summary-section {
   margin: 0;
   padding: 20px;
   border-radius: 0;
@@ -1820,7 +1845,7 @@ main {
   .page-heading-review > a {
     font-size: 11px;
   }
-  .cockpit-draft .draft-context[aria-label='Read-only draft reference'] {
+  .cockpit-draft .draft-reference-card {
     padding: 24px 22px;
     font-size: 16px;
     min-height: 0;
@@ -1845,8 +1870,17 @@ main {
     background: Highlight;
     color: HighlightText;
   }
-  .cockpit-draft .draft-context[aria-label='Read-only draft reference'] {
+  .cockpit-draft .draft-reference-card {
     border-color: CanvasText;
+  }
+  .button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
   }
 }
 
@@ -2278,7 +2312,7 @@ ins {
 .legal-review select,
 .legal-review textarea {
   font: inherit;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 8px;
   padding: 8px 10px;
   width: 100%;
@@ -2440,45 +2474,9 @@ section[aria-labelledby='legal-title'] code,
 }
 
 /* ==========================================================================
- * 2026 CaseProof Liquid-Glass Legal Workspace Design System (Clean-Room)
- * Floating left workspace shell, layered glass surfaces, monochrome pill
- * authority, inset text slabs, reclaimed above-the-fold PDF IDE, WCAG 2.2 AA
+ * 2026 CaseProof Legal Workspace Design System (Clean-Room)
+ * All canonical tokens live in the single :root block at the top of this file.
  * ========================================================================== */
-:root {
-  --danger-tint: var(--danger-bg);
-  --slate-impossible: var(--impossible);
-  --slate-tint: var(--impossible-bg);
-  --warn: var(--warning);
-  --warn-tint: var(--warning-bg);
-  --warn-border: var(--warning-border);
-  --ok: var(--success);
-
-  /* Clean-room layered surface & elevation tokens */
-  --cp-canvas: #f9fafb;
-  --cp-surface: #fdfdfe;
-  --cp-surface-hover: #f4f5f7;
-  --cp-surface-active: #eff0f3;
-  --cp-floating: #fefefe;
-  --cp-slab: #f5f6f8;
-  --cp-hairline: rgba(22, 24, 29, 0.085);
-  --cp-hairline-strong: rgba(22, 24, 29, 0.14);
-  --cp-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --cp-shadow-flat: var(--cp-specular), 0 1px 2px rgba(22, 24, 29, 0.04);
-  --cp-shadow-subtle:
-    var(--cp-specular), 0 1px 2px rgba(22, 24, 29, 0.05),
-    0 2px 6px rgba(22, 24, 29, 0.03);
-  --cp-shadow-float:
-    var(--cp-specular), 0 1px 3px rgba(22, 24, 29, 0.05),
-    0 10px 30px rgba(22, 24, 29, 0.06);
-  --cp-shadow-sheet:
-    0 1px 3px rgba(22, 24, 29, 0.06), 0 10px 26px rgba(22, 24, 29, 0.08);
-  --viewer-mat: #eaecf0;
-  --petrol-tint: #eef5f8;
-  --petrol-border: #bfd4df;
-  --font-display:
-    'CaseProof Space Grotesk', 'CaseProof Inter', system-ui, sans-serif;
-  --font-legal-serif: 'CaseProof Source Serif', Georgia, serif;
-}
 
 * {
   scrollbar-width: thin;
@@ -3083,7 +3081,7 @@ footer {
 
 .app-shell-unauth .open-report input {
   border-radius: 10px;
-  border: 1px solid var(--cp-hairline-strong);
+  border: 1px solid var(--control-line);
   background: var(--cp-surface);
   min-height: 40px;
   padding: 8px 12px;
@@ -3399,7 +3397,7 @@ footer {
   padding: 5px 10px;
   font-size: 12.5px;
   border-radius: 9px;
-  border: 1px solid var(--cp-hairline-strong);
+  border: 1px solid var(--control-line);
   background: var(--cp-slab);
 }
 
@@ -3583,7 +3581,7 @@ footer {
   border-bottom: 1px solid var(--cp-hairline);
 }
 
-.cockpit-draft .draft-context[aria-label='Read-only draft reference'] {
+.cockpit-draft .draft-reference-card {
   border-radius: 12px;
   padding: 22px 26px;
   min-height: 260px;
@@ -3652,7 +3650,7 @@ footer {
   padding: 3px 10px;
   font-size: 11.5px;
   border-radius: 9999px;
-  border: 1px solid var(--cp-hairline-strong);
+  border: 1px solid var(--control-line);
   background: var(--cp-slab);
 }
 
@@ -3829,7 +3827,7 @@ footer {
   padding: 6px 11px;
   font-size: 12.5px;
   border-radius: 9px;
-  border: 1px solid var(--cp-hairline-strong);
+  border: 1px solid var(--control-line);
   background: var(--cp-surface);
 }
 
@@ -3970,9 +3968,9 @@ dialog {
 }
 
 .doc-type-pdf {
-  background: var(--danger-bg);
-  border-color: var(--danger-border);
-  color: var(--danger);
+  background: var(--cp-slab);
+  border-color: var(--control-line);
+  color: var(--ink);
 }
 
 .doc-type-docx {
@@ -4167,6 +4165,184 @@ dialog {
   border: 0;
 }
 
+/* WCAG 2.2 1.4.11: non-text control boundaries must meet >= 3:1 contrast. */
+input:not([type='range']):not([type='file']):not([type='checkbox']):not(
+    [type='radio']
+  ),
+select,
+textarea {
+  border-color: var(--control-line);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+
+/* Canonical 3-layer silhouette hierarchy (T1, T5, Section 5.3). */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.status-pill[data-tone='success'] {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+.status-pill[data-tone='error'] {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.status-pill[data-tone='warning'] {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+.status-pill[data-tone='impossible'] {
+  background: var(--impossible-bg);
+  border-color: var(--impossible);
+  border-style: dashed;
+  color: var(--impossible);
+}
+
+.unverified-badge,
+.legal-badge[data-tone='unverified'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: var(--unverified-bg);
+  color: var(--unverified);
+  border: 1px solid var(--unverified);
+  box-shadow:
+    inset 0 0 0 2px var(--unverified-bg),
+    inset 0 0 0 3px var(--unverified-border);
+}
+.legal-card[data-tone='unverified'] {
+  border-color: var(--unverified);
+  box-shadow:
+    inset 0 0 0 2px var(--unverified-bg),
+    inset 0 0 0 3px var(--unverified-border);
+}
+
+.human-decision-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--derived-border);
+  background: var(--derived-bg);
+  color: var(--derived);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ai-advisory-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1.5px dotted var(--muted);
+  background: transparent;
+  color: var(--ink);
+}
+.ai-advisory-label {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.dimension[data-tone='unverified'] {
+  background: var(--unverified-bg);
+  color: var(--unverified);
+  border: 1px solid var(--unverified);
+  box-shadow:
+    inset 0 0 0 2px var(--unverified-bg),
+    inset 0 0 0 3px var(--unverified-border);
+}
+.dimension[data-tone='derived'] {
+  border-radius: 2px;
+  background: var(--derived-bg);
+  border-color: var(--derived-border);
+  color: var(--derived);
+}
+
+/* Collapsible desktop sidebar toggle (M1.6). */
+.sidebar-brand-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar-collapse-btn {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .sidebar-collapse-btn {
+    display: inline-flex;
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .app-sidebar {
+    position: static;
+    max-height: none;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 14px;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .sidebar-top {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    flex: 1 1 auto;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .brand {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .app-primary-nav {
+    flex-direction: row;
+    width: auto;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .app-primary-nav a,
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth)
+    .app-primary-unavailable {
+    width: auto;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .cockpit-journey {
+    display: none;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .header-actions {
+    flex-direction: row;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .app-shell.app-shell-rail-collapsed:not(.app-shell-unauth) .locale-switch {
+    width: auto;
+  }
+}
+
 .correction-card {
   border-radius: 12px;
   border: 1px solid var(--cp-hairline);
@@ -4193,7 +4369,7 @@ dialog {
 .correction-slab-fields textarea {
   width: 100%;
   border-radius: 8px;
-  border: 1px solid var(--cp-hairline-strong);
+  border: 1px solid var(--control-line);
   background: var(--cp-floating);
   padding: 7px 10px;
   font: inherit;
@@ -4227,7 +4403,7 @@ dialog {
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 9999px;
-  border: 1px solid var(--cp-hairline-strong);
+  border: 1px solid var(--control-line);
   background: var(--cp-floating);
   font-size: 12.5px;
 }
@@ -4399,8 +4575,7 @@ dialog {
 
 .source-rights-header h3 {
   margin: 0;
-  font-family:
-    'CaseProof Space Grotesk', 'CaseProof Inter', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 15px;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -4486,8 +4661,7 @@ dialog {
 
 .source-rights-section h4 {
   margin: 0;
-  font-family:
-    'CaseProof Space Grotesk', 'CaseProof Inter', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);
@@ -4565,8 +4739,7 @@ dialog {
 
 .source-rights-form h4 {
   margin: 0 0 12px;
-  font-family:
-    'CaseProof Space Grotesk', 'CaseProof Inter', system-ui, sans-serif;
+  font-family: var(--font-display);
   font-size: 14px;
 }
 
@@ -4585,7 +4758,7 @@ dialog {
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-line);
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
