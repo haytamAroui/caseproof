@@ -7,7 +7,7 @@ import { ReviewedEditionChoice } from './ReviewedEditionChoice';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
-import { Notice, UnverifiedBadge } from '../../shared/ui';
+import { Notice, UnverifiedBadge, useDirtyGuard } from '../../shared/ui';
 
 export function DossierLegalCheck({
   check,
@@ -15,6 +15,7 @@ export function DossierLegalCheck({
   scope,
   findings,
   historical,
+  aiEnabled = true,
   renderReview,
 }: {
   check: DossierView['legal_check'];
@@ -22,6 +23,7 @@ export function DossierLegalCheck({
   scope: Omit<ModelAdvisoryScope, 'corpusHash'>;
   findings: FindingView[];
   historical: boolean;
+  aiEnabled?: boolean;
   renderReview?:
     | ((
         finding: FindingView,
@@ -32,6 +34,7 @@ export function DossierLegalCheck({
     | undefined;
 }) {
   const { t, legalStatusLabel } = useLocale();
+  const dirtyGuard = useDirtyGuard();
   const reasonLabel = (reason: string): string => {
     switch (reason) {
       case 'sub_article_locator_not_checked_in_corpus':
@@ -42,8 +45,15 @@ export function DossierLegalCheck({
         return t('dossierLegalEditionChoiceRequired');
       case 'requested_version_absent_from_chosen_corpus':
         return t('dossierLegalArticleMissingInEdition');
+      case 'quotation_found_verbatim_in_corpus_article':
+      case 'exact_match_in_corpus_article':
+        return t('legalReasonExactMatch');
+      case 'quotation_mismatch_in_corpus_article':
+        return t('legalReasonQuoteMismatch');
+      case 'citation_located_no_quote_checked':
+        return t('legalReasonUnchecked');
       default:
-        return reason;
+        return `${t('legalReasonUnknownPrefix')}: ${reason.replaceAll('_', ' ')}`;
     }
   };
   const [selected, setSelected] = useState<string | null>(null);
@@ -118,7 +128,12 @@ export function DossierLegalCheck({
                   type="button"
                   className="button button-secondary button-compact"
                   aria-pressed={statusFilter === key}
-                  onClick={() => setStatusFilter(key)}
+                  onClick={() => {
+                    if (statusFilter === key) return;
+                    const apply = () => setStatusFilter(key);
+                    if (dirtyGuard) dirtyGuard.requestTransition(apply);
+                    else apply();
+                  }}
                 >
                   {label} ({count})
                 </button>
@@ -214,8 +229,13 @@ export function DossierLegalCheck({
                     className="button"
                     type="button"
                     onClick={() => {
-                      setSelected(row.reference_id);
-                      setInspected(false);
+                      if (selected === row.reference_id) return;
+                      const apply = () => {
+                        setSelected(row.reference_id);
+                        setInspected(false);
+                      };
+                      if (dirtyGuard) dirtyGuard.requestTransition(apply);
+                      else apply();
                     }}
                   >
                     {t('dossierLegalReview')}
@@ -253,6 +273,7 @@ export function DossierLegalCheck({
                             corpusHash: check.corpus_pack_sha256,
                           }}
                           row={row}
+                          aiEnabled={aiEnabled}
                         />
                       </div>
                     )}

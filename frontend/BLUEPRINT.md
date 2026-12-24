@@ -544,7 +544,7 @@ independent security, representative-source and deployment approval remain open.
 
 F2 engineering receipt: final code `210326c018d95770fdd9ab632698473e639ff1fa` passed all 17 ordinary workflows and protected genuine signed-browser acceptance with zero-residual teardown. The [retained acceptance record](../docs/m3/F2_VIEWER_ACCEPTANCE.md) closes the F2 engineering exits; independent review and deployment approval remain separate. F3–F6 remain open.
 
-## 22. F3 intake implementation — 2 November 2026
+## 23. F3 intake implementation — 2 November 2026
 
 P03 `/workspace/matters/new`, P05 `/workspace/matters/:caseId/sources` and P06 `/workspace/matters/:caseId/inventory` use the loopback `/v2/workspace/intake` adapter and generated organization/create/intake/confirmation contracts. P04 preserved-report navigation links to sources. Canonical dossier confirmation/check endpoints remain the only confirmation/verification authority. [ADR 0029](../docs/adr/0029-workspace-intake.md) records permissions, limits, transaction/recovery boundaries and rollback; [F3 acceptance](../docs/m3/F3_INTAKE_ACCEPTANCE.md) records final code `35cf089`: 18 ordinary checks plus protected genuine signed-browser acceptance passed; PR/human and independent release acceptance remain open.
 
@@ -552,7 +552,7 @@ Installed bundle registration accepts one DOCX, one UTF-8 text inventory and 1�
 
 Recovery preserves immutable source identity: reselect exact originals to replay a case/metadata-derived registration after cold restart. Creation may retain an opaque `operation` UUID in query state; titles, file names, credentials and organization selections are never persisted there. Session loss clears forms and requests. A stopped transfer may have a partial remote outcome. No browser cleanup/delete permission or automated mutation retry is introduced.
 
-## 23. Workflow v3.1 implementation and F1 audit
+## 24. Workflow v3.1 implementation and F1 audit
 
 [Workflow v3.1](../docs/CASEPROOF_WORKFLOW_BLUEPRINT_V3_1.md) supplies required S0–S13 journey/acceptance traceability, subordinate to this blueprint, constitution, ADRs and generated contracts. It does not create APIs or change finding states.
 
@@ -565,7 +565,7 @@ Recovery preserves immutable source identity: reselect exact originals to replay
 | F5        | S9            | Bounded correction, immutable originals, activation/recheck, stale/competing denial.                                                                                                                                                                                                                                   |
 | F6/M4     | S10–S11       | Authorized reviewed export and exact-byte historical reopening.                                                                                                                                                                                                                                                        |
 
-F1 return navigation retains only a validated matter or matter/brief/snapshot path in memory. It drops arbitrary query values, selection and form state. Fresh sign-in offers an explicit reopen action; reopening uses the existing authorized read and never replays a write. Reload loses the recovery hint and requires fresh sign-in. Session end still clears private queries, requests, viewer tasks and forms. Downloads remain outside browser cleanup control. Unobserved revocation is not continuous monitoring.
+F1 return navigation retains only a validated matter, matter `sources`/`inventory`, matter `exports` (with `brief` + `snapshot`), matter/brief/snapshot report, or matter/brief `legal` (optional `snapshot`) path in memory (`src/app/recovery.ts`). It drops selection, arbitrary query values and form state. Fresh sign-in offers an explicit reopen action; reopening uses the existing authorized read and never replays a write. Reload loses the recovery hint and requires fresh sign-in. Session end still clears private queries, requests, viewer tasks and forms. Downloads remain outside browser cleanup control. Unobserved revocation is not continuous monitoring.
 
 A caller-cancelled read is discarded before HTTP status handling and during streamed-body reads, even if the transport delivers after abort. An obsolete denial cannot clear a still-current signed session after leaving that view. Active 401/403/404 responses retain the fail-closed session policy. No auth, RLS, backend DTO or persistence change.
 

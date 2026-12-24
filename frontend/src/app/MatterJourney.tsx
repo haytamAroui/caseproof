@@ -38,7 +38,7 @@ export function MatterJourney({
         : segments[2] === 'briefs' && segments[4] === 'edit'
           ? 5
           : segments[2] === 'briefs'
-            ? hash === '#coverage'
+            ? query.get('view') === 'coverage' || hash === '#coverage'
               ? 3
               : 4
             : segments[2] === 'exports'
@@ -52,7 +52,7 @@ export function MatterJourney({
     {
       number: 3,
       label: t('step3'),
-      to: reportUrl ? `${reportUrl}#coverage` : null,
+      to: reportUrl ? `${reportUrl}&view=coverage` : null,
     },
     {
       number: 4,

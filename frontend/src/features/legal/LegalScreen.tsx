@@ -16,7 +16,7 @@ import { ExhibitsSection } from './ExhibitsSection';
 import { PackDownload } from './PackDownload';
 import { ReviewBox } from './ReviewBox';
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS_ORDER: Record<string, number> = {
   FAIL: 0,
   UNVERIFIED: 1,
@@ -130,6 +130,34 @@ export function LegalScreen({ api }: { api: ApiClient }) {
             className="workspace-tabs"
             role="tablist"
             aria-label={t('legalTitle')}
+            onKeyDown={(event) => {
+              if (
+                !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+              ) {
+                return;
+              }
+              const tabs = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  '[role="tab"]',
+                ),
+              );
+              const idx = tabs.indexOf(event.target as HTMLButtonElement);
+              if (idx === -1 || tabs.length === 0) return;
+              event.preventDefault();
+              const nextIdx =
+                event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? tabs.length - 1
+                    : (idx +
+                        (event.key === 'ArrowRight' ? 1 : -1) +
+                        tabs.length) %
+                      tabs.length;
+              const nextTab = tabs[nextIdx];
+              if (!nextTab) return;
+              nextTab.focus();
+              nextTab.click();
+            }}
           >
             {(
               [
@@ -145,8 +173,11 @@ export function LegalScreen({ api }: { api: ApiClient }) {
             ).map(([key, label, count]) => (
               <button
                 key={key}
+                id={`legal-tab-${key}`}
                 type="button"
                 role="tab"
+                aria-controls={`legal-panel-${key}`}
+                tabIndex={activeTab === key ? 0 : -1}
                 className="workspace-tab"
                 aria-selected={activeTab === key}
                 onClick={() => setActiveTab(key)}
@@ -157,7 +188,11 @@ export function LegalScreen({ api }: { api: ApiClient }) {
             ))}
           </div>
           {activeTab === 'citations' && (
-            <>
+            <div
+              id="legal-panel-citations"
+              role="tabpanel"
+              aria-labelledby="legal-tab-citations"
+            >
               <div
                 className="legal-kpi-strip"
                 role="group"
@@ -181,7 +216,7 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                       'UNVERIFIED',
                       legalStatusLabel('UNVERIFIED'),
                       refs.data.coverage.by_status.UNVERIFIED,
-                      'impossible',
+                      'unverified',
                     ],
                     [
                       'UNDETERMINED',
@@ -228,24 +263,30 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                   {t('legalNotDetectedDisclaimer')}
                 </p>
               </details>
-              {refs.data.references.length === 0 ? (
-                <Notice>No explicit article citation was detected.</Notice>
-              ) : (
-                <ul
-                  className="matter-list legal-list"
-                  aria-label="Detected citations"
-                >
-                  {[...refs.data.references]
-                    .filter(
-                      (r) =>
-                        statusFilter === 'ALL' || r.status === statusFilter,
-                    )
-                    .sort(
-                      (a, b) =>
-                        (STATUS_ORDER[a.status] ?? 9) -
-                        (STATUS_ORDER[b.status] ?? 9),
-                    )
-                    .map((r) => (
+              {(() => {
+                const filteredCitations = [...refs.data.references]
+                  .filter(
+                    (r) => statusFilter === 'ALL' || r.status === statusFilter,
+                  )
+                  .sort(
+                    (a, b) =>
+                      (STATUS_ORDER[a.status] ?? 9) -
+                      (STATUS_ORDER[b.status] ?? 9),
+                  );
+                if (refs.data.references.length === 0) {
+                  return (
+                    <Notice>No explicit article citation was detected.</Notice>
+                  );
+                }
+                if (filteredCitations.length === 0) {
+                  return <Notice>{t('recheckEmptyFilter')}</Notice>;
+                }
+                return (
+                  <ul
+                    className="matter-list legal-list"
+                    aria-label="Detected citations"
+                  >
+                    {filteredCitations.map((r) => (
                       <li
                         key={r.reference_id}
                         className="legal-card"
@@ -369,8 +410,9 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                         )}
                       </li>
                     ))}
-                </ul>
-              )}
+                  </ul>
+                );
+              })()}
               {refs.data.corpus === 'configured' && (
                 <PackDownload
                   api={api}
@@ -379,21 +421,37 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                   snapshot={refs.data.snapshot_hash}
                 />
               )}
-            </>
+            </div>
           )}
           {activeTab === 'exhibits' && (
-            <ExhibitsSection
-              api={api}
-              caseId={caseId}
-              briefId={briefId}
-              snapshot={refs.data.snapshot_hash}
-            />
+            <div
+              id="legal-panel-exhibits"
+              role="tabpanel"
+              aria-labelledby="legal-tab-exhibits"
+            >
+              <ExhibitsSection
+                api={api}
+                caseId={caseId}
+                briefId={briefId}
+                snapshot={refs.data.snapshot_hash}
+              />
+            </div>
           )}
           {activeTab === 'conditions' && (
-            <ConditionsSection api={api} caseId={caseId} briefId={briefId} />
+            <div
+              id="legal-panel-conditions"
+              role="tabpanel"
+              aria-labelledby="legal-tab-conditions"
+            >
+              <ConditionsSection api={api} caseId={caseId} briefId={briefId} />
+            </div>
           )}
           {activeTab === 'rules' && (
-            <>
+            <div
+              id="legal-panel-rules"
+              role="tabpanel"
+              aria-labelledby="legal-tab-rules"
+            >
               <h2>{t('legalRulesHeading')}</h2>
               {refs.data.suitability.length === 0 ? (
                 <Notice>{t('legalNoRulesEvaluated')}</Notice>
@@ -425,7 +483,7 @@ export function LegalScreen({ api }: { api: ApiClient }) {
                   ))}
                 </ul>
               )}
-            </>
+            </div>
           )}
         </>
       )}

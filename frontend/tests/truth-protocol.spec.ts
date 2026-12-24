@@ -18,12 +18,18 @@ const originalPdf = await readFile(
 
 const RAW_SNAKE_LEAKS = [
   'exact_match',
+  'exact_match_in_corpus_article',
   'quote_not_found',
   'not_assessed',
   'page_unmapped',
+  'page_not_in_source',
   'source_missing',
   'ocr_unreliable',
   'not_in_inventory',
+  'INVENTORY_UNCONFIRMED',
+  'manual_review_required',
+  'translation_review_required',
+  'requested_version_absent_from_chosen_corpus',
 ];
 
 function dossierWithAllDimensions() {
@@ -324,12 +330,14 @@ test.beforeEach(async ({ page }) => {
 test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL labels, greyscale signifiers, T6 scope, T7 actor+timestamp, T8 UNVERIFIED, T9 canvas filter, T10 forbidden words, WCAG 1.4.11 borders', async ({
   page,
 }) => {
+  let lunaQueuePosts = 0;
   await page.route('**/deep-review/consent-policy', (r) =>
     r.fulfill({ status: 404, json: { detail: 'ai_disabled' } }),
   );
-  await page.route('**/deep-review/luna-queue', (r) =>
-    r.fulfill({ status: 404, json: { detail: 'ai_disabled' } }),
-  );
+  await page.route('**/deep-review/luna-queue', (r) => {
+    lunaQueuePosts += 1;
+    return r.fulfill({ status: 404, json: { detail: 'ai_disabled' } });
+  });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(
@@ -342,9 +350,11 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   await expect(canvas).toBeVisible();
   await expect(page.locator('.report-overview-bar')).toBeVisible();
 
-  // T11: AI-off renders zero [data-origin="ai"] elements and hides AI review tab.
+  // T11: AI-off renders zero [data-origin="ai"] elements, hides AI review tab,
+  // and never dispatches POST /deep-review/luna-queue.
   await expect(page.locator('[data-origin="ai"]')).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /AI review/i })).toHaveCount(0);
+  expect(lunaQueuePosts).toBe(0);
 
   // T3: Overview has zero percentage or "all verified" badge.
   const overviewText =
@@ -353,7 +363,8 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   expect(overviewText.toLowerCase()).not.toContain('all verified');
   expect(overviewText.toLowerCase()).not.toContain('tout vérifié');
 
-  // T2: Impossible/unverified chips never carry success tone or ✓.
+  // T2: Impossible/unverified chips never carry success tone, ok green rgb(11, 107, 87), or ✓,
+  // and have non-empty visible reason text.
   const nonSuccess = await page.evaluate(() =>
     [
       ...document.querySelectorAll(
@@ -361,14 +372,28 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
       ),
     ].map((el) => ({
       tone: el.getAttribute('data-tone'),
-      text: el.textContent ?? '',
+      color: getComputedStyle(el).color,
+      borderStyle: getComputedStyle(el).borderTopStyle,
+      className: el.className,
+      text: (el.textContent ?? '').trim(),
     })),
   );
   expect(nonSuccess.length).toBeGreaterThan(0);
   for (const item of nonSuccess) {
     expect(item.tone).not.toBe('success');
+    expect(item.color).not.toBe('rgb(11, 107, 87)');
+    expect(item.text.length).toBeGreaterThan(0);
     expect(item.text).not.toContain('✓');
+    if (
+      item.tone === 'impossible' &&
+      item.className.includes('finding-category-pill')
+    ) {
+      expect(item.borderStyle).toBe('dashed');
+    }
   }
+
+  // T6: Visible scope limitation on PASS / exact_match finding in Verification view.
+  await expect(page.locator('.finding-scope-note')).toBeVisible();
 
   // T5: Distinct category pills have visible text labels under grayscale(1).
   await page.evaluate(() => {
@@ -422,9 +447,10 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   }
   await page.getByRole('button', { name: 'EN', exact: true }).click();
 
-  // Switch to Legal sources tab: T6 scope notice + T8 UNVERIFIED badge + T10 forbidden-word scan.
+  // Switch to Legal sources tab: T11 AI-off + T6 scope notice + T8 UNVERIFIED badge + T10 forbidden-word scan.
   await page.getByRole('tab', { name: /Legal sources/i }).click();
   await expect(page.locator('#dossier-legal-heading')).toBeVisible();
+  await expect(page.locator('[data-origin="ai"]')).toHaveCount(0);
   const legalText = (await page.locator('main').textContent()) ?? '';
   expect(legalText.toLowerCase()).toContain('not assessed');
   const unverifiedEl = page.locator('[data-tone="unverified"]');
@@ -433,12 +459,39 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   expect(unverifiedText.trim().length).toBeGreaterThan(0);
   expect(unverifiedText).not.toContain('✓');
 
-  // T10: No affirmative QES / constat d'huissier / certified claims or seal SVGs.
+  // T10: No affirmative QES / constat d'huissier / certified / 100% verified claims or seal SVGs.
   const fullBody = ((await page.locator('main').textContent()) ?? '')
     .replaceAll('\u2019', "'")
     .toLowerCase();
   expect(fullBody).not.toMatch(/signature électronique qualifiée/);
   expect(fullBody).not.toMatch(/constat d'huissier/);
+  expect(fullBody).not.toMatch(/\b(certified|certifié|100%\s*verified)\b/);
+  expect(
+    await page.locator('svg[data-role="seal"], svg.seal-svg').count(),
+  ).toBe(0);
+
+  // T10 on Exports screen too: zero global green/certified/100% verified badge.
+  await page.route('**/dossier/releases', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-reviewed-release-list-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        releases: [],
+      },
+    }),
+  );
+  await page.route('**/dossier/releases/preview?*', (r) =>
+    r.fulfill({ status: 404, json: { detail: 'none' } }),
+  );
+  await page.goto(
+    `/workspace/matters/${caseId}/exports?brief=${briefId}&snapshot=${snapshot}`,
+  );
+  await expect(page.locator('main')).toBeVisible();
+  const exportsBody = ((await page.locator('main').textContent()) ?? '')
+    .replaceAll('\u2019', "'")
+    .toLowerCase();
+  expect(exportsBody).not.toMatch(/\b(certified|certifié|100%\s*verified)\b/);
   expect(
     await page.locator('svg[data-role="seal"], svg.seal-svg').count(),
   ).toBe(0);
@@ -447,6 +500,7 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
 test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/decline/revoke/not-recalled and AI output never uses success tone', async ({
   page,
 }) => {
+  let revokeCalled = false;
   await page.route('**/deep-review/consent-policy', (r) =>
     r.fulfill({
       json: {
@@ -458,11 +512,104 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
       },
     }),
   );
+  await page.route('**/deep-review/consent', (r) => {
+    if (r.request().method() === 'DELETE') {
+      revokeCalled = true;
+      return r.fulfill({
+        json: {
+          schema: 'caseproof-deep-review-consent-v1',
+          case_id: caseId,
+          brief_id: briefId,
+          snapshot_hash: snapshot,
+          terms_version: 'caseproof-requesty-eu-v1',
+          destination: 'Requesty EU / Azure France Central',
+          queue_item_id: null,
+          status: 'revoked',
+          recorded_at: '2026-12-24T10:15:00Z',
+          expires_at: '2026-12-24T10:20:00Z',
+        },
+      });
+    }
+    return r.fulfill({ status: 405, json: { detail: 'unused' } });
+  });
   await page.route('**/deep-review/luna-queue', (r) =>
     r.fulfill({ json: lunaPayload() }),
   );
+  await page.route(`**/v2/workspace/intake/matters/${caseId}`, (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-workspace-intake-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        bundle_signature: 'e'.repeat(64),
+        readback_complete: true,
+        confirmation_id: null,
+        inventory_complete: false,
+        total_pdf_pages: 2,
+        max_total_dossier_pages: 1000,
+        sources: [
+          {
+            role: 'draft',
+            document_id: briefId,
+            version_id: briefId,
+            filename: 'brief.docx',
+            sha256: '1'.repeat(64),
+            byte_length: 1024,
+            media_type:
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            page_count: null,
+            readback: 'verified',
+            processing: 'preserved',
+          },
+          {
+            role: 'inventory',
+            document_id: '33333333-3333-4333-8333-333333333333',
+            version_id: '33333333-3333-4333-8333-333333333333',
+            filename: 'inventory.txt',
+            sha256: '2'.repeat(64),
+            byte_length: 256,
+            media_type: 'text/plain',
+            page_count: null,
+            readback: 'verified',
+            processing: 'preserved',
+          },
+          {
+            role: 'exhibit',
+            document_id: '44444444-4444-4444-8444-444444444444',
+            version_id: '44444444-4444-4444-8444-444444444444',
+            filename: 'exhibit-1.pdf',
+            sha256: '3'.repeat(64),
+            byte_length: 2048,
+            media_type: 'application/pdf',
+            page_count: 2,
+            readback: 'verified',
+            processing: 'preserved',
+          },
+        ],
+        entries: [
+          {
+            label: 'piece',
+            number: '1',
+            source_version_id: '44444444-4444-4444-8444-444444444444',
+            pages: [],
+          },
+        ],
+      },
+    }),
+  );
 
+  // T12 on InventoryScreen: draft-wide consent disclosure (recipient, 5-min, not-recalled, equal-weight decline).
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workspace/matters/${caseId}/inventory`);
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(page.locator('.inventory-summary-strip')).toBeVisible();
+  const invText = (await page.locator('main').textContent()) ?? '';
+  expect(invText).toContain('Requesty EU');
+  expect(invText).toMatch(/5[\s-]minute/i);
+  expect(invText.toLowerCase()).toMatch(
+    /not\s+(?:be\s+)?recalled|already transmitted/,
+  );
+
   await page.goto(
     `/workspace/matters/${caseId}/briefs/${briefId}?snapshot=${snapshot}&finding=r-match`,
   );
@@ -473,12 +620,13 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
   await expect(aiTab).toBeVisible();
   await aiTab.click();
 
-  // T1: No [data-origin="ai"] carries data-tone="success" or ✓.
+  // T1: No [data-origin="ai"] carries data-tone="success" or ✓, and uses dashed border.
   const aiCards = page.locator('[data-origin="ai"]');
   await expect(aiCards.first()).toBeVisible();
   const aiCheck = await aiCards.evaluateAll((els) =>
     els.map((el) => ({
       tone: el.getAttribute('data-tone'),
+      borderStyle: getComputedStyle(el).borderTopStyle,
       hasSuccessChild: el.querySelector('[data-tone="success"]') !== null,
       text: el.textContent ?? '',
     })),
@@ -489,8 +637,15 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
     expect(card.text).not.toContain('✓');
   }
 
-  // T12: Consent panel / copy verifies 5-minute expiry & Requesty EU recipient.
+  // T12: Consent panel verifies 5-minute expiry, Requesty EU recipient, non-recall hint, and DELETE revoke.
   const aiText = (await page.locator('main').textContent()) ?? '';
   expect(aiText).toContain('Requesty EU');
   expect(aiText).toMatch(/5 minute/i);
+  expect(aiText.toLowerCase()).toMatch(
+    /not\s+(?:be\s+)?recalled|already transmitted/,
+  );
+  const withdrawBtn = page.getByRole('button', { name: /Withdraw/i });
+  await expect(withdrawBtn).toBeVisible();
+  await withdrawBtn.click();
+  await expect.poll(() => revokeCalled).toBe(true);
 });

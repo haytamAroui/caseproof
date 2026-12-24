@@ -19,7 +19,13 @@ import type {
 } from '../../shared/api';
 import { useSession, useSessionController } from '../../shared/session';
 import { useLocale } from '../../shared/i18n';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  DirtyGuardProvider,
+  Notice,
+  UnsavedChanges,
+  useDirtyGuard,
+} from '../../shared/ui';
 import capacity from '../../shared/api/capacity-policy.json';
 import { InventoryRowEditor } from './InventoryRowEditor';
 
@@ -115,17 +121,20 @@ export function InventoryScreen({ api }: { api: ApiClient }) {
       ) : !query.data.readback_complete ? (
         <Notice>Preserve all originals before confirming inventory.</Notice>
       ) : (
-        <InventoryForm
-          key={`${caseId}:${query.data.bundle_signature}:${query.data.confirmation_id ?? ''}`}
-          api={api}
-          data={query.data}
-        />
+        <DirtyGuardProvider>
+          <InventoryForm
+            key={`${caseId}:${query.data.bundle_signature}:${query.data.confirmation_id ?? ''}`}
+            api={api}
+            data={query.data}
+          />
+        </DirtyGuardProvider>
       )}
     </section>
   );
 }
 
 function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
+  const dirtyGuard = useDirtyGuard();
   const session = useSessionController();
   const navigate = useNavigate();
   const { t } = useLocale();
@@ -387,17 +396,10 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
       (sug?.suggested_bindings?.length ?? 0) > 0;
     return { hasAlt, isUnbound, isMulti, hasSug };
   };
-  const unboundCount = entries.filter((e) => entryStatus(e).isUnbound).length;
-  const multiCount = entries.filter((e) => entryStatus(e).isMulti).length;
-  const suggestedCount = entries.filter((e) => entryStatus(e).hasSug).length;
-  const issueCount = entries.filter((e) => {
-    const st = entryStatus(e);
-    return st.isUnbound || st.hasAlt;
-  }).length;
-
   const uniqueRows: Array<{
     key: string;
     firstEntry: IdentityConfirmation;
+    entries: IdentityConfirmation[];
     indices: number[];
   }> = [];
   const rowIndexMap = new Map<string, number>();
@@ -406,27 +408,48 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     const existingIdx = rowIndexMap.get(k);
     if (existingIdx !== undefined) {
       uniqueRows[existingIdx]!.indices.push(idx);
+      uniqueRows[existingIdx]!.entries.push(entry);
     } else {
       rowIndexMap.set(k, uniqueRows.length);
-      uniqueRows.push({ key: k, firstEntry: entry, indices: [idx] });
+      uniqueRows.push({
+        key: k,
+        firstEntry: entry,
+        entries: [entry],
+        indices: [idx],
+      });
     }
   });
+  const rowStatus = (row: (typeof uniqueRows)[number]) => {
+    const statuses = row.entries.map(entryStatus);
+    return {
+      hasAlt: row.entries.length > 1 || statuses.some((s) => s.hasAlt),
+      isUnbound: statuses.some((s) => s.isUnbound),
+      isMulti: statuses.some((s) => s.isMulti),
+      hasSug: statuses.some((s) => s.hasSug),
+    };
+  };
+  const unboundCount = uniqueRows.filter((r) => rowStatus(r).isUnbound).length;
+  const multiCount = uniqueRows.filter((r) => rowStatus(r).isMulti).length;
+  const suggestedCount = uniqueRows.filter((r) => rowStatus(r).hasSug).length;
+  const issueCount = uniqueRows.filter((r) => {
+    const st = rowStatus(r);
+    return st.isUnbound || st.hasAlt;
+  }).length;
   const needle = search.trim().toLocaleLowerCase();
   const filteredRows = uniqueRows.filter((row) => {
-    const st = entryStatus(row.firstEntry);
+    const st = rowStatus(row);
     if (rowFilter === 'issues' && !st.isUnbound && !st.hasAlt) return false;
     if (rowFilter === 'suggested' && !st.hasSug) return false;
     if (rowFilter === 'multi' && !st.isMulti) return false;
     if (rowFilter === 'unbound' && !st.isUnbound) return false;
     if (!needle) return true;
-    const boundNames = [
-      row.firstEntry.source_version_id
-        ? exhibitName(row.firstEntry.source_version_id)
-        : '',
-      ...(row.firstEntry.source_bindings ?? []).map((b) =>
-        exhibitName(b.source_version_id),
-      ),
-    ]
+    const boundNames = row.entries
+      .flatMap((entry) => [
+        entry.source_version_id ? exhibitName(entry.source_version_id) : '',
+        ...(entry.source_bindings ?? []).map((b) =>
+          exhibitName(b.source_version_id),
+        ),
+      ])
       .join(' ')
       .toLocaleLowerCase();
     return (
@@ -611,7 +634,16 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                             className="button-secondary button-compact"
                             aria-pressed={isSelected}
                             aria-label={`${isSelected ? 'Editing' : 'Edit'} ${entry.label} ${entry.number}`}
-                            onClick={() => setActiveKey(row.key)}
+                            onClick={(event) => {
+                              if (row.key === resolvedActiveKey) return;
+                              dirtyGuard.requestTransition(
+                                () => setActiveKey(row.key),
+                                {
+                                  scope: 'finding',
+                                  restoreFocus: event.currentTarget,
+                                },
+                              );
+                            }}
                           >
                             {isSelected ? 'Editing' : 'Edit'}
                           </Button>
@@ -817,7 +849,8 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
               <p id={consentDescriptionId}>
                 {t('lunaConsentDraftDisclosure')}{' '}
                 <strong>{consentPolicy.destination}</strong>.{' '}
-                {t('lunaConsentDraftScope')}
+                {t('lunaConsentDraftScope')} {t('lunaConsentExpiryNote')}{' '}
+                {t('lunaConsentNotRecalledHint')}
               </p>
               {!saved && <p>{t('lunaConsentInventoryUnconfirmed')}</p>}
               <Button

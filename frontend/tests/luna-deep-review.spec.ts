@@ -635,6 +635,9 @@ for (const lang of ['fr', 'nl'] as const) {
         },
       }),
     );
+    await page.route('**/deep-review/consent-policy', (route) =>
+      route.fulfill({ json: consentPolicy() }),
+    );
     let requests = 0;
     await page.route('**/deep-review/luna-queue', (route) => {
       requests++;
@@ -900,6 +903,13 @@ for (const lang of ['fr', 'nl'] as const) {
         },
       });
     });
+    await page.route('**/deep-review/consent-policy', (route) =>
+      route.fulfill({
+        json: consentPolicy(
+          route.request().url().includes(briefV2) ? briefV2 : briefV1,
+        ),
+      }),
+    );
     await page.route('**/deep-review/luna-queue', (route) => {
       const isV2 = route.request().url().includes(briefV2);
       if (!isV2) {

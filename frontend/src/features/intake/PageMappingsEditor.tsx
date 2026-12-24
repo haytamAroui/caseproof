@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { PageConfirmation } from '../../shared/api';
-import { Button, Notice } from '../../shared/ui';
+import { Button, Notice, useRegisterDirty } from '../../shared/ui';
 
 const PAGE_LABEL_RE =
   /^(?:[0-9]{1,6}|m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})|M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))$/;
@@ -29,6 +29,11 @@ export function PageMappingsEditor({
   const [pdfPage, setPdfPage] = useState('');
   const [rationale, setRationale] = useState('');
   const [error, setError] = useState('');
+  const errorId = useId();
+  const hasDraftMapping = Boolean(
+    label.trim() || pdfPage.trim() || rationale.trim(),
+  );
+  useRegisterDirty(`page-mapping:${errorId}`, hasDraftMapping);
 
   const activeSourceId = isMulti
     ? boundSources.some((s) => s.version_id === selectedSource)
@@ -141,7 +146,8 @@ export function PageMappingsEditor({
             maxLength={12}
             placeholder="4 or iv"
             value={label}
-            aria-invalid={error !== '' && !label.trim()}
+            aria-invalid={error !== ''}
+            aria-describedby={error ? errorId : undefined}
             onChange={(e) => {
               setLabel(e.target.value);
               if (error) setError('');
@@ -156,6 +162,8 @@ export function PageMappingsEditor({
             min={1}
             max={maxForTarget || max}
             value={pdfPage}
+            aria-invalid={error !== ''}
+            aria-describedby={error ? errorId : undefined}
             onChange={(e) => {
               setPdfPage(e.target.value);
               if (error) setError('');
@@ -168,6 +176,8 @@ export function PageMappingsEditor({
             name="mapping-rationale"
             maxLength={500}
             value={rationale}
+            aria-invalid={error !== ''}
+            aria-describedby={error ? errorId : undefined}
             onChange={(e) => {
               setRationale(e.target.value);
               if (error) setError('');
@@ -176,13 +186,17 @@ export function PageMappingsEditor({
         </label>
         <Button
           className="button-secondary button-compact"
-          disabled={!max || pages.length >= 512}
+          disabled={!maxForTarget || pages.length >= 512}
           onClick={addMapping}
         >
           Add inspected mapping
         </Button>
       </div>
-      {error && <Notice error>{error}</Notice>}
+      {error && (
+        <div id={errorId}>
+          <Notice error>{error}</Notice>
+        </div>
+      )}
     </section>
   );
 }

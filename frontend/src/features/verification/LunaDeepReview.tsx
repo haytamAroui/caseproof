@@ -20,7 +20,7 @@ type QueueFilter = 'all' | 'pass1' | 'pass2' | 'uncited' | 'eligible';
  * Switching tabs never unmounts or aborts the parent hook's in-flight request.
  */
 export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
-  const { t } = useLocale();
+  const { t, legalStatusLabel } = useLocale();
   const consentDescriptionId = useId();
   const [filter, setFilter] = useState<QueueFilter>('all');
 
@@ -104,13 +104,16 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
         consentPolicy &&
         phase !== 'stale' &&
         queue?.unavailableReason !== 'authorization_missing' && (
-          <Button
-            className="button-secondary"
-            disabled={withdrawal === 'pending'}
-            onClick={() => void withdrawAuthorization()}
-          >
-            {t('lunaWithdrawConsent')}
-          </Button>
+          <div className="catalog-actions">
+            <Button
+              className="button-secondary"
+              disabled={withdrawal === 'pending'}
+              onClick={() => void withdrawAuthorization()}
+            >
+              {t('lunaWithdrawConsent')}
+            </Button>
+            <span className="small">{t('lunaConsentNotRecalledHint')}</span>
+          </div>
         )}
       {queue && withdrawal === 'idle' && (
         <div>
@@ -228,7 +231,13 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
                       {claim.tier1Context && (
                         <span>
                           — {t('lunaTier1Immutable')}:{' '}
-                          <strong>{claim.tier1Context.tier1Status}</strong>
+                          <strong>
+                            {legalStatusLabel(
+                              claim.tier1Context.tier1Status as
+                                'PASS' | 'FAIL' | 'UNVERIFIED' | 'UNDETERMINED',
+                            )}{' '}
+                            ({claim.tier1Context.tier1Status})
+                          </strong>
                         </span>
                       )}
                       {st.kind === 'idle' && (

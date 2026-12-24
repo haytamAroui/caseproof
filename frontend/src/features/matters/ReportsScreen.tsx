@@ -49,15 +49,12 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
       </header>
       <Notice>{t('reportsChronologicalNotice')}</Notice>
       {!valid ? (
-        <Notice error>This matter link is invalid.</Notice>
+        <Notice error>{t('reportsInvalidLinkNotice')}</Notice>
       ) : query.isPending ? (
-        <Notice>Loading preserved reports…</Notice>
+        <Notice>{t('reportsLoadingNotice')}</Notice>
       ) : query.isError ? (
         <>
-          <Notice error>
-            Reports are unavailable for this matter. No cached reports are
-            shown.
-          </Notice>
+          <Notice error>{t('reportsUnavailableNotice')}</Notice>
           <Button
             className="button-secondary button-compact"
             onClick={() => {
@@ -65,7 +62,7 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
             }}
             disabled={query.isFetching}
           >
-            Refresh reports
+            {t('reportsRefreshBtn')}
           </Button>
         </>
       ) : query.data.reports.length === 0 ? (
@@ -104,19 +101,23 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
                   </span>
                   <span className="small tabular-nums">
                     {t('reportsCreatedPrefix')}{' '}
-                    {new Intl.DateTimeFormat(
-                      locale === 'fr'
-                        ? 'fr-BE'
-                        : locale === 'nl'
-                          ? 'nl-BE'
-                          : 'en-GB',
-                      {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                        timeZone: 'Europe/Brussels',
-                      },
-                    ).format(new Date(report.created_at))}{' '}
-                    (Europe/Brussels)
+                    {(() => {
+                      const parsed = new Date(report.created_at);
+                      if (Number.isNaN(parsed.getTime()))
+                        return report.created_at;
+                      return `${new Intl.DateTimeFormat(
+                        locale === 'fr'
+                          ? 'fr-BE'
+                          : locale === 'nl'
+                            ? 'nl-BE'
+                            : 'en-GB',
+                        {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                          timeZone: 'Europe/Brussels',
+                        },
+                      ).format(parsed)} ${t('reportsTzLabel')}`;
+                    })()}
                   </span>
                 </Link>
                 <Link
@@ -128,13 +129,13 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
               </li>
             ))}
           </ul>
-          <nav className="catalog-actions" aria-label="Report pages">
+          <nav className="catalog-actions" aria-label={t('reportsPagesNav')}>
             <Button
               className="button-secondary button-compact"
               disabled={after === null}
               onClick={() => setParams({})}
             >
-              First reports
+              {t('reportsFirstBtn')}
             </Button>
             <Button
               className="button-secondary button-compact"
@@ -144,7 +145,7 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
                   setParams({ after: query.data.next_cursor });
               }}
             >
-              Next reports
+              {t('reportsNextBtn')}
             </Button>
           </nav>
         </>

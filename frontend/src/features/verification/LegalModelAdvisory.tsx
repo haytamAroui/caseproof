@@ -73,7 +73,11 @@ export function LegalModelAdvisory({
   }
 
   return (
-    <section aria-label={t('modelAdviceTitle')}>
+    <section
+      aria-label={t('modelAdviceTitle')}
+      className="ai-advisory-card"
+      data-origin="ai"
+    >
       <h3>{t('modelAdviceTitle')}</h3>
       <p>
         {t('modelAdviceDisclosure')} <strong>{destination}</strong>.

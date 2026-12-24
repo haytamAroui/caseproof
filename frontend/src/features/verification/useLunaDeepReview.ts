@@ -106,11 +106,28 @@ export function useLunaDeepReview({
       readDeepReviewConsentPolicy(api, { caseId, briefId }, signal),
   });
 
+  const consentStatus = consentQuery.status;
+  const consentDestination = consentQuery.data?.destination ?? null;
   const basePath = `/v2/matters/${encodeURIComponent(caseId)}/briefs/${encodeURIComponent(briefId)}/dossier/snapshots/${encodeURIComponent(snapshot)}/deep-review`;
 
   useEffect(() => {
     if (!active) {
       pendingSelections.current.clear();
+      return;
+    }
+    if (consentStatus === 'pending') {
+      return;
+    }
+    if (consentStatus === 'error' || !consentDestination) {
+      requestScope.current?.abort();
+      requestScope.current = null;
+      pendingSelections.current.clear();
+      void Promise.resolve().then(() => {
+        setQueue(null);
+        setLinkStates({});
+        setWithdrawal('idle');
+        setPhase('unavailable');
+      });
       return;
     }
     const abort = new AbortController();
@@ -168,6 +185,8 @@ export function useLunaDeepReview({
     caseId,
     briefId,
     snapshot,
+    consentStatus,
+    consentDestination,
     controller,
     session.epoch,
     refresh,
@@ -323,6 +342,7 @@ export function useLunaDeepReview({
   const effectiveWithdrawal = active ? withdrawal : 'idle';
   const showAiTab =
     active &&
+    Boolean(consentPolicy) &&
     effectivePhase !== 'idle' &&
     effectivePhase !== 'unavailable' &&
     !(effectivePhase === 'error' && !effectiveQueue && !consentPolicy);

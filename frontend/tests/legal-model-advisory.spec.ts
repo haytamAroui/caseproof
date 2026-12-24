@@ -373,6 +373,17 @@ test('the adjacent paragraph must be previewed and explicitly selected', async (
       },
     }),
   );
+  await page.route('**/deep-review/consent-policy', (route) =>
+    route.fulfill({
+      json: {
+        schema: 'caseproof-deep-review-consent-policy-v1',
+        case_id: caseId,
+        brief_id: brief,
+        terms_version: 'caseproof-requesty-eu-v1',
+        destination: 'Fixture EU provider',
+      },
+    }),
+  );
   await page.route('**/model-advisory', (route) =>
     route.fulfill({ status: 404 }),
   );

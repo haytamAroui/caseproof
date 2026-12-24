@@ -300,7 +300,10 @@ export function InventoryRowEditor({
                         ...entry,
                         source_version_id: remaining[0]!.source_version_id,
                         source_bindings:
-                          remaining[0]!.pdf_page_start != null ? remaining : [],
+                          remaining[0]!.pdf_page_start != null ||
+                          remaining[0]!.pdf_page_end != null
+                            ? remaining
+                            : [],
                         pages: [],
                       });
                     } else {

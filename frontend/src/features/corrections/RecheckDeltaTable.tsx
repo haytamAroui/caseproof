@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DossierView, FindingView } from '../../shared/api';
+import { useLocale } from '../../shared/i18n';
 import { Button, Notice } from '../../shared/ui';
 import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { findingReasons } from './comparison';
@@ -10,6 +11,8 @@ type FindingDeltaStatus =
   | 'resolved'
   | 'newly_broken'
   | 'changed'
+  | 'added'
+  | 'removed'
   | 'still_unresolved'
   | 'unchanged_clean';
 
@@ -17,7 +20,9 @@ function isUnresolved(f: FindingView): boolean {
   return (
     f.identity !== 'resolved' ||
     f.page_mapping !== 'mapped' ||
-    f.fidelity !== 'exact_match'
+    f.fidelity !== 'exact_match' ||
+    f.support === 'contradicted' ||
+    f.support === 'qualified'
   );
 }
 
@@ -26,10 +31,12 @@ function classifyDelta(
   curr: FindingView | undefined,
 ): FindingDeltaStatus {
   if (!prev && curr) {
-    return isUnresolved(curr) ? 'newly_broken' : 'changed';
+    return isUnresolved(curr) ? 'newly_broken' : 'added';
   }
   if (prev && !curr) {
-    return isUnresolved(prev) ? 'resolved' : 'changed';
+    // Missing references after recheck may have been re-identified or deleted;
+    // never classify them as resolved without direct inspection.
+    return 'removed';
   }
   if (!prev || !curr) return 'unchanged_clean';
   const prevBad = isUnresolved(prev);
@@ -38,7 +45,19 @@ function classifyDelta(
     prev.identity === curr.identity &&
     prev.page_mapping === curr.page_mapping &&
     prev.fidelity === curr.fidelity &&
-    prev.support === curr.support;
+    prev.support === curr.support &&
+    prev.pdf_page === curr.pdf_page &&
+    prev.source_version_id === curr.source_version_id &&
+    prev.literal === curr.literal &&
+    prev.quoted_text === curr.quoted_text &&
+    prev.identity_reason === curr.identity_reason &&
+    prev.page_mapping_reason === curr.page_mapping_reason &&
+    JSON.stringify(prev.page_spaces ?? null) ===
+      JSON.stringify(curr.page_spaces ?? null) &&
+    JSON.stringify(prev.literal_assessment ?? null) ===
+      JSON.stringify(curr.literal_assessment ?? null) &&
+    JSON.stringify(prev.visual_assessment ?? null) ===
+      JSON.stringify(curr.visual_assessment ?? null);
   if (prevBad && !currBad) return 'resolved';
   if (!prevBad && currBad) return 'newly_broken';
   if (!sameDims) return 'changed';
@@ -46,13 +65,24 @@ function classifyDelta(
   return 'unchanged_clean';
 }
 
-const DELTA_LABELS: Record<FindingDeltaStatus, string> = {
-  resolved: 'Resolved',
-  newly_broken: 'Newly broken',
-  changed: 'Changed',
-  still_unresolved: 'Still unresolved',
-  unchanged_clean: 'Unchanged',
-};
+function statusLabelKey(status: FindingDeltaStatus) {
+  switch (status) {
+    case 'resolved':
+      return 'recheckStatusResolved' as const;
+    case 'newly_broken':
+      return 'recheckStatusNewlyBroken' as const;
+    case 'changed':
+      return 'recheckStatusChanged' as const;
+    case 'added':
+      return 'recheckStatusAdded' as const;
+    case 'removed':
+      return 'recheckStatusRemoved' as const;
+    case 'still_unresolved':
+      return 'recheckStatusStillUnresolved' as const;
+    case 'unchanged_clean':
+      return 'recheckStatusUnchanged' as const;
+  }
+}
 
 /**
  * Delta-first recheck comparison (M4.1 / UX-09).
@@ -70,6 +100,7 @@ export function RecheckDeltaTable({
   current: DossierView;
   onOpenFinding: (url: string) => void;
 }) {
+  const { t, stateLabel } = useLocale();
   const [filter, setFilter] = useState<DeltaFilter>('changed_unresolved');
 
   const prevById = new Map(previous.findings.map((f) => [f.reference_id, f]));
@@ -88,11 +119,13 @@ export function RecheckDeltaTable({
   });
 
   const counts = {
-    changed: rows.filter((r) => r.status === 'changed').length,
+    changed: rows.filter((r) => r.status === 'changed' || r.status === 'added')
+      .length,
     resolved: rows.filter((r) => r.status === 'resolved').length,
     newly_broken: rows.filter((r) => r.status === 'newly_broken').length,
     still_unresolved: rows.filter((r) => r.status === 'still_unresolved')
       .length,
+    removed: rows.filter((r) => r.status === 'removed').length,
   };
 
   const visibleRows = rows.filter((row) => {
@@ -107,36 +140,43 @@ export function RecheckDeltaTable({
   return (
     <section
       className="recheck-delta-section"
-      aria-label="Delta-first recheck comparison"
+      aria-label={t('recheckDeltaAria')}
     >
-      <Notice>
-        Previous AI opinions and human decisions are never carried forward to a
-        new draft revision. Re-inspect every changed or unresolved finding.
-      </Notice>
+      <Notice>{t('recheckNoTransferNotice')}</Notice>
       <div className="inventory-summary-strip tabular-nums" role="status">
         <span>
-          <strong>{counts.changed}</strong> changed
+          <strong>{counts.changed}</strong> {t('recheckCountChanged')}
         </span>
         <span>
-          <strong>{counts.resolved}</strong> resolved
+          <strong>{counts.resolved}</strong> {t('recheckCountResolved')}
         </span>
         <span>
-          <strong>{counts.newly_broken}</strong> newly broken
+          <strong>{counts.newly_broken}</strong> {t('recheckCountNewlyBroken')}
         </span>
         <span>
-          <strong>{counts.still_unresolved}</strong> still unresolved
+          <strong>{counts.still_unresolved}</strong>{' '}
+          {t('recheckCountStillUnresolved')}
+        </span>
+        <span>
+          <strong>{counts.removed}</strong> {t('recheckCountRemoved')}
         </span>
       </div>
       <div
         className="catalog-actions"
         role="group"
-        aria-label="Filter comparison rows"
+        aria-label={t('recheckFilterAria')}
       >
         {(
           [
-            ['changed_unresolved', 'Changed & unresolved'],
-            ['all_previous', `All previous (${previous.findings.length})`],
-            ['all_rechecked', `All rechecked (${current.findings.length})`],
+            ['changed_unresolved', t('recheckFilterChanged')],
+            [
+              'all_previous',
+              `${t('recheckFilterAllPrev')} (${previous.findings.length})`,
+            ],
+            [
+              'all_rechecked',
+              `${t('recheckFilterAllCurr')} (${current.findings.length})`,
+            ],
           ] as const
         ).map(([kind, label]) => (
           <button
@@ -151,28 +191,26 @@ export function RecheckDeltaTable({
         ))}
       </div>
       {visibleRows.length === 0 ? (
-        <p className="small">
-          No findings match the current comparison filter.
-        </p>
+        <p className="small">{t('recheckEmptyFilter')}</p>
       ) : (
         <div className="intake-table-scroll">
           <table className="intake-table">
             <thead>
               <tr>
-                <th>Status</th>
-                <th>Reference</th>
-                <th>Previous</th>
-                <th>Rechecked</th>
-                <th>Inspect</th>
+                <th>{t('recheckColStatus')}</th>
+                <th>{t('recheckColRef')}</th>
+                <th>{t('recheckColPrev')}</th>
+                <th>{t('recheckColCurr')}</th>
+                <th>{t('recheckColInspect')}</th>
               </tr>
             </thead>
             <tbody>
               {visibleRows.map(({ id, prev, curr, status }) => {
                 const target = curr ?? prev;
                 return (
-                  <tr key={id}>
+                  <tr key={id} data-delta-status={status}>
                     <td>
-                      <strong>{DELTA_LABELS[status]}</strong>
+                      <strong>{t(statusLabelKey(status))}</strong>
                     </td>
                     <td>
                       {target?.literal ?? id}
@@ -183,8 +221,10 @@ export function RecheckDeltaTable({
                     <td className="small">
                       {prev ? (
                         <>
-                          {prev.identity} · {prev.page_mapping} ·{' '}
-                          {prev.fidelity} · {prev.support}
+                          {stateLabel(prev.identity, 'identity')} ·{' '}
+                          {stateLabel(prev.page_mapping, 'page_mapping')} ·{' '}
+                          {stateLabel(prev.fidelity, 'fidelity')} ·{' '}
+                          {stateLabel(prev.support, 'support')}
                           {findingReasons(prev).length > 0 && (
                             <ul
                               aria-label={`Reasons for ${id} in Previous report`}
@@ -204,8 +244,10 @@ export function RecheckDeltaTable({
                     <td className="small">
                       {curr ? (
                         <>
-                          {curr.identity} · {curr.page_mapping} ·{' '}
-                          {curr.fidelity} · {curr.support}
+                          {stateLabel(curr.identity, 'identity')} ·{' '}
+                          {stateLabel(curr.page_mapping, 'page_mapping')} ·{' '}
+                          {stateLabel(curr.fidelity, 'fidelity')} ·{' '}
+                          {stateLabel(curr.support, 'support')}
                           {findingReasons(curr).length > 0 && (
                             <ul
                               aria-label={`Reasons for ${id} in Rechecked report`}
@@ -229,7 +271,8 @@ export function RecheckDeltaTable({
                             className="button-secondary button-compact"
                             onClick={() => onOpenFinding(openUrl(previous, id))}
                           >
-                            Open {id} in previous report
+                            {t('recheckOpenPrevPrefix')} {id}{' '}
+                            {t('recheckOpenPrevSuffix')}
                           </Button>
                         )}
                         {curr && (
@@ -237,7 +280,8 @@ export function RecheckDeltaTable({
                             className="button-secondary button-compact"
                             onClick={() => onOpenFinding(openUrl(current, id))}
                           >
-                            Open {id} in rechecked report
+                            {t('recheckOpenPrevPrefix')} {id}{' '}
+                            {t('recheckOpenCurrSuffix')}
                           </Button>
                         )}
                       </div>
@@ -250,7 +294,7 @@ export function RecheckDeltaTable({
         </div>
       )}
       <details className="recheck-tech-details">
-        <summary>Technical comparison details &amp; raw coverage JSON</summary>
+        <summary>{t('recheckTechDetailsSummary')}</summary>
         {(
           [
             ['Previous report', previous],

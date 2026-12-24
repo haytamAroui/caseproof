@@ -9,6 +9,7 @@ import {
   Button,
   Notice,
   UnsavedChanges,
+  useDirtyGuard,
   useRegisterDirty,
 } from '../../shared/ui';
 import { useSession } from '../../shared/session';
@@ -256,6 +257,7 @@ export function CorrectionPanel({
 }) {
   const { t } = useLocale();
   const navigate = useNavigate();
+  const dirtyGuard = useDirtyGuard();
   const session = useSession();
   const before = finding.literal;
   const [after, setAfter] = useState('');
@@ -546,7 +548,7 @@ export function CorrectionPanel({
     }
   }
   const redline = preview ? boundedRedline(before, after) : null;
-  const dirty = Boolean((after.trim() || preview) && !command);
+  const dirty = Boolean((after.trim() || preview) && !command) || unknown;
   const registeredInGuard = useRegisterDirty(
     `correction:${scope.snapshot}:${finding.reference_id}`,
     dirty,
@@ -666,8 +668,12 @@ export function CorrectionPanel({
       {rechecked && !busy && !comparison && (
         <Button
           onClick={() =>
-            navigate(
-              `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
+            dirtyGuard.requestTransition(
+              () =>
+                navigate(
+                  `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
+                ),
+              { scope: 'page' },
             )
           }
         >
@@ -708,20 +714,25 @@ export function CorrectionPanel({
                 and unsupported citations require renewed human inspection. No
                 prior signed decision is carried forward.
               </Notice>
-              <ul>
-                {drift.rows.map((row, index) => (
-                  <li
-                    key={`${row.previous_reference_id ?? 'new'}-${row.current_reference_id ?? 'gone'}-${index}`}
-                  >
-                    <strong>{row.status}</strong> — previous{' '}
-                    {row.previous_reference_id ?? 'none'}; rechecked{' '}
-                    {row.current_reference_id ?? 'none'}.
-                    {row.reasons.length > 0 && (
-                      <span> Reasons: {row.reasons.join(', ')}.</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <details className="recheck-drift-details">
+                <summary>
+                  {t('recheckTechDetailsSummary')} ({drift.rows.length})
+                </summary>
+                <ul>
+                  {drift.rows.map((row, index) => (
+                    <li
+                      key={`${row.previous_reference_id ?? 'new'}-${row.current_reference_id ?? 'gone'}-${index}`}
+                    >
+                      <strong>{row.status}</strong> — previous{' '}
+                      {row.previous_reference_id ?? 'none'}; rechecked{' '}
+                      {row.current_reference_id ?? 'none'}.
+                      {row.reasons.length > 0 && (
+                        <span> Reasons: {row.reasons.join(', ')}.</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </section>
           ) : (
             <Notice>
@@ -733,12 +744,20 @@ export function CorrectionPanel({
             caseId={scope.caseId}
             previous={comparison.old}
             current={comparison.current}
-            onOpenFinding={(url) => navigate(url)}
+            onOpenFinding={(url) =>
+              dirtyGuard.requestTransition(() => navigate(url), {
+                scope: 'page',
+              })
+            }
           />
           <Button
             onClick={() =>
-              navigate(
-                `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(comparison.current.brief_id)}?snapshot=${comparison.current.snapshot_hash}`,
+              dirtyGuard.requestTransition(
+                () =>
+                  navigate(
+                    `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(comparison.current.brief_id)}?snapshot=${comparison.current.snapshot_hash}`,
+                  ),
+                { scope: 'page' },
               )
             }
           >

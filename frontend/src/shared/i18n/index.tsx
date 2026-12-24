@@ -919,6 +919,73 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRetryUnchangedBtn: 'Retry unchanged submission',
     lunaConsentExpiryNote:
       'Authorization expires automatically after 5 minutes for this exact revision.',
+    lunaConsentNotRecalledHint:
+      'You can withdraw permission at any time; data already sent cannot be recalled from the external provider.',
+    wordRoundtripNoTransfer:
+      'No prior signed decision is carried forward to a new DOCX revision. Re-inspect every modified or affected finding before export.',
+    mattersVersionLabel: 'Revision',
+    mattersStateLabel: 'Recorded state',
+    mattersCatalogNotice:
+      'This development catalog lists up to 100 matters. Matter access does not grant permission to review, correct or export. Each request is authorized separately. Select a matter to browse preserved reports.',
+    mattersLoadingNotice: 'Loading permitted matters…',
+    mattersUnavailableNotice:
+      'The matter catalog is unavailable. Refresh to try again. No cached matters are shown.',
+    mattersEmptyNotice:
+      'No permitted matters were returned. Ask your workspace owner to check your matter access, or refresh after access is granted.',
+    mattersReturnedCountSuffix: 'returned matters',
+    mattersPrevBtn: 'Previous matters',
+    mattersNextBtn: 'Next matters',
+    mattersPagesNav: 'Matter pages',
+    reportsInvalidLinkNotice: 'This matter link is invalid.',
+    reportsLoadingNotice: 'Loading preserved reports…',
+    reportsUnavailableNotice:
+      'Reports are unavailable for this matter. No cached reports are shown.',
+    reportsRefreshBtn: 'Refresh reports',
+    reportsFirstBtn: 'First reports',
+    reportsNextBtn: 'Next reports',
+    reportsPagesNav: 'Report pages',
+    reportsTzLabel: '(Europe/Brussels)',
+    rightsVersionWord: 'version',
+    findingMatchScopeInline:
+      'Literal check within the checked page representation only; legal reasoning and source authenticity are not assessed.',
+    recheckDeltaAria: 'Delta-first recheck comparison',
+    recheckNoTransferNotice:
+      'Previous AI opinions and human decisions are never carried forward to a new draft revision. Re-inspect every changed or unresolved finding.',
+    recheckFilterAria: 'Filter comparison rows',
+    recheckFilterChanged: 'Changed & unresolved',
+    recheckFilterAllPrev: 'All previous',
+    recheckFilterAllCurr: 'All rechecked',
+    recheckEmptyFilter: 'No findings match the current comparison filter.',
+    recheckColStatus: 'Status',
+    recheckColRef: 'Reference',
+    recheckColPrev: 'Previous',
+    recheckColCurr: 'Rechecked',
+    recheckColInspect: 'Inspect',
+    recheckStatusResolved: 'Resolved',
+    recheckStatusNewlyBroken: 'Newly broken',
+    recheckStatusChanged: 'Changed',
+    recheckStatusStillUnresolved: 'Still unresolved',
+    recheckStatusUnchanged: 'Unchanged',
+    recheckStatusAdded: 'Added in recheck',
+    recheckStatusRemoved:
+      'Absent from recheck — verify whether fixed or re-identified',
+    recheckTechDetailsSummary:
+      'Technical comparison details, drift & raw coverage JSON',
+    recheckOpenPrevPrefix: 'Open',
+    recheckOpenPrevSuffix: 'in previous report',
+    recheckOpenCurrSuffix: 'in rechecked report',
+    recheckCountChanged: 'changed',
+    recheckCountResolved: 'resolved',
+    recheckCountNewlyBroken: 'newly broken',
+    recheckCountStillUnresolved: 'still unresolved',
+    recheckCountRemoved: 'absent',
+    legalReasonExactMatch:
+      'Quoted passage matches the stored article verbatim.',
+    legalReasonQuoteMismatch:
+      'Quoted passage does not match the stored article text.',
+    legalReasonUnchecked:
+      'Citation located in corpus; literal quotation comparison was not performed.',
+    legalReasonUnknownPrefix: 'Engine reason',
     wbTabsLabel: 'Report workspace views',
     wbTabReview: 'Verification',
     wbTabCoverage: 'Coverage',
@@ -1862,6 +1929,73 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRetryUnchangedBtn: 'Relancer la soumission inchangée',
     lunaConsentExpiryNote:
       'L’autorisation expire automatiquement après 5 minutes pour cette révision exacte.',
+    lunaConsentNotRecalledHint:
+      'Vous pouvez retirer l’autorisation à tout moment ; les données déjà transmises ne peuvent pas être rappelées auprès du prestataire externe.',
+    wordRoundtripNoTransfer:
+      'Aucune décision humaine antérieure n’est reportée sur une nouvelle révision DOCX. Revérifiez chaque constat modifié ou concerné avant export.',
+    mattersVersionLabel: 'Révision',
+    mattersStateLabel: 'État enregistré',
+    mattersCatalogNotice:
+      'Ce catalogue de développement liste jusqu’à 100 dossiers. L’accès à un dossier ne confère aucun droit de revue, de correction ni d’export. Chaque requête est autorisée séparément.',
+    mattersLoadingNotice: 'Chargement des dossiers autorisés…',
+    mattersUnavailableNotice:
+      'Le catalogue des dossiers est indisponible. Actualisez pour réessayer. Aucun dossier en cache n’est affiché.',
+    mattersEmptyNotice:
+      'Aucun dossier autorisé n’a été retourné. Vérifiez vos accès auprès de l’administrateur ou actualisez.',
+    mattersReturnedCountSuffix: 'dossiers retournés',
+    mattersPrevBtn: 'Dossiers précédents',
+    mattersNextBtn: 'Dossiers suivants',
+    mattersPagesNav: 'Pages de dossiers',
+    reportsInvalidLinkNotice: 'Ce lien de dossier est invalide.',
+    reportsLoadingNotice: 'Chargement des rapports conservés…',
+    reportsUnavailableNotice:
+      'Les rapports sont indisponibles pour ce dossier. Aucun rapport en cache n’est affiché.',
+    reportsRefreshBtn: 'Actualiser les rapports',
+    reportsFirstBtn: 'Premiers rapports',
+    reportsNextBtn: 'Rapports suivants',
+    reportsPagesNav: 'Pages de rapports',
+    reportsTzLabel: '(Europe/Bruxelles)',
+    rightsVersionWord: 'version',
+    findingMatchScopeInline:
+      'Contrôle littéral sur la représentation de page vérifiée uniquement ; le raisonnement juridique et l’authenticité de la source ne sont pas évalués.',
+    recheckDeltaAria: 'Comparaison par écarts après recontrôle',
+    recheckNoTransferNotice:
+      'Les avis IA et décisions humaines précédents ne sont jamais reportés sur une nouvelle révision. Réexaminez chaque constat modifié ou non résolu.',
+    recheckFilterAria: 'Filtrer les lignes de comparaison',
+    recheckFilterChanged: 'Modifiés et non résolus',
+    recheckFilterAllPrev: 'Tous précédents',
+    recheckFilterAllCurr: 'Tous recontrôlés',
+    recheckEmptyFilter: 'Aucun constat ne correspond au filtre actuel.',
+    recheckColStatus: 'Statut',
+    recheckColRef: 'Référence',
+    recheckColPrev: 'Précédent',
+    recheckColCurr: 'Recontrôlé',
+    recheckColInspect: 'Inspecter',
+    recheckStatusResolved: 'Résolu',
+    recheckStatusNewlyBroken: 'Nouvel écart',
+    recheckStatusChanged: 'Modifié',
+    recheckStatusStillUnresolved: 'Toujours non résolu',
+    recheckStatusUnchanged: 'Inchangé',
+    recheckStatusAdded: 'Ajouté au recontrôle',
+    recheckStatusRemoved:
+      'Absent du recontrôle — vérifier s’il est corrigé ou réidentifié',
+    recheckTechDetailsSummary:
+      'Détails techniques, dérive des références et JSON de couverture',
+    recheckOpenPrevPrefix: 'Ouvrir',
+    recheckOpenPrevSuffix: 'dans le rapport précédent',
+    recheckOpenCurrSuffix: 'dans le rapport recontrôlé',
+    recheckCountChanged: 'modifiés',
+    recheckCountResolved: 'résolus',
+    recheckCountNewlyBroken: 'nouveaux écarts',
+    recheckCountStillUnresolved: 'toujours non résolus',
+    recheckCountRemoved: 'absents',
+    legalReasonExactMatch:
+      'Le passage cité correspond littéralement à l’article stocké.',
+    legalReasonQuoteMismatch:
+      'Le passage cité ne correspond pas au texte de l’article stocké.',
+    legalReasonUnchecked:
+      'Citation localisée dans le corpus ; aucune comparaison littérale effectuée.',
+    legalReasonUnknownPrefix: 'Motif moteur',
     wbTabsLabel: 'Vues du rapport',
     wbTabReview: 'Vérification',
     wbTabCoverage: 'Couverture',
@@ -2810,6 +2944,74 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRetryUnchangedBtn: 'Ongewijzigde inzending opnieuw proberen',
     lunaConsentExpiryNote:
       'De toestemming vervalt automatisch na 5 minuten voor deze exacte versie.',
+    lunaConsentNotRecalledHint:
+      'U kunt de toestemming op elk moment intrekken; reeds verzonden gegevens kunnen niet bij de externe aanbieder worden teruggehaald.',
+    wordRoundtripNoTransfer:
+      'Geen eerdere menselijke beslissing wordt overgedragen naar een nieuwe DOCX-versie. Controleer elke gewijzigde of betrokken bevinding opnieuw voor export.',
+    mattersVersionLabel: 'Revisie',
+    mattersStateLabel: 'Opgeslagen status',
+    mattersCatalogNotice:
+      'Deze ontwikkelingscatalogus toont maximaal 100 dossiers. Dossiertoegang geeft geen recht tot beoordeling, correctie of export. Elk verzoek wordt afzonderlijk geautoriseerd.',
+    mattersLoadingNotice: 'Toegestane dossiers laden…',
+    mattersUnavailableNotice:
+      'De dossiercatalogus is niet beschikbaar. Vernieuw om opnieuw te proberen. Er worden geen gecachte dossiers getoond.',
+    mattersEmptyNotice:
+      'Er zijn geen toegestane dossiers teruggegeven. Controleer uw rechten bij de beheerder of vernieuw.',
+    mattersReturnedCountSuffix: 'teruggegeven dossiers',
+    mattersPrevBtn: 'Vorige dossiers',
+    mattersNextBtn: 'Volgende dossiers',
+    mattersPagesNav: 'Dossierpagina’s',
+    reportsInvalidLinkNotice: 'Deze dossierlink is ongeldig.',
+    reportsLoadingNotice: 'Bewaarde rapporten laden…',
+    reportsUnavailableNotice:
+      'Rapporten zijn niet beschikbaar voor dit dossier. Er worden geen gecachte rapporten getoond.',
+    reportsRefreshBtn: 'Rapporten vernieuwen',
+    reportsFirstBtn: 'Eerste rapporten',
+    reportsNextBtn: 'Volgende rapporten',
+    reportsPagesNav: 'Rapportpagina’s',
+    reportsTzLabel: '(Europe/Brussel)',
+    rightsVersionWord: 'versie',
+    findingMatchScopeInline:
+      'Letterlijke controle op de gecontroleerde paginaweergave; juridische redenering en echtheid van de bron worden niet beoordeeld.',
+    recheckDeltaAria: 'Verschillenvergelijking na hercontrole',
+    recheckNoTransferNotice:
+      'Eerdere AI-adviezen en menselijke beslissingen worden nooit overgedragen naar een nieuwe revisie. Controleer elke gewijzigde of onopgeloste bevinding opnieuw.',
+    recheckFilterAria: 'Vergelijkingsrijen filteren',
+    recheckFilterChanged: 'Gewijzigd en onopgelost',
+    recheckFilterAllPrev: 'Alle vorige',
+    recheckFilterAllCurr: 'Alle hergecontroleerde',
+    recheckEmptyFilter:
+      'Geen bevindingen komen overeen met het huidige filter.',
+    recheckColStatus: 'Status',
+    recheckColRef: 'Referentie',
+    recheckColPrev: 'Vorig',
+    recheckColCurr: 'Hergecontroleerd',
+    recheckColInspect: 'Inspecteren',
+    recheckStatusResolved: 'Opgelost',
+    recheckStatusNewlyBroken: 'Nieuwe afwijking',
+    recheckStatusChanged: 'Gewijzigd',
+    recheckStatusStillUnresolved: 'Nog onopgelost',
+    recheckStatusUnchanged: 'Ongewijzigd',
+    recheckStatusAdded: 'Toegevoegd bij hercontrole',
+    recheckStatusRemoved:
+      'Afwezig bij hercontrole — controleer of opgelost of hergenummerd',
+    recheckTechDetailsSummary:
+      'Technische details, referentieverloop en ruwe dekkings-JSON',
+    recheckOpenPrevPrefix: 'Open',
+    recheckOpenPrevSuffix: 'in vorig rapport',
+    recheckOpenCurrSuffix: 'in hergecontroleerd rapport',
+    recheckCountChanged: 'gewijzigd',
+    recheckCountResolved: 'opgelost',
+    recheckCountNewlyBroken: 'nieuwe afwijkingen',
+    recheckCountStillUnresolved: 'nog onopgelost',
+    recheckCountRemoved: 'afwezig',
+    legalReasonExactMatch:
+      'Het geciteerde fragment komt letterlijk overeen met het opgeslagen artikel.',
+    legalReasonQuoteMismatch:
+      'Het geciteerde fragment komt niet overeen met de opgeslagen artikeltekst.',
+    legalReasonUnchecked:
+      'Citatie gevonden in het corpus; geen letterlijke vergelijking uitgevoerd.',
+    legalReasonUnknownPrefix: 'Motorreden',
     wbTabsLabel: 'Rapportweergaven',
     wbTabReview: 'Verificatie',
     wbTabCoverage: 'Dekking',

@@ -476,6 +476,9 @@ export function DocxEditor({ api }: { api: ApiClient }) {
       throw Error('The activated draft receipt is not trustworthy.');
     setCommittedVersion(reply.version_id);
     setCommitUnknown(false);
+    setEdits({});
+    setDecisions({});
+    setPrepared(null);
     setNotice('New draft activated; mandatory recheck is required.');
   }
   async function commitDocumentEdit() {
@@ -522,6 +525,9 @@ export function DocxEditor({ api }: { api: ApiClient }) {
           throw Error('Activated version ID is missing.');
         setCommittedVersion(status.version_id);
         setCommitUnknown(false);
+        setEdits({});
+        setDecisions({});
+        setPrepared(null);
         setNotice(
           'Activation confirmed. Recheck the new draft before using it.',
         );
@@ -676,7 +682,11 @@ export function DocxEditor({ api }: { api: ApiClient }) {
         }}
       />
       <UnsavedChanges
-        dirty={changed.length > 0 || selectedRevisions.length > 0}
+        dirty={
+          changed.length > 0 ||
+          selectedRevisions.length > 0 ||
+          rationale.trim().length > 0
+        }
       />
       <div className="docx-editor-layout">
         <aside className="docx-editor-sidebar" aria-label="Document summary">

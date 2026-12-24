@@ -527,15 +527,9 @@ export function NativeWordHandoff({
                 recheck.
               </p>
               <p className="small">
-                <span className="pill" data-tone="ok">
-                  ✓ Carried
-                </span>{' '}
-                Unchanged findings keep their prior signed decision ·{' '}
                 <span className="pill" data-tone="info">
-                  ↻ À recontrôler (superseded)
-                </span>{' '}
-                Modified or affected findings invalidate prior approvals until
-                fresh lawyer review.
+                  ↻ {t('wordRoundtripNoTransfer')}
+                </span>
               </p>
             </div>
           )}

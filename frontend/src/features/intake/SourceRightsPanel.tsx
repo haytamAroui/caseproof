@@ -201,7 +201,7 @@ export function SourceRightsPanel({
       blockReason === 'parent_classification_mismatch');
 
   const editorVersion =
-    phase !== 'idle' && frozenEditorVersion !== null
+    (phase !== 'idle' || editorDirty) && frozenEditorVersion !== null
       ? frozenEditorVersion
       : (current?.recorded.policy_version ?? 0);
 
@@ -355,8 +355,8 @@ export function SourceRightsPanel({
                       {current.effective_parent_policy_versions.map(
                         (parent) => (
                           <li key={parent.version_id} className="tabular-nums">
-                            <code>{parent.version_id}</code> · version{' '}
-                            {parent.policy_version}
+                            <code>{parent.version_id}</code> ·{' '}
+                            {t('rightsVersionWord')} {parent.policy_version}
                           </li>
                         ),
                       )}
@@ -391,7 +391,16 @@ export function SourceRightsPanel({
                 pendingRequestRef={pendingRequestRef}
                 abortRef={abortRef}
                 mountedRef={mountedRef}
-                onDirtyChange={setEditorDirty}
+                onDirtyChange={(nextDirty) => {
+                  setEditorDirty(nextDirty);
+                  if (nextDirty && frozenEditorVersion === null) {
+                    setFrozenEditorVersion(
+                      current.recorded.policy_version ?? 0,
+                    );
+                  } else if (!nextDirty && phase === 'idle') {
+                    setFrozenEditorVersion(null);
+                  }
+                }}
                 onDraftEdit={() => setLastReceipt(null)}
                 onSaved={handleSaved}
               />
@@ -453,7 +462,10 @@ function ProjectionGrid({
       <div
         className="source-rights-cell"
         data-tone={
-          projection.authorization_reference_present ? 'neutral' : 'warning'
+          projection.authorization_reference_present ||
+          (projection.policy_status === 'present' && !projection.process)
+            ? 'neutral'
+            : 'warning'
         }
       >
         <dt>{t('rightsAuthRefStatusLabel')}</dt>
@@ -461,7 +473,8 @@ function ProjectionGrid({
           <span className="source-rights-icon" aria-hidden="true">
             <IconTone
               tone={
-                projection.authorization_reference_present
+                projection.authorization_reference_present ||
+                (projection.policy_status === 'present' && !projection.process)
                   ? 'neutral'
                   : 'warning'
               }

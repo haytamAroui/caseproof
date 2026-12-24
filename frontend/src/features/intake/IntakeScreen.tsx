@@ -840,6 +840,16 @@ function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
                               setSelectedExhibits((current) =>
                                 current.filter((_, i) => i !== idx),
                               );
+                              setProgressItems((prev) =>
+                                prev.filter(
+                                  (item) => item.filename !== file.name,
+                                ),
+                              );
+                              setFileIssues((prev) =>
+                                prev.filter(
+                                  (item) => item.filename !== file.name,
+                                ),
+                              );
                               setDirty(true);
                             }}
                           >

@@ -133,7 +133,9 @@ export function ExhibitSelector({
               role="tab"
               className="exhibit-tab"
               aria-selected={isSelected}
-              tabIndex={isSelected ? 0 : -1}
+              tabIndex={
+                isSelected || (activeKey === '' && index === 0) ? 0 : -1
+              }
               data-exhibit-key={group.key}
               onClick={(event) => {
                 if (isSelected) return;

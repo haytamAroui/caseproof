@@ -52,6 +52,9 @@ import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Persists Engine-Only choices across in-session route transitions so leaving
+// ReportScreen and returning never re-dispatches POST /luna-queue.
+const skippedAiSnapshotKeys = new Set<string>();
 function secondaryDimensionCue(
   f: FindingView,
   locale: 'fr' | 'nl' | 'en',
@@ -145,16 +148,15 @@ function ReportScreenContent({
   const [showInlineInventory, setShowInlineInventory] = useState(false);
   const [showOmissionShortcut, setShowOmissionShortcut] = useState(false);
   const [search, setSearch] = useState('');
-  const [skippedAiKeys, setSkippedAiKeys] = useState<string[]>([]);
   const snapshotKey = `${session.epoch}:${caseId}:${briefId}:${snapshot}`;
   const stateSkipsAi = location.state?.skipAdditionalReview === true;
-  if (stateSkipsAi && !skippedAiKeys.includes(snapshotKey)) {
-    setSkippedAiKeys((prev) =>
-      prev.includes(snapshotKey) ? prev : [...prev, snapshotKey],
-    );
-  }
+  useEffect(() => {
+    if (stateSkipsAi) {
+      skippedAiSnapshotKeys.add(snapshotKey);
+    }
+  }, [stateSkipsAi, snapshotKey]);
   const skipAdditionalReview =
-    stateSkipsAi || skippedAiKeys.includes(snapshotKey);
+    stateSkipsAi || skippedAiSnapshotKeys.has(snapshotKey);
   const query = useQuery({
     queryKey: ['report', session.epoch, caseId, briefId, snapshot],
     queryFn: ({ signal }) =>
@@ -217,10 +219,15 @@ function ReportScreenContent({
   function switchView(
     nextView: 'review' | 'coverage' | 'legal' | 'ai',
     restoreFocus?: HTMLElement | null,
+    onApproved?: () => void,
   ) {
-    if (nextView === activeView) return;
+    if (nextView === activeView) {
+      onApproved?.();
+      return;
+    }
     dirtyGuard.requestTransition(
       () => {
+        onApproved?.();
         setParams(
           (p) => {
             if (nextView === 'review') p.delete('view');
@@ -267,7 +274,13 @@ function ReportScreenContent({
     const target = projection.resolveTarget(referenceId);
     if (!target) return;
     const sameFinding = referenceId === selected?.reference_id;
-    if (sameFinding && !target.resetFilters && target.page === page) return;
+    if (
+      sameFinding &&
+      activeView === 'review' &&
+      !target.resetFilters &&
+      target.page === page
+    )
+      return;
     const apply = () => {
       if (options?.focusExhibitKey) {
         focusExhibitKey.current = options.focusExhibitKey;
@@ -286,13 +299,13 @@ function ReportScreenContent({
         { replace: true, state: location.state },
       );
     };
-    // Revealing the already-selected finding in the queue never unmounts its form.
-    if (sameFinding) {
+    // Revealing the already-selected finding inside the review tab never unmounts its form.
+    if (sameFinding && activeView === 'review') {
       apply();
       return;
     }
     dirtyGuard.requestTransition(apply, {
-      scope: 'finding',
+      scope: activeView === 'legal' ? 'page' : 'finding',
       restoreFocus: options?.restoreFocus,
     });
   }
@@ -350,7 +363,7 @@ function ReportScreenContent({
         <div className="cockpit-review-links">
           <Link
             className="cockpit-action-link"
-            to={`/matters/${caseId}/briefs/${briefId}/legal`}
+            to={`/matters/${caseId}/briefs/${briefId}/legal?snapshot=${encodeURIComponent(snapshot)}`}
           >
             <IconScale size={13} />
             <span>{t('linkConditionsLegal')}</span>
@@ -406,7 +419,7 @@ function ReportScreenContent({
           <div className="catalog-actions">
             <Link
               className="button"
-              to={`/matters/${caseId}/briefs/${briefId}/legal`}
+              to={`/matters/${caseId}/briefs/${briefId}/legal?snapshot=${encodeURIComponent(snapshot)}`}
             >
               {t('omissionQuickLink')}
             </Link>
@@ -425,21 +438,54 @@ function ReportScreenContent({
         showCounts={exhibitFindings.length > 0}
         activeFilter={filter}
         onToggleCategory={(category) => {
-          setFilter((current) =>
-            current === category ? 'attention' : category,
-          );
-          resetPage();
-          if (activeView !== 'review') switchView('review');
+          const applyToggle = () => {
+            setFilter((current) =>
+              current === category ? 'attention' : category,
+            );
+            resetPage();
+          };
+          if (activeView !== 'review') {
+            switchView('review', undefined, applyToggle);
+          } else {
+            applyToggle();
+          }
         }}
       />
       <div
         className="workspace-tabs"
         role="tablist"
         aria-label={t('wbTabsLabel')}
+        onKeyDown={(event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+            return;
+          }
+          const tabs = Array.from(
+            event.currentTarget.querySelectorAll<HTMLButtonElement>(
+              '[role="tab"]',
+            ),
+          );
+          const idx = tabs.indexOf(event.target as HTMLButtonElement);
+          if (idx === -1 || tabs.length === 0) return;
+          event.preventDefault();
+          const nextIdx =
+            event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? tabs.length - 1
+                : (idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) %
+                  tabs.length;
+          const nextTab = tabs[nextIdx];
+          if (!nextTab) return;
+          nextTab.focus();
+          nextTab.click();
+        }}
       >
         <button
+          id="wb-tab-review"
           type="button"
           role="tab"
+          aria-controls="wb-panel-review"
+          tabIndex={activeView === 'review' ? 0 : -1}
           className="workspace-tab"
           aria-selected={activeView === 'review'}
           onClick={(e) => switchView('review', e.currentTarget)}
@@ -447,8 +493,11 @@ function ReportScreenContent({
           {t('wbTabReview')} ({exhibitFindings.length})
         </button>
         <button
+          id="wb-tab-coverage"
           type="button"
           role="tab"
+          aria-controls="wb-panel-coverage"
+          tabIndex={activeView === 'coverage' ? 0 : -1}
           className="workspace-tab"
           aria-selected={activeView === 'coverage'}
           onClick={(e) => switchView('coverage', e.currentTarget)}
@@ -456,8 +505,11 @@ function ReportScreenContent({
           {t('wbTabCoverage')}
         </button>
         <button
+          id="wb-tab-legal"
           type="button"
           role="tab"
+          aria-controls="wb-panel-legal"
+          tabIndex={activeView === 'legal' ? 0 : -1}
           className="workspace-tab"
           aria-selected={activeView === 'legal'}
           onClick={(e) => switchView('legal', e.currentTarget)}
@@ -467,8 +519,11 @@ function ReportScreenContent({
         </button>
         {luna.showAiTab && (
           <button
+            id="wb-tab-ai"
             type="button"
             role="tab"
+            aria-controls="wb-panel-ai"
+            tabIndex={activeView === 'ai' ? 0 : -1}
             className="workspace-tab"
             aria-selected={activeView === 'ai'}
             onClick={(e) => switchView('ai', e.currentTarget)}
@@ -480,8 +535,10 @@ function ReportScreenContent({
       </div>
       {activeView === 'legal' && (
         <section
+          id="wb-panel-legal"
           className="workspace-tabpanel"
           role="tabpanel"
+          aria-labelledby="wb-tab-legal"
           aria-label={t('wbTabLegal')}
         >
           <h2>{t('engineVerifiedFindingsTitle')}</h2>
@@ -503,6 +560,7 @@ function ReportScreenContent({
               (finding) => finding.finding_kind === 'legal',
             )}
             historical={historical}
+            aiEnabled={Boolean(luna.consentPolicy)}
             renderReview={renderReview}
           />
           {!historical && (
@@ -523,8 +581,10 @@ function ReportScreenContent({
       )}
       {activeView === 'coverage' && (
         <section
+          id="wb-panel-coverage"
           className="workspace-tabpanel"
           role="tabpanel"
+          aria-labelledby="wb-tab-coverage"
           aria-label={t('wbTabCoverage')}
         >
           <CoverageSummary
@@ -541,12 +601,47 @@ function ReportScreenContent({
       )}
       {activeView === 'ai' && luna.showAiTab && (
         <section
+          id="wb-panel-ai"
           className="workspace-tabpanel"
           role="tabpanel"
+          aria-labelledby="wb-tab-ai"
           aria-label={t('wbTabAi')}
         >
           <LunaDeepReview state={luna} />
         </section>
+      )}
+      {activeView === 'review' && (
+        <div
+          className="mobile-pane-switcher"
+          role="group"
+          aria-label={t('wbMobilePaneLabel')}
+        >
+          <div className="mobile-pane-switcher-buttons">
+            {(
+              [
+                ['queue', `${t('wbMobileQueue')} (${filtered.length})`],
+                ['draft', t('wbMobileDraft')],
+                ['source', t('wbMobileSource')],
+              ] as const
+            ).map(([pane, label]) => (
+              <button
+                key={pane}
+                type="button"
+                className="button button-secondary button-compact"
+                aria-pressed={mobilePane === pane}
+                onClick={() => setMobilePane(pane)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {selected && (
+            <p className="mobile-pane-selected small">
+              <strong>{selected.literal}</strong> ·{' '}
+              <span>{categoryLabel(triageCategoryOf(selected))}</span>
+            </p>
+          )}
+        </div>
       )}
       {activeView === 'review' && failureBanners.length > 0 && (
         <div
@@ -587,12 +682,19 @@ function ReportScreenContent({
                       className="button button-ghost button-compact"
                       aria-pressed={filter === bannerFilterKind}
                       onClick={() => {
-                        setFilter((current) =>
-                          current === bannerFilterKind
-                            ? 'attention'
-                            : bannerFilterKind,
-                        );
-                        resetPage();
+                        const applyBanner = () => {
+                          setFilter((current) =>
+                            current === bannerFilterKind
+                              ? 'attention'
+                              : bannerFilterKind,
+                          );
+                          resetPage();
+                        };
+                        if (activeView !== 'review') {
+                          switchView('review', undefined, applyBanner);
+                        } else {
+                          applyBanner();
+                        }
                       }}
                     >
                       {t('bannerFilterAction')}
@@ -622,7 +724,7 @@ function ReportScreenContent({
           })}
         </div>
       )}
-      {showInlineInventory && !historical && (
+      {activeView === 'review' && showInlineInventory && !historical && (
         <section
           className="draft-context"
           aria-label={t('bannerInventoryInlineTitle')}
@@ -641,7 +743,10 @@ function ReportScreenContent({
                 <li key={f.reference_id}>
                   <strong>{f.literal}</strong> ·{' '}
                   <span className="small">
-                    {typeof f.reason === 'string' ? f.reason : f.identity}
+                    {stateLabel(f.identity, 'identity')}
+                    {f.reason === 'INVENTORY_UNCONFIRMED'
+                      ? ` — ${t('bannerInventoryUnconfirmed')}`
+                      : ''}
                   </span>
                 </li>
               ))}
@@ -653,33 +758,12 @@ function ReportScreenContent({
       )}
       {activeView === 'review' && (
         <div
+          id="wb-panel-review"
           className="workbench-shell"
           role="tabpanel"
+          aria-labelledby="wb-tab-review"
           aria-label={t('wbTabReview')}
         >
-          <div
-            className="mobile-pane-switcher"
-            role="group"
-            aria-label={t('wbMobilePaneLabel')}
-          >
-            {(
-              [
-                ['queue', `${t('wbMobileQueue')} (${filtered.length})`],
-                ['draft', t('wbMobileDraft')],
-                ['source', t('wbMobileSource')],
-              ] as const
-            ).map(([pane, label]) => (
-              <button
-                key={pane}
-                type="button"
-                className="button button-secondary button-compact"
-                aria-pressed={mobilePane === pane}
-                onClick={() => setMobilePane(pane)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
           <div
             className="review-layout"
             ref={layoutRef}
@@ -1377,6 +1461,12 @@ function FindingInspection({
               value={finding.support}
             />
           </dl>
+          {(triageCategoryOf(finding) === 'correspondance' ||
+            finding.fidelity === 'exact_match') && (
+            <p className="small finding-scope-note">
+              {t('findingMatchScopeInline')}
+            </p>
+          )}
           <header className="cockpit-pane-heading cockpit-doc-tabbar">
             <h3 className="pane-tab-title">
               <IconFileDocx size={14} />

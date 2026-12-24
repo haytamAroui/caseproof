@@ -1186,43 +1186,8 @@ main {
   outline-offset: 2px;
 }
 
-/* Responsive: stack evidence before it becomes too small to inspect safely. */
-@media (max-width: 1279px) {
-  .cockpit-reader .cockpit-inspection.cockpit-mode-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cockpit-reader .cockpit-mode-split .cockpit-draft {
-    padding: 0 0 14px;
-    border-bottom: 1px solid var(--line);
-  }
-  .cockpit-reader .cockpit-mode-split .cockpit-evidence {
-    padding: 14px 0 0;
-  }
-  .cockpit-draft-splitter,
-  .cockpit-resize-controls {
-    display: none;
-  }
-}
-@media (max-width: 1050px) {
-  .review-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .review-layout .queue {
-    position: static;
-    max-height: none;
-    border-bottom: 1px solid var(--line);
-  }
-  .queue ul {
-    max-height: 230px;
-    overflow: auto;
-  }
-  .cockpit-queue-splitter {
-    display: none;
-  }
-  .review-layout .inspection {
-    padding: 18px;
-  }
-}
+/* Legacy @media breakpoints removed; layout responsiveness is governed by
+ * @container workbench / @container inspection and @media (max-width: 767px). */
 @media (max-width: 760px) {
   main {
     padding: 16px;
@@ -1762,45 +1727,8 @@ main {
   --source-panel-width: 560px;
 }
 
-/* Keep the reference three-column layout when the manuscript is readable. */
-@media (max-width: 1250px) {
-  .cockpit-reader .cockpit-inspection.cockpit-mode-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cockpit-reader .cockpit-mode-split .cockpit-draft {
-    border-bottom: 1px solid var(--line);
-    padding: 18px;
-  }
-  .cockpit-reader .cockpit-mode-split .cockpit-evidence {
-    padding: 18px;
-  }
-  .cockpit-draft-splitter,
-  .cockpit-resize-controls {
-    display: none;
-  }
-  .cockpit-reference-dimensions {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (max-width: 1050px) {
-  .review-layout {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-  }
-  .review-layout .queue {
-    position: static;
-    max-height: none;
-    padding: 16px;
-    border-bottom: 1px solid var(--line);
-  }
-  .review-layout .queue ul {
-    max-height: 210px;
-    overflow: auto;
-  }
-  .review-layout .cockpit-queue-splitter {
-    display: none;
-  }
-}
+/* Legacy @media (max-width: 1250px / 1050px) rules removed so @container queries
+ * control splitting without 2-col -> 1-col -> 2-col oscillation. */
 @media (max-width: 760px) {
   main {
     padding: 12px;
@@ -2407,6 +2335,17 @@ ins {
 }
 .finding-category-pill[data-tone='impossible'] {
   color: var(--slate-impossible);
+  border: 1px dashed var(--control-line);
+  background: var(--impossible-tint, var(--cp-surface-subtle));
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.finding-category-pill[data-tone='unverified'],
+.legal-kpi[data-tone='unverified'] {
+  color: var(--unverified);
+  border-style: dashed;
+  border-color: var(--control-line);
+  background: var(--unverified-bg);
 }
 .finding-category-pill[data-tone='warning'] {
   color: var(--warn);
@@ -2938,7 +2877,7 @@ summary:focus-visible {
 .button.button-secondary {
   background: var(--cp-surface);
   color: var(--ink);
-  border-color: var(--cp-hairline-strong);
+  border-color: var(--control-line);
   box-shadow: var(--cp-shadow-subtle);
 }
 
@@ -4245,10 +4184,11 @@ input[type='radio'] {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+.ai-review-panel,
 .ai-advisory-card {
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: 1.5px dotted var(--muted);
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--control-line);
   background: transparent;
   color: var(--ink);
 }
@@ -4928,8 +4868,26 @@ input[type='radio'] {
 }
 @media (max-width: 767px) {
   .app-shell:not(.app-shell-unauth) .app-sidebar {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .page-heading-review {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .page-heading-review > p {
+    display: none;
+  }
+  .report-overview-bar {
     padding: 8px 10px;
     gap: 6px;
+    margin-bottom: 8px;
+  }
+  .workspace-tabs {
+    margin-bottom: 8px;
+  }
+  .workspace-tab {
+    padding: 6px 10px;
   }
   .app-shell:not(.app-shell-unauth) .cockpit-journey {
     padding: 4px 0;
@@ -4966,13 +4924,24 @@ input[type='radio'] {
     top: 0;
     z-index: 12;
     display: flex;
-    gap: 6px;
+    flex-direction: column;
+    gap: 4px;
     padding: 6px 8px;
-    margin: 0 0 10px;
+    margin: 0 0 8px;
     background: var(--cp-floating);
     border: 1px solid var(--control-line);
     border-radius: 10px;
     box-shadow: var(--cp-shadow-subtle);
+  }
+  .mobile-pane-switcher-buttons {
+    display: flex;
+    gap: 6px;
+  }
+  .mobile-pane-selected {
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mobile-pane-switcher button {
     flex: 1 1 0;
@@ -5021,7 +4990,8 @@ input[type='radio'] {
   background: var(--cp-slab);
 }
 .export-manifest-disclosure,
-.recheck-tech-details {
+.recheck-tech-details,
+.recheck-drift-details {
   margin: 10px 0;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -5198,7 +5168,7 @@ input[type='radio'] {
 }
 
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .export-workspace .partial-release-ack {

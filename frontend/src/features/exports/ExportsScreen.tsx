@@ -23,9 +23,23 @@ import type {
 } from './api';
 
 const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sha = /^[0-9a-f]{64}$/;
 const formats: ExportFormat[] = ['json', 'markdown', 'docx'];
+
+function formatBrusselsTimestamp(
+  value: string,
+  locale: 'fr' | 'nl' | 'en',
+): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  const tag = locale === 'fr' ? 'fr-BE' : locale === 'nl' ? 'nl-BE' : 'en-GB';
+  return `${new Intl.DateTimeFormat(tag, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Europe/Brussels',
+  }).format(parsed)} (Europe/Brussels)`;
+}
 
 export function ExportsScreen({ api }: { api: ApiClient }) {
   const { caseId = '' } = useParams();
@@ -34,10 +48,18 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
   const snapshot = params.get('snapshot') ?? '';
   const scope: ReleaseScope = { caseId, briefId, snapshot };
   const valid = uuid.test(caseId) && uuid.test(briefId) && sha.test(snapshot);
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const session = useSession();
   const [selected, setSelected] = useState<ReleaseRecord | null>(null);
-  const [sourceSearch, setSourceSearch] = useState('');
+  const [sourceSearchState, setSourceSearchState] = useState<{
+    releaseId: string;
+    text: string;
+  }>({ releaseId: '', text: '' });
+  const selectedReleaseId = selected?.release_id ?? '';
+  const sourceSearch =
+    sourceSearchState.releaseId === selectedReleaseId
+      ? sourceSearchState.text
+      : '';
   const [format, setFormat] = useState<ExportFormat>('docx');
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
@@ -71,7 +93,14 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
   const releaseDialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef<string | null>(null);
   const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const parityAbort = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      parityAbort.current?.abort();
+    },
+    [],
+  );
   const base = exportsPath(scope);
   const preview = useQuery({
     queryKey: ['release-preview', session.epoch, caseId, briefId, snapshot],
@@ -243,7 +272,8 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
     if (!valid || !parityFile || parityWorking || !session.connected) return;
     const runScope = policyScope;
     const controller = new AbortController();
-    abort.current = controller;
+    parityAbort.current?.abort();
+    parityAbort.current = controller;
     setParityWorking(true);
     setParityOutcome({ scope: runScope, error: '', result: null });
     try {
@@ -267,7 +297,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
       }
     } finally {
       setParityWorking(false);
-      abort.current = null;
+      parityAbort.current = null;
     }
   }
   return (
@@ -562,8 +592,12 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
               <strong>
                 {selected.manifest.release_acknowledgement.actor_label}
               </strong>{' '}
-              ({selected.manifest.release_acknowledgement.acknowledged_at}).{' '}
-              {t('exportsReleaseIntentNote')}
+              (
+              {formatBrusselsTimestamp(
+                selected.manifest.release_acknowledgement.acknowledged_at,
+                locale,
+              )}
+              ). {t('exportsReleaseIntentNote')}
             </p>
           ) : (
             <Notice>
@@ -643,7 +677,12 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
                   type="search"
                   value={sourceSearch}
                   placeholder="Filter role, version or SHA-256…"
-                  onChange={(e) => setSourceSearch(e.target.value)}
+                  onChange={(e) =>
+                    setSourceSearchState({
+                      releaseId: selectedReleaseId,
+                      text: e.target.value,
+                    })
+                  }
                   maxLength={120}
                 />
               </label>

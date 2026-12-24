@@ -306,7 +306,11 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 200% zoom, 
       const switcher = page.locator('.mobile-pane-switcher');
       const swBox = await switcher.boundingBox();
       entry.mobile_switcher_y = swBox ? Math.round(swBox.y) : null;
+      entry.mobile_switcher_bottom_y = swBox
+        ? Math.round(swBox.y + swBox.height)
+        : null;
       expect(swBox).not.toBeNull();
+      expect(swBox!.y + swBox!.height).toBeLessThanOrEqual(vp.height);
     }
     if (vp.width === 1366 || vp.width === 1280) {
       const draftBox = await page.locator('.cockpit-draft').boundingBox();
