@@ -253,6 +253,10 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 if not isinstance(item, dict):
                     impossible_count += 1
                     continue
+                if item.get("finding_kind") == "legal":
+                    # Mirror ReportScreen exhibitFindings filter: legal citations are
+                    # tracked separately and never counted as exhibit "impossible" checks.
+                    continue
                 ident = item.get("identity")
                 pmap = item.get("page_mapping")
                 fid = item.get("fidelity")

@@ -179,6 +179,9 @@ def test_docx_cover_category_counts_match_triage_rules_and_fail_closed() -> None
         {"reference_id": "a3", "identity": "resolved", "page_mapping": "mapped", "fidelity": "exact_match", "support": "qualified"},
         # correspondance (1): strictly resolved + mapped + exact_match
         {"reference_id": "c1", "identity": "resolved", "page_mapping": "mapped", "fidelity": "exact_match", "support": "not_assessed"},
+        # legal findings (2): excluded from exhibit category counts (matches ReportScreen.tsx)
+        {"reference_id": "law-1", "finding_kind": "legal", "status": "PASS", "reason": "exact_match_in_corpus_article"},
+        {"reference_id": "law-2", "finding_kind": "legal", "status": "UNVERIFIED", "reason": "requested_version_absent_from_chosen_corpus"},
     ]
     report = {
         "snapshot_hash": "a" * 64,
