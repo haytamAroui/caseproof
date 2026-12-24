@@ -30,13 +30,11 @@ describe('consent command ordering', () => {
     const pendingResponse = new Promise<unknown>((resolve) => {
       acknowledge = resolve;
     });
-    const post = vi
-      .fn()
-      .mockResolvedValue({
-        ...receipt,
-        status: 'granted',
-        expires_at: new Date(Date.now() + 300_000).toISOString(),
-      });
+    const post = vi.fn().mockResolvedValue({
+      ...receipt,
+      status: 'granted',
+      expires_at: new Date(Date.now() + 300_000).toISOString(),
+    });
     const remove = vi.fn().mockReturnValue(pendingResponse);
     const api = { post, delete: remove } as unknown as ApiClient;
     const sig = new AbortController().signal;

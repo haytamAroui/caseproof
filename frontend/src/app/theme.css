@@ -5553,9 +5553,8 @@ select {
   /* Reserve 732px for two 360px readers and their 12px divider, even
      when the reviewer has requested the largest queue width. */
   .workbench-shell .review-layout {
-    grid-template-columns: minmax(
-        0,
-        min(var(--queue-width, 300px), calc(100% - 744px))
-      ) 10px minmax(0, 1fr);
+    grid-template-columns:
+      minmax(0, min(var(--queue-width, 300px), calc(100% - 744px)))
+      10px minmax(0, 1fr);
   }
 }
