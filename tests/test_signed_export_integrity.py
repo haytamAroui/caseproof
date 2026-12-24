@@ -152,6 +152,45 @@ def test_valid_signed_export_verifies_and_reopens_cleanly() -> None:
     assert "NOT a qualified electronic signature" in xml
 
 
+def test_docx_cover_category_counts_match_triage_rules_and_fail_closed() -> None:
+    from docx import Document
+
+    from infrastructure.parsers.dossier_docx_export import annotated_docx
+
+    src = Document()
+    src.add_paragraph("Draft body")
+    buf = io.BytesIO()
+    src.save(buf)
+
+    findings = [
+        # écart (4): conflicting, representation_conflict, support=contradicted, not_in_inventory
+        {"reference_id": "e1", "identity": "resolved", "page_mapping": "conflicting", "fidelity": "exact_match"},
+        {"reference_id": "e2", "identity": "resolved", "page_mapping": "mapped", "fidelity": "representation_conflict"},
+        {"reference_id": "e3", "identity": "resolved", "page_mapping": "mapped", "fidelity": "exact_match", "support": "contradicted"},
+        {"reference_id": "e4", "identity": "not_in_inventory", "page_mapping": "mapped", "fidelity": "exact_match"},
+        # impossible (4): source_missing, ocr_unreliable, not_assessed, unknown/missing fail-closed
+        {"reference_id": "i1", "identity": "source_missing", "page_mapping": "mapped", "fidelity": "exact_match"},
+        {"reference_id": "i2", "identity": "resolved", "page_mapping": "mapped", "fidelity": "ocr_unreliable"},
+        {"reference_id": "i3", "identity": "resolved", "page_mapping": "mapped", "fidelity": "not_assessed"},
+        {"reference_id": "i4", "identity": "resolved", "page_mapping": "mapped", "fidelity": "future_unknown_state"},
+        # appréciation (3): translation_review_required, multiple_matches, support=qualified
+        {"reference_id": "a1", "identity": "resolved", "page_mapping": "mapped", "fidelity": "translation_review_required"},
+        {"reference_id": "a2", "identity": "resolved", "page_mapping": "mapped", "fidelity": "multiple_matches"},
+        {"reference_id": "a3", "identity": "resolved", "page_mapping": "mapped", "fidelity": "exact_match", "support": "qualified"},
+        # correspondance (1): strictly resolved + mapped + exact_match
+        {"reference_id": "c1", "identity": "resolved", "page_mapping": "mapped", "fidelity": "exact_match", "support": "not_assessed"},
+    ]
+    report = {
+        "snapshot_hash": "a" * 64,
+        "coverage": {"text_coverage_complete": True, "reference_recall_measured": False},
+        "findings": findings,
+        "human_decisions": [],
+    }
+    out = annotated_docx(buf.getvalue(), report)
+    text = "\n".join(p.text for p in Document(io.BytesIO(out)).paragraphs)
+    assert "Category counts (écart · impossible · appréciation · correspondance): 4 · 4 · 3 · 1" in text
+
+
 @pytest.mark.parametrize("tamper", [
     "modified_bytes",
     "wrong_revision",

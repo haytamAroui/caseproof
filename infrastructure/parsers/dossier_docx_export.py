@@ -230,8 +230,11 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             else:
                 line(label, value, indent=min(depth, 2))
 
-        line("CaseProof — scoped review annotations / overzicht / annexe", heading=True)
-        line("Part 1 — Cover summary / Résumé / Overzicht", heading=True)
+        line(
+            "CaseProof — scoped review annotations / overzicht / annexe — "
+            "Part 1 — Cover summary / Résumé / Overzicht",
+            heading=True,
+        )
         for label, notice in export_scope_preamble(report):
             line(label, notice)
         line(
@@ -248,18 +251,35 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             match_count = 0
             for item in raw_findings_for_counts:
                 if not isinstance(item, dict):
+                    impossible_count += 1
                     continue
                 ident = item.get("identity")
                 pmap = item.get("page_mapping")
                 fid = item.get("fidelity")
-                if ident in ("not_in_inventory", "source_missing") or fid == "quote_not_found":
+                supp = item.get("support")
+                if (
+                    ident == "not_in_inventory"
+                    or pmap == "conflicting"
+                    or fid in ("quote_not_found", "representation_conflict")
+                    or supp == "contradicted"
+                ):
                     discrepancy_count += 1
-                elif ident in ("ambiguous", "not_assessed") or pmap in ("unmapped", "conflicting"):
+                elif (
+                    ident in ("source_missing", "ambiguous", "not_assessed")
+                    or pmap == "unmapped"
+                    or fid in ("ocr_unreliable", "not_assessed")
+                ):
                     impossible_count += 1
-                elif fid in ("ocr_unreliable", "representation_conflict", "not_assessed"):
+                elif (
+                    fid in ("translation_review_required", "multiple_matches")
+                    or supp == "qualified"
+                ):
                     judgment_count += 1
-                else:
+                elif ident == "resolved" and pmap == "mapped" and fid == "exact_match":
                     match_count += 1
+                else:
+                    # Fail closed: unknown or missing dimension states never become correspondance.
+                    impossible_count += 1
             line(
                 "Category counts (écart · impossible · appréciation · correspondance)",
                 f"{discrepancy_count} · {impossible_count} · {judgment_count} · {match_count}",
