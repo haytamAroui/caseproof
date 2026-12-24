@@ -5,20 +5,20 @@
 ## Exact evidence
 
 - Baseline: `8f1034ac9065d54aee17aba108e2d0b51e417884` (draft #316; includes #315).
-- Integrated repaired HEAD, timestamp, test commands, pass/fail/skip counts and artifact checksums: **pending integration**. Record them on the final candidate only; do not relabel an isolated-workstream run as full end-to-end.
+- Integrated repaired HEAD, timestamp, test commands, pass/fail/skip counts and artifact checksums: **local integrated acceptance completed** on `50e36295e453d8ab38b00077eccd37ad90235121`: 4,969 backend passed/34 skipped, 249 frontend unit tests passed, 186 Chromium tests passed, strict build/lint/types/contract checks passed. See `V0_2_0_UX_ACCEPTANCE_REPORT.md` for exact measurements and limitations. Cloud and live gates remain pending.
 - F (data & contract) isolated verification: PostgreSQL 16.16 fresh disposable local cluster on loopback; replayed all 86 candidate migration files, inserted a real legacy matter before migration 86, compared v1 RPC definitions and original creation timestamp afterward, executed v1 hash paging and v2 exact microsecond/tied/anticorrelated ordering across pages; title normalization, owner/foreign/ungranted/revoked/deleted visibility, malformed and legacy cursor rejection, and prior retention/rights invariants all passed. Markers `F1_POSTGRES_CATALOG_PAGING_FOREIGN_UNGRANTED_REVOKED_DELETED_ANONYMOUS_DENIAL_PASSED` and `F1_POSTGRES_V1_COMPAT_V2_MICROSECOND_TIE_UNICODE_TITLE_HISTORY_PASSED`. Role claims were simulated inside a dedicated local database, not signed live Supabase Auth. Cluster stopped afterward.
 - F isolated targeted Python regression run: 89 passed (one Starlette dependency deprecation warning); Ruff pass on affected backend files, strict mypy on five affected production modules pass. No production, shared DB, Requesty calls, confidential documents, public release, or original Windows checkout touched.
 
 | Final gate | Required evidence at integrated HEAD | Status |
 | --- | --- | --- |
-| Review state / guarded navigation | Dirty reason/Word editor, queue switches and tabs, 51+ mixed findings, keyboard identity and save/recheck | Pending integrated run |
-| Design / scale | FR/NL each requested viewport and actual zoom; resolved contrast, force-colours, reduced motion, real evidence and screenshot; 50/52 fixture and visible first action | Pending integrated run |
-| Intake | 50th source and inventory editor focused, ambiguity remains unconfirmed, readback and guard | Pending integrated run |
-| Consent / advisory | Separate revision approval and selection, authorization denial/expiry/withdrawal, no spend with engine-only, no stale result, synthetic providers only | Pending integrated run |
-| Receipt / export | Populated scoped release and limitations, signed path/hash, partial state, visible primary download, rejected tampering, original bytes retained | Pending integrated run |
-| DB / contracts | F tests above, complete replay at final exact commit, generated schemas/TS match, no sealed migration edits | Isolated pass; final pending |
-| Truth T1–T12 | Independent semantic IDs and known fixture facts; actual selected populated receipt, original canvas ancestor/pixel integrity, correct grants and selected D1; negative mutation checks, grayscale image and state labels | Pending integrated run |
-| Continuous checks | Locked backend suite, full frontend tests/build/lint/Playwright, all exact-head GitHub checks; no claims from intermediate green run | Pending |
+| Review state / guarded navigation | Dirty reason/Word editor, queue switches and tabs, 51+ mixed findings, keyboard identity and save/recheck | Local integrated PASS |
+| Design / scale | FR/NL each requested viewport and actual zoom; resolved contrast, force-colours, reduced motion, real evidence and screenshot; 50/52 fixture and visible first action | Local integrated PASS |
+| Intake | 50th source and inventory editor focused, ambiguity remains unconfirmed, readback and guard | Local integrated PASS |
+| Consent / advisory | Separate revision approval and selection, authorization denial/expiry/withdrawal, no spend with engine-only, no stale result, synthetic providers only | Local integrated PASS |
+| Receipt / export | Populated scoped release and limitations, signed path/hash, partial state, visible primary download, rejected tampering, original bytes retained | Local integrated PASS |
+| DB / contracts | F tests above, complete replay at final exact commit, generated schemas/TS match, no sealed migration edits | Isolated exact migration and local integrated contract PASS; live pending |
+| Truth T1–T12 | Independent semantic IDs and known fixture facts; actual selected populated receipt, original canvas ancestor/pixel integrity, correct grants and selected D1; negative mutation checks, grayscale image and state labels | Local integrated PASS |
+| Continuous checks | Locked backend suite, full frontend tests/build/lint/Playwright, all exact-head GitHub checks; no claims from intermediate green run | Local PASS; cloud CI pending |
 | Real DEV live acceptance | Same merged HEAD, staged FR+NL synthetic 52 originals / 1,000 pages each, signed complete workflow with accurately partial scope and zero residual data | Explicit approval required; pending |
 
 ## Migration and rollback sequence (DEV only)

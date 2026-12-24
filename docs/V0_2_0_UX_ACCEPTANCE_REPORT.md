@@ -1,82 +1,84 @@
-# CaseProof v0.2.0 — UX/UI Acceptance Report
+# CaseProof v0.2.0 — integrated UX/UI acceptance
 
-**Baseline tag (untouched):** `v0.1.0` (`88a734ee6ab9e2b54f9f684328668ab356ff125d`)
-**Acceptance branch:** `feat/v02-truth-gates-and-acceptance` (`PR-C2`, stacked on PRs #310–#315)
-**Measured timestamp:** `2026-12-24T06:07:55.155Z` (from `frontend/tests/v02-ux-metrics.spec.ts` → `frontend/test-results/v02-ux-metrics.json`)
-**API calls / live DB changes:** `0` paid Requesty EU calls · `0` live `caseproof-dev` or production writes.
+**Baseline release:** `v0.1.0` (`88a734ee6ab9e2b54f9f684328668ab356ff125d`), unchanged.
+**Draft stack baseline:** PR #316 `8f1034ac9065d54aee17aba108e2d0b51e417884`.
+**Tested implementation:** `50e36295e453d8ab38b00077eccd37ad90235121` (all six corrective workstreams integrated; this documentation commit does not alter runtime code).
+**Date:** 24 December 2026. Local Windows Chromium and native WSL Python/Node. All fixtures synthetic; no production writes, live database changes or paid AI calls.
 
----
+This supersedes the earlier draft-stack acceptance report. A passing test is not a representation of a verified legal conclusion or released product. The current report does not authorize merge/deployment or migration application.
 
-## 1. Stacked Draft PR Chain
+## 1. Integrated scope and original plan crosswalk
 
-| Phase | PR | Branch | Base | Key Scope |
-| --- | --- | --- | --- | --- |
-| Phase 0 (`PR-A1`) | [PR #310](https://github.com/haytamAroui/caseproof/pull/310) | `feat/v02-p0-review-reliability` | `main` (`88a734ee`) | P0 review reliability & safety fixes (`824c8910`) |
-| Phase 1 (`PR-A2`) | [PR #311](https://github.com/haytamAroui/caseproof/pull/311) | `feat/v02-design-system-and-i18n` | `feat/v02-p0-review-reliability` | Canonical tokens, WCAG contrast audit, FR/NL/EN polish (`26d616e3`) |
-| Phase 2 (`PR-B1`) | [PR #312](https://github.com/haytamAroui/caseproof/pull/312) | `feat/v02-intake-inventory-scale` | `feat/v02-design-system-and-i18n` | 52-source Intake, 50-exhibit compact Inventory, single rights drawer (`1d902aa5`) |
-| Phase 3 (`PR-B2`) | [PR #313](https://github.com/haytamAroui/caseproof/pull/313) | `feat/v02-review-workbench-ia` | `feat/v02-intake-inventory-scale` | URL-synced tabs, lifted Luna hook, legal queue, mobile switcher (`68dc3260`) |
-| Phase 4 (`PR-C1`) | [PR #314](https://github.com/haytamAroui/caseproof/pull/314) | `feat/v02-corrections-export-receipt` | `feat/v02-review-workbench-ia` | Delta recheck, editor dirty guard, pinned export bar, 4-part DOCX with fail-closed triage counts (`ba399afe`) |
-| Phase D (`PR-DB1`) | [PR #315](https://github.com/haytamAroui/caseproof/pull/315) | `feat/v02-matter-title-and-report-order` | `feat/v02-corrections-export-receipt` | Forward migration for `cases.title` + chronological report cursor, `.hash-chip` oscillation fix, `UNVERIFIED` doc sync (`b2b556dc`) |
-| Phase 5 (`PR-C2`) | [PR #316](https://github.com/haytamAroui/caseproof/pull/316) | `feat/v02-truth-gates-and-acceptance` | `feat/v02-matter-title-and-report-order` | Truth Protocol T1–T12 CI suite, WCAG contrast CI gate, `Space Grotesk` retired, Stage 2 audit fixes & measured UX acceptance report |
+The existing #310–#316 draft chain is preserved. The final corrective branch is based directly on the original #316 head. The integrated changes must land together with the existing chain; the intermediate draft heads are not independently certified by this report. All original 27 milestones were revisited against the Design Reference v1.3 and the previous audit.
 
----
+| Plan | Implemented and exercised |
+| --- | --- |
+| M0.1 | Shared queue projection and exact page resolver; mixed-category pagination and target navigation. |
+| M0.2 | Scoped draft protection including browser Back/Forward, logout, raw replacement, legal selection/filter, and approval before edition creation. No rationale transfer across source or revision. |
+| M0.3 | Source-keyed exhibit selector, keyboard traversal, current-source preservation and distinct finding navigation. |
+| M0.4 | Labels distinguish identity, physical-page mapping, fidelity and legal/human support. No misleading combined state. |
+| M1.1 | BLUEPRINT remains the authoritative light-only design contract; versioned design and existing documentation pointers. |
+| M1.2 | Canonical tokens, CSS cleanup, resolved contrast checks and mutation tests. |
+| M1.3 | Semantic hooks rather than translated accessible-name CSS selectors; FR/NL/EN browser selectors. |
+| M1.4 | Shared primitives, semantic border shapes, neutral file chips, readable controls and focus. |
+| M1.5 | Locale coverage across intake, review, protected consent, exports, matter/reports and viewer controls; names of originals remain exact. |
+| M1.6 | One workflow navigation with responsive collapse, keyboard focus and separate global/step meaning. |
+| M2.1 | One rights drawer, exact version/receipt identifiers, focus and explicit assistance/reconciliation. |
+| M2.2 | Unified bounded source ledger, append by digest, collisions require explicit replacement, sticky next action, pending upload/readback fences. |
+| M2.3 | Single active inventory editor, exact PDF and part-bound pending mappings, no transfer or implicit confirmation, issue-first search/jump. |
+| M3.1 | Revision-specific consent, engine-only no-call path, explicit fresh grant, no silent re-dispatch, withdrawal pending across routes, lost acknowledgments remain fail-closed. |
+| M3.2 | Concise overview and URL-synced tabs; dossier-level coverage/AI separated from the active finding. |
+| M3.3 | Two reader panes on laptop, one-action focus into actual original proof, first-fold single-pane switcher at narrow widths, no horizontal overflow in tested FR/NL matrix. |
+| M3.4 | Consolidated legal sources, explicit edition provenance and scoped advice; edition change cannot create a revision before discard approval. |
+| M3.5 | Empty report recovery and signed-session navigation/recovery regressions. |
+| M4.1 | Delta rows keyed to exact canonical evidence; removed/mismatched bindings do not become resolved; new revision mandates recheck. |
+| M4.2 | Structured/native Word candidate controls, unsaved editing guard, exact activation and recovery routes; no implied full Word fidelity in browser. |
+| M4.3 | Primary selected-release download and partial-scope notice preceding long source manifest; bounded disclosure/history, hash-bound download. |
+| M4.4 | Localized four-part review receipt in DOCX/Markdown, original page/source attribution, explicit human decisions and scope; raw state preserved and Markdown input inert. Existing signed manifest and historical bytes unchanged. |
+| MD.1 | Draft additive migration: normalized nullable titles, real creation timestamp and separate chronological v2 RPC while preserving v1. Isolated PostgreSQL replay passed. |
+| MD.2 | Scoped matter names/search, chronological reports, composite cursor, legacy bookmark reset and truthful errors. |
+| MD.3 | Reconciled historical UNVERIFIED semantics with signed engine abstention; no retroactive reclassification. |
+| M5.1 | Populated T1–T12 truth fixtures, actual AI border/state and consent gate, real source rendering, actor/time, selected partial release and forbidden claims. |
+| M5.2 | All seven FR/NL viewport combinations, genuine Chromium 200% zoom, original raster content, 52/50-source scale, export positioning, axe, forced-colors and reduced-motion. |
 
-## 2. Measured UX Acceptance Metrics (`v0.2.0`)
+## 2. Measured local UX evidence
 
-All values below are copied verbatim from the measured `v02-ux-metrics.spec.ts` run (`2026-12-24T06:07:55.155Z`):
+The benchmark uses a frozen synthetic 120-finding report with selected, mapped `ref-002`, mixed PDF SHA-256 `083ee38e77feeb68d8683e39b266769f361fa68c854e9f8ad5ed8af3ea8e14f0` (1,586 bytes). Numbers below are measured on the final layout code (isolated integration run at 15:55 UTC); timings are not production SLAs. Values in the final complete run may differ slightly with browser scheduling.
 
-| Surface / Metric | Target | Measured (`v0.2.0`) | Result |
-| --- | --- | --- | --- |
-| **Sources (52 originals)** — document height | Bounded & navigable | `2966 px` | Measured |
-| **Sources (52 originals)** — sticky Next Action bar bottom Y (`1440×900`) | `<= 900 px` (within initial viewport) | `900 px` (`sticky_within_viewport: true`) | PASS |
-| **Inventory (50 prebound PDFs)** — mounted `<select>` count | `<= 3` | `3` | PASS |
-| **Inventory (50 prebound PDFs)** — document height | Compact table | `1470 px` | Measured |
-| **Workbench (120 FR/NL findings)** — `1440×900` horizontal overflow | `<= 1 px` | `0 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `1366×768` overflow / draft width | `overflow <= 1 px` | `0 px` / `402 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `1280×844` overflow / draft width | `overflow <= 1 px` | `0 px` / `316 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `1024×768` overflow | `<= 1 px` | `0 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `768×1024` overflow | `<= 1 px` | `0 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `390×844` overflow / mobile switcher Y–bottom | `overflow <= 1 px`; bottom `<= 844 px` | `0 px` / `623–688 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `320×844` overflow / mobile switcher Y–bottom | `overflow <= 1 px`; bottom `<= 844 px` | `0 px` / `672–753 px` | PASS |
-| **Workbench (120 FR/NL findings)** — `200%` zoom (`720×450`) overflow | `<= 1 px` | `0 px` | PASS |
-| **Export (2 vs 52 sources)** — desktop Download button Y (`1440×900`) | `\|y52 - y2\| <= 8 px` | `684 px → 684 px` (`delta: 0 px`) | PASS |
-| **Export (2 vs 52 sources)** — mobile Download button Y (`390×844`) | `\|y52 - y2\| <= 8 px` | `1161 px → 1161 px` (`delta: 0 px`) | PASS |
-| **Accessibility** — Axe serious/critical violations (FR) | `0` | `0` | PASS |
-| **Accessibility** — Axe serious/critical violations (NL) | `0` | `0` | PASS |
-| **Accessibility** — Forced-colors + reduced-motion overflow | `<= 1 px` | `0 px` | PASS |
+| Surface | Corrected measurement |
+| --- | --- |
+| Sources, 52 originals, desktop | Document height 959 px; sticky next action bottom y=869 of 900. |
+| Inventory, 50 prebound PDF entries | 1,592 px document height; 3 mounted selects, exactly one active editor. |
+| Review 1440×900 FR/NL | Draft width 476, source pane 400 px. Original renders in split mode, initial top y842/866; 0 required actions to reach visible top. |
+| Review 1366×768 FR/NL | Draft width 656, source pane 400. Initial source starts below fold (y907/931); visible Source focus at y415, one click scrolls/focuses original to y12. |
+| Review 1280×844 FR/NL | Draft width 570, source pane 400; same explicit one-click source focus, original y12. |
+| Review 1024×768 and 768×1024 FR/NL | Single-pane switcher y105–118, one tap, original canvas y344–345. |
+| Review 390×844 FR/NL | Switcher y103/116; one tap; actual canvas y462/488. |
+| Review 320×844 FR/NL | Switcher y103/116; one tap; actual canvas y522/523. Long bilingual status wraps. |
+| All 14 viewport combinations | 0 horizontal overflow; nonwhite source canvas pixels 1,205–18,626; exact proof reachable with 0–1 actions. Local layout-to-ready proof 154–288 ms on this small synthetic PDF only. |
+| Signed export, 2 vs 52 original sources | Desktop Download y355 both; mobile y484 both; 0 px delta; scope visible before action. |
+| Accessibility | Axe serious/critical FR and NL: 0; forced-colors overflow 0. Resolved 42 CSS contrast pairs pass; controls ≥3:1. |
+| Genuine 200% Chromium tab zoom | Actual browser zoom 2.0, CSS viewport 1422×804/DPR1 → 711×402/DPR2; visualViewport.scale remains 1 (not pinch, not mere resize). FR/NL switcher y103/116, real original canvas y344; 27,806 nonwhite pixels, overflow 0. Valid FR compositor screenshot captured separately; NL proof is DOM/canvas evidence rather than screenshot. |
 
-**Mobile switcher note:** After hoisting `.mobile-pane-switcher` above `.report-failure-banners` and compacting `< 768 px` workbench chrome, the switcher sits cleanly inside the initial `844 px` viewport on both `390×844` (`623–688 px`, improved from `768 px`) and `320×844` (`672–753 px`, improved from `818 px`), displaying the selected finding label and category alongside the 1-tap pane toggle.
+This benchmark does not claim that every page is entirely visible without scrolling or that every document is legible. The prior 720×450 viewport-only test is now labeled narrow reflow, not 200% browser zoom. Physical iOS Safari and practitioner visual/Word print fidelity are untested by this local Chromium run.
 
----
+## 3. Corrective quality and release checks
 
-## 3. Automated Quality & Truth Gates
+| Gate | Evidence |
+| --- | --- |
+| Full backend suite | 4,969 passed, 34 skipped (5,003 collected), 17 warnings, 396.39 s on c5d0e7f; no subsequent changes to backend, migrations or backend tests (verified diff to corrected HEAD). No live tests inferred from skips. |
+| Backend contracts and architecture | Ruff, architecture checker and generated frontend contract pass. Strict mypy 12 affected production modules/contrast script pass. Existing disposable scripts are not blanket strict-mypy-clean; CI does not require that unsupported broader target. |
+| Migration | `20261224120000_caseproof_matter_title_and_report_order.sql`, SHA-256 `63877c2f76c157d317a29b7782139825eb435240889c9ad4cb1f71a3661090f3`; isolated PostgreSQL 16 fresh replay of all 86 candidate migration files passed (legacy row, v1 compatibility, exact v2 ordering, foreign/revoked/deleted isolation, role claims simulated). No live database application. |
+| Frontend | Final strict native WSL policy/contract/lint/typecheck/unit/build: PASS: 44 files, 249/249 tests; policy, generated contracts, ESLint, Prettier, strict types and production build; exit 0.. |
+| Browser | Final Chromium regression, synthetic fixtures and local API evidence-status test: PASS: 186/186 tests on exact implementation, 2.1 minutes, 0 failed, 0 skipped; exit 0.. |
+| Exact revision and engine authority | Regression tests cover wrong identity, stale drafts/receipts, lost consent DELETE, historical snapshots, evidence mismatch and no AI authority upgrade. |
+| Signed DOCX and Markdown | Real locally generated synthetic signed DOCX downloaded and digest-matched in both languages; partial-scope and artifact binding preserved, tamper regressions and injection-safe Markdown. No claim of qualified electronic signature. |
 
-| Gate | Command / Spec | Result |
-| --- | --- | --- |
-| **Truth Rules T1–T12 + WCAG 1.4.11** | `frontend/tests/truth-protocol.spec.ts` | PASS (AI-off zero `POST /luna-queue`, T1 dashed AI cards with zero success tone, T2 non-green color + non-empty reason, T4 expanded raw `snake_case` leak scan in EN/FR/NL, T5 dashed `impossible` pill border, T6 visible scope notice on Verification PASS row + Legal tab, T7 actor+timestamp, T8 `UNVERIFIED`, T9 PDF `<canvas>` `filter === 'none'`, T10 forbidden-claim scan across Verification/Legal/Exports, T11 AI-off hidden tab & Legal advisory, T12 `InventoryScreen` 5-min/Requesty EU/non-recall disclosure + `DELETE /consent` revoke) |
-| **Palette Contrast Audit (CI wired)** | `python scripts/contrast_audit.py frontend/src/app/contrast-pairs.v1.json` | **26/26 PASS** (wired into `.github/workflows/frontend-foundation.yml`) |
-| **Font Asset Cleanup** | `frontend/dist/assets/space-grotesk*` count | **`0`** (`Space Grotesk` `@font-face` retired from `theme.css`) |
-| **Frontend Static Checks** | `policy:check`, `contracts:check`, `lint` (ESLint + boundaries + Prettier), `typecheck`, `build` | **ALL PASS** |
-| **Frontend Unit Tests** | `vitest run` | **40/40 files · 201/201 tests PASS** |
-| **Playwright Browser Suite (24 specs)** | All `tests/*.spec.ts` except Linux-only `server-evidence-status.spec.ts` | **161/161 PASS** (`2.5m`, zero failures, zero retries) |
-| **Backend Architecture & Contracts (WSL)** | `check_architecture.py` + `generate_frontend_contract --check` | **PASS** |
-| **Phase D Backend Migration & API Tests (WSL)** | `ruff`, `mypy --explicit-package-bases`, 22-file `pytest` suite (incl. `test_matter_title_and_report_order_migration.py`) | **321/321 PASS** (320/321 + `test_reviewed_edition_local_runner.py` 4/4 after updating `scripts/run_reviewed_edition_postgres.py`) |
+During integration the browser exposed two obsolete closed viewer fixture assumptions, old mobile navigation selector, deliberate 404 incorrectly claimed as an accepted recheck, and genuine laptop proof visibility/NL 320px overflow. The fixtures now represent actual contracts; product changes establish reachable original focus and wrapping rather than disabling assertions. The final exact local matrix passed, including genuine zoom, 14 viewport combinations, and the isolated real API evidence-status test.
 
----
+## 4. Remaining release gates
 
-## 4. Notable Defects Caught & Fixed During Deep Audits
-
-- **Phase 1:** 13 higher-specificity CSS overrides of `--control-line` restored to `#8a8f96`.
-- **Phase 2:** `390 px` horizontal overflow caused by flexbox `margin: auto` overriding `align-items: stretch` on `.app-content-column > main`.
-- **Phase 3 (P0 safety):** `setParams(..., { replace: true })` wiped `location.state.skipAdditionalReview`, which would have re-dispatched `POST /luna-queue` after Engine-Only or failed consent; latched per `${session.epoch}:${caseId}:${briefId}:${snapshot}` and preserved `state: location.state` on all 8 `setParams` calls in `ReportScreen.tsx`.
-- **Phase D (P1 UX):** `.hash-chip:hover` wrapped from 1 → 2 lines (`+20.3 px`), pushing the chip out from under the pointer and causing a 60 fps infinite reflow oscillation loop that blocked clicking `Next reports`; replaced with non-layout-shifting hover/focus styling.
-- **Phase 5 (T1 coverage & Stage 2 audit):** Added `data-origin="ai"` on `LunaDeepReview.tsx` / `LegalModelAdvisory.tsx` / `SelectedClaimAdvisory.tsx`; gated `POST /luna-queue` on `consentQuery.status === 'success'`; fixed `RecheckDeltaTable` (`prev && !curr` classified as `removed`, never `resolved`, plus `contradicted`/`qualified` and full dimension diff); guarded dirty transitions across `ReportScreen`, `CorrectionPanel`, `InventoryScreen`, `PageMappingsEditor`, and `DocxEditor`; fixed `InventoryScreen` `uniqueRows` counts/search, `SourceRightsPanel` version label/remount guard, `IntakeScreen` queue removal cleanup, `LegalScreen` UUID/KPI/empty-state/tablist a11y, `ExportsScreen` pure `sourceSearchState`/UUID/abort-ref/Brussels timestamps, `MattersScreen`/`ReportsScreen` invalid-date guards & i18n, and removed conflicting legacy `@media (max-width: 1279/1250/1050)` rules in `theme.css`.
-
----
-
-## 5. Remaining Owner Gates (Not Executed Autonomously)
-
-1. **PR Reviews & Merges:** Review and merge stacked draft PRs #310 → #311 → #312 → #313 → #314 → #315 → `PR-C2` in order (none merged autonomously).
-2. **Live `caseproof-dev` Migration (`PR-DB1`):** After owner approval, apply `supabase/migrations/20261224120000_caseproof_matter_title_and_report_order.sql` to `caseproof-dev` (`ldwmocpxwskvhoojndrd`) via connected Supabase MCP `apply_migration`, then verify with `list_migrations`, read-only RLS checks, and `get_advisors`.
-3. **Linux CI Execution:** Confirm GitHub Actions runs on each PR HEAD, including `frontend/tests/server-evidence-status.spec.ts` (skipped on Windows due to `.venv/Scripts/python.exe`).
-4. **Live AI & Practitioner Pilot Validation:** Keep paid Requesty EU evaluation and 3–5 anonymized Belgian litigation dossier pilot trials strictly separate after `v0.2.0` UI merges.
+1. Publish one integrated candidate to the final draft stack, then run full cloud CI on that exact tree; no claim that the old draft-head CI validates these changes. Merge/deploy only the complete reviewed chain, not partially corrected intermediate states. Preserve v0.1.0.
+2. The new additive DEV migration needs separate review and explicit database approval; follow `V0_2_0_RELEASE_GATE_RUNBOOK.md`. No `caseproof-dev` or production SQL was executed in this UX task.
+3. After the merged app/DB cutover, run a separately authorized full-scale signed FR/NL synthetic acceptance; keep paid AI evaluation, Word/native print fidelity, and law-firm pilot separate from this local UI release verification.
+4. No confidential dossier or production data was accessed. All browser API routes use synthetic fixtures/isolated local services, not actual Requesty or live legal-source acquisition.
