@@ -30,10 +30,11 @@ const report = {
 };
 test('P6 NL/FR/EN, keyboard, reflow, reduced motion, forced colors and axe', async ({
   page,
+  baseURL,
 }) => {
   const external: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).origin !== 'http://127.0.0.1:4173')
+    if (new URL(request.url()).origin !== new URL(baseURL!).origin)
       external.push(request.url());
   });
   await page.addInitScript(() => {
