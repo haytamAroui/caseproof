@@ -1072,7 +1072,7 @@ function ReportScreenContent({
             </section>
             <SplitHandle
               containerRef={layoutRef}
-              label="Resize findings queue"
+              label={t('resizeFindingsQueue')}
               value={queueWidth}
               min={240}
               max={420}
@@ -1563,7 +1563,7 @@ function FindingInspection({
         {readingMode === 'split' && (
           <SplitHandle
             containerRef={readerRef}
-            label="Resize draft and source panels"
+            label={t('resizeDraftSourcePanels')}
             value={sourceWidth}
             min={360}
             max={560}

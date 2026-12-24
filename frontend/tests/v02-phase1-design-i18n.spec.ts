@@ -246,6 +246,26 @@ test('Phase 1 design system: single canonical tokens, neutral PDF chip, 17px dra
       const evidence = await page.locator('.cockpit-evidence').boundingBox();
       expect(draft?.width).toBeGreaterThanOrEqual(360);
       expect(evidence?.width).toBeGreaterThanOrEqual(360);
+      if (width === 1440) {
+        await expect(
+          page.getByRole('separator', {
+            name:
+              lang === 'FR'
+                ? 'Redimensionner la liste des constats'
+                : 'Breedte van de bevindingenlijst aanpassen',
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('separator', {
+            name:
+              lang === 'FR'
+                ? 'Redimensionner les panneaux du projet et de la source'
+                : 'Breedte van de ontwerp- en bronpanelen aanpassen',
+            exact: true,
+          }),
+        ).toBeVisible();
+      }
     }
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });

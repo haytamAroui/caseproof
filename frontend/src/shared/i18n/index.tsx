@@ -23,6 +23,8 @@ export function detectInitialLocale(
 
 const MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
+    resizeFindingsQueue: 'Resize findings queue',
+    resizeDraftSourcePanels: 'Resize draft and source panels',
     svAria: 'Preserved PDF inspection',
     svOpening: 'Opening the authorized source…',
     svRefPageSpaces: 'Reference page spaces',
@@ -1181,6 +1183,9 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalFilterAll: 'All',
   },
   fr: {
+    resizeFindingsQueue: 'Redimensionner la liste des constats',
+    resizeDraftSourcePanels:
+      'Redimensionner les panneaux du projet et de la source',
     svAria: 'Inspection du PDF conservé',
     svOpening: 'Ouverture de la source autorisée…',
     svRefPageSpaces: 'Espaces de pagination de la référence',
@@ -2369,6 +2374,8 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalFilterAll: 'Tout',
   },
   nl: {
+    resizeFindingsQueue: 'Breedte van de bevindingenlijst aanpassen',
+    resizeDraftSourcePanels: 'Breedte van de ontwerp- en bronpanelen aanpassen',
     svAria: 'Inspectie van bewaarde PDF',
     svOpening: 'De geautoriseerde bron wordt geopend…',
     svRefPageSpaces: 'Paginastelsels van de verwijzing',
