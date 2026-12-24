@@ -77,3 +77,32 @@ def test_missing_snapshot_never_falls_back_to_an_unpinned_export(monkeypatch):
     monkeypatch.setattr(live, "json_request", lambda *args: pytest.fail("invalid snapshot sent"))
     with pytest.raises(RuntimeError, match="INVALID_EXPECTED_SNAPSHOT"):
         live.correction_export("signed-owner", BASE, dict(AFTER, snapshot_hash=""), decisions=[])
+
+
+def test_fixture_reads_every_exact_snapshot_region_before_attestation(monkeypatch):
+    import hashlib
+    import io
+
+    from PIL import Image
+
+    output = io.BytesIO()
+    Image.new("RGB", (16, 16), "white").save(output, format="PNG")
+    png = output.getvalue()
+    digest = hashlib.sha256(png).hexdigest()
+    regions = [{"region_id": key * 64, "crop_sha256": digest} for key in ("d", "c")]
+    seen = []
+
+    def signed_get(token, method, path):
+        assert (token, method) == ("signed-owner", "GET")
+        seen.append(path)
+        return 200, png
+
+    monkeypatch.setattr(live, "request", signed_get)
+    finding = {"visual_assessment": {"regions": regions}}
+    assert live.read_reviewed_visual_regions("signed-owner", BASE, AFTER["snapshot_hash"], finding) == ["c" * 64, "d" * 64]
+    assert seen == [BASE + f"/snapshots/{AFTER['snapshot_hash']}/regions/{r['region_id']}/crop" for r in regions]
+    assert live.read_reviewed_visual_regions("signed-owner", BASE, AFTER["snapshot_hash"], {}) == []
+    for failed in (lambda *args: (403, png), lambda *args: (200, png + b"tampered")):
+        monkeypatch.setattr(live, "request", failed)
+        with pytest.raises(RuntimeError, match="DOSSIER_VISUAL_CROP_HASH_FAILED"):
+            live.read_reviewed_visual_regions("signed-owner", BASE, AFTER["snapshot_hash"], finding)
