@@ -160,6 +160,14 @@ function requireNoClaimOfCertification(text: string) {
   const folded = text.replaceAll('’', "'").toLowerCase();
   const affirmative = folded
     .replace(
+      "not a qualified electronic signature, lawyer approval or constat d'huissier.",
+      '',
+    )
+    .replace(
+      "neither is a qualified electronic signature or constat d'huissier.",
+      '',
+    )
+    .replace(
       /not (?:a |an )?(?:qualified electronic signature|certified(?: document)?|constat d'huissier)/g,
       '',
     )
@@ -578,6 +586,8 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
     .poll(async () => (await evidenceFilters(page)).nonwhite)
     .toBeGreaterThan(10);
   await expect(page.locator('.report-overview-bar')).toBeVisible();
+  await page.getByRole('button', { name: 'Show all', exact: true }).click();
+  await expect(page.locator('[data-reference-id="r-match"]')).toBeVisible();
 
   // T11: AI-off renders zero [data-origin="ai"] elements, hides AI review tab,
   // and never dispatches POST /deep-review/luna-queue.
@@ -650,6 +660,7 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   });
 
   // T7: Saved human decision displays actor and Brussels timestamp.
+  await expect(page.locator('.review-panel')).toContainText('reviewer-be-01');
   const reviewHistory =
     (await page.locator('.review-panel').textContent()) ?? '';
   const requireHumanAttribution = (s: string) => {
@@ -744,6 +755,7 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
     corpusText = (await badge.textContent()) ?? '';
   requireOutOfCorpus(corpusTone, corpusText);
   expect(() => requireOutOfCorpus('success', corpusText)).toThrow('T8');
+  await expect(unverifiedSummary).toContainText(/(?:edition|corpus)/i);
   await unverifiedSummary.click();
   const details = unverifiedSummary.locator('..');
   await expect(details.locator('p').first()).toBeVisible();
@@ -779,17 +791,36 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   await page.goto(
     `/workspace/matters/${caseId}/exports?brief=${briefId}&snapshot=${snapshot}`,
   );
+  await page.getByRole('button', { name: 'Connect session' }).click();
   await page.getByRole('button', { name: /Select release/i }).click();
   const selected = page.locator('.selected-release-card');
   await expect(selected).toBeVisible();
-  const exportsBody = (await selected.textContent()) ?? '';
-  requireNoClaimOfCertification(exportsBody);
-  expect(exportsBody).toContain(
-    'Synthetic partial scope; legal argument not assessed.',
-  );
   await expect(
-    selected.locator(`code[title="${'e'.repeat(64)}"]`),
+    selected.getByText('Partial review — incomplete', { exact: true }),
   ).toBeVisible();
+  const warning = selected.locator('.export-scope-warning');
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText(
+    'Machine checks do not establish legal support or approve filing.',
+  );
+  await expect(warning).toContainText('Not a qualified electronic signature');
+  await warning
+    .getByText('All frozen scope limitations', { exact: true })
+    .click();
+  await expect(
+    warning.getByText('Synthetic partial scope; legal argument not assessed.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await selected
+    .locator('details.export-integrity-disclosure > summary')
+    .click();
+  await expect(
+    selected.getByLabel('Manifest SHA-256', { exact: true }),
+  ).toHaveValue('e'.repeat(64));
+  const exportsBody = (await selected.innerText()) ?? '';
+  requireNoClaimOfCertification(exportsBody);
+
   expect(
     await selected.locator('svg[data-role="seal"], svg.seal-svg').count(),
   ).toBe(0);
