@@ -372,6 +372,7 @@ def test_does_not_wire_database_or_enable_approval_api() -> None:
         "20261223150000_caseproof_signed_ocr_geometry_batch.sql",
         "20261223160000_caseproof_signed_rights_bundle_snapshot.sql",
         "20261224120000_caseproof_matter_title_and_report_order.sql",
+        "20261224213000_caseproof_m05_stale_recovery.sql",
         "20261031112127_signed_page_worker.sql",
         "20261031234906_dossier_draft_revisions.sql",
         "20261031235117_dossier_draft_revision_fk_indexes.sql",

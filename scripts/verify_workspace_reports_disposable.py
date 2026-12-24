@@ -12,9 +12,15 @@ def main():
     env = _env()
     before = {}
 
-    def before_final(current_env, path):
-        assert path.name == "20261224120000_caseproof_matter_title_and_report_order.sql"
-        # This row predates the new title column. Verify preservation after upgrade.
+    title_migration = "20261224120000_caseproof_matter_title_and_report_order.sql"
+
+    def before_title(current_env, path):
+        assert path.name == title_migration
+        # This row must genuinely predate the title column, even when later
+        # migrations are appended to the full disposable installation.
+        assert _run("select not exists(select 1 from information_schema.columns "
+                    "where table_schema='caseproof' and table_name='cases' and column_name='title')",
+                    current_env) == 't'
         _run(f"""
 insert into auth.users(id,instance_id) values('{owner}','{org}'),('{guest}','{org}'),('{foreign}','{org2}');
 insert into caseproof.organizations(id,display_name) values('{org}','F1 synthetic'),('{org2}','Foreign');
@@ -29,7 +35,11 @@ insert into caseproof._m1_matter_grants(org_id,case_id,user_id,role,permissions)
         before["legacy_rpc"] = _run("select pg_get_functiondef('public.caseproof_workspace_reports(uuid,text)'::regprocedure)", current_env)
         before["created"] = _run(f"select created_at from caseproof.cases where id='{legacy}'", current_env)
 
-    install(before_final_migration=before_final)
+    install(before_migration=(title_migration, before_title))
+    # The named hook is not a replay stop condition: the additive recovery
+    # migration must have been applied too.
+    assert _run("select count(*) from supabase_migrations.schema_migrations "
+                "where version in ('20261224120000','20261224213000')", env) == '2'
     assert Path('db/proposals/PIV-F1_workspace_report_catalog.sql').read_bytes() == Path('supabase/migrations/20261101205446_workspace_f1_report_catalog.sql').read_bytes()
     assert _run("select pg_get_functiondef('public.caseproof_workspace_reports(uuid,text)'::regprocedure)", env) == before["legacy_rpc"]
     assert _run(f"select title is null from caseproof.cases where id='{legacy}'", env) == "t"

@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 from scripts.audit_migration_inventory import ROOT, SNAPSHOT
+from scripts.disposable_replay_candidate import replay_plan
 from scripts.fresh_supabase_cli_profile import validate_environment
 from scripts.probe_supabase_cli_local import (
     CLI_VERSION,
@@ -43,13 +44,18 @@ EDITION_CHOICES = ROOT / "supabase/migrations/20261223140000_caseproof_reviewed_
 GEOMETRY_BATCH = ROOT / "supabase/migrations/20261223150000_caseproof_signed_ocr_geometry_batch.sql"
 RIGHTS_BUNDLE = ROOT / "supabase/migrations/20261223160000_caseproof_signed_rights_bundle_snapshot.sql"
 MATTER_TITLE_REPORT_ORDER = ROOT / "supabase/migrations/20261224120000_caseproof_matter_title_and_report_order.sql"
-PENDING = (PR204, HARDENING, CONDITIONS, OMISSION, RIGHTS_RECORDED, LUNA_LEDGER, LEGAL_DECISIONS, MULTI_EXHIBIT, SCALABLE_OCR, MANIFEST_CAPACITY, EDITION_CHOICES, GEOMETRY_BATCH, RIGHTS_BUNDLE, MATTER_TITLE_REPORT_ORDER)
+STALE_RECOVERY = ROOT / "supabase/migrations/20261224213000_caseproof_m05_stale_recovery.sql"
+PENDING = (PR204, HARDENING, CONDITIONS, OMISSION, RIGHTS_RECORDED, LUNA_LEDGER, LEGAL_DECISIONS, MULTI_EXHIBIT, SCALABLE_OCR, MANIFEST_CAPACITY, EDITION_CHOICES, GEOMETRY_BATCH, RIGHTS_BUNDLE, MATTER_TITLE_REPORT_ORDER, STALE_RECOVERY)
 BASE_COUNT = 74
 HISTORY_COUNT = 78
 APPLY = re.compile(r"Applying migration ([0-9]{14}_[A-Za-z0-9_-]+\.sql)")
 
 
 def historical_sources() -> list[tuple[str, Path, str]]:
+    # Never label a partial pending replay as the current upgrade candidate.
+    # The complete canonical manifest and reviewed append bytes must agree.
+    if replay_plan()[-len(PENDING):] != list(PENDING):
+        raise ValueError("Historical pending suffix does not cover the current reviewed candidate")
     report = verify_lineage()
     if report["all_applied_sql_receipts_locatable"] is not True:
         raise ValueError("Migration lineage verification failed")
