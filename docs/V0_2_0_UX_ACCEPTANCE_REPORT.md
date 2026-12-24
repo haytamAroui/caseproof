@@ -2,7 +2,7 @@
 
 **Baseline release:** `v0.1.0` (`88a734ee6ab9e2b54f9f684328668ab356ff125d`), unchanged.
 **Draft stack baseline:** PR #316 `8f1034ac9065d54aee17aba108e2d0b51e417884`.
-**Tested implementation:** `50e36295e453d8ab38b00077eccd37ad90235121` (all six corrective workstreams integrated; this documentation commit does not alter runtime code).
+**Tested implementation:** `36aaedb1e74be48ddc52a545a0392b9c5f00e9f8` (all six workstreams plus the packaged-navigation follow-up; this documentation commit does not alter runtime code).
 **Date:** 24 December 2026. Local Windows Chromium and native WSL Python/Node. All fixtures synthetic; no production writes, live database changes or paid AI calls.
 
 This supersedes the earlier draft-stack acceptance report. A passing test is not a representation of a verified legal conclusion or released product. The current report does not authorize merge/deployment or migration application.
@@ -66,15 +66,24 @@ This benchmark does not claim that every page is entirely visible without scroll
 
 | Gate | Evidence |
 | --- | --- |
-| Full backend suite | 4,969 passed, 34 skipped (5,003 collected), 17 warnings, 396.39 s on c5d0e7f; no subsequent changes to backend, migrations or backend tests (verified diff to corrected HEAD). No live tests inferred from skips. |
+| Full backend suite | 4,969 passed, 34 skipped (5,003 collected), 17 warnings, 396.39 s on c5d0e7f; no subsequent production backend, migrations or backend test changes (verified diff); the packaged browser probe script changed and its targeted loopback regressions were rerun. No live tests inferred from skips. |
 | Backend contracts and architecture | Ruff, architecture checker and generated frontend contract pass. Strict mypy 12 affected production modules/contrast script pass. Existing disposable scripts are not blanket strict-mypy-clean; CI does not require that unsupported broader target. |
 | Migration | `20261224120000_caseproof_matter_title_and_report_order.sql`, SHA-256 `63877c2f76c157d317a29b7782139825eb435240889c9ad4cb1f71a3661090f3`; isolated PostgreSQL 16 fresh replay of all 86 candidate migration files passed (legacy row, v1 compatibility, exact v2 ordering, foreign/revoked/deleted isolation, role claims simulated). No live database application. |
 | Frontend | Final strict native WSL policy/contract/lint/typecheck/unit/build: PASS: 44 files, 249/249 tests; policy, generated contracts, ESLint, Prettier, strict types and production build; exit 0.. |
-| Browser | Final Chromium regression, synthetic fixtures and local API evidence-status test: PASS: 186/186 tests on exact implementation, 2.1 minutes, 0 failed, 0 skipped; exit 0.. |
+| Browser | Final Chromium regression, synthetic fixtures and local API evidence-status test: PASS: 188/188 tests on exact final implementation, 1.9 minutes, 0 failed, 0 skipped; exit 0.. |
 | Exact revision and engine authority | Regression tests cover wrong identity, stale drafts/receipts, lost consent DELETE, historical snapshots, evidence mismatch and no AI authority upgrade. |
 | Signed DOCX and Markdown | Real locally generated synthetic signed DOCX downloaded and digest-matched in both languages; partial-scope and artifact binding preserved, tamper regressions and injection-safe Markdown. No claim of qualified electronic signature. |
 
 During integration the browser exposed two obsolete closed viewer fixture assumptions, old mobile navigation selector, deliberate 404 incorrectly claimed as an accepted recheck, and genuine laptop proof visibility/NL 320px overflow. The fixtures now represent actual contracts; product changes establish reachable original focus and wrapping rather than disabling assertions. The final exact local matrix passed, including genuine zoom, 14 viewport combinations, and the isolated real API evidence-status test.
+
+### Cloud-check follow-up (17:21 CET)
+
+On the first published head `d1b9235`, 27 of 28 pull-request workflows succeeded. The packaged disposable workflow (`51620017862`) reached actual synthetic signed DOCX download, manifest digest match and reopen, then failed on an obsolete navigation landmark in `scripts/packaged_dossier_probe.py`. The new contextual menu replaces that landmark. The new 390px reproduction also found the sticky reader switcher intercepting the expanded menu. The production fix elevates the open workflow menu above the reader only while expanded. The acceptance probe now follows that menu (desktop or collapsed mobile), asserts the catalogue URL, selects the exact matter ID and keeps all historical reopening, confidential isolation, signature and authorization assertions. No forced click, direct URL bypass, skipped test or relaxed policy.
+
+- Before fix: mobile real-browser click blocked by sticky Queue button; after fix desktop and 390px historical catalogue/reopening tests passed.
+- Exact Python helper exercised against actual built local app using synthetic routes (1600px and 390px), both passed, with active session and the historical read-only state.
+- Packaged selected-advisory opt-in browser tests 3/3 passed with synthetic loopback traffic. Full local Docker/Supabase packaging is not available on the Windows host, so the complete packaged job remains an explicit cloud gate.
+- Full browser suite 188/188 on `36aaedb`; 249/249 frontend units, lint, types, architecture, contracts, contrast and build passed again. Production backend and migration unchanged from previous full suite.
 
 ## 4. Remaining release gates
 
