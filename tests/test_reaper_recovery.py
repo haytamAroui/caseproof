@@ -18,6 +18,7 @@ class Fixture:
         self.absent = []
         self.absent_matters = []
         self.proven_matters = [CASE]
+        self.prefixes_override = None
         self.absent_accounts = []
         self.retained_accounts = []
         self.deletable_accounts = ["owner:" + OWNER]
@@ -30,7 +31,7 @@ class Fixture:
             for kind, value in self.items
         ])
         monkeypatch.setattr(recovery, "_remove_original", self.remove)
-        monkeypatch.setattr(recovery, "verify_storage_empty", self.verify)
+        monkeypatch.setattr(recovery, "verify_storage_prefixes_empty", self.verify)
         monkeypatch.setattr(recovery, "forget", self.forget)
         monkeypatch.setattr(recovery, "GoTrueDevAdmin", lambda _: self)
 
@@ -42,6 +43,8 @@ class Fixture:
         if action == "recovery_manifest":
             return {
                 "storage_paths": self.paths.copy(), "absent_email_reservations": self.absent.copy(),
+                "storage_prefixes": ([f"{ORG}/{matter}" for matter in self.proven_matters]
+                                     if self.prefixes_override is None else self.prefixes_override),
                 "absent_matters": self.absent_matters.copy(), "absent_auth_accounts": self.absent_accounts.copy(),
                 "deletable_auth_accounts": self.deletable_accounts.copy(),
                 "retained_shared_auth": self.retained_accounts.copy(),
@@ -57,15 +60,18 @@ class Fixture:
     def forget(self, _, run, kind, value):
         assert run == RUN and kind != "run"
         self.items.remove((kind, value))
+        for entries in (self.absent, self.absent_matters, self.absent_accounts, self.deletable_accounts):
+            if value in entries:
+                entries.remove(value)
 
     def remove(self, _, ref):
         self.events.append("delete_storage")
         self.paths.remove(ref.path)
 
-    def verify(self, _, paths):
+    def verify(self, _, prefixes):
         self.events.append("verify_storage")
         assert not self.paths
-        assert set(paths) <= {PATH}
+        assert prefixes == {f"{ORG}/{matter}/" for matter in self.proven_matters}
 
     def journey(self, owner):
         assert owner == OWNER
@@ -82,6 +88,9 @@ class Fixture:
     def delete(self, identity):
         assert identity == OWNER
         self.events.append("delete_auth")
+        resource = "owner:" + identity
+        self.deletable_accounts.remove(resource)
+        self.absent_accounts.append(resource)
 
 
 def test_recover_unjournalled_exact_original(monkeypatch):
@@ -90,7 +99,7 @@ def test_recover_unjournalled_exact_original(monkeypatch):
     assert not fx.items
     assert fx.events == [
         "recovery_manifest", "delete_storage", "verify_storage", "recovery_manifest",
-        "journey", "delete_auth", "finish_empty",
+        "journey", "recovery_manifest", "recovery_manifest", "delete_auth", "recovery_manifest", "finish_empty",
     ]
 
 
@@ -242,10 +251,105 @@ def test_extra_case_must_have_independent_server_proof(monkeypatch):
     fx = Fixture(monkeypatch)
     fx.proven_matters.append(DOC)
     fx.paths.append(PATH.replace(CASE, DOC))
-    def check_paths(_, paths):
-        assert set(paths) == {PATH, PATH.replace(CASE, DOC)}
 
-    monkeypatch.setattr(recovery, "verify_storage_empty", check_paths)
     recovery.recover_stale_run(RUN, "fake")
     assert fx.events.count("delete_storage") == 2
     assert not fx.items
+
+
+@pytest.mark.parametrize("prefixes", [[], [f"{CASE}/{ORG}"], [f"{ORG}/{CASE}/"], [f"{ORG}/{CASE}", f"{DOC}/{CASE}"]])
+def test_unproved_storage_prefixes_block_recovery_before_any_write(monkeypatch, prefixes):
+    fx = Fixture(monkeypatch)
+    fx.paths.clear()
+    fx.prefixes_override = prefixes
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.MANIFEST
+    assert fx.events == ["recovery_manifest"]
+    assert ("run", RUN) in fx.items
+
+
+def test_replay_after_unjournalled_delete_always_lists_exact_matter_prefix(monkeypatch):
+    fx = Fixture(monkeypatch)
+    original_remove = fx.remove
+
+    def lost_response(key, ref):
+        original_remove(key, ref)
+        raise RuntimeError("interrupted after delete")
+
+    monkeypatch.setattr(recovery, "_remove_original", lost_response)
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.OBJECTS
+    assert not fx.paths and ("storage_file", PATH) not in fx.items and ("run", RUN) in fx.items
+    fx.events.clear()
+    monkeypatch.setattr(recovery, "_remove_original", original_remove)
+    recovery.recover_stale_run(RUN, "fake")
+    assert "delete_storage" not in fx.events
+    assert fx.events[:3] == ["recovery_manifest", "verify_storage", "recovery_manifest"]
+    assert not fx.items
+
+
+def test_failed_independent_listing_for_empty_manifest_stops_replay(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.paths.clear()
+
+    def unexpected_object(_, prefixes):
+        assert prefixes == {f"{ORG}/{CASE}/"}
+        raise RuntimeError("independent result not empty")
+
+    monkeypatch.setattr(recovery, "verify_storage_prefixes_empty", unexpected_object)
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.EMPTY
+    assert ("run", RUN) in fx.items and "journey" not in fx.events
+
+
+def test_reclassified_auth_after_cleanup_stops_before_auth_delete(monkeypatch):
+    fx = Fixture(monkeypatch)
+    journey = fx.journey
+
+    def changed(owner):
+        result = journey(owner)
+        fx.deletable_accounts.clear()
+        fx.absent_accounts = ["owner:" + OWNER]
+        return result
+
+    monkeypatch.setattr(fx, "journey", changed)
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.AUTH
+    assert ("run", RUN) in fx.items
+    assert "delete_auth" not in fx.events and "finish_empty" not in fx.events
+
+
+def test_unexpected_post_cleanup_ledger_row_blocks_auth_delete(monkeypatch):
+    fx = Fixture(monkeypatch)
+    journey = fx.journey
+
+    def changed(owner):
+        result = journey(owner)
+        fx.items.add(("auth_user", "foreign:" + DOC))
+        return result
+
+    monkeypatch.setattr(fx, "journey", changed)
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.AUTH
+    assert ("run", RUN) in fx.items
+    assert "delete_auth" not in fx.events and "finish_empty" not in fx.events
+
+
+def test_acknowledged_auth_delete_without_exact_absence_preserves_identity(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.paths.clear()
+
+    def false_success(_):
+        fx.events.append("delete_auth")
+
+    monkeypatch.setattr(fx, "delete", false_success)
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.AUTH
+    assert fx.items == {("run", RUN), ("auth_user", "owner:" + OWNER)}
+    assert "finish_empty" not in fx.events

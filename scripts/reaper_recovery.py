@@ -8,7 +8,7 @@ from uuid import UUID
 
 from apps.api.signed_supabase_originals import OriginalRef
 from scripts.m05_registry import call, forget, rows
-from scripts.teardown_test_run import verify_storage_empty
+from scripts.teardown_test_run import verify_storage_prefixes_empty
 from scripts.verify_dev_ephemeral_auth import GoTrueDevAdmin
 from scripts.verify_m1_live_positive_original import _remove_original
 
@@ -54,6 +54,49 @@ def _original(path: str) -> OriginalRef:
     return ref
 
 
+def _prefixes(value: object, matters: set[str]) -> set[str]:
+    prefixes = _strings(value)
+    cases: set[str] = set()
+    for prefix in prefixes:
+        org, case = prefix.split("/")
+        if f"{UUID(org)}/{UUID(case)}" != prefix or case in cases:
+            raise ValueError("ambiguous or noncanonical matter prefix")
+        cases.add(case)
+    if cases != matters:
+        raise ValueError("missing or unrelated matter prefix")
+    return prefixes
+
+
+def _check_auth_plan(
+    key: str,
+    run_id: str,
+    fields: set[str],
+    deletable: set[str],
+    absent: set[str],
+    pending: set[str],
+) -> None:
+    # The earlier proof may be obsolete after transactional journey cleanup.
+    # Obtain a fresh service-verified exact account disposition before any Auth
+    # mutation. Unexpected remaining matters/shared identities stop the run.
+    plan = call(key, "recovery_manifest", run_id)
+    expected: dict[str, set[str]] = {field: set() for field in fields}
+    expected["deletable_auth_accounts"] = deletable
+    expected["absent_auth_accounts"] = absent
+    expected["absent_email_reservations"] = pending
+    if not isinstance(plan, dict) or set(plan) != fields:
+        raise ValueError("invalid post-cleanup manifest")
+    if any(_strings(plan[field]) != expected[field] for field in fields):
+        raise ValueError("post-cleanup ownership changed")
+    entries = rows(key, run_id)
+    expected_rows = {("run", run_id)} | {
+        ("auth_user", resource) for resource in deletable | absent | pending
+    }
+    if (not isinstance(entries, list) or len(entries) != len(expected_rows)
+            or any(row["run_id"] != run_id for row in entries)
+            or {(row["resource_type"], row["resource_id"]) for row in entries} != expected_rows):
+        raise ValueError("post-cleanup ledger changed")
+
+
 def recover_stale_run(run_id: str, key: str) -> None:
     with _at(Stage.MANIFEST):
         if str(UUID(run_id)) != run_id:
@@ -62,7 +105,7 @@ def recover_stale_run(run_id: str, key: str) -> None:
         # independently; it MUST succeed before any destructive operation.
         plan = call(key, "recovery_manifest", run_id)
         fields = {
-            "storage_paths", "absent_email_reservations", "absent_auth_accounts",
+            "storage_paths", "storage_prefixes", "absent_email_reservations", "absent_auth_accounts",
             "absent_matters", "deletable_auth_accounts", "retained_shared_auth", "proven_matter_ids",
         }
         if not isinstance(plan, dict) or set(plan) != fields:
@@ -85,8 +128,9 @@ def recover_stale_run(run_id: str, key: str) -> None:
                 or proven_matters & absent_matters or not owned["matter"] <= proven_matters | absent_matters):
             raise ValueError("ambiguous root or matter")
 
+        prefixes = _prefixes(plan["storage_prefixes"], proven_matters)
         refs = {p: _original(p) for p in existing | owned["storage_file"]}
-        if any(str(ref.case_id) not in proven_matters for ref in refs.values()):
+        if any("/".join(ref.path.split("/")[:2]) not in prefixes for ref in refs.values()):
             raise ValueError("object outside registered matter")
 
         accounts: dict[str, str] = {}
@@ -126,7 +170,9 @@ def recover_stale_run(run_id: str, key: str) -> None:
             # Never mutate a merely journalled path not proven by the server.
             _remove_original(key, refs[path])
     with _at(Stage.EMPTY):
-        verify_storage_empty(key, sorted(refs))
+        # Even if the prior run deleted every object before crashing, the
+        # independently proven matter set still has exact Storage prefixes.
+        verify_storage_prefixes_empty(key, {p + "/" for p in prefixes})
         # The second database read is independent of the Storage list receipt.
         again = call(key, "recovery_manifest", run_id)
         if not isinstance(again, dict) or set(again) != set(plan) or again["storage_paths"] != []:
@@ -150,16 +196,25 @@ def recover_stale_run(run_id: str, key: str) -> None:
             forget(key, run_id, "matter", matter)
 
     with _at(Stage.AUTH):
+        _check_auth_plan(key, run_id, fields, deletable_accounts, absent_accounts, absent_emails)
         for resource in sorted(absent_emails):
             forget(key, run_id, "auth_user", resource)
+        absent_emails.clear()
         # Frozen historical fixtures reused identities across runs. Keep those
         # accounts; only explicit, server-verified per-run users can be deleted.
         live_accounts = {k: v for k, v in accounts.items() if k in deletable_accounts}
         if live_accounts:
             admin = GoTrueDevAdmin(key)
             for resource, identity in live_accounts.items():
+                _check_auth_plan(key, run_id, fields, deletable_accounts, absent_accounts, absent_emails)
                 admin.delete(identity)
+                deletable_accounts.remove(resource)
+                absent_accounts.add(resource)
+                # A successful HTTP delete alone is not independent proof.
+                # Keep the exact UUID journalled until it is proved absent.
+                _check_auth_plan(key, run_id, fields, deletable_accounts, absent_accounts, absent_emails)
                 forget(key, run_id, "auth_user", resource)
+                absent_accounts.remove(resource)
 
         for resource in sorted(absent_accounts):
             forget(key, run_id, "auth_user", resource)
