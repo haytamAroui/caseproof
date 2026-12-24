@@ -2,13 +2,24 @@ import type { ApiClient } from './transport';
 import type { DossierView } from './contracts';
 
 const termsVersion = 'caseproof-requesty-eu-v1';
+export const MAX_CONSENT_MILLISECONDS = 300_000;
 const queueId = /^lclaim-[a-f0-9]{32}$/;
 const sha256 = /^[a-f0-9]{64}$/;
 export type DeepReviewConsentBrief = { caseId: string; briefId: string };
-type ConsentScope = DeepReviewConsentBrief & { snapshot: string };
+export type ConsentScope = DeepReviewConsentBrief & { snapshot: string };
 export type DeepReviewConsentPolicy = {
   destination: string;
   termsVersion: typeof termsVersion;
+};
+
+/** A validated receipt is UI state only; the server must check authorization on every call. */
+export type DeepReviewConsentReceipt = {
+  scope: ConsentScope;
+  destination: string;
+  termsVersion: typeof termsVersion;
+  queueItemId: string | null;
+  expiresAt: number | null;
+  status: 'granted' | 'revoked';
 };
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -68,7 +79,7 @@ export async function changeDeepReviewConsent(
   queueItemId: string | null,
   action: 'grant' | 'revoke',
   signal: AbortSignal,
-) {
+): Promise<DeepReviewConsentReceipt> {
   if (
     !sha256.test(scope.snapshot) ||
     (queueItemId !== null && !queueId.test(queueItemId))
@@ -97,8 +108,25 @@ export async function changeDeepReviewConsent(
     obj.status !== (action === 'grant' ? 'granted' : 'revoked') ||
     (action === 'grant' &&
       (typeof obj.expires_at !== 'string' ||
-        !Number.isFinite(Date.parse(obj.expires_at)))) ||
+        !Number.isFinite(Date.parse(obj.expires_at)) ||
+        Date.parse(obj.expires_at) <= Date.now())) ||
     (action === 'revoke' && obj.expires_at != null)
   )
     throw Error('Invalid consent receipt');
+  return {
+    scope: { ...scope },
+    destination: policy.destination,
+    termsVersion: policy.termsVersion,
+    queueItemId,
+    // Use the server deadline, never extend the lifetime locally. Bound our
+    // display deadline as protection against a clock skew or anomalous receipt.
+    expiresAt:
+      action === 'grant'
+        ? Math.min(
+            Date.parse(obj.expires_at as string),
+            Date.now() + MAX_CONSENT_MILLISECONDS,
+          )
+        : null,
+    status: action === 'grant' ? 'granted' : 'revoked',
+  };
 }

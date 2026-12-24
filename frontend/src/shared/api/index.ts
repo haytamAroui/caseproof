@@ -45,4 +45,11 @@ export {
   changeDeepReviewConsent,
   readDeepReviewConsentPolicy,
   type DeepReviewConsentPolicy,
+  type DeepReviewConsentReceipt,
 } from './deepReviewConsent';
+
+export {
+  readDeepReviewChoice,
+  recordDeepReviewChoice,
+  type DeepReviewChoice,
+} from './deepReviewChoice';
