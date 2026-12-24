@@ -162,11 +162,13 @@ def test_multi_matter_exact_receipts_storage_and_preserved_shared_accounts(db):
     assert db.execute("select count(*) from auth.users where id in (%s,%s,%s)", (owner,guest,foreign)).fetchone()[0] == 3
 
 
-@pytest.mark.parametrize("damage", ["missing_create", "foreign_owner", "unknown_object", "cross_org_membership"])
+@pytest.mark.parametrize("damage", ["missing_create", "foreign_owner", "unknown_object", "cross_org_membership", "legal_hold"])
 def test_any_unproved_object_or_case_denies_entire_manifest_without_writes(db, damage):
     run, owner, org, guest, foreign = shared_fixture(db)
     case = add_matter(db, run, owner, org, receipt=damage != "missing_create")
     name = add_original(db, owner, org, case)
+    if damage == "legal_hold":
+        db.execute("update caseproof.cases set legal_hold=true where id=%s", (case,))
     if damage == "foreign_owner":
         db.execute("update storage.objects set owner_id=%s where name=%s", (foreign, name))
     if damage == "unknown_object":
