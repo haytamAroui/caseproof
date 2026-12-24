@@ -207,7 +207,7 @@ end $$;
 -- Post-storage transaction: all source objects must already have been deleted through
 -- the Storage API. Never delete an Auth identity here. Borrowed CI accounts remain.
 create function public.caseproof_m05_cleanup_stale_journey(p_run uuid,p_owner uuid)
-returns boolean language plpgsql security definer set search_path='' as $
+returns boolean language plpgsql security definer set search_path='' as $cleanup$
 declare
  v caseproof._dev_journey_fixtures%rowtype;
  c uuid;
@@ -266,7 +266,7 @@ begin
     (resource_type='auth_user' and (manifest->'retained_shared_auth') ? resource_id) or
     (resource_type='matter' and (manifest->'proven_matter_ids') ? resource_id));
  return true;
-end $;
+end $cleanup$;
 
 -- Removing the last retry marker and independent residue verification are atomic.
 create function public.caseproof_m05_finish_empty(p_run uuid)
