@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -173,7 +173,30 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
       source_version_id: idx === 49 ? null : s.version_id,
       pages: [],
     }));
-  const findings = build120Findings();
+  const findings = build120Findings().map((finding, i) =>
+    i === 1
+      ? {
+          ...finding,
+          visual_assessment: { regions: [{ region_id: 'c'.repeat(64) }] },
+        }
+      : finding,
+  );
+  // A deliberately valid proof among the 120 mixed states: frozen synthetic PDF
+  // bytes with their actual digest, not a fake canvas placeholder. This is a
+  // layout/interaction benchmark, not a real 1,000-page OCR run.
+  const fixtureManifest = JSON.parse(
+    await readFile(
+      'tests/viewer-comparison/generated/fixtures/manifest.json',
+      'utf8',
+    ),
+  ) as { fixtures: { name: string; sha256: string; bytes: number }[] };
+  const pdf = fixtureManifest.fixtures.find(
+    (source) => source.name === 'mixed',
+  )!;
+  const original = await readFile(
+    'tests/viewer-comparison/generated/fixtures/mixed.pdf',
+  );
+  expect(createHash('sha256').update(original).digest('hex')).toBe(pdf.sha256);
   const metrics: Record<string, unknown> = {
     recorded_at: new Date().toISOString(),
     sources_52: {},
@@ -246,8 +269,75 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
   await page.route('**/dossier/snapshots/*/reviewed-eu', (r) =>
     r.fulfill({ status: 404, json: { detail: 'none' } }),
   );
-  await page.route('**/dossier/snapshots/*/draft-context', (r) =>
-    r.fulfill({ status: 404, json: { detail: 'none' } }),
+  await page.route('**/draft-context', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-draft-excerpt-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        snapshot_hash: snapshot,
+        reference_id: 'ref-002',
+        original_sha256: 'a'.repeat(64),
+        available: true,
+        region: 'word/document.xml',
+        excerpt: 'Before Stuk 2, PDF p. 1 after',
+        selection_start: 7,
+        selection_end: 22,
+        reason: null,
+      },
+    }),
+  );
+  await page.route('**/reviews?*', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-review-ledger-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        snapshot_hash: snapshot,
+        decisions: [],
+      },
+    }),
+  );
+  await page.route('**/viewer', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-viewer-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        snapshot_hash: snapshot,
+        reference_id: 'ref-002',
+        version_id: 'source',
+        original_sha256: pdf.sha256,
+        byte_length: pdf.bytes,
+        page_mapping: 'mapped',
+        pdf_page: 1,
+        legacy_region_count: 0,
+        geometry_policy: 'derived_pdf_text_only_legacy_raster_not_projected',
+      },
+    }),
+  );
+  await page.route('**/viewer/regions', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-raster-overlays-v1',
+        snapshot_hash: snapshot,
+        original_sha256: pdf.sha256,
+        source_version_id: 'source',
+        regions: [],
+        unassessed_region_count: 0,
+        interpretation: 'navigation_only_never_a_verdict',
+      },
+    }),
+  );
+  await page.route('**/viewer/original', (r) =>
+    r.fulfill({
+      body: original,
+      contentType: 'application/pdf',
+      headers: {
+        'X-CaseProof-Snapshot': snapshot,
+        'X-CaseProof-Original-SHA256': pdf.sha256,
+      },
+    }),
   );
   await page.route('**/dossier/releases/preview?*', (r) =>
     r.fulfill({ status: 404, json: { detail: 'history_only' } }),
@@ -286,38 +376,80 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
 
   // 3. Review Workbench (120 mixed FR/NL findings) across FR & NL + 7 viewports
   await page.goto(
-    `/workspace/matters/${caseId}/briefs/${briefId}?snapshot=${snapshot}&finding=ref-001`,
+    `/workspace/matters/${caseId}/briefs/${briefId}?snapshot=${snapshot}&finding=ref-002`,
   );
   await page.getByRole('button', { name: 'Connect session' }).click();
   await expect(page.locator('.report-overview-bar')).toBeVisible();
 
   const vpMetrics: Record<string, unknown> = {};
-  for (const vp of VIEWPORTS) {
-    await page.setViewportSize({ width: vp.width, height: vp.height });
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    const entry: Record<string, unknown> = {
-      overflow_px: overflow,
-      width: vp.width,
-      height: vp.height,
-    };
-    if (vp.width === 390 || vp.width === 320) {
+  for (const lang of ['FR', 'NL'] as const) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: lang, exact: true }).click();
+    const locales: Record<string, unknown> = {};
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const entry: Record<string, unknown> = {
+        width: vp.width,
+        height: vp.height,
+      };
+      const proofStart = Date.now();
+      let actions = 0;
       const switcher = page.locator('.mobile-pane-switcher');
-      const swBox = await switcher.boundingBox();
-      entry.mobile_switcher_y = swBox ? Math.round(swBox.y) : null;
-      entry.mobile_switcher_bottom_y = swBox
-        ? Math.round(swBox.y + swBox.height)
-        : null;
-      expect(swBox).not.toBeNull();
-      expect(swBox!.y + swBox!.height).toBeLessThanOrEqual(vp.height);
+      if (await switcher.isVisible()) {
+        await expect(switcher).toBeInViewport();
+        const swBox = await switcher.boundingBox();
+        expect(swBox).not.toBeNull();
+        expect(swBox!.y + swBox!.height).toBeLessThanOrEqual(vp.height);
+        entry.mobile_switcher_y = Math.round(swBox!.y);
+        entry.mobile_switcher_bottom_y = Math.round(swBox!.y + swBox!.height);
+        // Actual first-fold source-pane action instead of scrolling past diagnostics.
+        await switcher.getByRole('button').nth(2).click();
+        actions++;
+      } else {
+        const draftBox = await page.locator('.cockpit-draft').boundingBox();
+        const proofBox = await page.locator('.cockpit-evidence').boundingBox();
+        expect(draftBox?.width).toBeGreaterThanOrEqual(360);
+        expect(proofBox?.width).toBeGreaterThanOrEqual(360);
+        entry.draft_width_px = Math.round(draftBox!.width);
+        entry.evidence_width_px = Math.round(proofBox!.width);
+      }
+      const canvas = page.locator('.source-viewer canvas').first();
+      await expect(canvas).toBeInViewport({ ratio: 0.05 });
+      await expect(page.locator('.viewer-status-bar')).toContainText(
+        lang === 'FR' ? 'Page originale affichée.' : 'Bronpagina weergegeven.',
+      );
+      const nonwhite = async () =>
+        canvas.evaluate((el) => {
+          const c = el as HTMLCanvasElement;
+          if (!c.width || !c.height) return 0;
+          const data = c
+            .getContext('2d')
+            ?.getImageData(0, 0, c.width, c.height).data;
+          if (!data) return 0;
+          let pixels = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (
+              data[i + 3]! > 0 &&
+              (data[i]! < 200 || data[i + 1]! < 200 || data[i + 2]! < 200)
+            )
+              pixels++;
+          return pixels;
+        });
+      await expect.poll(nonwhite).toBeGreaterThan(10);
+      entry.nonwhite_pixels = await nonwhite();
+      entry.source_bounds = await canvas.boundingBox();
+      entry.first_proof_actions = actions;
+      entry.layout_to_ready_proof_ms = Date.now() - proofStart;
+      entry.source_sha256 = pdf.sha256;
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(1);
+      entry.overflow_px = overflow;
+      locales[vp.name] = entry;
     }
-    if (vp.width === 1366 || vp.width === 1280) {
-      const draftBox = await page.locator('.cockpit-draft').boundingBox();
-      entry.draft_width_px = draftBox ? Math.round(draftBox.width) : null;
-    }
-    expect(overflow).toBeLessThanOrEqual(1);
-    vpMetrics[vp.name] = entry;
+    vpMetrics[lang] = locales;
   }
 
   // A narrow resize is only a responsive layout check, NOT physical browser zoom.
@@ -342,7 +474,15 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
     expect(severe).toEqual([]);
   }
   await page.getByRole('button', { name: 'EN', exact: true }).click();
-  metrics.workbench_120 = { viewports: vpMetrics };
+  metrics.workbench_120 = {
+    viewports_by_locale: vpMetrics,
+    source_fixture: {
+      name: pdf.name,
+      sha256: pdf.sha256,
+      bytes: pdf.bytes,
+      reference_id: 'ref-002',
+    },
+  };
 
   // Forced-colors and reduced-motion emulation checks
   await page.emulateMedia({
@@ -389,6 +529,9 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
     });
     await expect(btn).toBeVisible();
     const box = await btn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
     return Math.round(box!.y);
   };
 
