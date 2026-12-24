@@ -16,6 +16,8 @@ class Fixture:
         self.items = {("run", RUN), ("matter", CASE), ("auth_user", "owner:" + OWNER)}
         self.paths = [PATH]  # real owned object, intentionally absent in the old ledger
         self.absent = []
+        self.absent_matters = []
+        self.absent_accounts = []
         self.receipt = True
         self.residual = False
         self.events = []
@@ -34,7 +36,10 @@ class Fixture:
         assert run == RUN
         self.events.append(action)
         if action == "recovery_manifest":
-            return {"storage_paths": self.paths.copy(), "absent_email_reservations": self.absent.copy()}
+            return {
+                "storage_paths": self.paths.copy(), "absent_email_reservations": self.absent.copy(),
+                "absent_matters": self.absent_matters.copy(), "absent_auth_accounts": self.absent_accounts.copy(),
+            }
         assert action == "finish_empty"
         assert self.items == {("run", RUN)}
         if self.residual:
@@ -154,3 +159,44 @@ def test_process_healthy_run_after_five_failures_without_logging_secrets(monkeyp
     ]
     assert not output.out
     assert processed == ids
+
+
+def test_lost_journey_response_requires_independent_absence_before_retry(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.paths.clear()
+    fx.receipt = False
+    with pytest.raises(recovery.RecoveryFailure):
+        recovery.recover_stale_run(RUN, "fake")
+    assert fx.items == {("run", RUN), ("matter", CASE), ("auth_user", "owner:" + OWNER)}
+    fx.events.clear()
+    fx.absent_matters = [CASE]
+    recovery.recover_stale_run(RUN, "fake")
+    assert "journey" not in fx.events
+    assert "delete_auth" in fx.events and not fx.items
+
+
+def test_lost_auth_delete_response_is_not_a_blanket_404_success(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.paths.clear()
+
+    def lost(_):
+        raise RuntimeError("untrusted response")
+
+    monkeypatch.setattr(fx, "delete", lost)
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.AUTH
+    assert fx.items == {("run", RUN), ("auth_user", "owner:" + OWNER)}
+    fx.events.clear()
+    fx.absent_accounts = ["owner:" + OWNER]
+    recovery.recover_stale_run(RUN, "fake")
+    assert "journey" not in fx.events and not fx.items
+
+
+def test_absence_evidence_for_unjournalled_identity_rejected_before_delete(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.absent_accounts = ["foreign:" + DOC]
+    with pytest.raises(recovery.RecoveryFailure) as fail:
+        recovery.recover_stale_run(RUN, "fake")
+    assert fail.value.stage is recovery.Stage.MANIFEST
+    assert fx.events == ["recovery_manifest"]

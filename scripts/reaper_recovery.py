@@ -62,10 +62,13 @@ def recover_stale_run(run_id: str, key: str) -> None:
         # This RPC verifies stale age, ownership and absence of unexpected data
         # independently; it MUST succeed before any destructive operation.
         plan = call(key, "recovery_manifest", run_id)
-        if not isinstance(plan, dict) or set(plan) != {"storage_paths", "absent_email_reservations"}:
+        fields = {"storage_paths", "absent_email_reservations", "absent_auth_accounts", "absent_matters"}
+        if not isinstance(plan, dict) or set(plan) != fields:
             raise ValueError("invalid recovery manifest")
         existing = _strings(plan["storage_paths"])
         absent_emails = _strings(plan["absent_email_reservations"])
+        absent_accounts = _strings(plan["absent_auth_accounts"])
+        absent_matters = _strings(plan["absent_matters"])
         entries = rows(key, run_id)
         if not isinstance(entries, list) or any(row["run_id"] != run_id for row in entries):
             raise ValueError("wrong ledger")
@@ -99,7 +102,14 @@ def recover_stale_run(run_id: str, key: str) -> None:
                 accounts[resource] = identity
                 if role == "owner":
                     owners.append(identity)
-        if pending != absent_emails or (owned["matter"] and len(owners) != 1):
+        if not absent_matters <= owned["matter"] or not absent_accounts <= accounts.keys():
+            raise ValueError("unexpected absence proof")
+        if (existing or owned["storage_file"]) and absent_matters:
+            raise ValueError("unexpected artifacts for absent matter")
+        if absent_accounts and owned["matter"] != absent_matters:
+            raise ValueError("absent account with unconfirmed matter")
+        live_matters = owned["matter"] - absent_matters
+        if pending != absent_emails or (live_matters and len(owners) != 1):
             raise ValueError("unproved ownership")
 
     with _at(Stage.OBJECTS):
@@ -112,13 +122,16 @@ def recover_stale_run(run_id: str, key: str) -> None:
         again = call(key, "recovery_manifest", run_id)
         if not isinstance(again, dict) or set(again) != set(plan) or again["storage_paths"] != []:
             raise ValueError("owned objects still exist")
-        if _strings(again["absent_email_reservations"]) != absent_emails:
-            raise ValueError("reservation changed")
+        if any(again[k] != plan[k] for k in fields - {"storage_paths"}):
+            raise ValueError("absence proof changed")
         for path in sorted(owned["storage_file"]):
             forget(key, run_id, "storage_file", path)
 
     with _at(Stage.MATTER):
-        if owners:
+        # A lost response after a committed cleanup may leave the ledger intact.
+        # Only the manifest's independent identity-bound absence proof permits
+        # replay without a new positive deletion receipt.
+        if owners and not absent_matters and ("owner:" + owners[0]) not in absent_accounts:
             receipt = admin_rpc(key, "cleanup", {"p_run": run_id, "p_owner": owners[0]})
             if type(receipt) is not bool or (owned["matter"] and receipt is not True):
                 raise ValueError("unconfirmed cleanup")
@@ -128,11 +141,15 @@ def recover_stale_run(run_id: str, key: str) -> None:
     with _at(Stage.AUTH):
         for resource in sorted(absent_emails):
             forget(key, run_id, "auth_user", resource)
-        if accounts:
+        live_accounts = {k: v for k, v in accounts.items() if k not in absent_accounts}
+        if live_accounts:
             admin = GoTrueDevAdmin(key)
-            for resource, identity in accounts.items():
+            for resource, identity in live_accounts.items():
                 admin.delete(identity)
                 forget(key, run_id, "auth_user", resource)
+
+        for resource in sorted(absent_accounts):
+            forget(key, run_id, "auth_user", resource)
 
     with _at(Stage.FINALIZE):
         # The root must remain discoverable across a crash or a failed proof.
