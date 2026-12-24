@@ -1,6 +1,12 @@
+import { useIntakeCopy } from './intakeCopy';
 import { useId, useState } from 'react';
 import type { PageConfirmation } from '../../shared/api';
-import { Button, Notice, useRegisterDirty } from '../../shared/ui';
+import {
+  Button,
+  Notice,
+  useDirtyGuard,
+  useRegisterDirty,
+} from '../../shared/ui';
 
 const PAGE_LABEL_RE =
   /^(?:[0-9]{1,6}|m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})|M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))$/;
@@ -20,7 +26,9 @@ export function PageMappingsEditor({
   boundSources: { version_id: string; filename: string; max: number }[];
   onChange: (next: PageConfirmation[]) => void;
 }) {
+  const copy = useIntakeCopy();
   const isMulti = boundSources.length >= 2;
+  const guard = useDirtyGuard();
   const [selectedSource, setSelectedSource] = useState(
     () => boundSources[0]?.version_id ?? '',
   );
@@ -30,9 +38,7 @@ export function PageMappingsEditor({
   const [rationale, setRationale] = useState('');
   const [error, setError] = useState('');
   const errorId = useId();
-  const hasDraftMapping = Boolean(
-    label.trim() || pdfPage.trim() || rationale.trim(),
-  );
+  const hasDraftMapping = Boolean(label || pdfPage || rationale);
   useRegisterDirty(`page-mapping:${errorId}`, hasDraftMapping);
 
   const activeSourceId = isMulti
@@ -43,6 +49,13 @@ export function PageMappingsEditor({
   const maxForTarget = isMulti
     ? (boundSources.find((s) => s.version_id === activeSourceId)?.max ?? 0)
     : max;
+
+  function clearDraft() {
+    setLabel('');
+    setPdfPage('');
+    setRationale('');
+    setError('');
+  }
 
   function addMapping() {
     const trimmedLabel = label.trim();
@@ -63,7 +76,9 @@ export function PageMappingsEditor({
       )
     ) {
       setError(
-        'Use a unique literal numeric or canonical Roman label, an existing PDF page and a rationale of at least three characters.',
+        copy(
+          'Use a unique literal numeric or canonical Roman label, an existing PDF page and a rationale of at least three characters.',
+        ),
       );
       return;
     }
@@ -77,24 +92,24 @@ export function PageMappingsEditor({
         ...(activeSourceId ? { source_version_id: activeSourceId } : {}),
       },
     ]);
-    setLabel('');
-    setPdfPage('');
-    setRationale('');
-    setError('');
+    clearDraft();
   }
 
   return (
     <section className="inventory-mappings">
-      <h3>Printed / bundle page mappings ({pages.length})</h3>
+      <h3>
+        {copy('Printed / bundle page mappings')} ({pages.length})
+      </h3>
       <p className="small">
-        Physical PDF pages are separate. Add only mappings you inspected; no
-        offset is inferred.
+        {copy(
+          'Physical PDF pages are separate. Add only mappings you inspected; no offset is inferred.',
+        )}
       </p>
       {pages.length > 0 && (
         <ul>
           {pages.map((p, i) => (
             <li key={`${p.space}:${p.label}:${p.source_version_id ?? ''}:${i}`}>
-              {p.space} {p.label} →{' '}
+              {copy(p.space)} {p.label} →{' '}
               {p.source_version_id
                 ? `${boundSources.find((s) => s.version_id === p.source_version_id)?.filename ?? p.source_version_id} `
                 : ''}
@@ -103,7 +118,7 @@ export function PageMappingsEditor({
                 className="button-secondary button-compact"
                 onClick={() => onChange(pages.filter((_, n) => n !== i))}
               >
-                Remove mapping {i + 1}
+                {copy('Remove mapping')} {i + 1}
               </Button>
             </li>
           ))}
@@ -112,11 +127,20 @@ export function PageMappingsEditor({
       <div className="mapping-fields">
         {isMulti && (
           <label>
-            Exhibit PDF part
+            {copy('Exhibit PDF part')}
             <select
               name="mapping-source"
               value={activeSourceId ?? ''}
-              onChange={(e) => setSelectedSource(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                guard.requestTransition(
+                  () => {
+                    clearDraft();
+                    setSelectedSource(next);
+                  },
+                  { scope: 'finding', restoreFocus: e.currentTarget },
+                );
+              }}
             >
               {boundSources.map((src) => (
                 <option key={src.version_id} value={src.version_id}>
@@ -127,7 +151,7 @@ export function PageMappingsEditor({
           </label>
         )}
         <label>
-          Page space
+          {copy('Page space')}
           <select
             name="space"
             value={space}
@@ -135,16 +159,16 @@ export function PageMappingsEditor({
               setSpace(e.target.value === 'bundle' ? 'bundle' : 'printed')
             }
           >
-            <option value="printed">Printed</option>
-            <option value="bundle">Bundle</option>
+            <option value="printed">{copy('Printed')}</option>
+            <option value="bundle">{copy('Bundle')}</option>
           </select>
         </label>
         <label>
-          Page label
+          {copy('Page label')}
           <input
             name="page-label"
             maxLength={12}
-            placeholder="4 or iv"
+            placeholder={copy('4 or iv')}
             value={label}
             aria-invalid={error !== ''}
             aria-describedby={error ? errorId : undefined}
@@ -155,7 +179,7 @@ export function PageMappingsEditor({
           />
         </label>
         <label>
-          Physical PDF page
+          {copy('Physical PDF page')}
           <input
             name="pdf-page"
             type="number"
@@ -171,7 +195,7 @@ export function PageMappingsEditor({
           />
         </label>
         <label>
-          Mapping rationale
+          {copy('Mapping rationale')}
           <input
             name="mapping-rationale"
             maxLength={500}
@@ -189,8 +213,16 @@ export function PageMappingsEditor({
           disabled={!maxForTarget || pages.length >= 512}
           onClick={addMapping}
         >
-          Add inspected mapping
+          {copy('Add inspected mapping')}
         </Button>
+        {hasDraftMapping && (
+          <Button
+            className="button-secondary button-compact"
+            onClick={clearDraft}
+          >
+            {copy('Discard unfinished mapping')}
+          </Button>
+        )}
       </div>
       {error && (
         <div id={errorId}>

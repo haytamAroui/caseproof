@@ -5239,3 +5239,60 @@ input[type='radio'] {
   gap: 8px;
   margin: 8px 0;
 }
+
+/* Intake: one source ledger; the active rights editor receives keyboard focus. */
+.intake-rights-drawer {
+  scroll-margin-top: 20px;
+}
+.intake-rights-drawer:focus-visible {
+  outline: 2px solid var(--control-line);
+  outline-offset: 3px;
+}
+.source-unified-table tr[data-selected='true'] {
+  outline: 2px solid var(--control-line);
+  outline-offset: -2px;
+}
+.source-unified-table td {
+  overflow-wrap: anywhere;
+}
+.source-unified-table .button {
+  margin-block: 4px;
+}
+@media (max-width: 700px) {
+  .source-unified-table,
+  .source-unified-table tbody {
+    display: block;
+  }
+  .source-unified-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .source-unified-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .source-unified-table td {
+    min-width: 0;
+    border: 0;
+    padding: 3px;
+  }
+  .source-unified-table td:first-child,
+  .source-unified-table td:last-child {
+    grid-column: 1 / -1;
+  }
+  .source-unified-table td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .source-unified-table .button {
+    min-height: 44px;
+  }
+}

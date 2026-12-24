@@ -1,3 +1,4 @@
+import { useIntakeCopy } from './intakeCopy';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -10,6 +11,8 @@ import {
   checkedDraftMatches,
   changeDeepReviewConsent,
   readDeepReviewConsentPolicy,
+  recordDeepReviewChoice,
+  type DeepReviewChoice,
   type DeepReviewConsentPolicy,
 } from '../../shared/api';
 import type {
@@ -23,8 +26,8 @@ import {
   Button,
   DirtyGuardProvider,
   Notice,
-  UnsavedChanges,
   useDirtyGuard,
+  useRegisterDirty,
 } from '../../shared/ui';
 import capacity from '../../shared/api/capacity-policy.json';
 import { InventoryRowEditor } from './InventoryRowEditor';
@@ -76,6 +79,18 @@ function confirmationFingerprint(
 }
 
 export function InventoryScreen({ api }: { api: ApiClient }) {
+  return (
+    <DirtyGuardProvider>
+      <InventoryScreenBody api={api} />
+    </DirtyGuardProvider>
+  );
+}
+
+function InventoryScreenBody({ api }: { api: ApiClient }) {
+  const copy = useIntakeCopy();
+  const guard = useDirtyGuard();
+  const [reset, setReset] = useState(0);
+  const [formBusy, setFormBusy] = useState(false);
   const { caseId = '' } = useParams();
   const valid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
@@ -83,6 +98,8 @@ export function InventoryScreen({ api }: { api: ApiClient }) {
     );
   const query = useQuery({
     enabled: valid,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryKey: ['inventory', caseId],
     queryFn: async ({ signal }) =>
       parseIntake(
@@ -90,50 +107,69 @@ export function InventoryScreen({ api }: { api: ApiClient }) {
         caseId,
       ),
   });
-  if (!valid) return <Notice error>This matter link is invalid.</Notice>;
+  if (!valid)
+    return <Notice error>{copy('This matter link is invalid.')}</Notice>;
   return (
     <section className="intake">
-      <Link to={`/matters/${caseId}/sources`}>Back to sources</Link>
-      <h1>Confirm inventory</h1>
+      <Link to={`/matters/${caseId}/sources`}>{copy('Back to sources')}</Link>
+      <h1>{copy('Confirm inventory')}</h1>
       <Button
-        disabled={query.isFetching}
-        onClick={() => {
-          void query.refetch();
+        disabled={query.isFetching || formBusy}
+        onClick={(event) => {
+          guard.requestTransition(
+            () => {
+              setReset((n) => n + 1);
+              void query.refetch();
+            },
+            { scope: 'all', restoreFocus: event.currentTarget },
+          );
         }}
       >
-        Refresh inventory
+        {copy('Refresh inventory')}
       </Button>
       {query.isPending ? (
-        <Notice>Reading inventory and current revision…</Notice>
+        <Notice>{copy('Reading inventory and current revision…')}</Notice>
       ) : query.isError ? (
         <>
           <Notice error>
-            Inventory is unavailable. No cached confirmation can be submitted.
+            {copy(
+              'Inventory is unavailable. No cached confirmation can be submitted.',
+            )}
           </Notice>
           <Button
             onClick={() => {
               void query.refetch();
             }}
           >
-            Refresh inventory
+            {copy('Refresh inventory')}
           </Button>
         </>
       ) : !query.data.readback_complete ? (
-        <Notice>Preserve all originals before confirming inventory.</Notice>
+        <Notice>
+          {copy('Preserve all originals before confirming inventory.')}
+        </Notice>
       ) : (
-        <DirtyGuardProvider>
-          <InventoryForm
-            key={`${caseId}:${query.data.bundle_signature}:${query.data.confirmation_id ?? ''}`}
-            api={api}
-            data={query.data}
-          />
-        </DirtyGuardProvider>
+        <InventoryForm
+          key={`${caseId}:${query.data.bundle_signature}:${query.data.confirmation_id ?? ''}:${reset}`}
+          api={api}
+          data={query.data}
+          onBusyChange={setFormBusy}
+        />
       )}
     </section>
   );
 }
 
-function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
+function InventoryForm({
+  api,
+  data,
+  onBusyChange,
+}: {
+  api: ApiClient;
+  data: IntakeView;
+  onBusyChange: (busy: boolean) => void;
+}) {
+  const copy = useIntakeCopy();
   const dirtyGuard = useDirtyGuard();
   const session = useSessionController();
   const navigate = useNavigate();
@@ -149,6 +185,10 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
   const [exceptionRationale, setExceptionRationale] = useState('');
   const [complete, setComplete] = useState(data.inventory_complete);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    onBusyChange(busy);
+    return () => onBusyChange(false);
+  }, [busy, onBusyChange]);
   const [uncertain, setUncertain] = useState(false);
   const [saved, setSaved] = useState(Boolean(data.confirmation_id));
   const [message, setMessage] = useState('');
@@ -160,6 +200,11 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     return () => a.abort();
   }, []);
   const [dirty, setDirty] = useState(false);
+  const exceptionDraftPending = Boolean(
+    exceptionCitation || exceptionRationale,
+  );
+  useRegisterDirty('inventory-confirmation', dirty || uncertain, 'page');
+  useRegisterDirty('inventory-exception-draft', exceptionDraftPending, 'page');
   const [search, setSearch] = useState('');
   const [rowFilter, setRowFilter] = useState<
     'all' | 'issues' | 'suggested' | 'multi' | 'unbound'
@@ -168,10 +213,47 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     data.entries[0] ? `${data.entries[0].label}:${data.entries[0].number}` : '',
   );
 
+  const [activeAlternative, setActiveAlternative] = useState(0);
+  const [editorEpoch, setEditorEpoch] = useState(0);
+  const editorPane = useRef<HTMLElement>(null);
+  const previousActiveKey = useRef(activeKey);
+  useEffect(() => {
+    if (
+      previousActiveKey.current !== activeKey &&
+      matchMedia('(max-width: 1024px)').matches
+    ) {
+      editorPane.current?.scrollIntoView({ block: 'start' });
+      editorPane.current?.focus({ preventScroll: true });
+    }
+    previousActiveKey.current = activeKey;
+  }, [activeKey]);
+
   function update(index: number, entry: IdentityConfirmation) {
-    setDirty(true);
-    setSaved(false);
-    setEntries((current) => current.map((e, i) => (i === index ? entry : e)));
+    const apply = () => {
+      setDirty(true);
+      setSaved(false);
+      setEntries((current) => current.map((e, i) => (i === index ? entry : e)));
+    };
+    const previous = entries[index];
+    const bindingKey = (e: IdentityConfirmation) =>
+      JSON.stringify([e.source_version_id ?? null, normalizeBindings(e)]);
+    if (previous && bindingKey(previous) !== bindingKey(entry)) {
+      dirtyGuard.requestTransition(apply, { scope: 'finding' });
+    } else {
+      apply();
+    }
+  }
+
+  function hasPendingInputs() {
+    if (dirtyGuard.hasDirty('finding') || exceptionDraftPending) {
+      setMessage(
+        copy(
+          'Add or discard the unfinished page mapping or inventory exception first.',
+        ),
+      );
+      return true;
+    }
+    return false;
   }
 
   const exhibits = data.sources.filter((s) => s.role === 'exhibit');
@@ -215,7 +297,15 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     policy: DeepReviewConsentPolicy | null,
     engineOnly = false,
   ) {
-    if (lock.current || !data.brief_id) return;
+    if (lock.current || !data.brief_id || hasPendingInputs()) return;
+    if (dirty || uncertain) {
+      setMessage(
+        copy(
+          'Save or reconcile the inventory changes before starting a check.',
+        ),
+      );
+      return;
+    }
     lock.current = true;
     setBusy(true);
     const epoch = session.getSnapshot().epoch;
@@ -231,6 +321,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
       if (report.case_id !== data.case_id || report.brief_id !== data.brief_id)
         throw Error('Wrong check scope');
       let additionalReviewCouldNotConfirm = false;
+      let choice: DeepReviewChoice = { kind: 'engine_only' };
       if (policy) {
         try {
           if (
@@ -242,7 +333,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
             )
           )
             throw Error('Displayed draft differs');
-          await changeDeepReviewConsent(
+          const receipt = await changeDeepReviewConsent(
             api,
             {
               caseId: data.case_id,
@@ -254,12 +345,24 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
             'grant',
             abort.current.signal,
           );
+          choice = { kind: 'granted', receipt };
         } catch {
+          choice = { kind: 'unconfirmed' };
           additionalReviewCouldNotConfirm = true;
         }
       }
       session.assert(epoch);
       if (abort.current.signal.aborted) return;
+      recordDeepReviewChoice(
+        session,
+        epoch,
+        {
+          caseId: data.case_id,
+          briefId: data.brief_id,
+          snapshot: report.snapshot_hash,
+        },
+        choice,
+      );
       await navigate(
         `/matters/${data.case_id}/briefs/${data.brief_id}?snapshot=${report.snapshot_hash}`,
         {
@@ -275,7 +378,9 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
         session.getSnapshot().epoch === epoch
       )
         setMessage(
-          'Check could not be opened. Refresh preserved reports before starting another check.',
+          copy(
+            'Check could not be opened. Refresh preserved reports before starting another check.',
+          ),
         );
     } finally {
       lock.current = false;
@@ -288,11 +393,13 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
   }
 
   async function confirm() {
-    if (lock.current) return;
+    if (lock.current || hasPendingInputs()) return;
     const fingerprint = confirmationFingerprint(entries, complete, exceptions);
     if (frozen.current && frozen.current.fingerprint !== fingerprint) {
       setMessage(
-        'Reconcile the previous confirmation before changing its contents. Refresh inventory to load the current server revision.',
+        copy(
+          'Reconcile the previous confirmation before changing its contents. Refresh inventory to load the current server revision.',
+        ),
       );
       return;
     }
@@ -302,7 +409,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     const epoch = session.getSnapshot().epoch;
     lock.current = true;
     setBusy(true);
-    setMessage('Saving confirmation…');
+    setMessage(copy('Saving confirmation…'));
     try {
       await api.post(
         base + '/confirmation',
@@ -339,7 +446,9 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
       setDirty(false);
       setSaved(true);
       setMessage(
-        'Inventory confirmation saved and freshly read back. Unbound exhibits and uncertain page mappings remain unresolved.',
+        copy(
+          'Inventory confirmation saved and freshly read back. Unbound exhibits and uncertain page mappings remain unresolved.',
+        ),
       );
     } catch (error) {
       if (
@@ -350,11 +459,15 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           frozen.current = null;
           setUncertain(false);
           setMessage(
-            'The confirmation failed validation. Correct the entries or page mappings before saving again.',
+            copy(
+              'The confirmation failed validation. Correct the entries or page mappings before saving again.',
+            ),
           );
         } else {
           setMessage(
-            'Confirmation was rejected, stale or has an unknown outcome. Reconcile the unchanged confirmation, or refresh inventory to inspect the current revision.',
+            copy(
+              'Confirmation was rejected, stale or has an unknown outcome. Reconcile the unchanged confirmation, or refresh inventory to inspect the current revision.',
+            ),
           );
         }
       }
@@ -436,75 +549,85 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     return st.isUnbound || st.hasAlt;
   }).length;
   const needle = search.trim().toLocaleLowerCase();
-  const filteredRows = uniqueRows.filter((row) => {
-    const st = rowStatus(row);
-    if (rowFilter === 'issues' && !st.isUnbound && !st.hasAlt) return false;
-    if (rowFilter === 'suggested' && !st.hasSug) return false;
-    if (rowFilter === 'multi' && !st.isMulti) return false;
-    if (rowFilter === 'unbound' && !st.isUnbound) return false;
-    if (!needle) return true;
-    const boundNames = row.entries
-      .flatMap((entry) => [
-        entry.source_version_id ? exhibitName(entry.source_version_id) : '',
-        ...(entry.source_bindings ?? []).map((b) =>
-          exhibitName(b.source_version_id),
-        ),
-      ])
-      .join(' ')
-      .toLocaleLowerCase();
-    return (
-      `${row.firstEntry.label} ${row.firstEntry.number}`
-        .toLocaleLowerCase()
-        .includes(needle) || boundNames.includes(needle)
+  const filteredRows = uniqueRows
+    .filter((row) => {
+      const st = rowStatus(row);
+      if (rowFilter === 'issues' && !st.isUnbound && !st.hasAlt) return false;
+      if (rowFilter === 'suggested' && !st.hasSug) return false;
+      if (rowFilter === 'multi' && !st.isMulti) return false;
+      if (rowFilter === 'unbound' && !st.isUnbound) return false;
+      if (!needle) return true;
+      const boundNames = row.entries
+        .flatMap((entry) => [
+          entry.source_version_id ? exhibitName(entry.source_version_id) : '',
+          ...(entry.source_bindings ?? []).map((b) =>
+            exhibitName(b.source_version_id),
+          ),
+        ])
+        .join(' ')
+        .toLocaleLowerCase();
+      return (
+        `${row.firstEntry.label} ${row.firstEntry.number}`
+          .toLocaleLowerCase()
+          .includes(needle) || boundNames.includes(needle)
+      );
+    })
+    .sort(
+      (a, b) =>
+        Number(rowStatus(b).hasAlt || rowStatus(b).isUnbound) -
+        Number(rowStatus(a).hasAlt || rowStatus(a).isUnbound),
     );
-  });
   const resolvedActiveKey = uniqueRows.some((r) => r.key === activeKey)
     ? activeKey
     : (uniqueRows[0]?.key ?? '');
   const activeIndices = entries
     .map((entry, idx) => ({ entry, idx }))
     .filter(({ entry }) => exhibitKey(entry) === resolvedActiveKey);
+  const activeBinding = Math.min(
+    activeAlternative,
+    Math.max(0, activeIndices.length - 1),
+  );
+  const activeEntry = activeIndices[activeBinding];
 
   return (
     <>
-      <UnsavedChanges dirty={dirty} />
       <div
         className="inventory-summary-strip tabular-nums"
         role="status"
-        aria-label="Inventory summary"
+        aria-label={copy('Inventory summary')}
       >
         <span>
-          <strong>{uniqueRows.length}</strong> exhibits
+          <strong>{uniqueRows.length}</strong> {copy('exhibits')}
         </span>
         <span>
           <strong>{data.total_pdf_pages ?? 0}</strong> /{' '}
           {data.max_total_dossier_pages ?? capacity.max_total_dossier_pages}{' '}
-          pages
+          {copy('pages')}
         </span>
         <span>
-          <strong>{suggestedCount}</strong> suggested (unconfirmed)
+          <strong>{suggestedCount}</strong> {copy('suggested (unconfirmed)')}
         </span>
         <span>
-          <strong>{issueCount}</strong> issues
+          <strong>{issueCount}</strong> {copy('issues')}
         </span>
         <span>
-          <strong>{saved ? 'Confirmed' : 'Unconfirmed'}</strong>
+          <strong>{saved ? copy('Confirmed') : copy('Unconfirmed')}</strong>
         </span>
       </div>
       <Notice>
-        Entries are candidates detected in the preserved inventory. Bind each
-        exhibit explicitly. A completeness declaration describes the inventory,
-        not claim support, source authenticity or complete OCR.
+        {copy(
+          'Entries are candidates detected in the preserved inventory. Bind each exhibit explicitly. A completeness declaration describes the inventory, not claim support, source authenticity or complete OCR.',
+        )}
       </Notice>
       {hasAnomalies && matching && (
         <section
           className="intake-anomalies"
-          aria-label="Inventory matching anomalies"
+          aria-label={copy('Inventory matching anomalies')}
         >
-          <h2>Detected intake anomalies (advisory)</h2>
+          <h2>{copy('Detected intake anomalies (advisory)')}</h2>
           {(matching.missing_exhibits?.length ?? 0) > 0 && (
             <p>
-              <strong>Missing exhibits:</strong>{' '}
+              <strong>{copy('Missing exhibits:')}</strong>{' '}
               {matching.missing_exhibits
                 ?.map((m) => `${m.label} ${m.number}`)
                 .join(', ')}
@@ -513,7 +636,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           {(matching.duplicate_exhibits?.duplicate_content?.length ?? 0) >
             0 && (
             <p>
-              <strong>Duplicate PDF content (same SHA-256):</strong>{' '}
+              <strong>{copy('Duplicate PDF content (same SHA-256):')}</strong>{' '}
               {matching.duplicate_exhibits.duplicate_content
                 ?.map((g) => g.filenames.join(' = '))
                 .join('; ')}
@@ -522,7 +645,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           {(matching.duplicate_exhibits?.duplicate_inventory_entries?.length ??
             0) > 0 && (
             <p>
-              <strong>Duplicate inventory entries:</strong>{' '}
+              <strong>{copy('Duplicate inventory entries:')}</strong>{' '}
               {matching.duplicate_exhibits.duplicate_inventory_entries
                 ?.map((d) => `${d.label} ${d.number} (${d.occurrences}×)`)
                 .join(', ')}
@@ -530,7 +653,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           )}
           {(matching.unexpected_exhibits?.length ?? 0) > 0 && (
             <p>
-              <strong>Unexpected uploaded PDFs:</strong>{' '}
+              <strong>{copy('Unexpected uploaded PDFs:')}</strong>{' '}
               {matching.unexpected_exhibits?.map((u) => u.filename).join(', ')}
             </p>
           )}
@@ -538,32 +661,36 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
       )}
       {!entries.length ? (
         <Notice>
-          No supported Stuk/Pièce identities were detected. This is not proof
-          that the inventory is complete; unsupported English Exhibit labels
-          require human review.
+          {copy(
+            'No supported Stuk/Pièce identities were detected. This is not proof that the inventory is complete; unsupported English Exhibit labels require human review.',
+          )}
         </Notice>
       ) : (
         <div className="inventory-workbench">
           <div className="inventory-table-pane">
             <div className="inventory-toolbar">
               <label className="matter-search-field">
-                <span className="sr-only">Search exhibits</span>
+                <span className="sr-only">{copy('Search exhibits')}</span>
                 <input
                   type="search"
                   value={search}
-                  placeholder="Search exhibit or filename…"
+                  placeholder={copy('Search exhibit or filename…')}
                   onChange={(e) => setSearch(e.target.value)}
                   maxLength={120}
                 />
               </label>
-              <div className="catalog-actions" role="group" aria-label="Filter">
+              <div
+                className="catalog-actions"
+                role="group"
+                aria-label={copy('Filter')}
+              >
                 {(
                   [
-                    ['all', `All (${uniqueRows.length})`],
-                    ['issues', `Issues (${issueCount})`],
-                    ['suggested', `Suggested (${suggestedCount})`],
-                    ['multi', `Multi-PDF (${multiCount})`],
-                    ['unbound', `Unbound (${unboundCount})`],
+                    ['all', `${copy('All')} (${uniqueRows.length})`],
+                    ['issues', `${copy('Issues')} (${issueCount})`],
+                    ['suggested', `${copy('Suggested')} (${suggestedCount})`],
+                    ['multi', `${copy('Multi-PDF')} (${multiCount})`],
+                    ['unbound', `${copy('Unbound')} (${unboundCount})`],
                   ] as const
                 ).map(([kind, label]) => (
                   <button
@@ -582,11 +709,11 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
               <table className="intake-table inventory-table">
                 <thead>
                   <tr>
-                    <th>Exhibit</th>
-                    <th>Preserved original</th>
-                    <th>Status</th>
-                    <th>Mappings</th>
-                    <th>Edit</th>
+                    <th>{copy('Exhibit')}</th>
+                    <th>{copy('Preserved original')}</th>
+                    <th>{copy('Status')}</th>
+                    <th>{copy('Mappings')}</th>
+                    <th>{copy('Edit')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -596,23 +723,23 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                     const st = entryStatus(entry);
                     const fileSummary =
                       bindings.length >= 2
-                        ? `${bindings.length} PDF parts`
+                        ? `${bindings.length} ${copy('PDF parts')}`
                         : (bindings[0]?.source_version_id ??
                             entry.source_version_id)
                           ? exhibitName(
                               (bindings[0]?.source_version_id ??
                                 entry.source_version_id)!,
                             )
-                          : 'Unbound';
+                          : copy('Unbound');
                     const statusLabel = st.hasAlt
-                      ? 'Ambiguous (multiple)'
+                      ? copy('Ambiguous (multiple)')
                       : st.isUnbound
-                        ? 'Missing source'
+                        ? copy('Missing source')
                         : saved
-                          ? 'Confirmed'
+                          ? copy('Confirmed')
                           : st.hasSug
-                            ? 'Suggested (unconfirmed)'
-                            : 'Bound (unconfirmed)';
+                            ? copy('Suggested (unconfirmed)')
+                            : copy('Bound (unconfirmed)');
                     const isSelected = row.key === resolvedActiveKey;
                     return (
                       <tr
@@ -627,17 +754,26 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                         <td>{fileSummary}</td>
                         <td>{statusLabel}</td>
                         <td className="tabular-nums">
-                          {entry.pages?.length ?? 0}
+                          {row.entries.reduce(
+                            (n, e) => n + (e.pages?.length ?? 0),
+                            0,
+                          )}
                         </td>
                         <td>
                           <Button
                             className="button-secondary button-compact"
                             aria-pressed={isSelected}
-                            aria-label={`${isSelected ? 'Editing' : 'Edit'} ${entry.label} ${entry.number}`}
+                            aria-controls={
+                              isSelected ? 'active-inventory-editor' : undefined
+                            }
+                            aria-label={`${isSelected ? copy('Editing') : copy('Edit')} ${entry.label} ${entry.number}`}
                             onClick={(event) => {
                               if (row.key === resolvedActiveKey) return;
                               dirtyGuard.requestTransition(
-                                () => setActiveKey(row.key),
+                                () => {
+                                  setActiveKey(row.key);
+                                  setActiveAlternative(0);
+                                },
                                 {
                                   scope: 'finding',
                                   restoreFocus: event.currentTarget,
@@ -645,7 +781,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                               );
                             }}
                           >
-                            {isSelected ? 'Editing' : 'Edit'}
+                            {isSelected ? copy('Editing') : copy('Edit')}
                           </Button>
                         </td>
                       </tr>
@@ -657,73 +793,119 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           </div>
           <section
             className="inventory-editor-pane"
+            id="active-inventory-editor"
+            ref={editorPane}
+            tabIndex={-1}
             aria-labelledby="active-exhibit-heading"
           >
             <h2
               id="active-exhibit-heading"
               className="inventory-editor-heading"
             >
-              Active exhibit ({activeIndices.length} binding
-              {activeIndices.length === 1 ? '' : 's'})
+              {copy('Active exhibit')} ({activeIndices.length}{' '}
+              {copy(activeIndices.length === 1 ? 'binding' : 'bindings')})
             </h2>
             <fieldset disabled={busy} aria-labelledby="active-exhibit-heading">
-              {activeIndices.map(({ entry, idx }) => (
+              {activeIndices.length > 1 && (
+                <label>
+                  {copy('Candidate binding')}
+                  <select
+                    value={activeBinding}
+                    onChange={(event) => {
+                      const next = Number(event.currentTarget.value);
+                      dirtyGuard.requestTransition(
+                        () => setActiveAlternative(next),
+                        { scope: 'finding', restoreFocus: event.currentTarget },
+                      );
+                    }}
+                  >
+                    {activeIndices.map(({ entry, idx }, alternative) => (
+                      <option key={idx} value={alternative}>
+                        {alternative + 1}:{' '}
+                        {entry.source_version_id
+                          ? exhibitName(entry.source_version_id)
+                          : entry.source_bindings?.length
+                            ? entry.source_bindings
+                                .map((part) =>
+                                  exhibitName(part.source_version_id),
+                                )
+                                .join(' + ')
+                            : copy('Unbound')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {activeEntry && (
                 <InventoryRowEditor
-                  key={`${entry.label}:${entry.number}:${idx}`}
-                  entry={entry}
-                  index={idx}
+                  key={`${resolvedActiveKey}:${activeEntry.idx}:${editorEpoch}`}
+                  entry={activeEntry.entry}
+                  index={activeEntry.idx}
                   siblingCount={activeIndices.length}
                   exhibits={exhibits}
-                  suggestion={candidateFor(entry)}
+                  suggestion={candidateFor(activeEntry.entry)}
                   saved={saved}
                   exhibitName={exhibitName}
                   onUpdate={update}
                   canAddAlternative={entries.length < 512}
                   onAddAlternative={(sourceEntry) => {
-                    setDirty(true);
-                    setSaved(false);
-                    setEntries((current) => [
-                      ...current,
-                      {
-                        label: sourceEntry.label,
-                        number: sourceEntry.number,
-                        source_version_id: null,
-                        pages: [],
+                    dirtyGuard.requestTransition(
+                      () => {
+                        setDirty(true);
+                        setSaved(false);
+                        setEntries((current) => [
+                          ...current,
+                          {
+                            label: sourceEntry.label,
+                            number: sourceEntry.number,
+                            source_version_id: null,
+                            pages: [],
+                          },
+                        ]);
+                        setActiveAlternative(activeIndices.length);
                       },
-                    ]);
+                      { scope: 'finding' },
+                    );
                   }}
                   onRemoveAlternative={(removeIdx) => {
-                    setDirty(true);
-                    setSaved(false);
-                    setEntries((current) =>
-                      current.filter((_, i) => i !== removeIdx),
+                    dirtyGuard.requestTransition(
+                      () => {
+                        setDirty(true);
+                        setSaved(false);
+                        setEntries((current) =>
+                          current.filter((_, i) => i !== removeIdx),
+                        );
+                        setActiveAlternative(0);
+                        setEditorEpoch((n) => n + 1);
+                      },
+                      { scope: 'finding' },
                     );
                   }}
                 />
-              ))}
+              )}
             </fieldset>
           </section>
         </div>
       )}
       <details className="inventory-exceptions-disclosure">
         <summary>
-          Inventory detector misses and unsupported notation (
+          {copy('Inventory detector misses and unsupported notation')} (
           {exceptions.length})
         </summary>
         <fieldset disabled={busy}>
           <legend className="sr-only">
-            Inventory detector misses and unsupported notation
+            {copy('Inventory detector misses and unsupported notation')}
           </legend>
           <p>
-            Record exact text visible in the preserved inventory and your reason
-            for review. This note is not a verified exhibit identity. Reconcile
-            by correcting the inventory in a new preserved bundle.
+            {copy(
+              'Record exact text visible in the preserved inventory and your reason for review. This note is not a verified exhibit identity. Reconcile by correcting the inventory in a new preserved bundle.',
+            )}
           </p>
           {exceptions.map((entry, index) => (
             <div key={index}>
               <p>
-                {entry.kind}: {entry.citation} — {entry.rationale} (review
-                needed)
+                {copy(entry.kind)}: {entry.citation} — {entry.rationale}{' '}
+                {copy('(review needed)')}
               </p>
               <Button
                 className="button-secondary button-compact"
@@ -735,12 +917,12 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                   setDirty(true);
                 }}
               >
-                Remove exception {index + 1}
+                {copy('Remove exception')} {index + 1}
               </Button>
             </div>
           ))}
           <label>
-            Exception type
+            {copy('Exception type')}
             <select
               value={exceptionKind}
               onChange={(event) =>
@@ -751,15 +933,15 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
               }
             >
               <option value="detector_miss">
-                Inventory reference missed by detector
+                {copy('Inventory reference missed by detector')}
               </option>
               <option value="unsupported_notation">
-                Unsupported inventory notation
+                {copy('Unsupported inventory notation')}
               </option>
             </select>
           </label>
           <label>
-            Exact inventory excerpt
+            {copy('Exact inventory excerpt')}
             <input
               value={exceptionCitation}
               onChange={(event) => setExceptionCitation(event.target.value)}
@@ -767,7 +949,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
             />
           </label>
           <label>
-            Reason for human review
+            {copy('Reason for human review')}
             <input
               value={exceptionRationale}
               onChange={(event) => setExceptionRationale(event.target.value)}
@@ -788,7 +970,9 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                 )
               ) {
                 setMessage(
-                  'Provide an exact excerpt of at least three characters, a review reason of at least five characters and no duplicate exception.',
+                  copy(
+                    'Provide an exact excerpt of at least three characters, a review reason of at least five characters and no duplicate exception.',
+                  ),
                 );
                 return;
               }
@@ -806,14 +990,27 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
               setSaved(false);
               setDirty(true);
               setMessage(
-                'Exception recorded locally; save confirmation to preserve it. Completeness is blocked.',
+                copy(
+                  'Exception recorded locally; save confirmation to preserve it. Completeness is blocked.',
+                ),
               );
               setExceptionCitation('');
               setExceptionRationale('');
             }}
           >
-            Add review-needed exception
+            {copy('Add review-needed exception')}
           </Button>
+          {exceptionDraftPending && (
+            <Button
+              className="button-secondary button-compact"
+              onClick={() => {
+                setExceptionCitation('');
+                setExceptionRationale('');
+              }}
+            >
+              {copy('Discard unfinished exception')}
+            </Button>
+          )}
         </fieldset>
       </details>
       <div className="intake-sticky-bar inventory-footer-bar">
@@ -828,8 +1025,9 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
               setSaved(false);
             }}
           />
-          I reviewed the inventory and declare it complete for this preserved
-          bundle. Pending review exceptions block this declaration.
+          {copy(
+            'I reviewed the inventory and declare it complete for this preserved bundle. Pending review exceptions block this declaration.',
+          )}
         </label>
         <div className="catalog-actions">
           <Button
@@ -839,10 +1037,10 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
             disabled={busy}
           >
             {busy
-              ? 'Saving confirmation…'
+              ? copy('Saving confirmation…')
               : uncertain
-                ? 'Reconcile confirmation'
-                : 'Save inventory confirmation'}
+                ? copy('Reconcile confirmation')
+                : copy('Save inventory confirmation')}
           </Button>
           {consentPolicy ? (
             <section aria-label={t('lunaVerifyTitle')}>
@@ -873,7 +1071,7 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
                 disabled={busy || !saved}
                 onClick={() => void check(true, null)}
               >
-                Run explicit check
+                {copy('Run explicit check')}
               </Button>
               {!saved && (
                 <Button disabled={busy} onClick={() => void check(false, null)}>

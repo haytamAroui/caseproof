@@ -189,7 +189,10 @@ test('52-original Sources view keeps sticky CTA visible, mounts at most 1 rights
   // Confirm discard to switch drawer to exhibit-50.pdf (still only 1 mounted).
   await exhibit50Btn.click();
   await expect(dialog).toBeVisible();
-  await page.getByRole('button', { name: /Discard/i }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
   await expect(page.locator('.source-rights-panel')).toHaveCount(1);
   await expect(
     page.getByRole('heading', { name: /exhibit-50\.pdf/ }),
@@ -207,7 +210,7 @@ test('52-original Sources view keeps sticky CTA visible, mounts at most 1 rights
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test('Intake PDF picker appends, deduplicates by filename, removes one, and clears queue', async ({
+test('Intake PDF picker appends, refuses different bytes with same basename, deduplicates identical content, removes one, and clears queue', async ({
   page,
 }) => {
   await page.route(`**/v2/workspace/intake/matters/${caseId}`, (route) =>
@@ -238,14 +241,21 @@ test('Intake PDF picker appends, deduplicates by filename, removes one, and clea
   ]);
   await expect(page.getByText('Selected: 2 / 50 PDF exhibit(s)')).toBeVisible();
 
-  // Adding a duplicate filename + one new file results in 3 unique files.
+  // Different bytes (even same length) using the same basename do not silently replace the first original.
   await pdfInput.setInputFiles([
-    { name: 'two.pdf', mimeType: 'application/pdf', buffer: Buffer.from('22') },
+    { name: 'two.pdf', mimeType: 'application/pdf', buffer: Buffer.from('X') },
     {
       name: 'three.pdf',
       mimeType: 'application/pdf',
       buffer: Buffer.from('3'),
     },
+  ]);
+  await expect(page.getByText('Selected: 3 / 50 PDF exhibit(s)')).toBeVisible();
+  await expect(
+    page.getByText(/Different contents use the same filename: two.pdf/),
+  ).toBeVisible();
+  await pdfInput.setInputFiles([
+    { name: 'two.pdf', mimeType: 'application/pdf', buffer: Buffer.from('2') },
   ]);
   await expect(page.getByText('Selected: 3 / 50 PDF exhibit(s)')).toBeVisible();
 
@@ -363,4 +373,197 @@ test('50-exhibit 1,000-page Inventory mounts at most 3 selects, edits 50th exhib
       space: 'printed',
     },
   ]);
+});
+
+test('pending mapping stays with its exact PDF, refuses premature save/check and does not transfer to a different source or part', async ({
+  page,
+}) => {
+  const sources = build52Sources();
+  const entries = build50Entries(sources);
+  let confirmations = 0;
+  let checks = 0;
+  let reads = 0;
+  await page.route('**/v2/workspace/intake/matters/*', async (route) => {
+    reads++;
+    await route.fulfill({
+      json: {
+        schema: 'caseproof-workspace-intake-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        bundle_signature: 'c'.repeat(64),
+        sources,
+        entries,
+        confirmation_id: null,
+        inventory_complete: false,
+        readback_complete: true,
+        total_pdf_pages: 1000,
+        max_total_dossier_pages: 1000,
+      },
+    });
+  });
+  await page.route('**/dossier/confirmation', async (route) => {
+    confirmations++;
+    await route.fulfill({ status: 422 });
+  });
+  await page.route('**/dossier/checks', async (route) => {
+    checks++;
+    await route.fulfill({ status: 422 });
+  });
+  await page.goto('/workspace/matters/' + caseId + '/inventory');
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await page.getByPlaceholder('Search exhibit or filename…').fill('piece 50');
+  await page
+    .getByRole('button', { name: 'Edit piece 50', exact: true })
+    .click();
+  const exhibit = page.getByLabel('Preserved exhibit');
+  const label = page.getByLabel('Page label', { exact: true });
+  const physical = page.getByLabel('Physical PDF page', { exact: true });
+  const rationale = page.getByLabel('Mapping rationale');
+  await exhibit.selectOption(mkId(51));
+  await label.fill('iv');
+  await physical.fill('4');
+  await rationale.fill('Inspected original A');
+  await page
+    .getByRole('button', { name: 'Save inventory confirmation' })
+    .click();
+  await expect(
+    page.getByText(
+      'Add or discard the unfinished page mapping or inventory exception first.',
+    ),
+  ).toBeVisible();
+  expect(confirmations).toBe(0);
+  expect(checks).toBe(0);
+  const oldReads = reads;
+  await page
+    .getByRole('button', { name: 'Refresh inventory', exact: true })
+    .click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Stay here' }).click();
+  expect(reads).toBe(oldReads);
+  await exhibit.selectOption(mkId(52));
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Stay here' }).click();
+  await expect(exhibit).toHaveValue(mkId(51));
+  await expect(rationale).toHaveValue('Inspected original A');
+  await exhibit.selectOption(mkId(52));
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
+  await expect(exhibit).toHaveValue(mkId(52));
+  await expect(label).toHaveValue('');
+  await expect(rationale).toHaveValue('');
+  await label.fill('iv');
+  await physical.fill('4');
+  await rationale.fill('Inspected original B');
+  await page.getByRole('button', { name: 'Add inspected mapping' }).click();
+  await expect(
+    page.getByText(/printed iv.*PDF 4: Inspected original B/),
+  ).toBeVisible();
+  await page.getByPlaceholder('Search exhibit or filename…').fill('piece 1');
+  await page.getByRole('button', { name: 'Edit piece 1', exact: true }).click();
+  await page.getByPlaceholder('Search exhibit or filename…').fill('piece 50');
+  await page
+    .getByRole('button', { name: 'Edit piece 50', exact: true })
+    .click();
+  await expect(
+    page.getByText(/printed iv.*PDF 4: Inspected original B/),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Add PDF part' }).click();
+  await label.fill('v');
+  await physical.fill('5');
+  await rationale.fill('Inspected first part only');
+  const part = page.getByLabel('Exhibit PDF part');
+  const firstPart = await part.inputValue();
+  const anotherPart = firstPart === mkId(3) ? mkId(52) : mkId(3);
+  await part.selectOption(anotherPart);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
+  await expect(part).toHaveValue(anotherPart);
+  await expect(rationale).toHaveValue('');
+  await rationale.fill('unfinished mapping');
+  await page
+    .getByRole('button', { name: 'Add alternative source binding' })
+    .click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Discard/i })
+    .click();
+  await expect(page.locator('.inventory-editor-card')).toHaveCount(1);
+  await expect(page.getByLabel('Candidate binding')).toHaveValue('1');
+  await expect(page.getByLabel('Mapping rationale')).toHaveValue('');
+  await expect(page.getByLabel('Preserved exhibit')).toHaveCount(1);
+});
+
+test('French and Dutch inventory and sources use localized operative controls without changing source names', async ({
+  page,
+}) => {
+  const sources = build52Sources();
+  await page.route('**/v2/workspace/intake/matters/*', (route) =>
+    route.fulfill({
+      json: {
+        schema: 'caseproof-workspace-intake-v1',
+        case_id: caseId,
+        brief_id: briefId,
+        bundle_signature: 'c'.repeat(64),
+        sources,
+        entries: build50Entries(sources),
+        confirmation_id: null,
+        inventory_complete: false,
+        readback_complete: true,
+        total_pdf_pages: 1000,
+        max_total_dossier_pages: 1000,
+      },
+    }),
+  );
+  await page.goto('/workspace/matters/' + caseId + '/inventory');
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  for (const [locale, heading, save, mapping, search] of [
+    [
+      'FR',
+      'Confirmer le bordereau',
+      'Enregistrer la confirmation du bordereau',
+      'Justification de la pagination',
+      'Rechercher une pièce ou un nom de fichier…',
+    ],
+    [
+      'NL',
+      'Inventaris bevestigen',
+      'Inventarisbevestiging opslaan',
+      'Motivering paginakoppeling',
+      'Zoek stuk of bestandsnaam…',
+    ],
+  ] as const) {
+    await page.getByRole('button', { name: locale, exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: heading, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: save, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel(mapping, { exact: true })).toBeVisible();
+    await expect(page.getByPlaceholder(search)).toBeVisible();
+    await expect(
+      page.getByRole('option', { name: 'exhibit-01.pdf', exact: true }),
+    ).toHaveCount(1);
+  }
+  await page
+    .getByRole('link', { name: 'Terug naar de stukken', exact: true })
+    .click();
+  for (const [locale, rights, filename] of [
+    ['FR', 'Droits de traitement', 'Nom du fichier'],
+    ['NL', 'Verwerkingsrechten', 'Bestandsnaam'],
+  ] as const) {
+    await page.getByRole('button', { name: locale, exact: true }).click();
+    await expect(
+      page.getByRole('columnheader', { name: filename, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: rights + ': exhibit-50.pdf' }),
+    ).toBeVisible();
+  }
 });

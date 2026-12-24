@@ -1,3 +1,4 @@
+import { useIntakeCopy } from './intakeCopy';
 import type { IdentityConfirmation, IntakeView } from '../../shared/api';
 import capacity from '../../shared/api/capacity-policy.json';
 import { Button, Notice } from '../../shared/ui';
@@ -34,6 +35,7 @@ export function InventoryRowEditor({
   onRemoveAlternative: (index: number) => void;
   canAddAlternative: boolean;
 }) {
+  const copy = useIntakeCopy();
   const bindings = entry.source_bindings ?? [];
   const isMultiPdf = bindings.length >= 2;
   const hasSuggestion =
@@ -64,17 +66,21 @@ export function InventoryRowEditor({
     >
       <legend>
         {entry.label} {entry.number}
-        {siblingCount > 1 ? ` (candidate binding)` : ''}
+        {siblingCount > 1 ? ` (${copy('candidate binding')})` : ''}
       </legend>
       {hasSuggestion && suggestion && (
         <div className="intake-suggestion">
           <Notice>
-            Suggested match (unconfirmed):{' '}
+            {copy('Suggested match (unconfirmed):')}{' '}
             {suggestion.suggested_bindings
               ?.map((b) => exhibitName(b.source_version_id))
               .join(' + ')}{' '}
             — {suggestion.basis} ({suggestion.confidence})
           </Notice>
+          <details className="small">
+            <summary>{copy('Suggestion details')}</summary>
+            {suggestion.basis}
+          </details>
           <Button
             className="button-secondary button-compact"
             onClick={() => {
@@ -101,16 +107,16 @@ export function InventoryRowEditor({
               }
             }}
           >
-            Apply suggested binding
+            {copy('Apply suggested binding')}
           </Button>
         </div>
       )}
       {!isMultiPdf ? (
         <>
           <label>
-            Preserved exhibit
+            {copy('Preserved exhibit')}
             <select
-              aria-label="Preserved exhibit"
+              aria-label={copy('Preserved exhibit')}
               value={
                 (bindings[0]?.source_version_id ?? entry.source_version_id) ||
                 ''
@@ -126,7 +132,7 @@ export function InventoryRowEditor({
               }}
             >
               <option value="">
-                No source supplied (missing or unavailable)
+                {copy('No source supplied (missing or unavailable)')}
               </option>
               {exhibits.map((s) => (
                 <option key={s.version_id} value={s.version_id}>
@@ -138,7 +144,7 @@ export function InventoryRowEditor({
           {activeSingleSource && (
             <div className="intake-binding-part">
               <label>
-                Start PDF page (optional)
+                {copy('Start PDF page (optional)')}
                 <input
                   type="number"
                   min={1}
@@ -168,7 +174,7 @@ export function InventoryRowEditor({
                 />
               </label>
               <label>
-                End PDF page (optional)
+                {copy('End PDF page (optional)')}
                 <input
                   type="number"
                   min={1}
@@ -201,10 +207,17 @@ export function InventoryRowEditor({
           )}
         </>
       ) : (
-        <div aria-label={`PDF parts for ${entry.label} ${entry.number}`}>
+        <div
+          aria-label={copy('PDF parts for {label} {number}', {
+            label: entry.label,
+            number: entry.number,
+          })}
+        >
           <p className="small">
-            This exhibit spans {bindings.length} ordered PDF parts. Every
-            printed/bundle mapping must select its PDF part.
+            {copy('This exhibit spans')} {bindings.length}{' '}
+            {copy(
+              'ordered PDF parts. Every printed/bundle mapping must select its PDF part.',
+            )}
           </p>
           {bindings.map((part, partIdx) => {
             const partMax =
@@ -216,7 +229,7 @@ export function InventoryRowEditor({
                 className="intake-binding-part"
               >
                 <label>
-                  Part {partIdx + 1} PDF
+                  {copy('Part')} {partIdx + 1} PDF
                   <select
                     value={part.source_version_id}
                     onChange={(e) => {
@@ -246,7 +259,7 @@ export function InventoryRowEditor({
                   </select>
                 </label>
                 <label>
-                  Start page
+                  {copy('Start page')}
                   <input
                     type="number"
                     min={1}
@@ -268,7 +281,7 @@ export function InventoryRowEditor({
                   />
                 </label>
                 <label>
-                  End page
+                  {copy('End page')}
                   <input
                     type="number"
                     min={1}
@@ -316,7 +329,7 @@ export function InventoryRowEditor({
                     }
                   }}
                 >
-                  Remove part {partIdx + 1}
+                  {copy('Remove part')} {partIdx + 1}
                 </Button>
               </div>
             );
@@ -325,17 +338,21 @@ export function InventoryRowEditor({
       )}
       {siblingCount > 1 ? (
         <Notice>
-          Multiple candidate source bindings: identity remains ambiguous until
-          alternatives are resolved.
+          {copy(
+            'Multiple candidate source bindings: identity remains ambiguous until alternatives are resolved.',
+          )}
         </Notice>
       ) : !entry.source_version_id && bindings.length === 0 ? (
         <Notice>
-          No preserved exhibit is bound; source identity is unresolved.
+          {copy(
+            'No preserved exhibit is bound; source identity is unresolved.',
+          )}
         </Notice>
       ) : !saved ? (
         <Notice>
-          Selected source awaiting durable reviewer confirmation. Selection
-          alone does not verify identity.
+          {copy(
+            'Selected source awaiting durable reviewer confirmation. Selection alone does not verify identity.',
+          )}
         </Notice>
       ) : null}
       <div className="catalog-actions">
@@ -387,7 +404,7 @@ export function InventoryRowEditor({
               });
             }}
           >
-            Add PDF part
+            {copy('Add PDF part')}
           </Button>
         )}
         <Button
@@ -395,19 +412,26 @@ export function InventoryRowEditor({
           onClick={() => onAddAlternative(entry)}
           disabled={!canAddAlternative}
         >
-          Add alternative source binding
+          {copy('Add alternative source binding')}
         </Button>
         {siblingCount > 1 && (
           <Button
             className="button-secondary button-compact"
             onClick={() => onRemoveAlternative(index)}
           >
-            Remove alternative binding for {entry.label} {entry.number}
+            {copy('Remove alternative binding for')} {entry.label}{' '}
+            {entry.number}
           </Button>
         )}
       </div>
       <PageMappingsEditor
-        key={`${entry.label}:${entry.number}:${index}:${isMultiPdf ? 'multi' : 'single'}`}
+        key={JSON.stringify([
+          entry.label,
+          entry.number,
+          index,
+          entry.source_version_id ?? null,
+          bindings,
+        ])}
         pages={entry.pages ?? []}
         max={
           isMultiPdf

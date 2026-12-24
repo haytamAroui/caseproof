@@ -1,3 +1,4 @@
+import { useIntakeCopy } from './intakeCopy';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +24,7 @@ import {
   Notice,
   UnsavedChanges,
   useRegisterDirty,
+  useDirtyGuard,
 } from '../../shared/ui';
 
 type SourceRightsPanelProps = {
@@ -37,6 +39,7 @@ type SourceRightsPanelProps = {
   onClose?: () => void;
   onDirtyStateChange?: (dirty: boolean) => void;
   onSavingChange?: (saving: boolean) => void;
+  onUncertainChange?: (uncertain: boolean) => void;
 };
 
 type WritePhase = 'idle' | 'saving' | 'unknown';
@@ -92,8 +95,10 @@ export function SourceRightsPanel({
   onClose,
   onDirtyStateChange,
   onSavingChange,
+  onUncertainChange,
 }: SourceRightsPanelProps) {
   const { t, locale } = useLocale();
+  const guard = useDirtyGuard();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(defaultOpen);
   const [lastReceipt, setLastReceipt] = useState<LastReceipt | null>(null);
@@ -136,6 +141,9 @@ export function SourceRightsPanel({
   useEffect(() => {
     onSavingChange?.(phase === 'saving');
   }, [phase, onSavingChange]);
+  useEffect(() => {
+    onUncertainChange?.(phase === 'unknown');
+  }, [phase, onUncertainChange]);
 
   const panelId = useId();
   const headingId = useId();
@@ -236,7 +244,14 @@ export function SourceRightsPanel({
             <div className="catalog-actions">
               <Button
                 disabled={query.isFetching || phase === 'saving'}
-                onClick={() => void handleRefresh()}
+                onClick={(event) => {
+                  if (phase === 'unknown') void handleRefresh();
+                  else
+                    guard.requestTransition(() => void handleRefresh(), {
+                      scope: 'finding',
+                      restoreFocus: event.currentTarget,
+                    });
+                }}
                 className="source-rights-refresh button-secondary button-compact"
               >
                 {query.isFetching
@@ -606,6 +621,7 @@ function SourceRightsEditor({
 }) {
   const { t } = useLocale();
   const session = useSessionController();
+  const copy = useIntakeCopy();
   const refInputId = useId();
   const refHintId = useId();
   const refErrorId = useId();
@@ -677,6 +693,17 @@ function SourceRightsEditor({
 
     const normalizedRef = trimmedRef.length > 0 ? trimmedRef : null;
     const fingerprint = currentFingerprint(authorizationReference);
+    if (
+      pendingRequestRef.current &&
+      pendingRequestRef.current.fingerprint !== fingerprint
+    ) {
+      setWriteError(
+        copy(
+          'Reconcile the uncertain rights update before submitting different contents.',
+        ),
+      );
+      return;
+    }
 
     const control = new AbortController();
     abortRef.current = control;
@@ -687,6 +714,7 @@ function SourceRightsEditor({
     setWriteError('');
     const epoch = session.getSnapshot().epoch;
 
+    let dispatched = false;
     try {
       let requestId: string;
       if (
@@ -713,6 +741,7 @@ function SourceRightsEditor({
         useAcrossMatters: allowCrossMatter,
       });
 
+      dispatched = true;
       const raw = await api.postSourceRights(
         sourceRightsPath(scope),
         command,
@@ -729,7 +758,7 @@ function SourceRightsEditor({
       }
     } catch (error) {
       if (session.getSnapshot().epoch === epoch && mountedRef.current) {
-        if (error instanceof ContractError) {
+        if (error instanceof ContractError && !dispatched) {
           pendingRequestRef.current = null;
           setPendingFingerprint(null);
           setWriteError(t('rightsErrorInvalidCommand'));
@@ -921,7 +950,7 @@ function SourceRightsEditor({
       )}
 
       <div className="source-rights-actions">
-        <Button type="submit" disabled={busy || refreshing}>
+        <Button type="submit" disabled={busy || refreshing || unknownOutcome}>
           {submitLabel}
         </Button>
       </div>
