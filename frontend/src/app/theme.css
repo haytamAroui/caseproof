@@ -2525,6 +2525,13 @@ body {
   flex-direction: column;
 }
 
+.app-content-column > main {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
 .app-header {
   position: static;
   display: flex;
@@ -3838,6 +3845,8 @@ footer {
 .export-workspace,
 .intake {
   max-width: 1080px;
+  min-width: 0;
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -4562,6 +4571,9 @@ input[type='radio'] {
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .source-rights-header {
@@ -4657,6 +4669,152 @@ input[type='radio'] {
   margin: 14px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+
+.source-rights-cell[data-tone='neutral'] {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.source-rights-cell[data-tone='warning'] {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+/* Phase 2: compact intake table, single rights drawer, issue-first inventory. */
+.intake-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.intake-policy-disclosure {
+  margin: 8px 0;
+}
+.intake-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--cp-floating);
+  box-shadow: var(--cp-shadow-subtle);
+}
+.intake-table-toolbar,
+.inventory-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 10px 0 8px;
+}
+.intake-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.inventory-table-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+.intake-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.intake-table th,
+.intake-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.intake-table th {
+  position: sticky;
+  top: 0;
+  background: var(--cp-slab);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.intake-table tr[data-selected='true'] {
+  background: var(--cp-surface-active);
+}
+.intake-rights-drawer {
+  margin: 10px 0 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+.inventory-workbench > * {
+  min-width: 0;
+}
+.inventory-editor-heading {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.inventory-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.inventory-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.inventory-editor-pane {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 12px 14px;
+}
+.inventory-editor-card {
+  margin: 8px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.inventory-mappings {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.inventory-exceptions-disclosure {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.inventory-footer-bar {
+  margin-top: 14px;
+}
+@media (max-width: 1024px) {
+  .inventory-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .source-rights-section h4 {

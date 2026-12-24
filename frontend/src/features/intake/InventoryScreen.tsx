@@ -15,13 +15,13 @@ import {
 import type {
   IntakeView,
   IdentityConfirmation,
-  PageConfirmation,
   InventoryReviewException,
 } from '../../shared/api';
 import { useSession, useSessionController } from '../../shared/session';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice, UnsavedChanges } from '../../shared/ui';
 import capacity from '../../shared/api/capacity-policy.json';
+import { InventoryRowEditor } from './InventoryRowEditor';
 
 type BindingPart = NonNullable<IdentityConfirmation['source_bindings']>[number];
 
@@ -151,6 +151,13 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
     return () => a.abort();
   }, []);
   const [dirty, setDirty] = useState(false);
+  const [search, setSearch] = useState('');
+  const [rowFilter, setRowFilter] = useState<
+    'all' | 'issues' | 'suggested' | 'multi' | 'unbound'
+  >('all');
+  const [activeKey, setActiveKey] = useState<string>(() =>
+    data.entries[0] ? `${data.entries[0].label}:${data.entries[0].number}` : '',
+  );
 
   function update(index: number, entry: IdentityConfirmation) {
     setDirty(true);
@@ -360,17 +367,111 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
         0 ||
       (matching.unexpected_exhibits?.length ?? 0) > 0);
 
+  const exhibitKey = (entry: IdentityConfirmation) =>
+    `${entry.label}:${entry.number}`;
+  const siblingCounts = new Map<string, number>();
+  for (const e of entries) {
+    const k = exhibitKey(e);
+    siblingCounts.set(k, (siblingCounts.get(k) ?? 0) + 1);
+  }
+  const entryStatus = (entry: IdentityConfirmation) => {
+    const bindings = entry.source_bindings ?? [];
+    const k = exhibitKey(entry);
+    const hasAlt = (siblingCounts.get(k) ?? 0) > 1;
+    const isUnbound = !entry.source_version_id && bindings.length === 0;
+    const isMulti = bindings.length >= 2;
+    const sug = candidateFor(entry);
+    const hasSug =
+      Boolean(sug) &&
+      sug?.match_kind !== 'unmatched' &&
+      (sug?.suggested_bindings?.length ?? 0) > 0;
+    return { hasAlt, isUnbound, isMulti, hasSug };
+  };
+  const unboundCount = entries.filter((e) => entryStatus(e).isUnbound).length;
+  const multiCount = entries.filter((e) => entryStatus(e).isMulti).length;
+  const suggestedCount = entries.filter((e) => entryStatus(e).hasSug).length;
+  const issueCount = entries.filter((e) => {
+    const st = entryStatus(e);
+    return st.isUnbound || st.hasAlt;
+  }).length;
+
+  const uniqueRows: Array<{
+    key: string;
+    firstEntry: IdentityConfirmation;
+    indices: number[];
+  }> = [];
+  const rowIndexMap = new Map<string, number>();
+  entries.forEach((entry, idx) => {
+    const k = exhibitKey(entry);
+    const existingIdx = rowIndexMap.get(k);
+    if (existingIdx !== undefined) {
+      uniqueRows[existingIdx]!.indices.push(idx);
+    } else {
+      rowIndexMap.set(k, uniqueRows.length);
+      uniqueRows.push({ key: k, firstEntry: entry, indices: [idx] });
+    }
+  });
+  const needle = search.trim().toLocaleLowerCase();
+  const filteredRows = uniqueRows.filter((row) => {
+    const st = entryStatus(row.firstEntry);
+    if (rowFilter === 'issues' && !st.isUnbound && !st.hasAlt) return false;
+    if (rowFilter === 'suggested' && !st.hasSug) return false;
+    if (rowFilter === 'multi' && !st.isMulti) return false;
+    if (rowFilter === 'unbound' && !st.isUnbound) return false;
+    if (!needle) return true;
+    const boundNames = [
+      row.firstEntry.source_version_id
+        ? exhibitName(row.firstEntry.source_version_id)
+        : '',
+      ...(row.firstEntry.source_bindings ?? []).map((b) =>
+        exhibitName(b.source_version_id),
+      ),
+    ]
+      .join(' ')
+      .toLocaleLowerCase();
+    return (
+      `${row.firstEntry.label} ${row.firstEntry.number}`
+        .toLocaleLowerCase()
+        .includes(needle) || boundNames.includes(needle)
+    );
+  });
+  const resolvedActiveKey = uniqueRows.some((r) => r.key === activeKey)
+    ? activeKey
+    : (uniqueRows[0]?.key ?? '');
+  const activeIndices = entries
+    .map((entry, idx) => ({ entry, idx }))
+    .filter(({ entry }) => exhibitKey(entry) === resolvedActiveKey);
+
   return (
     <>
       <UnsavedChanges dirty={dirty} />
+      <div
+        className="inventory-summary-strip tabular-nums"
+        role="status"
+        aria-label="Inventory summary"
+      >
+        <span>
+          <strong>{uniqueRows.length}</strong> exhibits
+        </span>
+        <span>
+          <strong>{data.total_pdf_pages ?? 0}</strong> /{' '}
+          {data.max_total_dossier_pages ?? capacity.max_total_dossier_pages}{' '}
+          pages
+        </span>
+        <span>
+          <strong>{suggestedCount}</strong> suggested (unconfirmed)
+        </span>
+        <span>
+          <strong>{issueCount}</strong> issues
+        </span>
+        <span>
+          <strong>{saved ? 'Confirmed' : 'Unconfirmed'}</strong>
+        </span>
+      </div>
       <Notice>
         Entries are candidates detected in the preserved inventory. Bind each
-        exhibit explicitly. Leave a source unbound when missing or ambiguous. A
-        completeness declaration describes the inventory, not claim support,
-        source authenticity or complete OCR. Manually reported detector misses
-        stay review-needed and block completeness and absence conclusions. Total
-        PDF pages: {data.total_pdf_pages ?? 0} /{' '}
-        {data.max_total_dossier_pages ?? capacity.max_total_dossier_pages}.
+        exhibit explicitly. A completeness declaration describes the inventory,
+        not claim support, source authenticity or complete OCR.
       </Notice>
       {hasAnomalies && matching && (
         <section
@@ -412,728 +513,345 @@ function InventoryForm({ api, data }: { api: ApiClient; data: IntakeView }) {
           )}
         </section>
       )}
-      {!entries.length && (
+      {!entries.length ? (
         <Notice>
           No supported Stuk/Pièce identities were detected. This is not proof
           that the inventory is complete; unsupported English Exhibit labels
           require human review.
         </Notice>
-      )}
-      <fieldset disabled={busy}>
-        <legend>Inventory entries ({entries.length})</legend>
-        {entries.map((entry, index) => {
-          const bindings = entry.source_bindings ?? [];
-          const isMultiPdf = bindings.length >= 2;
-          const suggestion = candidateFor(entry);
-          const hasSuggestion =
-            suggestion &&
-            suggestion.match_kind !== 'unmatched' &&
-            (suggestion.suggested_bindings?.length ?? 0) > 0;
-          const boundSources = isMultiPdf
-            ? bindings.map((b) => ({
-                version_id: b.source_version_id,
-                filename: exhibitName(b.source_version_id),
-                max:
-                  exhibits.find((s) => s.version_id === b.source_version_id)
-                    ?.page_count ?? 0,
-              }))
-            : [];
-          const activeSingleSource =
-            !isMultiPdf &&
-            (bindings[0]?.source_version_id ?? entry.source_version_id ?? '');
-          const activeSingleMax = activeSingleSource
-            ? (exhibits.find((s) => s.version_id === activeSingleSource)
-                ?.page_count ?? 0)
-            : 0;
-          return (
-            <fieldset key={`${entry.label}:${entry.number}:${index}`}>
-              <legend>
-                {entry.label} {entry.number}
-              </legend>
-              {hasSuggestion && suggestion && (
-                <div className="intake-suggestion">
-                  <Notice>
-                    Suggested match (unconfirmed):{' '}
-                    {suggestion.suggested_bindings
-                      ?.map((b) => exhibitName(b.source_version_id))
-                      .join(' + ')}{' '}
-                    — {suggestion.basis} ({suggestion.confidence})
-                  </Notice>
-                  <Button
-                    onClick={() => {
-                      const suggested = suggestion.suggested_bindings ?? [];
-                      if (suggested.length === 1) {
-                        update(index, {
-                          ...entry,
-                          source_version_id: suggested[0]!.source_version_id,
-                          source_bindings: [],
-                          pages: [],
-                        });
-                      } else if (suggested.length >= 2) {
-                        update(index, {
-                          ...entry,
-                          source_version_id: null,
-                          source_bindings: suggested.map((b, idx) => ({
-                            source_version_id: b.source_version_id,
-                            part_order: b.part_order ?? idx + 1,
-                            pdf_page_start: b.pdf_page_start ?? null,
-                            pdf_page_end: b.pdf_page_end ?? null,
-                          })),
-                          pages: [],
-                        });
-                      }
-                    }}
+      ) : (
+        <div className="inventory-workbench">
+          <div className="inventory-table-pane">
+            <div className="inventory-toolbar">
+              <label className="matter-search-field">
+                <span className="sr-only">Search exhibits</span>
+                <input
+                  type="search"
+                  value={search}
+                  placeholder="Search exhibit or filename…"
+                  onChange={(e) => setSearch(e.target.value)}
+                  maxLength={120}
+                />
+              </label>
+              <div className="catalog-actions" role="group" aria-label="Filter">
+                {(
+                  [
+                    ['all', `All (${uniqueRows.length})`],
+                    ['issues', `Issues (${issueCount})`],
+                    ['suggested', `Suggested (${suggestedCount})`],
+                    ['multi', `Multi-PDF (${multiCount})`],
+                    ['unbound', `Unbound (${unboundCount})`],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className="button button-secondary button-compact"
+                    aria-pressed={rowFilter === kind}
+                    onClick={() => setRowFilter(kind)}
                   >
-                    Apply suggested binding
-                  </Button>
-                </div>
-              )}
-              {!isMultiPdf ? (
-                <>
-                  <label>
-                    Preserved exhibit
-                    <select
-                      aria-label="Preserved exhibit"
-                      value={
-                        (bindings[0]?.source_version_id ??
-                          entry.source_version_id) ||
-                        ''
-                      }
-                      onChange={(e) => {
-                        const nextId = e.target.value || null;
-                        update(index, {
-                          ...entry,
-                          source_version_id: nextId,
-                          source_bindings: [],
-                          pages: [],
-                        });
-                      }}
-                    >
-                      <option value="">
-                        No source supplied (missing or unavailable)
-                      </option>
-                      {exhibits.map((s) => (
-                        <option key={s.version_id} value={s.version_id}>
-                          {s.filename}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {activeSingleSource && (
-                    <div className="intake-binding-part">
-                      <label>
-                        Start PDF page (optional)
-                        <input
-                          type="number"
-                          min={1}
-                          max={
-                            activeSingleMax || capacity.max_pdf_pages_per_source
-                          }
-                          value={bindings[0]?.pdf_page_start ?? ''}
-                          onChange={(e) => {
-                            const startVal = e.target.value
-                              ? Number(e.target.value)
-                              : null;
-                            const endVal = bindings[0]?.pdf_page_end ?? null;
-                            update(index, {
-                              ...entry,
-                              source_version_id: activeSingleSource,
-                              source_bindings:
-                                startVal === null && endVal === null
-                                  ? []
-                                  : [
-                                      {
-                                        source_version_id: activeSingleSource,
-                                        part_order: 1,
-                                        pdf_page_start: startVal,
-                                        pdf_page_end: endVal,
-                                      },
-                                    ],
-                            });
-                          }}
-                        />
-                      </label>
-                      <label>
-                        End PDF page (optional)
-                        <input
-                          type="number"
-                          min={1}
-                          max={
-                            activeSingleMax || capacity.max_pdf_pages_per_source
-                          }
-                          value={bindings[0]?.pdf_page_end ?? ''}
-                          onChange={(e) => {
-                            const endVal = e.target.value
-                              ? Number(e.target.value)
-                              : null;
-                            const startVal =
-                              bindings[0]?.pdf_page_start ?? null;
-                            update(index, {
-                              ...entry,
-                              source_version_id: activeSingleSource,
-                              source_bindings:
-                                startVal === null && endVal === null
-                                  ? []
-                                  : [
-                                      {
-                                        source_version_id: activeSingleSource,
-                                        part_order: 1,
-                                        pdf_page_start: startVal,
-                                        pdf_page_end: endVal,
-                                      },
-                                    ],
-                            });
-                          }}
-                        />
-                      </label>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div
-                  aria-label={`PDF parts for ${entry.label} ${entry.number}`}
-                >
-                  <p className="small">
-                    This exhibit spans {bindings.length} ordered PDF parts.
-                    Every printed/bundle mapping must select its PDF part.
-                  </p>
-                  {bindings.map((part, partIdx) => {
-                    const partMax =
-                      exhibits.find(
-                        (s) => s.version_id === part.source_version_id,
-                      )?.page_count ?? capacity.max_pdf_pages_per_source;
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="intake-table-scroll inventory-table-scroll">
+              <table className="intake-table inventory-table">
+                <thead>
+                  <tr>
+                    <th>Exhibit</th>
+                    <th>Preserved original</th>
+                    <th>Status</th>
+                    <th>Mappings</th>
+                    <th>Edit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRows.map((row) => {
+                    const entry = row.firstEntry;
+                    const bindings = entry.source_bindings ?? [];
+                    const st = entryStatus(entry);
+                    const fileSummary =
+                      bindings.length >= 2
+                        ? `${bindings.length} PDF parts`
+                        : (bindings[0]?.source_version_id ??
+                            entry.source_version_id)
+                          ? exhibitName(
+                              (bindings[0]?.source_version_id ??
+                                entry.source_version_id)!,
+                            )
+                          : 'Unbound';
+                    const statusLabel = st.hasAlt
+                      ? 'Ambiguous (multiple)'
+                      : st.isUnbound
+                        ? 'Missing source'
+                        : saved
+                          ? 'Confirmed'
+                          : st.hasSug
+                            ? 'Suggested (unconfirmed)'
+                            : 'Bound (unconfirmed)';
+                    const isSelected = row.key === resolvedActiveKey;
                     return (
-                      <div
-                        key={`${partIdx}:${part.part_order}`}
-                        className="intake-binding-part"
+                      <tr
+                        key={row.key}
+                        data-selected={isSelected ? 'true' : undefined}
                       >
-                        <label>
-                          Part {partIdx + 1} PDF
-                          <select
-                            value={part.source_version_id}
-                            onChange={(e) => {
-                              const next = bindings.map((item, i) =>
-                                i === partIdx
-                                  ? {
-                                      ...item,
-                                      source_version_id: e.target.value,
-                                      pdf_page_start: null,
-                                      pdf_page_end: null,
-                                    }
-                                  : item,
-                              );
-                              update(index, {
-                                ...entry,
-                                source_version_id: null,
-                                source_bindings: next,
-                                pages: [],
-                              });
-                            }}
+                        <td>
+                          <strong>
+                            {entry.label} {entry.number}
+                          </strong>
+                        </td>
+                        <td>{fileSummary}</td>
+                        <td>{statusLabel}</td>
+                        <td className="tabular-nums">
+                          {entry.pages?.length ?? 0}
+                        </td>
+                        <td>
+                          <Button
+                            className="button-secondary button-compact"
+                            aria-pressed={isSelected}
+                            aria-label={`${isSelected ? 'Editing' : 'Edit'} ${entry.label} ${entry.number}`}
+                            onClick={() => setActiveKey(row.key)}
                           >
-                            {exhibits.map((s) => (
-                              <option key={s.version_id} value={s.version_id}>
-                                {s.filename}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          Start page
-                          <input
-                            type="number"
-                            min={1}
-                            max={partMax}
-                            value={part.pdf_page_start ?? ''}
-                            onChange={(e) => {
-                              const next = bindings.map((item, i) =>
-                                i === partIdx
-                                  ? {
-                                      ...item,
-                                      pdf_page_start: e.target.value
-                                        ? Number(e.target.value)
-                                        : null,
-                                    }
-                                  : item,
-                              );
-                              update(index, {
-                                ...entry,
-                                source_bindings: next,
-                              });
-                            }}
-                          />
-                        </label>
-                        <label>
-                          End page
-                          <input
-                            type="number"
-                            min={1}
-                            max={partMax}
-                            value={part.pdf_page_end ?? ''}
-                            onChange={(e) => {
-                              const next = bindings.map((item, i) =>
-                                i === partIdx
-                                  ? {
-                                      ...item,
-                                      pdf_page_end: e.target.value
-                                        ? Number(e.target.value)
-                                        : null,
-                                    }
-                                  : item,
-                              );
-                              update(index, {
-                                ...entry,
-                                source_bindings: next,
-                              });
-                            }}
-                          />
-                        </label>
-                        <Button
-                          onClick={() => {
-                            const remaining = bindings
-                              .filter((_, i) => i !== partIdx)
-                              .map((item, i) => ({
-                                ...item,
-                                part_order: i + 1,
-                              }));
-                            if (remaining.length === 1) {
-                              update(index, {
-                                ...entry,
-                                source_version_id:
-                                  remaining[0]!.source_version_id,
-                                source_bindings:
-                                  remaining[0]!.pdf_page_start != null
-                                    ? remaining
-                                    : [],
-                                pages: [],
-                              });
-                            } else {
-                              update(index, {
-                                ...entry,
-                                source_version_id: null,
-                                source_bindings: remaining,
-                                pages: [],
-                              });
-                            }
-                          }}
-                        >
-                          Remove part {partIdx + 1}
-                        </Button>
-                      </div>
+                            {isSelected ? 'Editing' : 'Edit'}
+                          </Button>
+                        </td>
+                      </tr>
                     );
                   })}
-                </div>
-              )}
-              {entries.filter(
-                (e) => e.label === entry.label && e.number === entry.number,
-              ).length > 1 ? (
-                <Notice>
-                  Multiple candidate source bindings: identity remains ambiguous
-                  until alternatives are resolved.
-                </Notice>
-              ) : !entry.source_version_id && bindings.length === 0 ? (
-                <Notice>
-                  No preserved exhibit is bound; source identity is unresolved.
-                </Notice>
-              ) : !saved ? (
-                <Notice>
-                  Selected source awaiting durable reviewer confirmation.
-                  Selection alone does not verify identity.
-                </Notice>
-              ) : null}
-              <div className="catalog-actions">
-                {exhibits.length >= 2 && (
-                  <Button
-                    disabled={bindings.length >= capacity.max_exhibits}
-                    onClick={() => {
-                      const fallbackId = exhibits[0]!.version_id;
-                      const currentParts: BindingPart[] =
-                        bindings.length > 0
-                          ? bindings
-                          : entry.source_version_id
-                            ? [
-                                {
-                                  source_version_id: entry.source_version_id,
-                                  part_order: 1,
-                                  pdf_page_start: null,
-                                  pdf_page_end: null,
-                                },
-                              ]
-                            : [
-                                {
-                                  source_version_id: fallbackId,
-                                  part_order: 1,
-                                  pdf_page_start: null,
-                                  pdf_page_end: null,
-                                },
-                              ];
-                      const usedIds = new Set(
-                        currentParts.map((p) => p.source_version_id),
-                      );
-                      const nextSource =
-                        exhibits.find((s) => !usedIds.has(s.version_id))
-                          ?.version_id ?? fallbackId;
-                      update(index, {
-                        ...entry,
-                        source_version_id: null,
-                        source_bindings: [
-                          ...currentParts,
-                          {
-                            source_version_id: nextSource,
-                            part_order: currentParts.length + 1,
-                            pdf_page_start: null,
-                            pdf_page_end: null,
-                          },
-                        ],
-                        pages: [],
-                      });
-                    }}
-                  >
-                    Add PDF part
-                  </Button>
-                )}
-                <Button
-                  onClick={() => {
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <section
+            className="inventory-editor-pane"
+            aria-labelledby="active-exhibit-heading"
+          >
+            <h2
+              id="active-exhibit-heading"
+              className="inventory-editor-heading"
+            >
+              Active exhibit ({activeIndices.length} binding
+              {activeIndices.length === 1 ? '' : 's'})
+            </h2>
+            <fieldset disabled={busy} aria-labelledby="active-exhibit-heading">
+              {activeIndices.map(({ entry, idx }) => (
+                <InventoryRowEditor
+                  key={`${entry.label}:${entry.number}:${idx}`}
+                  entry={entry}
+                  index={idx}
+                  siblingCount={activeIndices.length}
+                  exhibits={exhibits}
+                  suggestion={candidateFor(entry)}
+                  saved={saved}
+                  exhibitName={exhibitName}
+                  onUpdate={update}
+                  canAddAlternative={entries.length < 512}
+                  onAddAlternative={(sourceEntry) => {
                     setDirty(true);
                     setSaved(false);
                     setEntries((current) => [
                       ...current,
                       {
-                        label: entry.label,
-                        number: entry.number,
+                        label: sourceEntry.label,
+                        number: sourceEntry.number,
                         source_version_id: null,
                         pages: [],
                       },
                     ]);
                   }}
-                  disabled={entries.length >= 512}
-                >
-                  Add alternative source binding
-                </Button>
-                {entries.filter(
-                  (e) => e.label === entry.label && e.number === entry.number,
-                ).length > 1 && (
-                  <Button
-                    onClick={() => {
-                      setDirty(true);
-                      setSaved(false);
-                      setEntries((current) =>
-                        current.filter((_, i) => i !== index),
-                      );
-                    }}
-                  >
-                    Remove alternative binding for {entry.label} {entry.number}
-                  </Button>
-                )}
-              </div>
-              <PageMappings
-                pages={entry.pages ?? []}
-                max={
-                  isMultiPdf
-                    ? Math.max(...boundSources.map((s) => s.max), 0)
-                    : activeSingleMax
-                }
-                boundSources={boundSources}
-                change={(pages) => update(index, { ...entry, pages })}
-              />
+                  onRemoveAlternative={(removeIdx) => {
+                    setDirty(true);
+                    setSaved(false);
+                    setEntries((current) =>
+                      current.filter((_, i) => i !== removeIdx),
+                    );
+                  }}
+                />
+              ))}
             </fieldset>
-          );
-        })}
-      </fieldset>
-      <fieldset disabled={busy}>
-        <legend>
+          </section>
+        </div>
+      )}
+      <details className="inventory-exceptions-disclosure">
+        <summary>
           Inventory detector misses and unsupported notation (
           {exceptions.length})
-        </legend>
-        <p>
-          Record exact text visible in the preserved inventory and your reason
-          for review. This note is not a verified exhibit identity. Reconcile by
-          correcting the inventory in a new preserved bundle.
-        </p>
-        {exceptions.map((entry, index) => (
-          <div key={index}>
-            <p>
-              {entry.kind}: {entry.citation} — {entry.rationale} (review needed)
-            </p>
-            <Button
-              onClick={() => {
-                setExceptions((current) =>
-                  current.filter((_, i) => i !== index),
-                );
-                setSaved(false);
-                setDirty(true);
-              }}
-            >
-              Remove exception {index + 1}
-            </Button>
-          </div>
-        ))}
-        <label>
-          Exception type
-          <select
-            value={exceptionKind}
-            onChange={(event) =>
-              setExceptionKind(
-                event.target.value as 'detector_miss' | 'unsupported_notation',
-              )
-            }
-          >
-            <option value="detector_miss">
-              Inventory reference missed by detector
-            </option>
-            <option value="unsupported_notation">
-              Unsupported inventory notation
-            </option>
-          </select>
-        </label>
-        <label>
-          Exact inventory excerpt
-          <input
-            value={exceptionCitation}
-            onChange={(event) => setExceptionCitation(event.target.value)}
-            maxLength={200}
-          />
-        </label>
-        <label>
-          Reason for human review
-          <input
-            value={exceptionRationale}
-            onChange={(event) => setExceptionRationale(event.target.value)}
-            maxLength={500}
-          />
-        </label>
-        <Button
-          disabled={exceptions.length >= 64}
-          onClick={() => {
-            if (
-              exceptionCitation.length < 3 ||
-              exceptionRationale.length < 5 ||
-              exceptions.some(
-                (e) =>
-                  e.kind === exceptionKind && e.citation === exceptionCitation,
-              )
-            ) {
-              setMessage(
-                'Provide an exact excerpt of at least three characters, a review reason of at least five characters and no duplicate exception.',
-              );
-              return;
-            }
-            setExceptions((current) => [
-              ...current,
-              {
-                version: 1,
-                kind: exceptionKind,
-                citation: exceptionCitation,
-                rationale: exceptionRationale,
-                review_state: 'review_needed',
-              },
-            ]);
-            setComplete(false);
-            setSaved(false);
-            setDirty(true);
-            setMessage(
-              'Exception recorded locally; save confirmation to preserve it. Completeness is blocked.',
-            );
-            setExceptionCitation('');
-            setExceptionRationale('');
-          }}
-        >
-          Add review-needed exception
-        </Button>
-      </fieldset>
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={complete}
-          disabled={busy || exceptions.length > 0}
-          onChange={(e) => {
-            setDirty(true);
-            setComplete(e.target.checked);
-            setSaved(false);
-          }}
-        />
-        I reviewed the inventory and declare it complete for this preserved
-        bundle. Pending review exceptions block this declaration.
-      </label>
-      <div className="catalog-actions">
-        <Button
-          onClick={() => {
-            void confirm();
-          }}
-          disabled={busy}
-        >
-          {busy
-            ? 'Saving confirmation…'
-            : uncertain
-              ? 'Reconcile confirmation'
-              : 'Save inventory confirmation'}
-        </Button>
-        {consentPolicy ? (
-          <section aria-label={t('lunaVerifyTitle')}>
-            <p id={consentDescriptionId}>
-              {t('lunaConsentDraftDisclosure')}{' '}
-              <strong>{consentPolicy.destination}</strong>.{' '}
-              {t('lunaConsentDraftScope')}
-            </p>
-            {!saved && <p>{t('lunaConsentInventoryUnconfirmed')}</p>}
-            <Button
-              disabled={busy}
-              aria-describedby={consentDescriptionId}
-              onClick={() => void check(saved, consentPolicy)}
-            >
-              {t('lunaVerifyTitle')}
-            </Button>{' '}
-            <Button
-              disabled={busy}
-              onClick={() => void check(saved, null, true)}
-            >
-              {t('lunaEngineOnly')}
-            </Button>
-          </section>
-        ) : (
-          <>
-            <Button
-              disabled={busy || !saved}
-              onClick={() => void check(true, null)}
-            >
-              Run explicit check
-            </Button>
-            {!saved && (
-              <Button disabled={busy} onClick={() => void check(false, null)}>
-                {t('runImmediateUnconfirmedBtn')}
+        </summary>
+        <fieldset disabled={busy}>
+          <legend className="sr-only">
+            Inventory detector misses and unsupported notation
+          </legend>
+          <p>
+            Record exact text visible in the preserved inventory and your reason
+            for review. This note is not a verified exhibit identity. Reconcile
+            by correcting the inventory in a new preserved bundle.
+          </p>
+          {exceptions.map((entry, index) => (
+            <div key={index}>
+              <p>
+                {entry.kind}: {entry.citation} — {entry.rationale} (review
+                needed)
+              </p>
+              <Button
+                className="button-secondary button-compact"
+                onClick={() => {
+                  setExceptions((current) =>
+                    current.filter((_, i) => i !== index),
+                  );
+                  setSaved(false);
+                  setDirty(true);
+                }}
+              >
+                Remove exception {index + 1}
               </Button>
-            )}
-          </>
-        )}
+            </div>
+          ))}
+          <label>
+            Exception type
+            <select
+              value={exceptionKind}
+              onChange={(event) =>
+                setExceptionKind(
+                  event.target.value as
+                    'detector_miss' | 'unsupported_notation',
+                )
+              }
+            >
+              <option value="detector_miss">
+                Inventory reference missed by detector
+              </option>
+              <option value="unsupported_notation">
+                Unsupported inventory notation
+              </option>
+            </select>
+          </label>
+          <label>
+            Exact inventory excerpt
+            <input
+              value={exceptionCitation}
+              onChange={(event) => setExceptionCitation(event.target.value)}
+              maxLength={200}
+            />
+          </label>
+          <label>
+            Reason for human review
+            <input
+              value={exceptionRationale}
+              onChange={(event) => setExceptionRationale(event.target.value)}
+              maxLength={500}
+            />
+          </label>
+          <Button
+            className="button-secondary button-compact"
+            disabled={exceptions.length >= 64}
+            onClick={() => {
+              if (
+                exceptionCitation.length < 3 ||
+                exceptionRationale.length < 5 ||
+                exceptions.some(
+                  (e) =>
+                    e.kind === exceptionKind &&
+                    e.citation === exceptionCitation,
+                )
+              ) {
+                setMessage(
+                  'Provide an exact excerpt of at least three characters, a review reason of at least five characters and no duplicate exception.',
+                );
+                return;
+              }
+              setExceptions((current) => [
+                ...current,
+                {
+                  version: 1,
+                  kind: exceptionKind,
+                  citation: exceptionCitation,
+                  rationale: exceptionRationale,
+                  review_state: 'review_needed',
+                },
+              ]);
+              setComplete(false);
+              setSaved(false);
+              setDirty(true);
+              setMessage(
+                'Exception recorded locally; save confirmation to preserve it. Completeness is blocked.',
+              );
+              setExceptionCitation('');
+              setExceptionRationale('');
+            }}
+          >
+            Add review-needed exception
+          </Button>
+        </fieldset>
+      </details>
+      <div className="intake-sticky-bar inventory-footer-bar">
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={complete}
+            disabled={busy || exceptions.length > 0}
+            onChange={(e) => {
+              setDirty(true);
+              setComplete(e.target.checked);
+              setSaved(false);
+            }}
+          />
+          I reviewed the inventory and declare it complete for this preserved
+          bundle. Pending review exceptions block this declaration.
+        </label>
+        <div className="catalog-actions">
+          <Button
+            onClick={() => {
+              void confirm();
+            }}
+            disabled={busy}
+          >
+            {busy
+              ? 'Saving confirmation…'
+              : uncertain
+                ? 'Reconcile confirmation'
+                : 'Save inventory confirmation'}
+          </Button>
+          {consentPolicy ? (
+            <section aria-label={t('lunaVerifyTitle')}>
+              <p id={consentDescriptionId}>
+                {t('lunaConsentDraftDisclosure')}{' '}
+                <strong>{consentPolicy.destination}</strong>.{' '}
+                {t('lunaConsentDraftScope')}
+              </p>
+              {!saved && <p>{t('lunaConsentInventoryUnconfirmed')}</p>}
+              <Button
+                disabled={busy}
+                aria-describedby={consentDescriptionId}
+                onClick={() => void check(saved, consentPolicy)}
+              >
+                {t('lunaVerifyTitle')}
+              </Button>{' '}
+              <Button
+                disabled={busy}
+                onClick={() => void check(saved, null, true)}
+              >
+                {t('lunaEngineOnly')}
+              </Button>
+            </section>
+          ) : (
+            <>
+              <Button
+                disabled={busy || !saved}
+                onClick={() => void check(true, null)}
+              >
+                Run explicit check
+              </Button>
+              {!saved && (
+                <Button disabled={busy} onClick={() => void check(false, null)}>
+                  {t('runImmediateUnconfirmedBtn')}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </div>
       {message && <Notice>{message}</Notice>}
     </>
-  );
-}
-
-function PageMappings({
-  pages,
-  max,
-  boundSources,
-  change,
-}: {
-  pages: PageConfirmation[];
-  max: number;
-  boundSources: { version_id: string; filename: string; max: number }[];
-  change: (p: PageConfirmation[]) => void;
-}) {
-  const [error, setError] = useState('');
-  const isMulti = boundSources.length >= 2;
-  return (
-    <section>
-      <h2>Printed / bundle page mappings</h2>
-      <p>
-        Physical PDF pages are separate. Add only mappings you inspected; no
-        offset is inferred.
-      </p>
-      <ul>
-        {pages.map((p, i) => (
-          <li key={i}>
-            {p.space} {p.label} →{' '}
-            {p.source_version_id
-              ? `${boundSources.find((s) => s.version_id === p.source_version_id)?.filename ?? p.source_version_id} `
-              : ''}
-            PDF {p.pdf_page}: {p.rationale}{' '}
-            <Button onClick={() => change(pages.filter((_, n) => n !== i))}>
-              Remove mapping {i + 1}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <div className="mapping-fields">
-        {isMulti && (
-          <label>
-            Exhibit PDF part
-            <select name="mapping-source">
-              {boundSources.map((src) => (
-                <option key={src.version_id} value={src.version_id}>
-                  {src.filename}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Page space
-          <select name="space">
-            <option value="printed">Printed</option>
-            <option value="bundle">Bundle</option>
-          </select>
-        </label>
-        <label>
-          Page label
-          <input name="page-label" maxLength={12} placeholder="4 or iv" />
-        </label>
-        <label>
-          Physical PDF page
-          <input name="pdf-page" type="number" min={1} max={max} />
-        </label>
-        <label>
-          Mapping rationale
-          <input name="mapping-rationale" maxLength={500} />
-        </label>
-        <Button
-          disabled={!max || pages.length >= 512}
-          onClick={(event) => {
-            const area = event.currentTarget.closest('.mapping-fields')!;
-            const value = (name: string) =>
-              (
-                area.querySelector(`[name="${name}"]`) as
-                  HTMLInputElement | HTMLSelectElement
-              ).value;
-            const label = value('page-label');
-            const pdf = Number(value('pdf-page'));
-            const rationale = value('mapping-rationale').trim();
-            const space = value('space') as 'printed' | 'bundle';
-            const sourceVersionId = isMulti ? value('mapping-source') : null;
-            const maxForTarget = isMulti
-              ? (boundSources.find((s) => s.version_id === sourceVersionId)
-                  ?.max ?? 0)
-              : max;
-            if (
-              !/^(?:[0-9]{1,6}|m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})|M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3}))$/.test(
-                label,
-              ) ||
-              !label ||
-              !Number.isInteger(pdf) ||
-              pdf < 1 ||
-              pdf > maxForTarget ||
-              rationale.length < 3 ||
-              pages.some(
-                (p) =>
-                  p.space === space &&
-                  p.label === label &&
-                  (p.source_version_id ?? null) === sourceVersionId,
-              )
-            ) {
-              setError(
-                'Use a unique literal numeric or canonical Roman label, an existing PDF page and a rationale of at least three characters.',
-              );
-              return;
-            }
-            change([
-              ...pages,
-              {
-                label,
-                pdf_page: pdf,
-                rationale,
-                space,
-                ...(sourceVersionId
-                  ? { source_version_id: sourceVersionId }
-                  : {}),
-              },
-            ]);
-            setError('');
-          }}
-        >
-          Add inspected mapping
-        </Button>
-      </div>
-      {error && <Notice error>{error}</Notice>}
-    </section>
   );
 }

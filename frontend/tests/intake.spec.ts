@@ -773,14 +773,13 @@ test('registered originals show independent unknown and signed verified readback
   await expect(
     page.getByRole('region', { name: 'Registered original status' }),
   ).toBeVisible();
+  const readbackCells = page
+    .getByRole('region', { name: 'Registered original status' })
+    .locator('tbody tr td:nth-child(4)');
+  await expect(readbackCells.filter({ hasText: /^verified$/ })).toHaveCount(1);
+  await expect(readbackCells.filter({ hasText: /^unknown$/ })).toHaveCount(2);
   await expect(
-    page.getByText('readback verified', { exact: false }),
-  ).toHaveCount(1);
-  await expect(
-    page.getByText('readback unknown', { exact: false }),
-  ).toHaveCount(2);
-  await expect(
-    page.getByText('readback integrity_mismatch', { exact: false }),
+    readbackCells.filter({ hasText: /^integrity_mismatch$/ }),
   ).toHaveCount(1);
   await expect(
     page.getByRole('link', { name: 'Review inventory and page mappings' }),
@@ -841,6 +840,7 @@ test('Roman printed page and detector miss remain review-needed after durable co
   await expect(
     page.getByText('printed iv → PDF 6:', { exact: false }),
   ).toBeVisible();
+  await page.locator('.inventory-exceptions-disclosure > summary').click();
   await page.getByLabel('Exact inventory excerpt').fill('Annex 9');
   await page
     .getByLabel('Reason for human review')

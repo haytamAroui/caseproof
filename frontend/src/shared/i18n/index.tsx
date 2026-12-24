@@ -853,7 +853,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsTimezoneBrussels: 'Brussels',
     rightsStatusLabel: 'Decision status',
     rightsStatusMissing: 'Not recorded (blocked by default)',
-    rightsStatusPresentPrefix: 'Recorded · v',
+    rightsStatusPresentPrefix: 'Recorded · version ',
     rightsAuthRefStatusLabel: 'Firm mandate reference',
     rightsAuthRefPresent: 'On file (never displayed)',
     rightsAuthRefAbsent: 'Not recorded',
@@ -882,14 +882,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRefReenterHint:
       'A reference is already on file. Re-enter your firm mandate reference to save a new version with processing enabled.',
     rightsPermissionsLegend: 'Permissions recorded for this version',
-    rightsSubmitCreateBtn: 'Record processing rights (v1)',
-    rightsSubmitUpdatePrefix: 'Record update (v',
+    rightsSubmitCreateBtn: 'Record processing rights (version 1)',
+    rightsSubmitUpdatePrefix: 'Record update (version ',
     rightsSubmittingBtn: 'Recording rights…',
     rightsSavedNoticePrefix:
-      'Processing rights saved and confirmed as version v',
-    rightsSupersededNoticePrefix: 'Your update was saved as version v',
-    rightsSupersededNoticeMid: ', but a newer version is already active now: v',
-    rightsReplayedNoticePrefix: 'Duplicate submission ignored for version v',
+      'Processing rights saved and confirmed as version ',
+    rightsSupersededNoticePrefix: 'Your update was saved as version ',
+    rightsSupersededNoticeMid:
+      ', but a newer version is already active now: version ',
+    rightsReplayedNoticePrefix: 'Duplicate submission ignored for version ',
+    rightsIdentifiersSummary: 'Technical identifiers',
     rightsErrorRefRequired:
       'Enter a non-empty firm mandate reference before enabling processing.',
     rightsErrorRefInvalid:
@@ -1765,7 +1767,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsTimezoneBrussels: 'Bruxelles',
     rightsStatusLabel: 'Statut de la décision',
     rightsStatusMissing: 'Non enregistrée (bloqué par défaut)',
-    rightsStatusPresentPrefix: 'Enregistrée · v',
+    rightsStatusPresentPrefix: 'Enregistrée · version ',
     rightsAuthRefStatusLabel: 'Référence du mandat du cabinet',
     rightsAuthRefPresent: 'Enregistrée (jamais réaffichée)',
     rightsAuthRefAbsent: 'Non enregistrée',
@@ -1793,16 +1795,17 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRefReenterHint:
       'Une référence est déjà enregistrée. Saisissez à nouveau la référence du mandat du cabinet pour enregistrer une nouvelle version avec traitement activé.',
     rightsPermissionsLegend: 'Droits enregistrés pour cette version',
-    rightsSubmitCreateBtn: 'Enregistrer les droits de traitement (v1)',
-    rightsSubmitUpdatePrefix: 'Enregistrer la mise à jour (v',
+    rightsSubmitCreateBtn: 'Enregistrer les droits de traitement (version 1)',
+    rightsSubmitUpdatePrefix: 'Enregistrer la mise à jour (version ',
     rightsSubmittingBtn: 'Enregistrement des droits…',
     rightsSavedNoticePrefix:
-      'Droits de traitement enregistrés et confirmés en version v',
+      'Droits de traitement enregistrés et confirmés en version ',
     rightsSupersededNoticePrefix:
-      'Votre mise à jour a été enregistrée en version v',
+      'Votre mise à jour a été enregistrée en version ',
     rightsSupersededNoticeMid:
-      ', mais une version plus récente est déjà active : v',
-    rightsReplayedNoticePrefix: 'Envoi en double ignoré pour la version v',
+      ', mais une version plus récente est déjà active : version ',
+    rightsReplayedNoticePrefix: 'Envoi en double ignoré pour la version ',
+    rightsIdentifiersSummary: 'Identifiants techniques',
     rightsErrorRefRequired:
       'Saisissez une référence du mandat du cabinet non vide avant d’activer le traitement.',
     rightsErrorRefInvalid:
@@ -2683,7 +2686,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsTimezoneBrussels: 'Brussel',
     rightsStatusLabel: 'Status van de beslissing',
     rightsStatusMissing: 'Niet geregistreerd (standaard geblokkeerd)',
-    rightsStatusPresentPrefix: 'Geregistreerd · v',
+    rightsStatusPresentPrefix: 'Geregistreerd · versie ',
     rightsAuthRefStatusLabel: 'Mandaatreferentie van het kantoor',
     rightsAuthRefPresent: 'Geregistreerd (nooit getoond)',
     rightsAuthRefAbsent: 'Niet geregistreerd',
@@ -2711,14 +2714,16 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     rightsRefReenterHint:
       'Er is al een referentie geregistreerd. Voer de mandaatreferentie van het kantoor opnieuw in om een nieuwe versie met verwerking op te slaan.',
     rightsPermissionsLegend: 'Toestemmingen geregistreerd voor deze versie',
-    rightsSubmitCreateBtn: 'Verwerkingsrechten registreren (v1)',
-    rightsSubmitUpdatePrefix: 'Update registreren (v',
+    rightsSubmitCreateBtn: 'Verwerkingsrechten registreren (versie 1)',
+    rightsSubmitUpdatePrefix: 'Update registreren (versie ',
     rightsSubmittingBtn: 'Rechten registreren…',
     rightsSavedNoticePrefix:
-      'Verwerkingsrechten opgeslagen en bevestigd als versie v',
-    rightsSupersededNoticePrefix: 'Uw update is opgeslagen als versie v',
-    rightsSupersededNoticeMid: ', maar er is al een nieuwere versie actief: v',
-    rightsReplayedNoticePrefix: 'Dubbele inzending genegeerd voor versie v',
+      'Verwerkingsrechten opgeslagen en bevestigd als versie ',
+    rightsSupersededNoticePrefix: 'Uw update is opgeslagen als versie ',
+    rightsSupersededNoticeMid:
+      ', maar er is al een nieuwere versie actief: versie ',
+    rightsReplayedNoticePrefix: 'Dubbele inzending genegeerd voor versie ',
+    rightsIdentifiersSummary: 'Technische identificaties',
     rightsErrorRefRequired:
       'Voer een niet-lege mandaatreferentie van het kantoor in voordat u verwerking inschakelt.',
     rightsErrorRefInvalid:

@@ -11,7 +11,13 @@ import {
 import type { IntakeView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSessionController } from '../../shared/session';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  DirtyGuardProvider,
+  Notice,
+  useDirtyGuard,
+  useRegisterDirty,
+} from '../../shared/ui';
 import capacity from '../../shared/api/capacity-policy.json';
 import {
   IntakeValidationError,
@@ -56,9 +62,19 @@ export function IntakeScreen({ api }: { api: ApiClient }) {
 }
 
 function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
+  return (
+    <DirtyGuardProvider>
+      <IntakeFormBody api={api} caseId={caseId} />
+    </DirtyGuardProvider>
+  );
+}
+
+function IntakeFormBody({ api, caseId }: { api: ApiClient; caseId: string }) {
   const { t } = useLocale();
   const session = useSessionController();
+  const dirtyGuard = useDirtyGuard();
   const [dirty, setDirty] = useState(false);
+  useRegisterDirty('intake-upload-selection', dirty, 'page');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [fileIssues, setFileIssues] = useState<IntakeFileIssue[]>([]);
@@ -68,10 +84,20 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
   const [selectedExhibits, setSelectedExhibits] = useState<File[]>([]);
   const [progressItems, setProgressItems] = useState<FileProgressItem[]>([]);
   const [receipt, setReceipt] = useState<IntakeView | null>(null);
+  const [sourceSearch, setSourceSearch] = useState('');
+  const [activeRightsVersionId, setActiveRightsVersionId] = useState<
+    string | null
+  >(null);
+  const [rightsSaving, setRightsSaving] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const preflightCache = useRef<Map<string, unknown>>(new Map());
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    const holder = abort;
+    return () => {
+      holder.current?.abort();
+    };
+  }, []);
 
   const query = useQuery({
     queryKey: ['intake', caseId],
@@ -503,36 +529,61 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
     }
   }
 
+  const activeRightsSource = data?.sources.find(
+    (s) => s.version_id === activeRightsVersionId,
+  );
+  const sourceNeedle = sourceSearch.trim().toLocaleLowerCase();
+  const visibleSources = data
+    ? sourceNeedle
+      ? data.sources.filter(
+          (s) =>
+            s.filename.toLocaleLowerCase().includes(sourceNeedle) ||
+            s.role.toLocaleLowerCase().includes(sourceNeedle),
+        )
+      : data.sources
+    : [];
+
   return (
     <section className="intake">
-      <UnsavedChanges dirty={dirty} />
       <nav className="catalog-actions">
         <Link to="/">{t('intakeBackMatters')}</Link>
         <Link to={`/matters/${caseId}`}>{t('intakeBackReports')}</Link>
       </nav>
-      <h1>{t('intakeHeading')}</h1>
+      <div className="intake-header-bar">
+        <h1>{t('intakeHeading')}</h1>
+        <Button
+          className="button-secondary button-compact"
+          disabled={busy || query.isFetching}
+          onClick={() => {
+            setReceipt(null);
+            void query.refetch();
+          }}
+        >
+          {t('intakeRefreshBtn')}
+        </Button>
+      </div>
       <Notice>
-        Development intake accepts one DOCX draft, one UTF-8 text inventory and{' '}
-        {capacity.min_exhibits}–{capacity.max_exhibits} PDF exhibits (including
-        scans). Policy {capacity.schema}: maximum{' '}
-        {Math.floor(capacity.max_source_bytes / 1048576)} MiB per file,{' '}
-        {capacity.max_intake_bytes.toLocaleString('en-GB')} bytes combined,{' '}
-        {capacity.max_pdf_pages_per_source} physical pages per PDF and{' '}
-        {capacity.max_total_dossier_pages} total dossier pages. Inventory:{' '}
-        {Math.floor(capacity.max_inventory_bytes / 1048576)} MiB and{' '}
-        {capacity.max_inventory_identities} distinct Stuk/Pièce identities.
-        Preservation uploads each file individually with readback verification;
-        it does not confirm inventory or verify claims.
+        Development mode sends document bytes over HTTPS to configured Supabase
+        services (not zero-egress). Do not upload confidential client files
+        without approved processing rights.
       </Notice>
-      <Notice>
-        Signed development mode sends original document bytes and review/source
-        metadata over HTTPS from this local application to configured Supabase
-        Auth, private Storage and database services. This is not offline or
-        zero-egress. The isolated OCR worker does not restrict the API or
-        browser network paths. Do not upload confidential client files before
-        the data owner has approved processing rights, location, retention,
-        backups, access and contractual terms.
-      </Notice>
+      <details className="intake-policy-disclosure small">
+        <summary>Capacity &amp; processing details ({capacity.schema})</summary>
+        <p>
+          Accepts one DOCX draft, one UTF-8 text inventory and{' '}
+          {capacity.min_exhibits}–{capacity.max_exhibits} PDF exhibits
+          (including scans). Maximum{' '}
+          {Math.floor(capacity.max_source_bytes / 1048576)} MiB per file,{' '}
+          {capacity.max_intake_bytes.toLocaleString('en-GB')} bytes combined,{' '}
+          {capacity.max_pdf_pages_per_source} physical pages per PDF and{' '}
+          {capacity.max_total_dossier_pages} total dossier pages. Inventory:{' '}
+          {Math.floor(capacity.max_inventory_bytes / 1048576)} MiB and{' '}
+          {capacity.max_inventory_identities} distinct Stuk/Pièce identities.
+          Preservation uploads each file individually with readback
+          verification; it does not confirm inventory or verify claims. The
+          isolated OCR worker does not restrict API or browser network paths.
+        </p>
+      </details>
       {query.isPending && <Notice>Reading current source state…</Notice>}
       {query.isError && receipt && (
         <Notice error>
@@ -547,15 +598,6 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
           registration and readback reconcile their immutable identity.
         </Notice>
       )}
-      <Button
-        disabled={busy || query.isFetching}
-        onClick={() => {
-          setReceipt(null);
-          void query.refetch();
-        }}
-      >
-        {t('intakeRefreshBtn')}
-      </Button>
       {duplicateContent.length > 0 && (
         <Notice error>
           Duplicate exhibit content detected (identical SHA-256 across multiple
@@ -565,65 +607,132 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
       )}
       {data && data.sources.length > 0 && (
         <section aria-label="Registered original status">
-          <h2>{t('intakeRegisteredHeading')}</h2>
-          <Notice>
-            Each original is registered, but registration alone does not prove
-            that its bytes are preserved. Unknown includes missing or masked
-            storage. A mismatch cannot be considered preserved. Processing is
-            separate from source identity and may need OCR review.
-            {data.total_pdf_pages != null && data.total_pdf_pages > 0
-              ? ` Total PDF pages: ${data.total_pdf_pages} / ${data.max_total_dossier_pages ?? capacity.max_total_dossier_pages}.`
-              : ''}
-          </Notice>
-          <ul className="matter-list">
-            {data.sources.map((s) => (
-              <li key={s.version_id}>
-                <strong>{s.filename}</strong>
-                <p>
-                  {s.role} · registered · readback {s.readback ?? 'unknown'}
-                  {' · '}processing {s.processing.replaceAll('_', ' ')}
-                  {s.page_count != null ? ` · ${s.page_count} PDF pages` : ''}
-                </p>
-                {s.processing === 'partial' && (
-                  <p>Some pages still require OCR or processing review.</p>
-                )}
-                {s.processing === 'unavailable' && (
-                  <p>
-                    Processing has not been established. Do not assume OCR
-                    completed.
-                  </p>
-                )}
-                <details>
-                  <summary>Registered original provenance</summary>
-                  <p>
-                    Version <code>{s.version_id}</code>
-                  </p>
-                  <p>
-                    SHA-256 <code>{s.sha256}</code>
-                  </p>
-                </details>
-                <SourceRightsPanel
-                  api={api}
-                  caseId={caseId}
-                  documentId={s.document_id}
-                  versionId={s.version_id}
-                  filename={s.filename}
+          <div className="intake-table-toolbar">
+            <h2>
+              {t('intakeRegisteredHeading')} ({data.sources.length})
+            </h2>
+            {data.sources.length > 6 && (
+              <label className="matter-search-field">
+                <span className="sr-only">Filter registered originals</span>
+                <input
+                  type="search"
+                  value={sourceSearch}
+                  placeholder="Filter originals…"
+                  onChange={(e) => setSourceSearch(e.target.value)}
+                  maxLength={120}
                 />
-              </li>
-            ))}
-          </ul>
+              </label>
+            )}
+          </div>
+          {activeRightsSource && (
+            <div className="intake-rights-drawer">
+              <SourceRightsPanel
+                key={activeRightsSource.version_id}
+                api={api}
+                caseId={caseId}
+                documentId={activeRightsSource.document_id}
+                versionId={activeRightsSource.version_id}
+                filename={activeRightsSource.filename}
+                defaultOpen
+                hideToggle
+                onSavingChange={setRightsSaving}
+                onClose={() => {
+                  dirtyGuard.requestTransition(
+                    () => {
+                      setRightsSaving(false);
+                      setActiveRightsVersionId(null);
+                    },
+                    { scope: 'finding' },
+                  );
+                }}
+              />
+            </div>
+          )}
+          <div className="intake-table-scroll">
+            <table className="intake-table">
+              <thead>
+                <tr>
+                  <th>Filename</th>
+                  <th>Role</th>
+                  <th>Pages</th>
+                  <th>Readback</th>
+                  <th>Processing</th>
+                  <th>Provenance</th>
+                  <th>Rights</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleSources.map((s) => (
+                  <tr key={s.version_id}>
+                    <td>
+                      <strong>{s.filename}</strong>
+                      {s.processing === 'partial' && (
+                        <div className="small">
+                          Some pages still require OCR review.
+                        </div>
+                      )}
+                      {s.processing === 'unavailable' && (
+                        <div className="small">
+                          Processing has not been established.
+                        </div>
+                      )}
+                    </td>
+                    <td>{s.role}</td>
+                    <td className="tabular-nums">
+                      {s.page_count != null ? s.page_count : '—'}
+                    </td>
+                    <td>{s.readback ?? 'unknown'}</td>
+                    <td>{s.processing.replaceAll('_', ' ')}</td>
+                    <td>
+                      <details className="small">
+                        <summary>SHA-256</summary>
+                        <div>
+                          Version <code>{s.version_id}</code>
+                        </div>
+                        <div>
+                          SHA-256 <code>{s.sha256}</code>
+                        </div>
+                      </details>
+                    </td>
+                    <td>
+                      <Button
+                        className="button-secondary button-compact source-rights-toggle"
+                        disabled={rightsSaving}
+                        aria-expanded={activeRightsVersionId === s.version_id}
+                        aria-label={`${t('rightsToggleOpen')}: ${s.filename}`}
+                        onClick={(event) => {
+                          const target = event.currentTarget;
+                          if (activeRightsVersionId === s.version_id) {
+                            dirtyGuard.requestTransition(
+                              () => setActiveRightsVersionId(null),
+                              { scope: 'finding', restoreFocus: target },
+                            );
+                            return;
+                          }
+                          dirtyGuard.requestTransition(
+                            () => {
+                              setRightsSaving(false);
+                              setActiveRightsVersionId(s.version_id);
+                            },
+                            { scope: 'finding', restoreFocus: target },
+                          );
+                        }}
+                      >
+                        {t('rightsToggleOpen')}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       {data?.readback_complete && !query.isError ? (
-        <>
-          <Notice>
-            All originals passed fresh authorized hash readback. Processing and
-            inventory confirmation remain separate.
-          </Notice>
-          <Link to={`/matters/${caseId}/inventory`}>
-            {t('intakeContinueInventory')}
-          </Link>
-        </>
+        <Notice>
+          All originals passed fresh authorized hash readback. Processing and
+          inventory confirmation remain separate.
+        </Notice>
       ) : (
         <form
           id="intake-upload-form"
@@ -671,9 +780,16 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
               disabled={busy}
               aria-describedby="intake-status"
               onChange={(event) => {
-                setSelectedExhibits(
-                  Array.from(event.currentTarget.files ?? []),
-                );
+                const incoming = Array.from(event.currentTarget.files ?? []);
+                if (incoming.length === 0) return;
+                setSelectedExhibits((current) => {
+                  const byName = new Map(current.map((f) => [f.name, f]));
+                  for (const file of incoming) {
+                    byName.set(file.name, file);
+                  }
+                  return Array.from(byName.values());
+                });
+                event.currentTarget.value = '';
                 setDirty(true);
               }}
             />
@@ -684,45 +800,84 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             {capacity.max_intake_bytes.toLocaleString('en-GB')} bytes combined
           </p>
           {selectedExhibits.length > 0 && (
-            <ul
-              className="intake-progress-list"
-              aria-label="Queued PDF exhibits"
-            >
-              {selectedExhibits.map((file, idx) => (
-                <li key={`${file.name}:${idx}`} className="intake-progress-row">
-                  <span>
-                    <strong>{file.name}</strong> ({formatBytes(file.size)})
-                  </span>
-                  <Button
-                    disabled={busy}
-                    onClick={() => {
-                      setSelectedExhibits((current) =>
-                        current.filter((_, i) => i !== idx),
-                      );
-                      setDirty(true);
-                    }}
-                  >
-                    Remove {file.name}
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <div className="intake-table-scroll">
+              <table className="intake-table" aria-label="Queued PDF exhibits">
+                <thead>
+                  <tr>
+                    <th>Filename</th>
+                    <th>Size</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedExhibits.map((file, idx) => {
+                    const prog = progressItems.find(
+                      (p) => p.filename === file.name,
+                    );
+                    return (
+                      <tr key={`${file.name}:${idx}`}>
+                        <td>
+                          <strong>{file.name}</strong>
+                        </td>
+                        <td className="tabular-nums">
+                          {formatBytes(file.size)}
+                        </td>
+                        <td>
+                          {prog ? (
+                            <span>
+                              <code>{prog.status}</code> — {prog.detail}
+                            </span>
+                          ) : (
+                            'Queued'
+                          )}
+                        </td>
+                        <td>
+                          <Button
+                            className="button-secondary button-compact"
+                            disabled={busy}
+                            onClick={() => {
+                              setSelectedExhibits((current) =>
+                                current.filter((_, i) => i !== idx),
+                              );
+                              setDirty(true);
+                            }}
+                          >
+                            Remove {file.name}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
-          <div className="catalog-actions">
-            <Button type="submit" disabled={busy}>
-              {busy ? t('intakePreservingBtn') : t('intakePreserveBtn')}
-            </Button>
-            {busy && (
-              <Button onClick={() => abort.current?.abort()}>
-                {t('intakeStopBtn')}
-              </Button>
-            )}
-          </div>
+          {(selectedExhibits.length > 0 && !busy) || busy ? (
+            <div className="catalog-actions">
+              {selectedExhibits.length > 0 && !busy && (
+                <Button
+                  className="button-secondary button-compact"
+                  onClick={() => {
+                    setSelectedExhibits([]);
+                    setDirty(true);
+                  }}
+                >
+                  Clear PDF queue
+                </Button>
+              )}
+              {busy && (
+                <Button onClick={() => abort.current?.abort()}>
+                  {t('intakeStopBtn')}
+                </Button>
+              )}
+            </div>
+          ) : null}
         </form>
       )}
       {progressItems.length > 0 && (
         <section aria-label="Upload progress">
-          <h2>
+          <h2 className="tabular-nums">
             Upload progress ({verifiedCount} / {progressItems.length})
           </h2>
           <progress
@@ -730,21 +885,49 @@ function IntakeForm({ api, caseId }: { api: ApiClient; caseId: string }) {
             max={progressItems.length}
             value={verifiedCount}
           />
-          <ul className="intake-progress-list">
+          <ul className="matter-list intake-progress-list">
             {progressItems.map((item) => (
-              <li key={item.filename} className="intake-progress-row">
-                <span>
-                  <strong>{item.filename}</strong> ({item.role},{' '}
-                  {formatBytes(item.byteLength)})
-                </span>
-                <span>
-                  <code>{item.status}</code> — {item.detail}
-                </span>
+              <li key={`${item.role}:${item.filename}`}>
+                <strong>{item.filename}</strong> ({item.role}) ·{' '}
+                <code>{item.status}</code> — {item.detail}
               </li>
             ))}
           </ul>
         </section>
       )}
+      <div className="intake-sticky-bar" role="region" aria-label="Next action">
+        {data?.readback_complete && !query.isError ? (
+          <>
+            <span className="small tabular-nums">
+              {data.sources.length} originals preserved
+              {data.total_pdf_pages != null && data.total_pdf_pages > 0
+                ? ` · Total PDF pages: ${data.total_pdf_pages} / ${data.max_total_dossier_pages ?? capacity.max_total_dossier_pages}`
+                : ''}
+            </span>
+            <Link
+              className="button button-compact"
+              to={`/matters/${caseId}/inventory`}
+            >
+              {t('intakeContinueInventory')}
+            </Link>
+          </>
+        ) : (
+          <>
+            <span className="small tabular-nums">
+              Selected: {selectedExhibits.length} / {capacity.max_exhibits} PDFs
+              · {formatBytes(combinedBytes)}
+            </span>
+            <Button
+              type="submit"
+              form="intake-upload-form"
+              className="button-compact"
+              disabled={busy}
+            >
+              {busy ? t('intakePreservingBtn') : t('intakePreserveBtn')}
+            </Button>
+          </>
+        )}
+      </div>
       <div id="intake-status">
         {message && <Notice error={fileIssues.length > 0}>{message}</Notice>}
         {fileIssues.length > 0 && (
