@@ -705,6 +705,7 @@ for (const lang of ['fr', 'nl'] as const) {
     'expired-receipt',
     'expires-during-review',
     'revoke-in-flight',
+    'revoke-lost',
   ] as const) {
     test(`[${lang.toUpperCase()}] Verify records human consent only for the disclosed Word revision (${mode})`, async ({
       page,
@@ -715,6 +716,10 @@ for (const lang of ['fr', 'nl'] as const) {
         providerStubDispatches = 0;
       let regranting = false;
       let revoked = false;
+      let releaseRevoke!: () => void;
+      const revokeGate = new Promise<void>((resolve) => {
+        releaseRevoke = resolve;
+      });
       let releaseRun!: () => void;
       const runGate = new Promise<void>((resolve) => {
         releaseRun = resolve;
@@ -722,7 +727,8 @@ for (const lang of ['fr', 'nl'] as const) {
       const expectsRun =
         mode === 'grant' ||
         mode === 'expires-during-review' ||
-        mode === 'revoke-in-flight';
+        mode === 'revoke-in-flight' ||
+        mode === 'revoke-lost';
       const snapshotReport = {
         ...makeReport(lang, briefV1, snapV1),
         sources: [
@@ -802,7 +808,7 @@ for (const lang of ['fr', 'nl'] as const) {
           },
         }),
       );
-      await page.route('**/deep-review/consent', (route) => {
+      await page.route('**/deep-review/consent', async (route) => {
         expect(checked).toBe(true);
         expect(route.request().headers()['if-match']).toBe(
           `snapshot_id:${snapV1}`,
@@ -813,6 +819,15 @@ for (const lang of ['fr', 'nl'] as const) {
         });
         if (route.request().method() === 'DELETE') {
           revoked = true;
+          if (mode === 'revoke-in-flight' || mode === 'revoke-lost') {
+            await revokeGate;
+            if (mode === 'revoke-lost') {
+              return route.fulfill({
+                status: 503,
+                json: { detail: 'synthetic lost receipt' },
+              });
+            }
+          }
           return route.fulfill({ json: consentReceipt(null, 'revoked') });
         }
         expect(
@@ -889,10 +904,11 @@ for (const lang of ['fr', 'nl'] as const) {
           .click();
       }
       const region = page.getByRole('region', { name: copy.passagesHeading });
-      if (mode === 'revoke-in-flight') {
-        await expect(
-          region.getByText(copy.runningText, { exact: false }),
-        ).toBeVisible();
+      if (mode === 'revoke-in-flight' || mode === 'revoke-lost') {
+        if (mode === 'revoke-in-flight')
+          await expect(
+            region.getByText(copy.runningText, { exact: false }),
+          ).toBeVisible();
         await region
           .getByRole('button', {
             name:
@@ -902,7 +918,33 @@ for (const lang of ['fr', 'nl'] as const) {
           })
           .click();
         await expect.poll(() => revoked).toBe(true);
+        // Navigation must not cancel the user's DELETE or erase the pending fence.
+        await page.goBack();
+        await expect(
+          page.getByRole('button', { name: names[0]!, exact: true }),
+        ).toBeVisible();
+        await page.goForward();
+        await expect(
+          region.getByText(
+            lang === 'fr'
+              ? /Retrait de l’autorisation en cours/
+              : /Toestemming wordt ingetrokken/,
+          ),
+        ).toBeVisible();
+        expect(providerStubDispatches).toBe(1);
+        releaseRevoke();
         releaseRun();
+        await expect(
+          region.getByText(
+            lang === 'fr'
+              ? mode === 'revoke-lost'
+                ? /retrait n’a pas pu être confirmé/
+                : /Autorisation retirée/
+              : mode === 'revoke-lost'
+                ? /intrekking kon niet worden bevestigd/i
+                : /toestemming.*ingetrokken/i,
+          ),
+        ).toBeVisible();
         await expect(region.getByText(copy.omissionQuote)).toHaveCount(0);
         await page
           .getByRole('tab', {

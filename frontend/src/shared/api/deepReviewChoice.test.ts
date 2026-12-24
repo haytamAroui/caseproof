@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { SessionController } from '../session';
 import {
   readDeepReviewChoice,
+  beginDeepReviewWithdrawal,
+  finishDeepReviewWithdrawal,
+  subscribeDeepReviewChoice,
   recordDeepReviewChoice,
 } from './deepReviewChoice';
 import type {
@@ -115,5 +118,45 @@ describe('revision-scoped deep review workflow choice (no server authority)', ()
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('fences a live withdrawal across navigation and refuses a late receipt after a fresh grant', () => {
+    const controller = new SessionController();
+    controller.connect({ getBearer: async () => 'synthetic-only' });
+    const { epoch } = controller.getSnapshot();
+    recordDeepReviewChoice(controller, epoch, scope, {
+      kind: 'granted',
+      receipt: receipt(Date.now()),
+    });
+    const observer = vi.fn();
+    const unsubscribe = subscribeDeepReviewChoice(controller, observer);
+    const pending = beginDeepReviewWithdrawal(controller, epoch, scope);
+    expect(readDeepReviewChoice(controller, epoch, scope)).toBe(pending);
+    expect(() =>
+      recordDeepReviewChoice(controller, epoch, scope, {
+        kind: 'granted',
+        receipt: receipt(Date.now()),
+      }),
+    ).toThrow();
+    expect(observer).toHaveBeenCalledTimes(1);
+    expect(
+      finishDeepReviewWithdrawal(controller, epoch, scope, pending, false),
+    ).toBe(true);
+    expect(readDeepReviewChoice(controller, epoch, scope)?.kind).toBe(
+      'withdrawal_unconfirmed',
+    );
+    const freshGrant = receipt(Date.now());
+    recordDeepReviewChoice(controller, epoch, scope, {
+      kind: 'granted',
+      receipt: freshGrant,
+    });
+    expect(
+      finishDeepReviewWithdrawal(controller, epoch, scope, pending, true),
+    ).toBe(false);
+    expect(readDeepReviewChoice(controller, epoch, scope)).toEqual({
+      kind: 'granted',
+      receipt: freshGrant,
+    });
+    unsubscribe();
   });
 });

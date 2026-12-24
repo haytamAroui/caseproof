@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ApiError,
@@ -6,6 +12,10 @@ import {
   readDeepReviewConsentPolicy,
   readDeepReviewChoice,
   recordDeepReviewChoice,
+  beginDeepReviewWithdrawal,
+  finishDeepReviewWithdrawal,
+  subscribeDeepReviewChoice,
+  deepReviewChoiceVersion,
   type ApiClient,
   type DeepReviewConsentPolicy,
   type DossierView,
@@ -67,7 +77,8 @@ export interface LunaDeepReviewState {
     | 'authorization_missing'
     | 'policy_changed'
     | 'unconfirmed'
-    | 'withdrawal_unconfirmed';
+    | 'withdrawal_unconfirmed'
+    | 'withdrawal_pending';
   expiresAt: number | null;
   selectedAdviceEnabled: boolean;
   legacyAdviceEnabled: boolean;
@@ -104,6 +115,18 @@ export function useLunaDeepReview({
     briefId,
     snapshot,
   ]);
+  // The pending DELETE belongs to the session, not a component/tab.
+  // Subscribe to its memory-only ordering state, including after a remount.
+  useSyncExternalStore(
+    useCallback(
+      (listener) => subscribeDeepReviewChoice(controller, listener),
+      [controller],
+    ),
+    useCallback(
+      () => deepReviewChoiceVersion(controller, session.epoch),
+      [controller, session.epoch],
+    ),
+  );
   const choice = readDeepReviewChoice(controller, session.epoch, scope);
   const choiceKind = choice?.kind;
   const expiresAt =
@@ -156,6 +179,7 @@ export function useLunaDeepReview({
     choiceKind === 'expired' ||
     choiceKind === 'unconfirmed' ||
     choiceKind === 'withdrawal_unconfirmed' ||
+    choiceKind === 'withdrawal_pending' ||
     choiceKind === 'engine_only' ||
     choiceKind === 'authorization_missing' ||
     policyChanged;
@@ -222,6 +246,19 @@ export function useLunaDeepReview({
           setPhase('error');
           return;
         }
+        if (abort.signal.aborted) return;
+        // A queue response racing a withdrawal cannot replace that newer choice.
+        const currentChoice = readDeepReviewChoice(
+          controller,
+          epoch,
+          activeScope,
+        );
+        if (
+          currentChoice?.kind === 'withdrawal_pending' ||
+          currentChoice?.kind === 'withdrawal_unconfirmed' ||
+          currentChoice?.kind === 'revoked'
+        )
+          return;
         if (parsed.unavailableReason === 'authorization_missing') {
           // A valid policy is not proof of an active grant. Remember this
           // response for this session; navigating back cannot start a call.
@@ -291,9 +328,23 @@ export function useLunaDeepReview({
       withdrawLock.current
     )
       return;
+    const epoch = controller.getSnapshot().epoch;
+    let pending: ReturnType<typeof beginDeepReviewWithdrawal>;
+    try {
+      pending = beginDeepReviewWithdrawal(controller, epoch, scope);
+    } catch {
+      return; // A competing withdrawal or a disconnected session owns the result.
+    }
     withdrawLock.current = true;
     setWithdrawal('pending');
-    const epoch = controller.getSnapshot().epoch;
+    // Immediately hide/stop queue and selected advice. Its own AbortController
+    // must not cancel the independently authorized DELETE on navigation.
+    current.abort();
+    setQueue(null);
+    setLinkStates({});
+    const revokeRequest = controller.requestController();
+    const timeout = setTimeout(() => revokeRequest.controller.abort(), 15_000);
+    let confirmed = false;
     try {
       await changeDeepReviewConsent(
         api,
@@ -301,20 +352,17 @@ export function useLunaDeepReview({
         consentPolicy,
         null,
         'revoke',
-        current.signal,
+        revokeRequest.controller.signal,
       );
       controller.assert(epoch);
-      if (current.signal.aborted) return;
-      current.abort();
-      setQueue(null);
-      setLinkStates({});
-      recordDeepReviewChoice(controller, epoch, scope, { kind: 'revoked' });
-      setWithdrawal('confirmed');
+      confirmed = !revokeRequest.controller.signal.aborted;
     } catch {
-      if (!current.signal.aborted && controller.getSnapshot().epoch === epoch) {
-        setWithdrawal('error');
-      }
+      // The server might have processed the DELETE already. No automatic
+      // restart or retry is permitted on a missing/malformed acknowledgment.
     } finally {
+      clearTimeout(timeout);
+      revokeRequest.release();
+      finishDeepReviewWithdrawal(controller, epoch, scope, pending, confirmed);
       withdrawLock.current = false;
     }
   }
@@ -423,7 +471,16 @@ export function useLunaDeepReview({
   const effectivePhase: LunaPhase = active && sameScope ? phase : 'idle';
   const effectiveQueue = active && sameScope && !stopped ? queue : null;
   const effectiveLinkStates = active && sameScope && !stopped ? linkStates : {};
-  const effectiveWithdrawal = active && sameScope ? withdrawal : 'idle';
+  const effectiveWithdrawal: LunaDeepReviewState['withdrawal'] =
+    choiceKind === 'withdrawal_pending'
+      ? 'pending'
+      : choiceKind === 'withdrawal_unconfirmed'
+        ? 'error'
+        : choiceKind === 'revoked'
+          ? 'confirmed'
+          : active && sameScope
+            ? withdrawal
+            : 'idle';
   const consentState: LunaDeepReviewState['consentState'] = policyChanged
     ? 'policy_changed'
     : choiceKind === 'revoked'
@@ -432,14 +489,16 @@ export function useLunaDeepReview({
         ? 'expired'
         : choiceKind === 'unconfirmed'
           ? 'unconfirmed'
-          : choiceKind === 'withdrawal_unconfirmed'
-            ? 'withdrawal_unconfirmed'
-            : choiceKind === 'authorization_missing' ||
-                effectiveQueue?.unavailableReason === 'authorization_missing'
-              ? 'authorization_missing'
-              : choiceKind === 'granted' && consentPolicy
-                ? 'granted'
-                : 'unknown';
+          : choiceKind === 'withdrawal_pending'
+            ? 'withdrawal_pending'
+            : choiceKind === 'withdrawal_unconfirmed'
+              ? 'withdrawal_unconfirmed'
+              : choiceKind === 'authorization_missing' ||
+                  effectiveQueue?.unavailableReason === 'authorization_missing'
+                ? 'authorization_missing'
+                : choiceKind === 'granted' && consentPolicy
+                  ? 'granted'
+                  : 'unknown';
   const showAiTab =
     active &&
     !consentQuery.isError &&

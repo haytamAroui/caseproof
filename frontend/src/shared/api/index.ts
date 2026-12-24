@@ -50,6 +50,10 @@ export {
 
 export {
   readDeepReviewChoice,
+  beginDeepReviewWithdrawal,
+  finishDeepReviewWithdrawal,
+  subscribeDeepReviewChoice,
+  deepReviewChoiceVersion,
   recordDeepReviewChoice,
   type DeepReviewChoice,
 } from './deepReviewChoice';

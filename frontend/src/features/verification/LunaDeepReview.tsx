@@ -95,6 +95,17 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
         consentState === 'withdrawal_unconfirmed') && (
         <Notice error>{t('lunaConsentWithdrawalUnconfirmed')}</Notice>
       )}
+      {consentState === 'withdrawal_pending' && (
+        <p role="status">
+          {
+            {
+              fr: 'Retrait de l’autorisation en cours. Aucun nouvel envoi ne sera lancé ici pendant l’attente.',
+              nl: 'Toestemming wordt ingetrokken. Hier worden in afwachting geen nieuwe verzoeken gestart.',
+              en: 'Withdrawing consent. No new requests will start here while this is pending.',
+            }[locale]
+          }
+        </p>
+      )}
       {consentState === 'expired' && (
         <Notice>
           {
@@ -138,7 +149,7 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
           </time>
         </p>
       )}
-      {withdrawal !== 'confirmed' && phase === 'running' && (
+      {withdrawal === 'idle' && phase === 'running' && (
         <p role="status">{t('lunaDeepReviewRunning')}</p>
       )}
       {withdrawal !== 'confirmed' && phase === 'stale' && (
