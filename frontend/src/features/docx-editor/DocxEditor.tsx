@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { ApiClient } from '../../shared/api';
 import { useSession } from '../../shared/session';
-import { Notice, UnsavedChanges } from '../../shared/ui';
+import { useLocale } from '../../shared/i18n';
+import { editorText } from './editorText';
+import { Notice, UnsavedChanges, useRegisterDirty } from '../../shared/ui';
 import { NativeWordHandoff } from './NativeWordHandoff';
 import './DocxEditor.css';
 
@@ -194,6 +196,31 @@ export function DocxEditor({ api }: { api: ApiClient }) {
   const [params] = useSearchParams();
   const snapshot = params.get('snapshot') ?? '';
   const session = useSession();
+  const { locale } = useLocale();
+  const copy = (key: string) => editorText(locale, key);
+  const activeCopy = {
+    en: {
+      heading: 'New draft activated',
+      version: 'Activated draft version',
+      warning:
+        'Mandatory recheck of this exact new revision. Prior decisions remain stale.',
+      action: 'Recheck activated draft',
+    },
+    fr: {
+      heading: 'Nouvelle version activée',
+      version: 'Version activée',
+      warning:
+        'Revérification obligatoire de cette nouvelle version exacte. Les anciennes décisions restent périmées.',
+      action: 'Revérifier la version activée',
+    },
+    nl: {
+      heading: 'Nieuwe versie geactiveerd',
+      version: 'Geactiveerde versie',
+      warning:
+        'Verplichte hercontrole van deze exacte nieuwe versie. Eerdere beslissingen blijven vervallen.',
+      action: 'Geactiveerde versie hercontroleren',
+    },
+  }[locale];
   const valid = uuid.test(caseId) && uuid.test(briefId) && sha.test(snapshot);
   const root = `/v2/matters/${encodeURIComponent(caseId)}/briefs/${encodeURIComponent(briefId)}/dossier/editor`;
   const [page, setPage] = useState(0);
@@ -212,6 +239,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
   const [commitId, setCommitId] = useState<string | null>(null);
   const [commitUnknown, setCommitUnknown] = useState(false);
   const [committedVersion, setCommittedVersion] = useState<string | null>(null);
+  const [nativeDirty, setNativeDirty] = useState(false);
   const request = useRef<AbortController | null>(null);
 
   useEffect(
@@ -238,7 +266,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
       );
       return parseBlocks(response, { briefId, snapshot });
     },
-    enabled: valid && session.connected,
+    enabled: valid && session.connected && !committedVersion,
   });
 
   const revisions = useQuery({
@@ -251,7 +279,8 @@ export function DocxEditor({ api }: { api: ApiClient }) {
     ],
     queryFn: ({ signal }) =>
       api.get(`${root}/revisions?snapshot_hash=${snapshot}`, signal),
-    enabled: valid && session.connected && source.isSuccess,
+    enabled:
+      valid && session.connected && source.isSuccess && !committedVersion,
   });
   const parsedRevisions = (() => {
     if (!source.data || !revisions.data) return [] as Revision[];
@@ -288,8 +317,21 @@ export function DocxEditor({ api }: { api: ApiClient }) {
   );
   const selectedRevisions = Object.values(decisions);
   const mixed = changed.length > 0 && selectedRevisions.length > 0;
+  const dirty =
+    !committedVersion &&
+    (changed.length > 0 ||
+      selectedRevisions.length > 0 ||
+      rationale.trim().length > 0 ||
+      commitUnknown);
+  const registered = useRegisterDirty(
+    'docx-editor:' + briefId + ':' + snapshot,
+    dirty || nativeDirty,
+    'page',
+  );
   const ready =
     !busy &&
+    !commitUnknown &&
+    !nativeDirty &&
     !mixed &&
     !revisionMismatch &&
     source.isSuccess &&
@@ -297,6 +339,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
       (selectedRevisions.length > 0 && selectedRevisions.length <= 40));
 
   function clearApproval() {
+    setRationale('');
     setReviewId(null);
     setReviewSaved(false);
     setCommitId(null);
@@ -304,6 +347,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
     setCommittedVersion(null);
   }
   function setBlock(block: Block, after: string) {
+    if (busy || commitUnknown || nativeDirty || committedVersion) return;
     clearApproval();
     setPrepared(null);
     setNotice('');
@@ -324,6 +368,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
     });
   }
   function setRevision(revision: Revision, action: '' | 'accept' | 'reject') {
+    if (busy || commitUnknown || nativeDirty || committedVersion) return;
     clearApproval();
     setPrepared(null);
     setDecisions((previous) => {
@@ -463,6 +508,21 @@ export function DocxEditor({ api }: { api: ApiClient }) {
     if (!prepared || !reviewId) throw Error('Saved document review required.');
     return { ...prepared.command, review_request_id: reviewId, request_id: id };
   }
+  function activateVersion(version: string) {
+    if (!uuid.test(version) || version === briefId)
+      throw Error('The activated draft receipt is not trustworthy.');
+    setCommittedVersion(version);
+    setCommitUnknown(false);
+    setEdits({});
+    setDecisions({});
+    setPrepared(null);
+    setRationale('');
+    setReviewSaved(false);
+    setReviewId(null);
+    setCommitId(null);
+    setNativeDirty(false);
+    setNotice('');
+  }
   function completeCommit(x: unknown) {
     const reply = object(x);
     if (
@@ -474,12 +534,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
       !uuid.test(reply.version_id)
     )
       throw Error('The activated draft receipt is not trustworthy.');
-    setCommittedVersion(reply.version_id);
-    setCommitUnknown(false);
-    setEdits({});
-    setDecisions({});
-    setPrepared(null);
-    setNotice('New draft activated; mandatory recheck is required.');
+    activateVersion(reply.version_id);
   }
   async function commitDocumentEdit() {
     if (!reviewSaved || !reviewId || !prepared || busy || committedVersion)
@@ -523,14 +578,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
           !uuid.test(status.version_id)
         )
           throw Error('Activated version ID is missing.');
-        setCommittedVersion(status.version_id);
-        setCommitUnknown(false);
-        setEdits({});
-        setDecisions({});
-        setPrepared(null);
-        setNotice(
-          'Activation confirmed. Recheck the new draft before using it.',
-        );
+        activateVersion(status.version_id);
       } else if (status.state === 'reserved') {
         setCommitUnknown(true);
         setNotice(
@@ -563,6 +611,7 @@ export function DocxEditor({ api }: { api: ApiClient }) {
         ),
       );
       if (
+        report.case_id !== caseId ||
         report.brief_id !== committedVersion ||
         typeof report.snapshot_hash !== 'string' ||
         !sha.test(report.snapshot_hash)
@@ -584,84 +633,117 @@ export function DocxEditor({ api }: { api: ApiClient }) {
 
   if (!valid)
     return (
-      <Notice error>Provide a valid matter, draft version and snapshot.</Notice>
+      <Notice error>
+        {copy('Provide a valid matter, draft version and snapshot.')}
+      </Notice>
+    );
+  if (committedVersion)
+    return (
+      <section
+        className="docx-editor docx-activated"
+        aria-label={activeCopy.heading}
+      >
+        <h1>{activeCopy.heading}</h1>
+        <p>
+          {activeCopy.version}: <code>{committedVersion}</code>
+        </p>
+        <Notice>{activeCopy.warning}</Notice>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => void recheckActivatedDraft()}
+        >
+          {activeCopy.action}
+        </button>
+        {notice && <Notice error>{copy(notice)}</Notice>}
+      </section>
     );
   if (source.isPending)
-    return <Notice>Opening source-bound document blocks…</Notice>;
-  if (source.isError) return <Notice error>{source.error.message}</Notice>;
+    return <Notice>{copy('Opening source-bound document blocks…')}</Notice>;
+  if (source.isError)
+    return <Notice error>{copy(source.error.message)}</Notice>;
 
   return (
     <section
       className="docx-editor"
-      aria-label="Structured Word candidate editor"
+      aria-label={copy('Structured Word candidate editor')}
     >
       <header className="docx-editor-heading">
         <div>
-          <p className="docx-eyebrow">CaseProof · DOCX candidate workspace</p>
-          <h1>Edit the preserved draft</h1>
+          <p className="docx-eyebrow">
+            {copy('CaseProof · DOCX candidate workspace')}
+          </p>
+          <h1>{copy('Edit the preserved draft')}</h1>
           <p>
-            Word paragraphs, ordinary tables, supported textboxes and textual
-            tracked changes. No source document is overwritten.
+            {copy(
+              'Word paragraphs, ordinary tables, supported textboxes and textual tracked changes. No source document is overwritten.',
+            )}
           </p>
           <Link
             to={`/matters/${caseId}/briefs/${briefId}?snapshot=${snapshot}`}
           >
-            Return to evidence review
+            {copy('Return to evidence review')}
           </Link>
         </div>
       </header>
-      <div
-        className="docx-ribbon"
-        role="group"
-        aria-label="Candidate editing tools"
+      <fieldset
+        disabled={busy || commitUnknown || nativeDirty}
+        className="docx-local-tools"
       >
-        <label>
-          <input
-            type="checkbox"
-            checked={tracking}
-            onChange={(event) => {
-              setTracking(event.target.checked);
-              clearApproval();
-              setPrepared(null);
-              setEdits((old) =>
-                Object.fromEntries(
-                  Object.entries(old).map(([key, edit]) => [
-                    key,
-                    { ...edit, track_changes: event.target.checked },
-                  ]),
-                ),
-              );
-            }}
-          />
-          Track changes in Word
-        </label>
-        <button disabled={!ready} onClick={() => void preview()}>
-          {busy ? 'Checking…' : 'Preview edits'}
-        </button>
-        <button disabled={!prepared || busy} onClick={() => void download()}>
-          Download DOCX candidate
-        </button>
-        <button
-          disabled={busy || (!changed.length && !selectedRevisions.length)}
-          onClick={() => {
-            setEdits({});
-            setDecisions({});
-            setPrepared(null);
-            clearApproval();
-            setNotice('Unsaved local changes discarded.');
-          }}
+        <div
+          className="docx-ribbon"
+          role="group"
+          aria-label={copy('Candidate editing tools')}
         >
-          Discard local edits
-        </button>
-      </div>
+          <label>
+            <input
+              type="checkbox"
+              checked={tracking}
+              onChange={(event) => {
+                setTracking(event.target.checked);
+                clearApproval();
+                setPrepared(null);
+                setEdits((old) =>
+                  Object.fromEntries(
+                    Object.entries(old).map(([key, edit]) => [
+                      key,
+                      { ...edit, track_changes: event.target.checked },
+                    ]),
+                  ),
+                );
+              }}
+            />
+            {copy('Track changes in Word')}
+          </label>
+          <button disabled={!ready} onClick={() => void preview()}>
+            {busy ? copy('Checking…') : copy('Preview edits')}
+          </button>
+          <button disabled={!prepared || busy} onClick={() => void download()}>
+            {copy('Download DOCX candidate')}
+          </button>
+          <button
+            disabled={busy || (!changed.length && !selectedRevisions.length)}
+            onClick={() => {
+              setEdits({});
+              setDecisions({});
+              setPrepared(null);
+              clearApproval();
+              setNotice('Unsaved local changes discarded.');
+            }}
+          >
+            {copy('Discard local edits')}
+          </button>
+        </div>
+      </fieldset>
       <div className="docx-scope-note" role="note">
-        <strong>Candidate only.</strong> This is a structured text editor, not a
-        pixel-faithful Word renderer. Complex structures abstain. Download does
-        not commit, approve, activate or recheck a legal document.
+        <strong>{copy('Candidate only.')}</strong>
+        {copy(
+          'This is a structured text editor, not a pixel-faithful Word renderer. Complex structures abstain. Download does not commit, approve, activate or recheck a legal document.',
+        )}
       </div>
       {notice && (
         <p className="docx-editor-status" role="status">
-          {notice}
+          {copy(notice)}
         </p>
       )}
       <NativeWordHandoff
@@ -671,183 +753,192 @@ export function DocxEditor({ api }: { api: ApiClient }) {
         snapshot={snapshot}
         originalSha256={source.data.original_sha256}
         originalByteLength={source.data.original_byte_length}
+        disabled={dirty || busy}
+        onDirtyChange={setNativeDirty}
         onActivated={(version) => {
-          setCommittedVersion(version);
-          setPrepared(null);
-          setEdits({});
-          setDecisions({});
-          setNotice(
-            'Word-authored draft activated. Run a fresh recheck before reviewing.',
-          );
+          activateVersion(version);
         }}
       />
-      <UnsavedChanges
-        dirty={
-          changed.length > 0 ||
-          selectedRevisions.length > 0 ||
-          rationale.trim().length > 0
-        }
-      />
-      <div className="docx-editor-layout">
-        <aside className="docx-editor-sidebar" aria-label="Document summary">
-          <h2>Source identity</h2>
-          <p>
-            <strong>{source.data.total}</strong> blocks ·{' '}
-            <strong>{source.data.editable_count}</strong> text-editable
-          </p>
-          <p className="docx-mono">SHA-256: {source.data.original_sha256}</p>
-          <p className="docx-mono">Snapshot: {snapshot}</p>
-          <p>
-            {changed.length} staged replacements · {selectedRevisions.length}{' '}
-            revision decisions
-          </p>
-          {mixed && (
-            <Notice error>
-              Text replacements and revision decisions must be prepared
-              separately.
-            </Notice>
-          )}
-          {changed.length > 40 && (
-            <Notice error>At most 40 edits per candidate.</Notice>
-          )}
-          <h2>Review boundary</h2>
-          <p>
-            A new document-wide authorization, durable import and independent
-            recheck are required before this candidate becomes a CaseProof
-            version.
-          </p>
-        </aside>
-        <section
-          className="docx-editor-document"
-          aria-label="Editable DOCX text blocks"
-        >
-          <div className="docx-editor-toolbar">
-            <h2>Document text</h2>
-            <span>
-              Blocks {page * 20 + 1}–
-              {Math.min((page + 1) * 20, source.data.total)}
-            </span>
-          </div>
-          {source.data.blocks.map((block) => (
-            <article key={keyFor(block)} className="docx-block">
-              <header>
-                <span className="docx-kind">{block.kind}</span>
-                <small>
-                  {block.part} · Paragraph {block.paragraph_index + 1}
-                </small>
-                {!block.editable && (
-                  <span className="docx-unsupported">
-                    Unsupported for editing
-                  </span>
+      {!registered && <UnsavedChanges dirty={dirty || nativeDirty} />}
+      <fieldset
+        disabled={busy || commitUnknown || nativeDirty}
+        className="docx-local-tools"
+      >
+        <div className="docx-editor-layout">
+          <aside
+            className="docx-editor-sidebar"
+            aria-label={copy('Document summary')}
+          >
+            <h2>{copy('Source identity')}</h2>
+            <p>
+              <strong>{source.data.total}</strong> {copy('blocks')} ·{' '}
+              <strong>{source.data.editable_count}</strong>
+              {copy('text-editable')}
+            </p>
+            <p className="docx-mono">SHA-256: {source.data.original_sha256}</p>
+            <p className="docx-mono">Snapshot: {snapshot}</p>
+            <p>
+              {changed.length} {copy('staged replacements')} ·{' '}
+              {selectedRevisions.length} revision decisions
+            </p>
+            {mixed && (
+              <Notice error>
+                {copy(
+                  'Text replacements and revision decisions must be prepared separately.',
                 )}
-              </header>
-              <label htmlFor={`edit-${keyFor(block)}`}>
-                Source-bound paragraph
-              </label>
-              <textarea
-                id={`edit-${keyFor(block)}`}
-                value={edits[keyFor(block)]?.after ?? block.text}
-                disabled={!block.editable || busy}
-                maxLength={20000}
-                rows={Math.min(
-                  10,
-                  Math.max(2, Math.ceil(block.text.length / 90)),
-                )}
-                onChange={(event) => setBlock(block, event.target.value)}
-              />
-              {edits[keyFor(block)] && (
-                <p className="docx-changed">
-                  Locally modified ·{' '}
-                  {tracking ? 'Tracked replacement' : 'Direct replacement'}
-                </p>
-              )}
-            </article>
-          ))}
-          <nav aria-label="Document block pagination" className="docx-page-nav">
-            <button
-              disabled={page === 0 || busy}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Previous blocks
-            </button>
-            <span>
-              Page {page + 1} of{' '}
-              {Math.max(1, Math.ceil(source.data.total / 20))}
-            </span>
-            <button
-              disabled={!source.data.has_more || busy}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next blocks
-            </button>
-          </nav>
-        </section>
-        <aside
-          className="docx-editor-revisions"
-          aria-label="Native Word revision review"
-        >
-          <h2>Tracked changes</h2>
-          {revisions.isPending && <p>Reading revision identities…</p>}
-          {revisions.isError && (
-            <Notice error>Revision inventory unavailable.</Notice>
-          )}
-          {revisionMismatch && (
-            <Notice error>
-              Revision receipt does not match this document.
-            </Notice>
-          )}
-          {!revisions.isPending &&
-            !revisions.isError &&
-            !revisionMismatch &&
-            parsedRevisions.length === 0 && (
-              <p>No native textual revisions identified.</p>
+              </Notice>
             )}
-          {!revisionMismatch &&
-            parsedRevisions.map((row) => (
-              <div key={revisionKey(row)} className="docx-revision">
-                <strong>
-                  {row.kind === 'inserted' ? 'Insertion' : 'Deletion'} #
-                  {row.revision_id}
-                </strong>
-                <small>{row.part}</small>
-                <small>
-                  {row.author} · {row.timestamp}
-                </small>
-                <label>
-                  Decision
-                  <select
-                    value={decisions[revisionKey(row)]?.action ?? ''}
-                    disabled={busy}
-                    onChange={(event) =>
-                      setRevision(
-                        row,
-                        event.target.value as '' | 'accept' | 'reject',
-                      )
-                    }
-                  >
-                    <option value="">Keep unresolved</option>
-                    <option value="accept">Accept</option>
-                    <option value="reject">Reject</option>
-                  </select>
+            {changed.length > 40 && (
+              <Notice error>{copy('At most 40 edits per candidate.')}</Notice>
+            )}
+            <h2>{copy('Review boundary')}</h2>
+            <p>
+              {copy(
+                'A new document-wide authorization, durable import and independent recheck are required before this candidate becomes a CaseProof version.',
+              )}
+            </p>
+          </aside>
+          <section
+            className="docx-editor-document"
+            aria-label={copy('Editable DOCX text blocks')}
+          >
+            <div className="docx-editor-toolbar">
+              <h2>{copy('Document text')}</h2>
+              <span>
+                Blocks {page * 20 + 1}–
+                {Math.min((page + 1) * 20, source.data.total)}
+              </span>
+            </div>
+            {source.data.blocks.map((block) => (
+              <article key={keyFor(block)} className="docx-block">
+                <header>
+                  <span className="docx-kind">{block.kind}</span>
+                  <small>
+                    {block.part} · {copy('Paragraph')}{' '}
+                    {block.paragraph_index + 1}
+                  </small>
+                  {!block.editable && (
+                    <span className="docx-unsupported">
+                      {copy('Unsupported for editing')}
+                    </span>
+                  )}
+                </header>
+                <label htmlFor={`edit-${keyFor(block)}`}>
+                  {copy('Source-bound paragraph')}
                 </label>
-              </div>
+                <textarea
+                  id={`edit-${keyFor(block)}`}
+                  value={edits[keyFor(block)]?.after ?? block.text}
+                  disabled={!block.editable || busy}
+                  maxLength={20000}
+                  rows={Math.min(
+                    10,
+                    Math.max(2, Math.ceil(block.text.length / 90)),
+                  )}
+                  onChange={(event) => setBlock(block, event.target.value)}
+                />
+                {edits[keyFor(block)] && (
+                  <p className="docx-changed">
+                    {copy('Locally modified')} ·{' '}
+                    {tracking
+                      ? copy('Tracked replacement')
+                      : copy('Direct replacement')}
+                  </p>
+                )}
+              </article>
             ))}
-        </aside>
-      </div>
+            <nav
+              aria-label={copy('Document block pagination')}
+              className="docx-page-nav"
+            >
+              <button
+                disabled={page === 0 || busy}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                {copy('Previous blocks')}
+              </button>
+              <span>
+                {copy('Page')} {page + 1} {copy('of')}{' '}
+                {Math.max(1, Math.ceil(source.data.total / 20))}
+              </span>
+              <button
+                disabled={!source.data.has_more || busy}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                {copy('Next blocks')}
+              </button>
+            </nav>
+          </section>
+          <aside
+            className="docx-editor-revisions"
+            aria-label={copy('Native Word revision review')}
+          >
+            <h2>{copy('Tracked changes')}</h2>
+            {revisions.isPending && (
+              <p>{copy('Reading revision identities…')}</p>
+            )}
+            {revisions.isError && (
+              <Notice error>{copy('Revision inventory unavailable.')}</Notice>
+            )}
+            {revisionMismatch && (
+              <Notice error>
+                {copy('Revision receipt does not match this document.')}
+              </Notice>
+            )}
+            {!revisions.isPending &&
+              !revisions.isError &&
+              !revisionMismatch &&
+              parsedRevisions.length === 0 && (
+                <p>{copy('No native textual revisions identified.')}</p>
+              )}
+            {!revisionMismatch &&
+              parsedRevisions.map((row) => (
+                <div key={revisionKey(row)} className="docx-revision">
+                  <strong>
+                    {row.kind === 'inserted'
+                      ? copy('Insertion')
+                      : copy('Deletion')}{' '}
+                    #{row.revision_id}
+                  </strong>
+                  <small>{row.part}</small>
+                  <small>
+                    {row.author} · {row.timestamp}
+                  </small>
+                  <label>
+                    {copy('Decision')}
+                    <select
+                      value={decisions[revisionKey(row)]?.action ?? ''}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setRevision(
+                          row,
+                          event.target.value as '' | 'accept' | 'reject',
+                        )
+                      }
+                    >
+                      <option value="">{copy('Keep unresolved')}</option>
+                      <option value="accept">{copy('Accept')}</option>
+                      <option value="reject">{copy('Reject')}</option>
+                    </select>
+                  </label>
+                </div>
+              ))}
+          </aside>
+        </div>
+      </fieldset>
       {prepared && (
         <section
           className="docx-approval"
-          aria-label="Document-wide review and activation"
+          aria-label={copy('Document-wide review and activation')}
         >
-          <h2>Document-wide review and activation</h2>
+          <h2>{copy('Document-wide review and activation')}</h2>
           <p>
-            These consequential actions require an independently approved,
-            actor-scoped document-review database contract. If it is
-            unavailable, CaseProof refuses the request and preserves the
-            original.
+            {copy(
+              'These consequential actions require an independently approved, actor-scoped document-review database contract. If it is unavailable, CaseProof refuses the request and preserves the original.',
+            )}
           </p>
           <label htmlFor="docx-approval-rationale">
-            Human review rationale (required)
+            {copy('Human review rationale (required)')}
           </label>
           <textarea
             id="docx-approval-rationale"
@@ -855,7 +946,13 @@ export function DocxEditor({ api }: { api: ApiClient }) {
             minLength={10}
             maxLength={2000}
             value={rationale}
-            disabled={busy || reviewSaved || Boolean(committedVersion)}
+            disabled={
+              busy ||
+              commitUnknown ||
+              nativeDirty ||
+              reviewSaved ||
+              Boolean(committedVersion)
+            }
             onChange={(event) => {
               setRationale(event.target.value);
               setReviewId(null);
@@ -868,6 +965,8 @@ export function DocxEditor({ api }: { api: ApiClient }) {
             <button
               disabled={
                 busy ||
+                commitUnknown ||
+                nativeDirty ||
                 reviewSaved ||
                 rationale.trim().length < 10 ||
                 Boolean(committedVersion)
@@ -875,16 +974,18 @@ export function DocxEditor({ api }: { api: ApiClient }) {
               onClick={() => void saveDocumentReview()}
             >
               {reviewId
-                ? 'Reconcile exact review request'
-                : 'Save document-wide human review'}
+                ? copy('Reconcile exact review request')
+                : copy('Save document-wide human review')}
             </button>
             <button
-              disabled={busy || !reviewSaved || Boolean(committedVersion)}
+              disabled={
+                busy || nativeDirty || !reviewSaved || Boolean(committedVersion)
+              }
               onClick={() => void commitDocumentEdit()}
             >
               {commitUnknown
-                ? 'Retry identical commit'
-                : 'Commit reviewed new draft'}
+                ? copy('Retry identical commit')
+                : copy('Commit reviewed new draft')}
             </button>
             <button
               disabled={
@@ -892,37 +993,31 @@ export function DocxEditor({ api }: { api: ApiClient }) {
               }
               onClick={() => void reconcileDocumentEdit()}
             >
-              Reconcile durable commit status
-            </button>
-            <button
-              disabled={busy || !committedVersion}
-              onClick={() => void recheckActivatedDraft()}
-            >
-              Recheck activated draft
+              {copy('Reconcile durable commit status')}
             </button>
           </div>
           {reviewSaved && (
-            <p role="status">Saved document-wide review confirmed.</p>
-          )}
-          {committedVersion && (
-            <p className="docx-mono">Activated version: {committedVersion}</p>
+            <p role="status">{copy('Saved document-wide review confirmed.')}</p>
           )}
         </section>
       )}
       {prepared && (
         <section
           className="docx-preview-receipt"
-          aria-label="Candidate preview receipt"
+          aria-label={copy('Candidate preview receipt')}
         >
-          <h2>Prepared derivative</h2>
+          <h2>{copy('Prepared derivative')}</h2>
           <p>
-            {prepared.receipt.operations_count} operation(s),{' '}
-            {prepared.receipt.derivative_byte_length.toLocaleString()} bytes
+            {prepared.receipt.operations_count} {copy('operation(s)')},{' '}
+            {prepared.receipt.derivative_byte_length.toLocaleString(
+              locale === 'en' ? 'en-GB' : locale + '-BE',
+            )}{' '}
+            {copy('bytes')}
           </p>
           <p className="docx-mono">{prepared.receipt.derivative_sha256}</p>
           <p>
-            <strong>Not committed.</strong> Source SHA-256 and frozen snapshot
-            remain unchanged.
+            <strong>{copy('Not committed.')}</strong>
+            {copy('Source SHA-256 and frozen snapshot remain unchanged.')}
           </p>
         </section>
       )}

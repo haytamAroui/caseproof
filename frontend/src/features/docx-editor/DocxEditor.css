@@ -434,3 +434,22 @@ no fake page-fidelity. */
     transition: none;
   }
 }
+
+/* These groups fence mutually exclusive editing modes and unknown commits. */
+.docx-local-tools {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.docx-activated {
+  overflow-wrap: anywhere;
+}
+.docx-activated > button {
+  min-height: 44px;
+}
+.docx-editor button,
+.docx-editor select,
+.docx-word-handoff button {
+  min-height: 44px;
+}

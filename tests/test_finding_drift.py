@@ -94,3 +94,16 @@ def test_incomplete_or_ambiguous_manifest_does_not_assert_unchanged():
     assert explain_finding_drift(old, new)['exhibit_changes'] == {'status': 'unavailable', 'items': []}
     assert explain_finding_drift(old, report('word', 'b' * 64, []))['exhibit_changes']['status'] == 'unavailable'
     assert explain_finding_drift(old, old)['exhibit_changes'] == {'status': 'compared', 'items': []}
+
+
+@pytest.mark.parametrize(("changes", "reason"), [
+    ({"source_sha256": "2" * 64}, "source_content_changed"),
+    ({"printed_page": 17, "bundle_page": 25}, "printed_page_changed"),
+    ({"page_spaces": {"printed": "2b"}}, "evidence_metadata_changed"),
+    ({"legal_corpus_version": "edition-new"}, "legal_result_or_edition_changed"),
+    ({"legal_corpus_text_sha256": "4" * 64}, "legal_result_or_edition_changed"),
+])
+def test_unchanged_id_and_dimensions_cannot_hide_new_evidence(changes, reason):
+    result = compare([finding('same', 'Pièce 1', 0)], [finding('same', 'Pièce 1', 0, **changes)])
+    assert result['rows'][0]['status'] == 'changed'
+    assert reason in result['rows'][0]['reasons']

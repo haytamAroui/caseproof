@@ -128,6 +128,17 @@ def explain_finding_drift(previous: dict[str, Any], current: dict[str, Any]) -> 
                 ):
                     if old.get(field) != newer.get(field):
                         reasons.append(reason)
+                # Evidence coordinates and scoped legal observations remain independent of
+                # reference IDs and the four headline dimension values.
+                if any(old.get(field) != newer.get(field) for field in (
+                    'page_spaces', 'offsets', 'quoted_text', 'translation_review_required',
+                    'literal_assessment', 'visual_assessment', 'identity_reason', 'page_mapping_reason',
+                )):
+                    reasons.append('evidence_metadata_changed')
+                if any(old.get(field) != newer.get(field) for field in (
+                    'legal_status', 'legal_reason', 'legal_corpus_version', 'legal_corpus_text_sha256',
+                )):
+                    reasons.append('legal_result_or_edition_changed')
                 state = 'changed' if reasons else 'unchanged'
                 if old.get('finding_kind') != 'legal' and (old.get('identity') != 'resolved' or newer.get('identity') != 'resolved'):
                     reasons.append('identity_not_confirmed')

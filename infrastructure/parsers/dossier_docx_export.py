@@ -15,6 +15,15 @@ from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped
 from application.documents.file_boundary import validate_original_container
 from application.extraction.contracts import ExtractionError
 from application.litigation.report_projection import AUTOMATED_COVERAGE_SCOPE, export_scope_preamble
+from application.litigation.review_receipt import (
+    INTEGRITY_NOTICES,
+    PARTS,
+    count_line,
+    count_scope_lines,
+    localized_label,
+    localized_scope_lines,
+    receipt_locale,
+)
 from infrastructure.parsers.docx_edit_targets import select_editable_paragraph
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -128,6 +137,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
     from application.litigation.statutory_release import citation_only_export
 
     report = citation_only_export(report)
+    language = receipt_locale(report)
     _validate_derivative_package(original)
     extracted = extract_docx_text_regions(original)
     if not any(r.part == "word/document.xml" for r in extracted.regions):
@@ -176,6 +186,24 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                     node.appendChild(document.createTextNode(part))
                     run.appendChild(node)
 
+        def style_run(run: Any, *, label: bool, heading: bool, mono: bool = False) -> None:
+            properties = element("rPr")
+            fonts = element("rFonts")
+            family = "Source Serif 4" if heading else "JetBrains Mono" if mono else "Inter"
+            for attribute in ("ascii", "hAnsi", "cs"):
+                fonts.setAttributeNS(NS, prefix + attribute, family)
+            properties.appendChild(fonts)
+            if label:
+                properties.appendChild(element("b"))
+            color = element("color")
+            color.setAttributeNS(NS, prefix + "val", "000000")
+            properties.appendChild(color)
+            for tag in ("sz", "szCs"):
+                size = element(tag)
+                size.setAttributeNS(NS, prefix + "val", "28" if heading else "20" if mono else "22")
+                properties.appendChild(size)
+            run.appendChild(properties)
+
         def line(label: str, value: Any = None, *, heading: bool = False, indent: int = 0) -> None:
             nonlocal written
             written += 1
@@ -183,24 +211,26 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 raise ValueError("annotation exceeds supported paragraph count")
             paragraph = element("p")
             properties = element("pPr")
+            if heading:
+                properties.appendChild(element("keepNext"))
+            if written == 1:
+                properties.appendChild(element("pageBreakBefore"))
+            spacing = element("spacing")
+            spacing.setAttributeNS(NS, prefix + "before", "180" if heading else "0")
+            spacing.setAttributeNS(NS, prefix + "after", "100")
+            properties.appendChild(spacing)
             if indent:
                 indentation = element("ind")
                 indentation.setAttributeNS(NS, prefix + "left", str(min(indent, 3) * 360))
                 properties.appendChild(indentation)
-            if heading:
-                spacing = element("spacing")
-                spacing.setAttributeNS(NS, prefix + "before", "180")
-                properties.appendChild(spacing)
-            if properties.childNodes:
-                paragraph.appendChild(properties)
+            paragraph.appendChild(properties)
             header = element("r")
-            header_properties = element("rPr")
-            header_properties.appendChild(element("b"))
-            header.appendChild(header_properties)
-            run_text(header, label + (": " if value is not None else ""))
+            style_run(header, label=True, heading=heading)
+            run_text(header, localized_label(label, language) + (" : " if language == "fr" and value is not None else ": " if value is not None else ""))
             paragraph.appendChild(header)
             if value is not None:
                 content = element("r")
+                style_run(content, label=False, heading=False, mono="SHA-256" in label)
                 run_text(content, scalar(value))
                 paragraph.appendChild(content)
             body.insertBefore(paragraph, section)
@@ -232,7 +262,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
 
         line(
             "CaseProof — scoped review annotations / overzicht / annexe — "
-            "Part 1 — Cover summary / Résumé / Overzicht",
+            + PARTS[0],
             heading=True,
         )
         for label, notice in export_scope_preamble(report):
@@ -243,51 +273,12 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             "authenticity, filing or fidelity certificate is issued.",
         )
         line("Snapshot SHA-256", report["snapshot_hash"])
-        raw_findings_for_counts = report.get("findings")
-        if isinstance(raw_findings_for_counts, list):
-            discrepancy_count = 0
-            impossible_count = 0
-            judgment_count = 0
-            match_count = 0
-            for item in raw_findings_for_counts:
-                if not isinstance(item, dict):
-                    impossible_count += 1
-                    continue
-                if item.get("finding_kind") == "legal":
-                    # Mirror ReportScreen exhibitFindings filter: legal citations are
-                    # tracked separately and never counted as exhibit "impossible" checks.
-                    continue
-                ident = item.get("identity")
-                pmap = item.get("page_mapping")
-                fid = item.get("fidelity")
-                supp = item.get("support")
-                if (
-                    ident == "not_in_inventory"
-                    or pmap == "conflicting"
-                    or fid in ("quote_not_found", "representation_conflict")
-                    or supp == "contradicted"
-                ):
-                    discrepancy_count += 1
-                elif (
-                    ident in ("source_missing", "ambiguous", "not_assessed")
-                    or pmap == "unmapped"
-                    or fid in ("ocr_unreliable", "not_assessed")
-                ):
-                    impossible_count += 1
-                elif (
-                    fid in ("translation_review_required", "multiple_matches")
-                    or supp == "qualified"
-                ):
-                    judgment_count += 1
-                elif ident == "resolved" and pmap == "mapped" and fid == "exact_match":
-                    match_count += 1
-                else:
-                    # Fail closed: unknown or missing dimension states never become correspondance.
-                    impossible_count += 1
-            line(
-                "Category counts (écart · impossible · appréciation · correspondance)",
-                f"{discrepancy_count} · {impossible_count} · {judgment_count} · {match_count}",
-            )
+        if isinstance(report.get("findings"), list):
+            line(*count_line(report))
+            for label, notice in count_scope_lines(report):
+                line(label, notice)
+            for label, notice in localized_scope_lines(report):
+                line(label, notice)
         scope = report.get("review_completeness")
         if isinstance(scope, dict):
             line("Reviewed release scope", scope.get("release_type", "unknown"))
@@ -364,7 +355,7 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
         if not isinstance(findings, list) or not isinstance(decisions, list):
             raise ValueError("invalid findings or decisions")
         line(
-            "Part 2 — Findings & human decisions / Constats et décisions humaines / Vaststellingen en menselijke beslissingen",
+            PARTS[1],
             heading=True,
         )
         line("Findings / vaststellingen / constatations", heading=True)
@@ -457,9 +448,17 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
                 indent=1,
             )
         line(
-            "Part 3 — Statutory evidence provenance / Sources légales / Wettelijke bronnen",
+            PARTS[2],
             heading=True,
         )
+        sources = report.get("sources")
+        if isinstance(sources, list):
+            line("Preserved source count", len(sources))
+            for source_row in sources:
+                if not isinstance(source_row, dict):
+                    raise ValueError("invalid preserved source row")
+                values = [str(source_row[key]) for key in ("role", "version_id", "sha256") if key in source_row]
+                line("Preserved source", " · ".join(values))
         if "statutory_export" in report:
             line("Cited legislation: frozen edition metadata only (not legal applicability).", heading=True)
             law = report["statutory_export"]["evidence"]
@@ -481,25 +480,10 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             line("Omitted legal observations", law["omitted_rows"])
         else:
             line("Statutory evidence", "not attached to this release")
-        ai_summary = report.get("ai_summary")
-        if isinstance(ai_summary, dict) and ai_summary:
-            details("Optional AI summary (advisory only, never authoritative)", ai_summary)
-        line("Part 4 — Integrity block / Bloc d’intégrité / Integriteitsblok", heading=True)
-        line(
-            "Integrity notice (EN)",
-            "Server HMAC receipt and SHA-256 digest prove byte integrity against the recorded manifest. "
-            "This is NOT a qualified electronic signature (eIDAS QES), lawyer approval, or constat d'huissier.",
-        )
-        line(
-            "Avis d’intégrité (FR)",
-            "Le reçu HMAC et l’empreinte SHA-256 prouvent l’intégrité des octets par rapport au manifeste enregistré. "
-            "Ce document n’est NI une signature électronique qualifiée (eIDAS), NI une approbation d’avocat, NI un constat d’huissier.",
-        )
-        line(
-            "Integriteitsverklaring (NL)",
-            "Het HMAC-bewijs en de SHA-256-digest bewijzen de integriteit van de bytes ten opzichte van het geregistreerde manifest. "
-            "Dit is GEEN gekwalificeerde elektronische handtekening (eIDAS), GEEN goedkeuring van een advocaat en GEEN gerechtsdeurwaardersvaststelling.",
-        )
+        # No untyped Luna/Decision-1 summary may enter this signed review record.
+        line(PARTS[3], heading=True)
+        for label, notice in INTEGRITY_NOTICES:
+            line(label, notice)
         output = io.BytesIO()
         with ZipFile(output, "w", ZIP_DEFLATED) as target:
             for entry in source.infolist():

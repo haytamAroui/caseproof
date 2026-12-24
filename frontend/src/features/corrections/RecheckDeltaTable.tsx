@@ -1,69 +1,16 @@
 import { useState } from 'react';
-import type { DossierView, FindingView } from '../../shared/api';
+import type { DossierView } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice } from '../../shared/ui';
 import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { findingReasons } from './comparison';
+import {
+  buildRecheckRows,
+  type DriftRow,
+  type FindingDeltaStatus,
+} from './deltaRows';
 
 type DeltaFilter = 'changed_unresolved' | 'all_previous' | 'all_rechecked';
-
-type FindingDeltaStatus =
-  | 'resolved'
-  | 'newly_broken'
-  | 'changed'
-  | 'added'
-  | 'removed'
-  | 'still_unresolved'
-  | 'unchanged_clean';
-
-function isUnresolved(f: FindingView): boolean {
-  return (
-    f.identity !== 'resolved' ||
-    f.page_mapping !== 'mapped' ||
-    f.fidelity !== 'exact_match' ||
-    f.support === 'contradicted' ||
-    f.support === 'qualified'
-  );
-}
-
-function classifyDelta(
-  prev: FindingView | undefined,
-  curr: FindingView | undefined,
-): FindingDeltaStatus {
-  if (!prev && curr) {
-    return isUnresolved(curr) ? 'newly_broken' : 'added';
-  }
-  if (prev && !curr) {
-    // Missing references after recheck may have been re-identified or deleted;
-    // never classify them as resolved without direct inspection.
-    return 'removed';
-  }
-  if (!prev || !curr) return 'unchanged_clean';
-  const prevBad = isUnresolved(prev);
-  const currBad = isUnresolved(curr);
-  const sameDims =
-    prev.identity === curr.identity &&
-    prev.page_mapping === curr.page_mapping &&
-    prev.fidelity === curr.fidelity &&
-    prev.support === curr.support &&
-    prev.pdf_page === curr.pdf_page &&
-    prev.source_version_id === curr.source_version_id &&
-    prev.literal === curr.literal &&
-    prev.quoted_text === curr.quoted_text &&
-    prev.identity_reason === curr.identity_reason &&
-    prev.page_mapping_reason === curr.page_mapping_reason &&
-    JSON.stringify(prev.page_spaces ?? null) ===
-      JSON.stringify(curr.page_spaces ?? null) &&
-    JSON.stringify(prev.literal_assessment ?? null) ===
-      JSON.stringify(curr.literal_assessment ?? null) &&
-    JSON.stringify(prev.visual_assessment ?? null) ===
-      JSON.stringify(curr.visual_assessment ?? null);
-  if (prevBad && !currBad) return 'resolved';
-  if (!prevBad && currBad) return 'newly_broken';
-  if (!sameDims) return 'changed';
-  if (currBad) return 'still_unresolved';
-  return 'unchanged_clean';
-}
 
 function statusLabelKey(status: FindingDeltaStatus) {
   switch (status) {
@@ -79,6 +26,8 @@ function statusLabelKey(status: FindingDeltaStatus) {
       return 'recheckStatusRemoved' as const;
     case 'still_unresolved':
       return 'recheckStatusStillUnresolved' as const;
+    case 'uncertain':
+      return null;
     case 'unchanged_clean':
       return 'recheckStatusUnchanged' as const;
   }
@@ -93,30 +42,32 @@ export function RecheckDeltaTable({
   caseId,
   previous,
   current,
+  drift,
   onOpenFinding,
 }: {
   caseId: string;
   previous: DossierView;
   current: DossierView;
+  drift: readonly DriftRow[] | null;
   onOpenFinding: (url: string) => void;
 }) {
-  const { t, stateLabel } = useLocale();
+  const { t, stateLabel, locale } = useLocale();
+  const uncertainLabel = {
+    en: 'Uncertain correspondence — inspect both',
+    fr: 'Correspondance incertaine : examiner les deux rapports',
+    nl: 'Onzekere overeenkomst: controleer beide verslagen',
+  }[locale];
+  const uncertainCount = { en: 'uncertain', fr: 'incertains', nl: 'onzeker' }[
+    locale
+  ];
+  const resolvedLabel = {
+    en: 'Objective defect no longer observed',
+    fr: 'Écart objectif non reproduit',
+    nl: 'Objectieve afwijking niet opnieuw vastgesteld',
+  }[locale];
   const [filter, setFilter] = useState<DeltaFilter>('changed_unresolved');
 
-  const prevById = new Map(previous.findings.map((f) => [f.reference_id, f]));
-  const currById = new Map(current.findings.map((f) => [f.reference_id, f]));
-  const orderedIds = Array.from(
-    new Set([
-      ...current.findings.map((f) => f.reference_id),
-      ...previous.findings.map((f) => f.reference_id),
-    ]),
-  );
-
-  const rows = orderedIds.map((id) => {
-    const prev = prevById.get(id);
-    const curr = currById.get(id);
-    return { id, prev, curr, status: classifyDelta(prev, curr) };
-  });
+  const rows = buildRecheckRows(previous.findings, current.findings, drift);
 
   const counts = {
     changed: rows.filter((r) => r.status === 'changed' || r.status === 'added')
@@ -126,6 +77,7 @@ export function RecheckDeltaTable({
     still_unresolved: rows.filter((r) => r.status === 'still_unresolved')
       .length,
     removed: rows.filter((r) => r.status === 'removed').length,
+    uncertain: rows.filter((r) => r.status === 'uncertain').length,
   };
 
   const visibleRows = rows.filter((row) => {
@@ -148,7 +100,7 @@ export function RecheckDeltaTable({
           <strong>{counts.changed}</strong> {t('recheckCountChanged')}
         </span>
         <span>
-          <strong>{counts.resolved}</strong> {t('recheckCountResolved')}
+          <strong>{counts.resolved}</strong> {resolvedLabel}
         </span>
         <span>
           <strong>{counts.newly_broken}</strong> {t('recheckCountNewlyBroken')}
@@ -159,6 +111,9 @@ export function RecheckDeltaTable({
         </span>
         <span>
           <strong>{counts.removed}</strong> {t('recheckCountRemoved')}
+        </span>
+        <span>
+          <strong>{counts.uncertain}</strong> {uncertainCount}
         </span>
       </div>
       <div
@@ -207,15 +162,29 @@ export function RecheckDeltaTable({
             <tbody>
               {visibleRows.map(({ id, prev, curr, status }) => {
                 const target = curr ?? prev;
+                const key = statusLabelKey(status);
                 return (
                   <tr key={id} data-delta-status={status}>
                     <td>
-                      <strong>{t(statusLabelKey(status))}</strong>
+                      <strong>
+                        {status === 'resolved'
+                          ? resolvedLabel
+                          : key
+                            ? t(key)
+                            : uncertainLabel}
+                      </strong>
                     </td>
                     <td>
-                      {target?.literal ?? id}
+                      {target?.literal}
                       <div className="small">
-                        <code>{id}</code>
+                        {prev && <code>{prev.reference_id}</code>}
+                        {prev &&
+                          curr &&
+                          prev.reference_id !== curr.reference_id &&
+                          ' → '}
+                        {curr && curr.reference_id !== prev?.reference_id && (
+                          <code>{curr.reference_id}</code>
+                        )}
                       </div>
                     </td>
                     <td className="small">
@@ -227,7 +196,7 @@ export function RecheckDeltaTable({
                           {stateLabel(prev.support, 'support')}
                           {findingReasons(prev).length > 0 && (
                             <ul
-                              aria-label={`Reasons for ${id} in Previous report`}
+                              aria-label={`Reasons for ${prev.reference_id} in Previous report`}
                             >
                               {findingReasons(prev).map(([name, reason]) => (
                                 <li key={name}>
@@ -250,7 +219,7 @@ export function RecheckDeltaTable({
                           {stateLabel(curr.support, 'support')}
                           {findingReasons(curr).length > 0 && (
                             <ul
-                              aria-label={`Reasons for ${id} in Rechecked report`}
+                              aria-label={`Reasons for ${curr.reference_id} in Rechecked report`}
                             >
                               {findingReasons(curr).map(([name, reason]) => (
                                 <li key={name}>
@@ -269,18 +238,24 @@ export function RecheckDeltaTable({
                         {prev && (
                           <Button
                             className="button-secondary button-compact"
-                            onClick={() => onOpenFinding(openUrl(previous, id))}
+                            onClick={() =>
+                              onOpenFinding(
+                                openUrl(previous, prev.reference_id),
+                              )
+                            }
                           >
-                            {t('recheckOpenPrevPrefix')} {id}{' '}
+                            {t('recheckOpenPrevPrefix')} {prev.reference_id}{' '}
                             {t('recheckOpenPrevSuffix')}
                           </Button>
                         )}
                         {curr && (
                           <Button
                             className="button-secondary button-compact"
-                            onClick={() => onOpenFinding(openUrl(current, id))}
+                            onClick={() =>
+                              onOpenFinding(openUrl(current, curr.reference_id))
+                            }
                           >
-                            {t('recheckOpenPrevPrefix')} {id}{' '}
+                            {t('recheckOpenPrevPrefix')} {curr.reference_id}{' '}
                             {t('recheckOpenCurrSuffix')}
                           </Button>
                         )}

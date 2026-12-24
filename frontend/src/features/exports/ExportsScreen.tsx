@@ -15,6 +15,8 @@ import {
   parseReleasePreview,
   parseReleaseStatus,
 } from './api';
+import { exportCopy, CopyableHash } from './exportPresentation';
+import './ExportsScreen.css';
 import type {
   ExportFormat,
   FilingPdfParityResult,
@@ -44,13 +46,50 @@ function formatBrusselsTimestamp(
 export function ExportsScreen({ api }: { api: ApiClient }) {
   const { caseId = '' } = useParams();
   const [params] = useSearchParams();
+  const session = useSession();
+  return (
+    <ScopedExportsScreen
+      key={[
+        session.epoch,
+        caseId,
+        params.get('brief'),
+        params.get('snapshot'),
+      ].join(':')}
+      api={api}
+    />
+  );
+}
+
+function ScopedExportsScreen({ api }: { api: ApiClient }) {
+  const { caseId = '' } = useParams();
+  const [params] = useSearchParams();
   const briefId = params.get('brief') ?? '';
   const snapshot = params.get('snapshot') ?? '';
   const scope: ReleaseScope = { caseId, briefId, snapshot };
   const valid = uuid.test(caseId) && uuid.test(briefId) && sha.test(snapshot);
   const { t, locale } = useLocale();
+  const copy = exportCopy[locale];
   const session = useSession();
   const [selected, setSelected] = useState<ReleaseRecord | null>(null);
+  const selectedSummary = useRef<HTMLElement | null>(null);
+  const selectedHeading = useRef<HTMLHeadingElement | null>(null);
+  const scrollSelection = useRef(false);
+  const [historyPage, setHistoryPage] = useState(0);
+  function selectRelease(release: ReleaseRecord) {
+    scrollSelection.current = true;
+    if (release.release_id === selected?.release_id) {
+      selectedSummary.current?.scrollIntoView({ block: 'start' });
+      selectedHeading.current?.focus({ preventScroll: true });
+    }
+    setSelected(release);
+  }
+  useEffect(() => {
+    if (selected && scrollSelection.current) {
+      scrollSelection.current = false;
+      selectedSummary.current?.scrollIntoView({ block: 'start' });
+      selectedHeading.current?.focus({ preventScroll: true });
+    }
+  }, [selected]);
   const [sourceSearchState, setSourceSearchState] = useState<{
     releaseId: string;
     text: string;
@@ -175,7 +214,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
         controller.signal,
       );
       const parsed = parseRelease(response, scope);
-      setSelected(parsed);
+      selectRelease(parsed);
       requestId.current = null;
       setUnknown(false);
       setPartialConsent({ scope: policyScope, acknowledged: false });
@@ -206,7 +245,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
         scope,
       );
       if (result) {
-        setSelected(result);
+        selectRelease(result);
         requestId.current = null;
         setUnknown(false);
         setMessage('The previously submitted release was found and recovered.');
@@ -310,6 +349,238 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
         <h1 id="exports-title">{t('exportsTitle')}</h1>
         <p>{t('exportsLead')}</p>
       </header>
+      {selected && (
+        <section
+          className="draft-context selected-release-card"
+          aria-label={copy.selected}
+          ref={selectedSummary}
+        >
+          <h2 ref={selectedHeading} tabIndex={-1}>
+            {t('exportsSelectedHeading')}
+          </h2>
+          <p className="small tabular-nums">
+            {copy.frozenRevision}{' '}
+            <code title={selected.snapshot_hash}>
+              {selected.snapshot_hash.slice(0, 8)}…
+              {selected.snapshot_hash.slice(-4)}
+            </code>
+          </p>
+          {selected.manifest.release_acknowledgement ? (
+            <p className="small">
+              {t('exportsReleasedByPrefix')}{' '}
+              <strong>
+                {selected.manifest.release_acknowledgement.actor_label}
+              </strong>{' '}
+              (
+              {formatBrusselsTimestamp(
+                selected.manifest.release_acknowledgement.acknowledged_at,
+                locale,
+              )}
+              ). {t('exportsReleaseIntentNote')}
+            </p>
+          ) : (
+            <Notice>{copy.noAck}</Notice>
+          )}
+          {selected.manifest.review_completeness ? (
+            <p className="small">
+              <strong>
+                {selected.manifest.review_completeness.release_type ===
+                'partial_review'
+                  ? copy.partial
+                  : copy.complete}
+              </strong>
+              {' · '}
+              {selected.manifest.review_completeness.reviewed_findings}{' '}
+              {t('exportsReviewedOf')}{' '}
+              {selected.manifest.review_completeness.required_reviews}{' '}
+              {t('exportsDetectedReviewed')}{' '}
+              {selected.manifest.review_completeness.unreviewed_findings}{' '}
+              {t('exportsPendingSuffix')}
+              {selected.manifest.review_completeness.release_type ===
+                'partial_review' &&
+                (selected.manifest.review_completeness.partial_acknowledged
+                  ? ' · ' + copy.partialAck
+                  : ' · ' + copy.noPartialAck)}
+            </p>
+          ) : (
+            <Notice>{copy.legacy}</Notice>
+          )}
+          <div className="export-scope-warning" role="note">
+            <p>{copy.noLegalSupport}</p>
+            {selected.manifest.coverage.text_coverage_complete !== true && (
+              <p>{copy.coverageUnknown}</p>
+            )}
+            {selected.manifest.coverage.reference_recall_measured !== true && (
+              <p>{t('exportsRecallNotMeasured')}</p>
+            )}
+            <p>{copy.notQes}</p>
+            <details>
+              <summary>{copy.frozenLimits}</summary>
+              {selected.manifest.limitations.map((text) => (
+                <p className="small" key={text}>
+                  {text}
+                </p>
+              ))}
+            </details>
+          </div>
+          <div className="export-download-bar">
+            <label>
+              {t('exportsOutputFormatLabel')}
+              <select
+                disabled={working}
+                value={format}
+                onChange={(e) => setFormat(e.target.value as ExportFormat)}
+              >
+                {formats.map((kind) => (
+                  <option value={kind} key={kind}>
+                    {kind === 'docx'
+                      ? copy.annotatedDocx
+                      : kind === 'markdown'
+                        ? 'Markdown'
+                        : 'JSON'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button disabled={working} onClick={() => void download()}>
+              {t('exportsVerifyDownloadPrefix')} {format.toUpperCase()}
+            </Button>
+          </div>
+          {message && <Notice>{message}</Notice>}
+          <details className="export-integrity-disclosure">
+            <summary>{copy.integrity}</summary>
+            <Notice>
+              <strong>{t('exportsHmacTerm')}</strong>
+              {t('exportsHmacDesc')}
+              <strong>{t('exportsDigestTerm')}</strong>
+              {t('exportsDigestDesc')}
+              {t('exportsNotQesPrefix')}
+              <em>{t('exportsConstatTerm')}</em>.
+            </Notice>
+
+            <CopyableHash
+              key={'snapshot:' + selected.snapshot_hash}
+              label={copy.snapshotHash}
+              value={selected.snapshot_hash}
+              copyLabel={copy.copy}
+              copiedLabel={copy.copied}
+            />
+            <CopyableHash
+              key={'manifest:' + selected.manifest.manifest_sha256}
+              label={copy.manifestHash}
+              value={selected.manifest.manifest_sha256}
+              copyLabel={copy.copy}
+              copiedLabel={copy.copied}
+            />
+            <CopyableHash
+              key={selected.manifest.artifacts[format].sha256 + format}
+              label={format.toUpperCase() + ' SHA-256'}
+              value={selected.manifest.artifacts[format].sha256}
+              copyLabel={copy.copy}
+              copiedLabel={copy.copied}
+            />
+            <CopyableHash
+              key={'hmac:' + selected.manifest.server_receipt}
+              label={t('exportsHmacTerm')}
+              value={selected.manifest.server_receipt}
+              copyLabel={copy.copy}
+              copiedLabel={copy.copied}
+            />
+            <p className="small">
+              {selected.manifest.artifacts[format].byte_length.toLocaleString(
+                locale === 'en' ? 'en-GB' : locale + '-BE',
+              )}{' '}
+              {copy.bytes}
+            </p>
+          </details>
+          <details className="export-manifest-disclosure">
+            <summary>
+              {t('exportsOriginalsLabel')} ({selected.manifest.sources.length})
+            </summary>
+            {selected.manifest.sources.length > 6 && (
+              <label className="matter-search-field">
+                <span className="sr-only">{copy.filterSources}</span>
+                <input
+                  type="search"
+                  value={sourceSearch}
+                  placeholder={copy.filterPlaceholder}
+                  onChange={(e) =>
+                    setSourceSearchState({
+                      releaseId: selectedReleaseId,
+                      text: e.target.value,
+                    })
+                  }
+                  maxLength={120}
+                />
+              </label>
+            )}
+            <ul className="export-bounded-list">
+              {selected.manifest.sources
+                .filter((source) => {
+                  const needle = sourceSearch.trim().toLocaleLowerCase();
+                  if (!needle) return true;
+                  return (
+                    source.role.toLocaleLowerCase().includes(needle) ||
+                    source.version_id.toLocaleLowerCase().includes(needle) ||
+                    source.sha256.toLocaleLowerCase().includes(needle)
+                  );
+                })
+                .map((source) => (
+                  <li key={source.version_id}>
+                    {source.role}: <code>{source.version_id}</code> — SHA-256{' '}
+                    <code>{source.sha256}</code>
+                  </li>
+                ))}
+            </ul>
+          </details>
+          <h3>{t('exportsDestinationsHeading')}</h3>
+          {selected.manifest.reference_links.length === 0 ? (
+            <Notice>
+              No mapped source destinations were recorded for this release.
+              Unknown page locations remain unassessed.
+            </Notice>
+          ) : (
+            <ul
+              className="export-bounded-list"
+              aria-label={t('exportsDestinationsHeading')}
+            >
+              {selected.manifest.reference_links.map((target) => (
+                <li key={target.reference_id}>
+                  <Link to={target.viewer_path}>
+                    Inspect preserved reference {target.reference_id}
+                  </Link>
+                  <span className="small">
+                    {' '}
+                    ·{' '}
+                    {target.pdf_page === null
+                      ? 'Physical PDF page not mapped'
+                      : 'Physical PDF page ' + target.pdf_page}{' '}
+                    · version <code>{target.source_version_id}</code>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link
+            to={`/matters/${caseId}/briefs/${briefId}?snapshot=${selected.snapshot_hash}`}
+          >
+            Inspect preserved findings and source navigation
+          </Link>
+          <p>
+            <Button
+              className="button-secondary"
+              disabled={working}
+              onClick={() =>
+                document
+                  .getElementById('release-history')
+                  ?.scrollIntoView({ block: 'start' })
+              }
+            >
+              {copy.otherRelease}
+            </Button>
+          </p>
+        </section>
+      )}
       {!valid && (
         <Notice error>
           Choose a preserved report with a valid brief version and snapshot
@@ -514,7 +785,7 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
           </Button>
         </div>
       )}
-      {message && <Notice>{message}</Notice>}
+      {!selected && message && <Notice>{message}</Notice>}
       <section
         className="draft-context"
         id="release-history"
@@ -533,216 +804,66 @@ export function ExportsScreen({ api }: { api: ApiClient }) {
             <p>{t('exportsHistoryEmpty')}</p>
           </div>
         ) : (
-          <ul>
-            {history.data.map((release) => (
-              <li key={release.release_id}>
-                <Button
-                  aria-pressed={selected?.release_id === release.release_id}
-                  onClick={() => {
-                    setSelected(release);
-                    setMessage('');
-                  }}
-                >
-                  {t('exportsSelectReleasePrefix')}{' '}
-                  {release.release_id.slice(0, 8)}
-                </Button>
-                <span className="small">
-                  {' '}
-                  Snapshot {release.snapshot_hash.slice(0, 12)}… ·{' '}
-                  {release.manifest.review_count} decisions ·{' '}
-                  {release.manifest.review_completeness
-                    ? release.manifest.review_completeness.release_type ===
-                      'partial_review'
-                      ? 'partial review'
-                      : 'all detected findings reviewed'
-                    : 'legacy scope unclassified'}
-                  {release.snapshot_hash === snapshot
-                    ? ' · selected snapshot'
-                    : ' · historical release'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {selected && (
-        <section
-          className="draft-context selected-release-card"
-          aria-label="Selected release"
-        >
-          <h2>{t('exportsSelectedHeading')}</h2>
-          <p className="small tabular-nums">
-            Snapshot{' '}
-            <code className="hash-chip" title={selected.snapshot_hash}>
-              {selected.snapshot_hash.slice(0, 4)}…
-              {selected.snapshot_hash.slice(-4)}
-            </code>{' '}
-            · Manifest{' '}
-            <code
-              className="hash-chip"
-              title={selected.manifest.manifest_sha256}
-            >
-              {selected.manifest.manifest_sha256.slice(0, 4)}…
-              {selected.manifest.manifest_sha256.slice(-4)}
-            </code>
-          </p>
-          {selected.manifest.release_acknowledgement ? (
-            <p className="small">
-              {t('exportsReleasedByPrefix')}{' '}
-              <strong>
-                {selected.manifest.release_acknowledgement.actor_label}
-              </strong>{' '}
-              (
-              {formatBrusselsTimestamp(
-                selected.manifest.release_acknowledgement.acknowledged_at,
-                locale,
-              )}
-              ). {t('exportsReleaseIntentNote')}
-            </p>
-          ) : (
-            <Notice>
-              Historical release: no explicit release acknowledgement was
-              recorded.
-            </Notice>
-          )}
-          {selected.manifest.review_completeness ? (
-            <p className="small">
-              Frozen release type:{' '}
-              <strong>
-                {selected.manifest.review_completeness.release_type ===
-                'partial_review'
-                  ? 'Partial review — incomplete'
-                  : 'All detected findings reviewed'}
-              </strong>
-              . {selected.manifest.finding_count} references ·{' '}
-              {selected.manifest.review_count} human decisions ·{' '}
-              {selected.manifest.review_completeness.unreviewed_findings}{' '}
-              unreviewed at release.
-            </p>
-          ) : (
-            <Notice>
-              Legacy frozen release. Review completeness was not recorded under
-              the current policy; do not infer a complete review.
-            </Notice>
-          )}
-          <Notice>
-            <strong>{t('exportsHmacTerm')}</strong>
-            {t('exportsHmacDesc')}
-            <strong>{t('exportsDigestTerm')}</strong>
-            {t('exportsDigestDesc')}
-            {t('exportsNotQesPrefix')}
-            <em>{t('exportsConstatTerm')}</em>.
-          </Notice>
-          <div className="export-download-bar">
-            <label>
-              {t('exportsOutputFormatLabel')}
-              <select
-                value={format}
-                onChange={(e) => setFormat(e.target.value as ExportFormat)}
-              >
-                {formats.map((kind) => (
-                  <option value={kind} key={kind}>
-                    {kind === 'docx'
-                      ? 'Annotated DOCX'
-                      : kind === 'markdown'
-                        ? 'Markdown'
-                        : 'JSON'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button disabled={working} onClick={() => void download()}>
-              {t('exportsVerifyDownloadPrefix')} {format.toUpperCase()}
-            </Button>
-          </div>
-          <p className="small tabular-nums">
-            Length{' '}
-            {selected.manifest.artifacts[format].byte_length.toLocaleString()}{' '}
-            bytes · SHA-256{' '}
-            <code
-              className="hash-chip"
-              title={selected.manifest.artifacts[format].sha256}
-            >
-              {selected.manifest.artifacts[format].sha256}
-            </code>
-          </p>
-          <details className="export-manifest-disclosure">
-            <summary>
-              {t('exportsOriginalsLabel')} ({selected.manifest.sources.length})
-            </summary>
-            {selected.manifest.sources.length > 6 && (
-              <label className="matter-search-field">
-                <span className="sr-only">Filter manifest sources</span>
-                <input
-                  type="search"
-                  value={sourceSearch}
-                  placeholder="Filter role, version or SHA-256…"
-                  onChange={(e) =>
-                    setSourceSearchState({
-                      releaseId: selectedReleaseId,
-                      text: e.target.value,
-                    })
-                  }
-                  maxLength={120}
-                />
-              </label>
-            )}
-            <ul>
-              {selected.manifest.sources
-                .filter((source) => {
-                  const needle = sourceSearch.trim().toLocaleLowerCase();
-                  if (!needle) return true;
-                  return (
-                    source.role.toLocaleLowerCase().includes(needle) ||
-                    source.version_id.toLocaleLowerCase().includes(needle) ||
-                    source.sha256.toLocaleLowerCase().includes(needle)
-                  );
-                })
-                .map((source) => (
-                  <li key={source.version_id}>
-                    {source.role}: <code>{source.version_id}</code> — SHA-256{' '}
-                    <code>{source.sha256}</code>
+          <>
+            <ul className="export-history-list">
+              {history.data
+                .slice(historyPage * 8, (historyPage + 1) * 8)
+                .map((release) => (
+                  <li key={release.release_id}>
+                    <Button
+                      aria-pressed={selected?.release_id === release.release_id}
+                      disabled={working}
+                      onClick={() => {
+                        selectRelease(release);
+                        setMessage('');
+                      }}
+                    >
+                      {t('exportsSelectReleasePrefix')}{' '}
+                      {release.release_id.slice(0, 8)}
+                    </Button>
+                    <span className="small">
+                      {' '}
+                      Snapshot {release.snapshot_hash.slice(0, 12)}… ·{' '}
+                      {release.manifest.review_count} decisions ·{' '}
+                      {release.manifest.review_completeness
+                        ? release.manifest.review_completeness.release_type ===
+                          'partial_review'
+                          ? 'partial review'
+                          : 'all detected findings reviewed'
+                        : 'legacy scope unclassified'}
+                      {release.snapshot_hash === snapshot
+                        ? ' · selected snapshot'
+                        : ' · historical release'}
+                    </span>
                   </li>
                 ))}
             </ul>
-          </details>
-          <h3>{t('exportsDestinationsHeading')}</h3>
-          {selected.manifest.reference_links.length === 0 ? (
-            <Notice>
-              No mapped source destinations were recorded for this release.
-              Unknown page locations remain unassessed.
-            </Notice>
-          ) : (
-            <ul aria-label="Frozen reference destinations">
-              {selected.manifest.reference_links.map((target) => (
-                <li key={target.reference_id}>
-                  <Link to={target.viewer_path}>
-                    Inspect preserved reference {target.reference_id}
-                  </Link>
-                  <span className="small">
-                    {' '}
-                    ·{' '}
-                    {target.pdf_page === null
-                      ? 'Physical PDF page not mapped'
-                      : 'Physical PDF page ' + target.pdf_page}{' '}
-                    · version <code>{target.source_version_id}</code>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {selected.manifest.limitations.map((text) => (
-            <p className="small" key={text}>
-              {text}
-            </p>
-          ))}
-          <Link
-            to={`/matters/${caseId}/briefs/${briefId}?snapshot=${selected.snapshot_hash}`}
-          >
-            Inspect preserved findings and source navigation
-          </Link>
-        </section>
-      )}
+            {history.data.length > 8 && (
+              <div className="catalog-actions">
+                <Button
+                  className="button-secondary"
+                  disabled={historyPage === 0 || working}
+                  onClick={() => setHistoryPage((page) => page - 1)}
+                >
+                  {copy.previous}
+                </Button>
+                <span>
+                  {historyPage + 1} / {Math.ceil(history.data.length / 8)}
+                </span>
+                <Button
+                  className="button-secondary"
+                  disabled={
+                    (historyPage + 1) * 8 >= history.data.length || working
+                  }
+                  onClick={() => setHistoryPage((page) => page + 1)}
+                >
+                  {copy.next}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
       {valid && (
         <section
           className="draft-context"

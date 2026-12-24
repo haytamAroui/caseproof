@@ -1,0 +1,56 @@
+/* Selected release context is bounded; full frozen evidence stays available. */
+.selected-release-card {
+  scroll-margin-block-start: 1rem;
+}
+.selected-release-card .export-scope-warning {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+}
+.selected-release-card .export-scope-warning p {
+  margin: 0.25rem 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.selected-release-card .export-download-bar {
+  align-items: flex-end;
+}
+.selected-release-card .export-download-bar > button,
+.selected-release-card .export-download-bar select,
+.selected-release-card .export-hash-field > button {
+  min-height: 44px;
+}
+.selected-release-card .export-hash-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0.5rem;
+  align-items: end;
+  margin-block: 0.75rem;
+}
+.selected-release-card .export-hash-field input {
+  width: 100%;
+  min-inline-size: 0;
+  font-family: 'CaseProof JetBrains Mono', ui-monospace, monospace;
+}
+.selected-release-card .export-hash-field [role='status'] {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.selected-release-card .export-bounded-list {
+  max-height: 36vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding-inline-end: 0.5rem;
+}
+@media (max-width: 700px) {
+  .selected-release-card .export-download-bar > label,
+  .selected-release-card .export-download-bar > button {
+    width: 100%;
+  }
+  .selected-release-card .export-hash-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .selected-release-card > p {
+    margin: 0.35rem 0;
+  }
+}

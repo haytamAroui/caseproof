@@ -1,0 +1,111 @@
+{
+  "state": "released",
+  "release_id": "c2d3e085-6ee7-4b28-963f-28919c93dcb1",
+  "brief_id": "73c14587-aab4-4628-bc64-cd83e5d039a8",
+  "snapshot_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "manifest": {
+    "schema": "caseproof-reviewed-release-v1",
+    "visual_export_projection": {
+      "schema": "caseproof-reviewed-release-visual-projection-v1",
+      "snapshot_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "inline_crop_payloads_included": false,
+      "crop_payload_occurrences_omitted": 0,
+      "current_snapshot_crop_path_template": "/v2/matters/7e2218cc-9a43-4ca6-bf6e-d4fc7914335b/briefs/73c14587-aab4-4628-bc64-cd83e5d039a8/dossier/snapshots/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/regions/{region_id}/crop",
+      "notice": "Reviewed release files preserve visual coordinates, source identities and crop hashes, but do not embed inline PNG crop bytes. The exact frozen snapshot is unchanged. Authorized current-snapshot crop inspection and historical original-source access remain separate; nested OCR reread images are not separately downloadable from this record."
+    },
+    "case_id": "7e2218cc-9a43-4ca6-bf6e-d4fc7914335b",
+    "brief_id": "73c14587-aab4-4628-bc64-cd83e5d039a8",
+    "snapshot_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bundle_signature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "confirmation_id": "31e97727-e3d1-4381-8533-06f8cc198348",
+    "sources": [
+      {
+        "version_id": "73c14587-aab4-4628-bc64-cd83e5d039a8",
+        "sha256": "caf857b48f28d14db4ac8119d843627eb74e01973de895b5a5bbab20385d84ab",
+        "role": "draft"
+      }
+    ],
+    "source_links": [
+      {
+        "version_id": "73c14587-aab4-4628-bc64-cd83e5d039a8",
+        "role": "draft",
+        "sha256": "caf857b48f28d14db4ac8119d843627eb74e01973de895b5a5bbab20385d84ab",
+        "original_path": "/v2/matters/7e2218cc-9a43-4ca6-bf6e-d4fc7914335b/briefs/73c14587-aab4-4628-bc64-cd83e5d039a8/dossier/history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sources/73c14587-aab4-4628-bc64-cd83e5d039a8/original"
+      }
+    ],
+    "reference_links": [],
+    "coverage": {
+      "checked": 0,
+      "unresolved": 1,
+      "text_coverage_complete": false,
+      "word_paragraph_scan": {
+        "paragraphs_encountered": 4,
+        "partial": true
+      },
+      "reference_recall_measured": false
+    },
+    "finding_count": 2,
+    "review_count": 1,
+    "review_completeness": {
+      "policy_version": "caseproof-release-completeness-v1",
+      "total_findings": 2,
+      "required_reviews": 2,
+      "reviewed_findings": 1,
+      "unreviewed_findings": 1,
+      "unreviewed_reference_ids": ["ref-2"],
+      "review_complete": false,
+      "can_release_complete": false,
+      "can_release_partial": true,
+      "text_coverage_complete": false,
+      "reference_recall_measured": false,
+      "reason_codes": [
+        "UNREVIEWED_FINDINGS",
+        "TEXT_COVERAGE_INCOMPLETE_OR_UNKNOWN",
+        "REFERENCE_RECALL_UNMEASURED"
+      ],
+      "release_type": "partial_review",
+      "partial_acknowledged": true
+    },
+    "review_request_ids": ["a932e773-e77b-4e7b-abdd-5757b1d9a389"],
+    "review_sha256": "a0c77db357c2c1c6c447c92d0c7e9f8da104dac61c1ec88747efd8ea7c794bfa",
+    "reviewer_ids": ["84e0f2bf-1aef-487a-8e00-4c53c2dc3ab0"],
+    "release_acknowledgement": {
+      "schema": "caseproof-release-ack-v1",
+      "intent": "AUTHORIZE_REVIEW_RECORD_RELEASE",
+      "actor_id": "33370f17-b40f-49bd-af75-7a4d6e9c41bb",
+      "actor_label": "reviewer@example.test",
+      "actor_label_type": "confirmed_email",
+      "release_id": "c2d3e085-6ee7-4b28-963f-28919c93dcb1",
+      "snapshot_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "release_type": "partial_review",
+      "acknowledged_at": "2026-12-24T14:58:36.584840+00:00",
+      "notice": "I authorize creation of this immutable CaseProof review record for the displayed snapshot, review scope and limitations. This is not a legal signature, filing approval or certification of the dossier."
+    },
+    "artifacts": {
+      "json": {
+        "sha256": "86b8cf91b3504c4125ed43355c3483ab1027e97670b286f177c9967fe938a972",
+        "byte_length": 3185,
+        "media_type": "application/json"
+      },
+      "markdown": {
+        "sha256": "884941ec0ecb10a4c622b0ce1efd631ca5bde2fc2c311adc179d01794f2ba5dc",
+        "byte_length": 7674,
+        "media_type": "text/markdown; charset=utf-8"
+      },
+      "docx": {
+        "sha256": "cc302958d5b37a4ff054feeb2b2e7549219db74be5734810e28fde365d3564e7",
+        "byte_length": 40301,
+        "media_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      }
+    },
+    "limitations": [
+      "Machine checks are not semantic legal support or filing approval.",
+      "Unchecked, incomplete and OCR-unreliable regions remain explicitly unresolved.",
+      "This release is a frozen historical artifact, not a statement of currentness.",
+      "Reviewed release files preserve visual coordinates, source identities and crop hashes, but do not embed inline PNG crop bytes. The exact frozen snapshot is unchanged. Authorized current-snapshot crop inspection and historical original-source access remain separate; nested OCR reread images are not separately downloadable from this record."
+    ],
+    "release_id": "c2d3e085-6ee7-4b28-963f-28919c93dcb1",
+    "manifest_sha256": "2f32ec653ab4ccf6db4f4e691779c02c0d1404846f322264c67b1d0fdf5ce8d5",
+    "server_receipt": "76bc732b2de1e8b112f039f44cbcda35e3cea38c16b5fa2e5337de2ef4b8ecfc"
+  }
+}

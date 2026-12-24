@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
+import { editorText } from './editorText';
 
 const SHA = /^[0-9a-f]{64}$/;
 const UUID =
@@ -32,6 +33,8 @@ type Props = {
   originalSha256: string;
   originalByteLength: number;
   onActivated: (versionId: string) => void;
+  disabled: boolean;
+  onDirtyChange: (dirty: boolean) => void;
 };
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -71,9 +74,22 @@ export function NativeWordHandoff({
   originalSha256,
   originalByteLength,
   onActivated,
+  disabled,
+  onDirtyChange,
 }: Props) {
   const navigate = useNavigate();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const copy = (key: string) => editorText(locale, key);
+  const discardLabel = {
+    en: 'Discard staged Word candidate',
+    fr: 'Abandonner la version Word préparée',
+    nl: 'Voorbereide Word-versie verwijderen',
+  }[locale];
+  const modeNotice = {
+    en: 'Finish or discard local edits before using the Word handoff.',
+    fr: 'Terminez ou abandonnez les modifications locales avant d’utiliser Word.',
+    nl: 'Voltooi of verwerp lokale wijzigingen voordat u Word gebruikt.',
+  }[locale];
   const [selectedName, setSelectedName] = useState('');
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [binding, setBinding] = useState<Binding | null>(null);
@@ -86,19 +102,35 @@ export function NativeWordHandoff({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const controller = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  const fileGeneration = useRef(0);
+  const dirty =
+    !activeVersion &&
+    Boolean(selectedName || rationale.trim() || commitRequestId);
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(
+    () => () => {
+      onDirtyChange(false);
+    },
+    [onDirtyChange],
+  );
   const root = `/v2/matters/${encodeURIComponent(caseId)}/briefs/${encodeURIComponent(briefId)}/dossier/editor/native`;
 
   useEffect(
     () => () => {
       controller.current?.abort();
       controller.current = null;
+      fileGeneration.current += 1;
     },
     [],
   );
 
-  function changeFile(event: ChangeEvent<HTMLInputElement>) {
+  function clearCandidate() {
+    fileGeneration.current += 1;
+    if (fileInput.current) fileInput.current.value = '';
     controller.current?.abort();
-    const file = event.target.files?.item(0);
     setBytes(null);
     setBinding(null);
     setPreview(null);
@@ -107,8 +139,16 @@ export function NativeWordHandoff({
     setCommitRequestId(null);
     setActiveVersion(null);
     setSelectedName('');
+    setRationale('');
     setStatus('');
+  }
+  function changeFile(event: ChangeEvent<HTMLInputElement>) {
+    if (disabled || busy || commitRequestId || activeVersion) return;
+    // Capture File before resetting the prior input; the selected bytes stay in memory.
+    const file = event.target.files?.item(0);
+    clearCandidate();
     if (!file) return;
+    const generation = fileGeneration.current;
     if (
       !file.name.toLocaleLowerCase().endsWith('.docx') ||
       file.size < 1 ||
@@ -126,6 +166,7 @@ export function NativeWordHandoff({
         if (data.length !== file.size)
           throw Error('File changed during selection.');
         const digest = await sha256(data);
+        if (generation !== fileGeneration.current) return;
         if (digest === originalSha256)
           throw Error('The original has not been edited.');
         if (!SHA.test(digest)) throw Error('Could not verify DOCX digest.');
@@ -140,6 +181,7 @@ export function NativeWordHandoff({
           'DOCX staged in browser memory. Verify changes before review.',
         );
       } catch (error) {
+        if (generation !== fileGeneration.current) return;
         setBytes(null);
         setStatus(
           error instanceof Error ? error.message : 'Could not read DOCX.',
@@ -175,7 +217,15 @@ export function NativeWordHandoff({
   }
 
   async function checkCandidate() {
-    if (!bytes || !binding || busy) return;
+    if (
+      !bytes ||
+      !binding ||
+      busy ||
+      commitRequestId ||
+      activeVersion ||
+      disabled
+    )
+      return;
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
@@ -410,136 +460,161 @@ export function NativeWordHandoff({
     <section className="docx-word-handoff" aria-label={t('ariaWordHandoff')}>
       <div className="docx-word-heading">
         <div>
-          <p className="docx-eyebrow">Full Word interface · native Office</p>
-          <h2>Author in Microsoft Word, verify in CaseProof</h2>
+          <p className="docx-eyebrow">
+            {copy('Full Word interface · native Office')}
+          </p>
+          <h2>{copy('Author in Microsoft Word, verify in CaseProof')}</h2>
           <p>
-            Use real Word typography, tables, textboxes, comments, images and
-            Track Changes. CaseProof never rewrites the selected DOCX or treats
-            the document as evidence until a separate signed review.
+            {copy(
+              'Use real Word typography, tables, textboxes, comments, images and Track Changes. CaseProof never rewrites the selected DOCX or treats the document as evidence until a separate signed review.',
+            )}
           </p>
         </div>
       </div>
-      <div className="docx-word-actions">
-        <button disabled={busy} onClick={() => void originalDownload()}>
-          1. Download preserved DOCX for Word
-        </button>
-        <label htmlFor="word-edited-docx">2. Choose Word-edited DOCX</label>
-        <input
-          id="word-edited-docx"
-          type="file"
-          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          disabled={busy || Boolean(activeVersion)}
-          onChange={changeFile}
-        />
-        <button
-          disabled={!bytes || !binding || busy || Boolean(activeVersion)}
-          onClick={() => void checkCandidate()}
-        >
-          3. Inspect imported Word document
-        </button>
-      </div>
-      {selectedName && (
-        <p>
-          Selected file: <strong>{selectedName}</strong>
-        </p>
-      )}
-      {status && (
-        <p role="status" className="docx-editor-status">
-          {status}
-        </p>
-      )}
-      {preview && (
-        <div className="docx-word-review">
-          <p>
-            <strong>{preview.changed_package_parts}</strong> modified DOCX
-            package parts; <strong>{preview.removed_package_parts}</strong>{' '}
-            removed. All changes require human review.
-          </p>
-          <p className="docx-mono">
-            Candidate SHA-256: {preview.candidate_sha256}
-          </p>
-          <label htmlFor="native-word-rationale">
-            Human full-document review rationale
+      {disabled && <p role="note">{modeNotice}</p>}
+      <fieldset disabled={disabled} className="docx-local-tools">
+        <div className="docx-word-actions">
+          <button disabled={busy} onClick={() => void originalDownload()}>
+            {copy('1. Download preserved DOCX for Word')}
+          </button>
+          <label htmlFor="word-edited-docx">
+            {copy('2. Choose Word-edited DOCX')}
           </label>
-          <textarea
-            id="native-word-rationale"
-            rows={3}
-            maxLength={2000}
-            value={rationale}
-            disabled={busy || reviewSaved || Boolean(activeVersion)}
-            onChange={(event) => {
-              setRationale(event.target.value);
-              setReviewRequestId(null);
-              setReviewSaved(false);
-              setCommitRequestId(null);
-            }}
+          <input
+            id="word-edited-docx"
+            ref={fileInput}
+            type="file"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            disabled={
+              busy || Boolean(commitRequestId) || Boolean(activeVersion)
+            }
+            onChange={changeFile}
           />
-          <div className="docx-word-actions">
-            <button
-              disabled={
-                busy ||
-                reviewSaved ||
-                Boolean(activeVersion) ||
-                rationale.trim().length < 10
-              }
-              onClick={() => void saveReview()}
-            >
-              {reviewRequestId
-                ? 'Retry exact approval'
-                : '4. Save whole-document review'}
-            </button>
-            <button
-              disabled={busy || !reviewSaved || Boolean(activeVersion)}
-              onClick={() => void commit()}
-            >
-              {commitRequestId
-                ? 'Retry identical commit'
-                : '5. Commit reviewed Word DOCX'}
-            </button>
-            <button
-              disabled={busy || !commitRequestId || Boolean(activeVersion)}
-              onClick={() => void reconcile()}
-            >
-              Reconcile signed commit
-            </button>
-          </div>
-          {reviewSaved && !activeVersion && (
-            <p role="status">
-              Document-wide approval saved. The candidate has not been activated
-              until the commit succeeds.
-            </p>
-          )}
-          {activeVersion && (
-            <button
-              disabled={busy}
-              onClick={() => void recheckActivatedWordDraft()}
-            >
-              6. Recheck activated draft
-            </button>
-          )}
-          {activeVersion && (
-            <div
-              className="docx-word-recheck-parity"
-              aria-label={t('ariaWordRoundtripParity')}
-            >
-              <p className="docx-mono">
-                Activated DOCX version: {activeVersion}. Run the mandatory
-                recheck.
-              </p>
-              <p className="small">
-                <span className="pill" data-tone="info">
-                  ↻ {t('wordRoundtripNoTransfer')}
-                </span>
-              </p>
-            </div>
-          )}
+          <button
+            disabled={
+              !bytes ||
+              !binding ||
+              busy ||
+              Boolean(commitRequestId) ||
+              Boolean(activeVersion)
+            }
+            onClick={() => void checkCandidate()}
+          >
+            {copy('3. Inspect imported Word document')}
+          </button>
         </div>
-      )}
+        {selectedName && (
+          <p>
+            {copy('Selected file:')}
+            <strong>{selectedName}</strong>
+            <button
+              type="button"
+              disabled={busy || Boolean(commitRequestId)}
+              onClick={clearCandidate}
+            >
+              {discardLabel}
+            </button>
+          </p>
+        )}
+        {status && (
+          <p role="status" className="docx-editor-status">
+            {copy(status)}
+          </p>
+        )}
+        {preview && (
+          <div className="docx-word-review">
+            <p>
+              <strong>{preview.changed_package_parts}</strong>
+              {copy('modified DOCX package parts;')}
+              <strong>{preview.removed_package_parts}</strong> removed. All
+              changes require human review.
+            </p>
+            <p className="docx-mono">
+              {copy('Candidate SHA-256:')} {preview.candidate_sha256}
+            </p>
+            <label htmlFor="native-word-rationale">
+              {copy('Human full-document review rationale')}
+            </label>
+            <textarea
+              id="native-word-rationale"
+              rows={3}
+              maxLength={2000}
+              value={rationale}
+              disabled={busy || reviewSaved || Boolean(activeVersion)}
+              onChange={(event) => {
+                setRationale(event.target.value);
+                setReviewRequestId(null);
+                setReviewSaved(false);
+                setCommitRequestId(null);
+              }}
+            />
+            <div className="docx-word-actions">
+              <button
+                disabled={
+                  busy ||
+                  reviewSaved ||
+                  Boolean(activeVersion) ||
+                  rationale.trim().length < 10
+                }
+                onClick={() => void saveReview()}
+              >
+                {reviewRequestId
+                  ? copy('Retry exact approval')
+                  : copy('4. Save whole-document review')}
+              </button>
+              <button
+                disabled={busy || !reviewSaved || Boolean(activeVersion)}
+                onClick={() => void commit()}
+              >
+                {commitRequestId
+                  ? copy('Retry identical commit')
+                  : copy('5. Commit reviewed Word DOCX')}
+              </button>
+              <button
+                disabled={busy || !commitRequestId || Boolean(activeVersion)}
+                onClick={() => void reconcile()}
+              >
+                {copy('Reconcile signed commit')}
+              </button>
+            </div>
+            {reviewSaved && !activeVersion && (
+              <p role="status">
+                {copy(
+                  'Document-wide approval saved. The candidate has not been activated until the commit succeeds.',
+                )}
+              </p>
+            )}
+            {activeVersion && (
+              <button
+                disabled={busy}
+                onClick={() => void recheckActivatedWordDraft()}
+              >
+                {copy('6. Recheck activated draft')}
+              </button>
+            )}
+            {activeVersion && (
+              <div
+                className="docx-word-recheck-parity"
+                aria-label={t('ariaWordRoundtripParity')}
+              >
+                <p className="docx-mono">
+                  Activated DOCX version: {activeVersion}. Run the mandatory
+                  recheck.
+                </p>
+                <p className="small">
+                  <span className="pill" data-tone="info">
+                    ↻ {t('wordRoundtripNoTransfer')}
+                  </span>
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </fieldset>
       <p className="docx-word-note">
-        No browser Word-like renderer or external office service is implied.
-        This is the real Microsoft Word authoring experience with a signed
-        CaseProof import. Microsoft Word and LibreOffice fidelity must be
-        accepted by practitioners before legal production release.
+        {copy(
+          'No browser Word-like renderer or external office service is implied. This is the real Microsoft Word authoring experience with a signed CaseProof import. Microsoft Word and LibreOffice fidelity must be accepted by practitioners before legal production release.',
+        )}
       </p>
     </section>
   );

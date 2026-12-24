@@ -19,6 +19,7 @@ import { FrozenEditionComparison } from './FrozenEditionComparison';
 import { comparisonCounts } from './comparison';
 import { boundedRedline } from './boundedRedline';
 import { RecheckDeltaTable } from './RecheckDeltaTable';
+import type { DriftRow } from './deltaRows';
 
 type Scope = { caseId: string; briefId: string; snapshot: string };
 type Preview = {
@@ -95,13 +96,6 @@ function commitReceipt(x: unknown): Commit {
     throw Error('Activation not confirmed');
   return r as Commit;
 }
-type DriftRow = {
-  previous_reference_id: string | null;
-  current_reference_id: string | null;
-  status: 'unchanged' | 'changed' | 'uncertain' | 'added' | 'removed';
-  reasons: string[];
-  review_transfer: 'never';
-};
 type Drift = {
   schema: 'caseproof-finding-drift-v1';
   previous_brief_id: string;
@@ -217,6 +211,8 @@ function parseDrift(
 
   const oldIds = new Set(previous.findings.map((item) => item.reference_id));
   const newIds = new Set(current.findings.map((item) => item.reference_id));
+  const oldSeen = new Set<string>();
+  const newSeen = new Set<string>();
   for (const entry of envelope.rows) {
     const row = record(entry);
     const before = row.previous_reference_id;
@@ -239,7 +235,20 @@ function parseDrift(
       )
     )
       throw Error('Unverified reference correspondence row');
+    if (
+      (typeof before === 'string' && oldSeen.has(before)) ||
+      (typeof after === 'string' && newSeen.has(after)) ||
+      ((row.status === 'unchanged' || row.status === 'changed') &&
+        (before === null || after === null)) ||
+      (row.status === 'added' && (before !== null || after === null)) ||
+      (row.status === 'removed' && (before === null || after !== null))
+    )
+      throw Error('Duplicate or malformed reference correspondence');
+    if (typeof before === 'string') oldSeen.add(before);
+    if (typeof after === 'string') newSeen.add(after);
   }
+  if (oldSeen.size !== oldIds.size || newSeen.size !== newIds.size)
+    throw Error('Incomplete reference correspondence');
   return envelope as Drift;
 }
 
@@ -673,7 +682,7 @@ export function CorrectionPanel({
                 navigate(
                   `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(rechecked.brief_id)}?snapshot=${rechecked.snapshot_hash}`,
                 ),
-              { scope: 'page' },
+              { scope: 'all' },
             )
           }
         >
@@ -744,9 +753,10 @@ export function CorrectionPanel({
             caseId={scope.caseId}
             previous={comparison.old}
             current={comparison.current}
+            drift={drift?.rows ?? null}
             onOpenFinding={(url) =>
               dirtyGuard.requestTransition(() => navigate(url), {
-                scope: 'page',
+                scope: 'all',
               })
             }
           />
@@ -757,7 +767,7 @@ export function CorrectionPanel({
                   navigate(
                     `/matters/${encodeURIComponent(scope.caseId)}/briefs/${encodeURIComponent(comparison.current.brief_id)}?snapshot=${comparison.current.snapshot_hash}`,
                   ),
-                { scope: 'page' },
+                { scope: 'all' },
               )
             }
           >

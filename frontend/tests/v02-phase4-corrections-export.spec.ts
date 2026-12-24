@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import receipt from './fixtures/reviewed-partial-fr-nl.json' with { type: 'json' };
 import { test, expect } from '@playwright/test';
 
 const caseId = '11111111-1111-4111-8111-111111111111';
@@ -128,6 +130,7 @@ test('ExportsScreen download button stays vertically pinned (<= 8px shift) betwe
     ).toContainText(`(${sourceCount})`);
     const box = await downloadBtn.boundingBox();
     expect(box).not.toBeNull();
+    await expect(downloadBtn).toBeInViewport({ ratio: 1 });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
@@ -225,3 +228,316 @@ test('ScopedDocxEditor guards unsaved edits and keeps zero horizontal overflow a
   await page.getByRole('button', { name: 'Stay here' }).click();
   await expect(textarea).toHaveValue('Modified synthetic paragraph.');
 });
+
+for (const language of ['FR', 'NL'] as const) {
+  test(
+    'real synthetic signed DOCX hash and partial scope remain visible on ' +
+      language +
+      ' mobile',
+    async ({ page }) => {
+      const docx = await readFile(
+        new URL('./fixtures/reviewed-partial-fr-nl.docx', import.meta.url),
+      );
+      const manifest = receipt.manifest;
+      expect(createHash('sha256').update(docx).digest('hex')).toBe(
+        manifest.artifacts.docx.sha256,
+      );
+      await page.route('**/dossier/releases', (route) =>
+        route.fulfill({ json: { releases: [receipt] } }),
+      );
+      await page.route(
+        '**/dossier/releases/' + receipt.release_id + '/artifacts/docx',
+        (route) =>
+          route.fulfill({
+            body: docx,
+            headers: {
+              'Content-Type': manifest.artifacts.docx.media_type,
+              'X-CaseProof-Export-SHA256': manifest.artifacts.docx.sha256,
+              'X-CaseProof-Export-Size': String(docx.byteLength),
+              'X-CaseProof-Snapshot': receipt.snapshot_hash,
+            },
+          }),
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(
+        '/workspace/matters/' +
+          manifest.case_id +
+          '/exports?brief=' +
+          receipt.brief_id +
+          '&snapshot=' +
+          receipt.snapshot_hash,
+      );
+      await page.getByRole('button', { name: 'Connect session' }).click();
+      await page.getByRole('button', { name: language, exact: true }).click();
+      await page
+        .getByRole('button', {
+          name:
+            language === 'FR' ? /Sélectionner la version/ : /Selecteer versie/,
+        })
+        .click();
+      const card = page.locator('.selected-release-card');
+      const btn = card.getByRole('button', {
+        name:
+          language === 'FR'
+            ? /Vérifier le SHA-256 et télécharger DOCX/
+            : /SHA-256 verifiëren en downloaden DOCX/,
+      });
+      await expect(card).toContainText(
+        language === 'FR' ? 'Revue partielle' : 'Gedeeltelijke beoordeling',
+      );
+      await expect(card.locator('.export-scope-warning')).toContainText(
+        language === 'FR'
+          ? 'Couverture Word incomplète'
+          : 'Word-dekking onvolledig',
+      );
+      await expect(btn).toBeInViewport({ ratio: 1 });
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        btn.click(),
+      ]);
+      const actual = await readFile(await download.path());
+      expect(createHash('sha256').update(actual).digest('hex')).toBe(
+        manifest.artifacts.docx.sha256,
+      );
+      expect(actual.equals(docx)).toBe(true);
+      await card.locator('.export-integrity-disclosure > summary').click();
+      await expect(card.locator('.export-hash-field input').nth(1)).toHaveValue(
+        manifest.manifest_sha256,
+      );
+    },
+  );
+}
+
+const nextBrief = '44444444-4444-4444-8444-444444444444';
+const nextSnapshot = '9'.repeat(64);
+const originalSha = 'b'.repeat(64);
+const candidateSha = 'd'.repeat(64);
+async function editorRoutes(page: import('@playwright/test').Page) {
+  await page.route('**/dossier/editor/blocks?*', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-docx-editor-blocks-v1',
+        brief_version_id: briefId,
+        snapshot_hash: snapshot,
+        original_sha256: originalSha,
+        original_byte_length: 1024,
+        total: 1,
+        editable_count: 1,
+        has_more: false,
+        blocks: [
+          {
+            part: 'word/document.xml',
+            paragraph_index: 0,
+            kind: 'body',
+            text: 'Synthetic paragraph.',
+            text_sha256: 'c'.repeat(64),
+            editable: true,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/dossier/editor/revisions?*', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-docx-editor-revisions-v1',
+        brief_version_id: briefId,
+        snapshot_hash: snapshot,
+        original_sha256: originalSha,
+        revisions: [],
+      },
+    }),
+  );
+  await page.route('**/dossier/editor/preview', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-docx-editor-preview-v1',
+        brief_version_id: briefId,
+        snapshot_hash: snapshot,
+        original_sha256: originalSha,
+        derivative_sha256: candidateSha,
+        derivative_byte_length: 1024,
+        operations_count: 1,
+        committed: false,
+        activated: false,
+        requires_document_scoped_review_and_import: true,
+        requires_recheck: true,
+      },
+    }),
+  );
+  await page.route('**/dossier/editor/review', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-document-editor-review-v1',
+        review_request_id: r.request().postDataJSON().review_request_id,
+        candidate_sha256: candidateSha,
+        persisted: true,
+        activated: false,
+        requires_separate_commit: true,
+        command_sha256: 'e'.repeat(64),
+      },
+    }),
+  );
+}
+async function openEditor(page: import('@playwright/test').Page) {
+  await editorRoutes(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(
+    '/workspace/matters/' +
+      caseId +
+      '/briefs/' +
+      briefId +
+      '/edit?snapshot=' +
+      snapshot,
+  );
+  await page.getByRole('button', { name: 'Connect session' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Edit the preserved draft' }),
+  ).toBeVisible();
+}
+
+for (const mode of ['commit', 'recover', 'native'] as const) {
+  test(
+    'activation (' +
+      mode +
+      ') locks stale editor and exposes exact mandatory recheck',
+    async ({ page }) => {
+      let commitId: string | null = null;
+      let rechecks = 0;
+      await page.route('**/dossier/editor/commit', (r) => {
+        commitId = r.request().postDataJSON().request_id;
+        return mode === 'recover'
+          ? r.abort('failed')
+          : r.fulfill({
+              json: {
+                schema: 'caseproof-document-editor-commit-v1',
+                state: 'active',
+                committed: true,
+                requires_recheck: true,
+                version_id: nextBrief,
+              },
+            });
+      });
+      await page.route('**/dossier/editor/status', (r) => {
+        expect(r.request().postDataJSON().request_id).toBe(commitId);
+        return r.fulfill({
+          json: {
+            schema: 'caseproof-document-editor-status-v1',
+            state: 'active',
+            version_id: nextBrief,
+          },
+        });
+      });
+      await page.route('**/briefs/' + nextBrief + '/dossier/recheck', (r) => {
+        rechecks++;
+        return r.fulfill({
+          json: {
+            case_id: caseId,
+            brief_id: nextBrief,
+            snapshot_hash: nextSnapshot,
+          },
+        });
+      });
+      await page.route('**/briefs/' + nextBrief + '/dossier?*', (r) =>
+        r.fulfill({
+          status: 404,
+          json: { detail: 'fixture recheck navigation only' },
+        }),
+      );
+      await openEditor(page);
+      if (mode === 'native') {
+        await page.route('**/dossier/editor/native/preview', (r) => {
+          const headers = r.request().headers();
+          return r.fulfill({
+            json: {
+              schema: 'caseproof-native-docx-preview-v1',
+              brief_version_id: briefId,
+              snapshot_hash: snapshot,
+              original_sha256: originalSha,
+              candidate_sha256: headers['x-caseproof-candidate-sha256'],
+              byte_length: Number(headers['x-caseproof-byte-length']),
+              evidence_status: 'unverified',
+              activated: false,
+              command_sha256: 'f'.repeat(64),
+              changed_package_parts: 1,
+              removed_package_parts: 0,
+            },
+          });
+        });
+        await page.route('**/dossier/editor/native/review', (r) => {
+          const body = r.request().postDataJSON();
+          return r.fulfill({
+            json: {
+              schema: 'caseproof-native-docx-review-v1',
+              review_request_id: body.review_request_id,
+              candidate_sha256: body.candidate_sha256,
+              command_sha256: 'f'.repeat(64),
+              saved: true,
+              activated: false,
+            },
+          });
+        });
+        await page.route('**/dossier/editor/native/commit', (r) =>
+          r.fulfill({
+            json: {
+              schema: 'caseproof-native-docx-commit-v1',
+              state: 'active',
+              requires_recheck: true,
+              version_id: nextBrief,
+            },
+          }),
+        );
+        await page.locator('#word-edited-docx').setInputFiles({
+          name: 'reviewed.docx',
+          mimeType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          buffer: await readFile(
+            new URL('./fixtures/reviewed-partial-fr-nl.docx', import.meta.url),
+          ),
+        });
+        await page
+          .getByRole('button', { name: '3. Inspect imported Word document' })
+          .click();
+        await page
+          .locator('#native-word-rationale')
+          .fill('Review exact synthetic edit');
+        await page
+          .getByRole('button', { name: '4. Save whole-document review' })
+          .click();
+        await page
+          .getByRole('button', { name: '5. Commit reviewed Word DOCX' })
+          .click();
+      } else {
+        await page
+          .getByLabel('Source-bound paragraph')
+          .fill('Edited synthetic paragraph.');
+        await page.getByRole('button', { name: 'Preview edits' }).click();
+        await page
+          .locator('#docx-approval-rationale')
+          .fill('Reviewed exact edited words.');
+        await page
+          .getByRole('button', { name: 'Save document-wide human review' })
+          .click();
+        await page
+          .getByRole('button', { name: 'Commit reviewed new draft' })
+          .click();
+        if (mode === 'recover')
+          await page
+            .getByRole('button', { name: 'Reconcile durable commit status' })
+            .click();
+      }
+      await expect(
+        page.getByRole('heading', { name: 'New draft activated' }),
+      ).toBeVisible();
+      await expect(page.getByText(nextBrief, { exact: true })).toBeVisible();
+      await expect(page.getByLabel('Source-bound paragraph')).toHaveCount(0);
+      await page
+        .getByRole('button', { name: 'Recheck activated draft', exact: true })
+        .click();
+      await expect(page).toHaveURL(
+        new RegExp(nextBrief + '\\?snapshot=' + nextSnapshot),
+      );
+      expect(rechecks).toBe(1);
+    },
+  );
+}

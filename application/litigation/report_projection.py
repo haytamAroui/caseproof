@@ -83,19 +83,36 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
         return canonical(report)
     if format != "markdown":
         raise ValueError("unsupported dossier export format")
+    reviewed = "release_acknowledgement" in report
     text = "# CaseProof scoped dossier report\n\n"
+    if reviewed:
+        from application.litigation.review_receipt import (
+            INTEGRITY_NOTICES,
+            PARTS,
+            count_line,
+            count_scope_lines,
+            localized_scope_lines,
+        )
+        text += "# " + PARTS[0] + "\n\n"
     for label, notice in export_scope_preamble(report):
         text += f"**{label}:** {notice}\n\n"
+    if reviewed:
+        for label, notice in (count_line(report), *count_scope_lines(report), *localized_scope_lines(report)):
+            text += f"**{label}:** {notice}\n\n"
+        text += _section("Frozen revision / Révision figée / Bevroren revisie", {k: report.get(k) for k in
+                         ("case_id", "brief_id", "snapshot_hash", "bundle_signature", "confirmation_id")})
     if "review_completeness" in report:
         text += _section("Review completeness and release scope", report["review_completeness"])
     text += _section("Coverage", report["coverage"])
     text += AUTOMATED_COVERAGE_SCOPE + "\n\n"
     text += _section("Verification contract", report.get("verification_contract", {}))
     text += _section("Abstentions", report.get("abstentions", []))
-    if "statutory_export" in report:
+    if not reviewed and "statutory_export" in report:
         text += _section("Statutory evidence (citation metadata only)", report["statutory_export"])
-    if "legal_check" in report:
+    if not reviewed and "legal_check" in report:
         text += _section("Cited legal sources (claim support not assessed)", report["legal_check"])
+    if reviewed:
+        text += "# " + PARTS[1] + "\n\n"
     text += _section(
         "Literal and translation assessments",
         [
@@ -155,6 +172,19 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
         ],
     )
     text += _section("Human decisions", report["human_decisions"])
-    if "release_acknowledgement" in report:
+    if reviewed:
+        text += "# " + PARTS[2] + "\n\n"
+        sources = report.get("sources")
+        if isinstance(sources, list):
+            text += _section("Preserved source identities / Sources conservées / Bewaarde bronnen", [
+                {key: row.get(key) for key in ("role", "version_id", "sha256")}
+                for row in sources if isinstance(row, dict)])
+        if "statutory_export" in report:
+            text += _section("Statutory evidence (citation metadata only)", report["statutory_export"])
+        if "legal_check" in report:
+            text += _section("Cited legal sources (claim support not assessed)", report["legal_check"])
+        text += "# " + PARTS[3] + "\n\n"
+        for label, notice in INTEGRITY_NOTICES:
+            text += f"**{label}:** {notice}\n\n"
         text += _section("Release acknowledgment (not a legal signature)", report["release_acknowledgement"])
     return text

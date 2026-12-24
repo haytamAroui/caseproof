@@ -191,7 +191,8 @@ def test_docx_cover_category_counts_match_triage_rules_and_fail_closed() -> None
     }
     out = annotated_docx(buf.getvalue(), report)
     text = "\n".join(p.text for p in Document(io.BytesIO(out)).paragraphs)
-    assert "Category counts (écart · impossible · appréciation · correspondance): 4 · 4 · 3 · 1" in text
+    assert "Exhibit category counts (écart · impossible · appréciation · correspondance): 4 · 4 · 3 · 1" in text
+    assert "12 exhibit findings; 2 legal references; 0 uncategorized; 14 total detected findings" in text
 
 
 @pytest.mark.parametrize("tamper", [
@@ -240,3 +241,57 @@ def test_signed_export_rejects_all_seven_integrity_attacks(tamper: str) -> None:
         match = "CROSS_DOSSIER_CASE_MISMATCH"
     with pytest.raises(ValueError, match=match):
         verify_signed_export_artifact(manifest, docx_bytes, **kw)
+
+
+@pytest.mark.parametrize("language,label", [("fr", "Identité de la pièce"), ("nl", "Identiteit van het stuk")])
+def test_readable_localized_receipt_separates_scope_and_untested_ai(language, label):
+    from docx import Document
+
+    from application.litigation.report_projection import render_dossier_export
+    from infrastructure.parsers.dossier_docx_export import annotated_docx
+
+    src = Document()
+    src.add_paragraph("Preserved draft")
+    buf = io.BytesIO()
+    src.save(buf)
+    report = {
+        "snapshot_hash": "1" * 64,
+        "case_id": "matter", "brief_id": "draft",
+        "verification_contract": {"language_context": {"draft_language": language}},
+        "coverage": {"text_coverage_complete": False, "reference_recall_measured": False},
+        "findings": [{"reference_id": "ex1", "literal": "Pièce 1", "identity": "resolved",
+                      "page_mapping": "mapped", "fidelity": "exact_match", "support": "not_assessed"},
+                     {"reference_id": "law", "finding_kind": "legal"},
+                     {"reference_id": "new", "finding_kind": "future_kind"}],
+        "human_decisions": [],
+        "review_completeness": {"total_findings": 3, "reviewed_findings": 0, "unreviewed_findings": 3,
+                                "release_type": "partial_review", "partial_acknowledged": True},
+        "release_acknowledgement": {"actor_label": "fictional reviewer"},
+        "ai_summary": {"unsafe": "UNSCOPED_SUMMARY_MUST_STAY_OUT"},
+    }
+    word = annotated_docx(buf.getvalue(), report)
+    text = "\n".join(p.text for p in Document(io.BytesIO(word)).paragraphs)
+    markdown = render_dossier_export(report, "markdown")
+    assert label in text
+    for receipt in (text, markdown):
+        assert "1 exhibit findings; 1 legal references; 1 uncategorized; 3 total" in receipt
+        assert "Revue partielle." in receipt and "Gedeeltelijke beoordeling." in receipt
+        assert "Couverture Word incomplète" in receipt and "Word-dekking onvolledig" in receipt
+        assert "separate frozen manifest" in receipt
+        assert "UNSCOPED_SUMMARY_MUST_STAY_OUT" not in receipt
+        assert receipt.index("Part 1") < receipt.index("Part 2") < receipt.index("Part 3") < receipt.index("Part 4")
+    assert Document(io.BytesIO(word)).paragraphs[0].text == "Preserved draft"
+
+
+def test_signed_artifacts_exclude_untyped_ai_summary_across_all_formats():
+    from apps.api.dossier_export_release import _checked_artifacts
+    from tests.test_f6_reviewed_exports import SignedReleaseStore
+
+    store = SignedReleaseStore()
+    report = {**store.report, "human_decisions": store.decisions, "ai_summary": {"text": "UNSCOPED_SECRET"}}
+    artifacts = _checked_artifacts(report, store.original)
+    assert "ai_summary" in report  # canonical frozen report unchanged
+    assert b"UNSCOPED_SECRET" not in artifacts["json"]
+    assert b"UNSCOPED_SECRET" not in artifacts["markdown"]
+    with zipfile.ZipFile(io.BytesIO(artifacts["docx"])) as zf:
+        assert b"UNSCOPED_SECRET" not in zf.read("word/document.xml")

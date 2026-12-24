@@ -400,7 +400,22 @@ async function checkCorrectionAfterLostAck(
         correspondence_basis:
           'unique_region_and_start_offset_candidate_not_identity_proof',
         review_transfer: 'never',
-        rows: [],
+        rows: [
+          {
+            previous_reference_id: 'ref-one',
+            current_reference_id: null,
+            status: 'uncertain',
+            reasons: ['locator_missing_or_ambiguous'],
+            review_transfer: 'never',
+          },
+          {
+            previous_reference_id: null,
+            current_reference_id: 'ref-one',
+            status: 'uncertain',
+            reasons: ['unpaired_current_reference_review_required'],
+            review_transfer: 'never',
+          },
+        ],
         exhibit_changes: {
           status: 'compared',
           items: [
