@@ -107,8 +107,14 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
-      - name: Replay all 86 tracked SQL files in canonical filename order
+      - name: Replay all tracked SQL files in canonical filename order
         run: uv run --locked python -m scripts.disposable_replay_candidate --output /tmp/caseproof-replay-candidate.json
+      - name: Synthetic stale recovery and borrowed-identity safety on disposable PostgreSQL
+        env:
+          CASEPROOF_GEOMETRY_BATCH_DISPOSABLE: "YES"
+        run: |
+          uv run --locked pytest -q tests/test_m05_stale_recovery_postgres.py --junitxml=/tmp/caseproof-stale.xml
+          uv run --locked python -c "from xml.etree import ElementTree as ET; rows=ET.parse('/tmp/caseproof-stale.xml').findall('.//testcase'); assert len(rows)>=8 and not any(r.find('skipped') is not None for r in rows)"
       - name: Signed geometry batch actor, rights and bound checks on replay
         env:
           CASEPROOF_GEOMETRY_BATCH_DISPOSABLE: "YES"
