@@ -5414,6 +5414,12 @@ select {
   .cockpit-journey[data-open='true'] .cockpit-journey-content {
     display: block;
   }
+  /* The expanded workflow menu must sit above the sticky review pane switcher. */
+  .app-shell:not(.app-shell-unauth)
+    .app-sidebar:has(.cockpit-journey[data-open='true']) {
+    position: relative;
+    z-index: 21;
+  }
   .cockpit-journey-content .cockpit-journey-caption {
     display: block;
   }

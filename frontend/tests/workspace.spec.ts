@@ -243,3 +243,93 @@ test('large reference queues are paged and source text stays inert', async ({
   ).toBeVisible();
   await expect(page.locator('.finding')).toHaveCount(50);
 });
+
+for (const width of [1600, 390]) {
+  test(`signed catalogue navigation reopens exact historical report at ${width}px`, async ({
+    page,
+  }) => {
+    const historicalHash = 'b'.repeat(64);
+    await page.route('**/v2/**', (route) => route.fulfill({ json: report }));
+    await page.route('**/v2/workspace/matters', (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-workspace-matters-v1',
+          matters: [{ case_id: matter, case_revision: 2, state: 'candidate' }],
+        },
+      }),
+    );
+    await page.route(`**/v2/workspace/matters/${matter}/reports*`, (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-workspace-reports-v1',
+          case_id: matter,
+          reports: [
+            {
+              brief_id: brief,
+              snapshot_hash: hash,
+              created_at: '2026-12-24T12:00:00Z',
+            },
+            {
+              brief_id: brief,
+              snapshot_hash: historicalHash,
+              created_at: '2026-12-24T11:00:00Z',
+            },
+          ],
+          next_cursor: null,
+        },
+      }),
+    );
+    await page.route('**/dossier?*', (route) =>
+      new URL(route.request().url()).searchParams.get('snapshot_hash') ===
+      historicalHash
+        ? route.fulfill({ status: 409, json: {} })
+        : route.fulfill({ json: report }),
+    );
+    await page.route(`**/history/${historicalHash}`, (route) =>
+      route.fulfill({
+        json: {
+          mode: 'historical_read_only',
+          currentness: 'not_asserted',
+          source_availability: 'not_assessed',
+          report: { ...report, snapshot_hash: historicalHash },
+        },
+      }),
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(
+      `/workspace/matters/${matter}/briefs/${brief}?snapshot=${hash}`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    const openCatalog = async () => {
+      const nav = page.getByRole('navigation', { name: 'Matter workflow' });
+      await expect(nav).toBeVisible();
+      const link = nav.getByRole('link', { name: 'Matter', exact: true });
+      if (!(await link.isVisible()))
+        await nav.locator('button.cockpit-journey-toggle').click();
+      await link.click();
+      await expect(page).toHaveURL(/\/workspace\/?$/);
+      await expect(
+        page.getByRole('button', { name: 'End session' }),
+      ).toBeVisible();
+    };
+    await openCatalog();
+    await page
+      .locator(`li[data-case-id="${matter}"] a.matter-table-row`)
+      .click();
+    await page
+      .locator('a.report-table-row')
+      .filter({ hasText: historicalHash })
+      .click();
+    await expect(
+      page.getByText('Historical report · read-only', { exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`snapshot=${historicalHash}`));
+    await expect(
+      page.getByRole('button', { name: 'Save human decision' }),
+    ).toHaveCount(0);
+    await openCatalog();
+    await expect(
+      page.getByRole('link', { name: 'Create a private matter' }),
+    ).toBeVisible();
+  });
+}

@@ -109,6 +109,17 @@ def _select_report_tab(page: Page, pattern: str) -> None:
         tab.click()
 
 
+def _open_matter_catalog(page: Page) -> None:
+    """Use the sole contextual navigation, including its collapsed mobile state."""
+    journey = page.get_by_role("navigation", name="Matter workflow")
+    journey.wait_for(timeout=30_000)
+    matter_link = journey.get_by_role("link", name="Matter", exact=True)
+    if not matter_link.is_visible():
+        journey.locator("button.cockpit-journey-toggle").click()
+    matter_link.click()
+    page.wait_for_url(re.compile(r"/workspace/?$"), timeout=30_000)
+
+
 def _review_exhibit_and_legal_in_ui(page: Page, *, rationale_suffix: str) -> None:
     _select_report_tab(page, r"^Verification\b")
     # 1. Inspect exhibit PDF page via pdfjs-dist and record human decision.
@@ -597,19 +608,15 @@ def exercise(
         print("Browser-downloaded DOCX verified against manifest SHA-256 and reopened", flush=True)
 
         # Navigate via in-app catalog links (memory-only session clears on full reload).
-        page.get_by_role("navigation", name="Primary workspace").get_by_role(
-            "link", name="Matter"
-        ).click()
-        page.locator("a.matter-table-row").filter(has_text=case[:8]).first.click()
+        _open_matter_catalog(page)
+        page.locator(f'li[data-case-id="{case}"] a.matter-table-row').click()
         page.locator("a.report-table-row").filter(has_text=initial_snapshot).first.click()
         page.get_by_text("Historical report · read-only", exact=False).wait_for(timeout=30_000)
         print("Historical read-only report reopened via browser UI", flush=True)
 
         # 10b. Verify per-dossier confidentiality isolation & live reclassification on the same stack.
         if register_ai_classification is not None:
-            page.get_by_role("navigation", name="Primary workspace").get_by_role(
-                "link", name="Matter"
-            ).click()
+            _open_matter_catalog(page)
             page.get_by_role("link", name="Create a private matter").click()
             conf_org = page.get_by_label("Organization")
             conf_org.wait_for(timeout=30_000)
