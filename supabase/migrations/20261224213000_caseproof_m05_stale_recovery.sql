@@ -18,6 +18,7 @@ declare
  canonical_email text;
  absent text[] := '{}';
  paths text[] := '{}';
+ prefixes text[] := '{}';
 begin
  if auth.role() is distinct from 'service_role' or p_run is null then
    raise exception 'M05_SERVICE_ROLE_REQUIRED' using errcode='42501';
@@ -84,7 +85,7 @@ begin
      then raise exception 'M05_CASE_ABSENCE_UNPROVED' using errcode='42501'; end if;
      absent_cases:=array_append(absent_cases,c);
    end loop;
-   return jsonb_build_object('storage_paths',paths,'absent_email_reservations',absent,
+   return jsonb_build_object('storage_paths',paths,'storage_prefixes',prefixes,'absent_email_reservations',absent,
      'absent_auth_accounts',absent_accounts,'retained_shared_auth',retained,'deletable_auth_accounts',deletable,
      'proven_matter_ids',proven,'absent_matters',absent_cases);
  end if;
@@ -101,6 +102,15 @@ begin
     or exists(select 1 from caseproof.cases where org_id=f.foreign_org_id)
     or exists(select 1 from caseproof._dev_journey_operations where org_id=f.foreign_org_id or (org_id=f.org_id and actor_id<>f.owner_id))
  then raise exception 'M05_FIXTURE_BINDING_INCOMPLETE' using errcode='42501'; end if;
+ -- Reused fixture owners can still act without advancing the resource journal.
+ -- Require quiescence of the actual tenant's matters, durable operations and audit trail.
+ if exists(select 1 from caseproof.cases t where t.org_id in(f.org_id,f.foreign_org_id)
+       and greatest(t.created_at,t.updated_at)>=now()-interval '4 hours')
+   or exists(select 1 from caseproof._dev_journey_operations t where t.org_id in(f.org_id,f.foreign_org_id)
+       and t.created_at>=now()-interval '4 hours')
+   or exists(select 1 from caseproof.audit_events t where t.org_id in(f.org_id,f.foreign_org_id)
+       and t.occurred_at>=now()-interval '4 hours')
+ then raise exception 'M05_RECENT_FIXTURE_ACTIVITY' using errcode='42501'; end if;
  -- Every matter, including a crash before its journal write, must have an exact
  -- insert receipt AND matching owner audit. Journal membership alone never suffices.
  for c in select id from caseproof.cases where org_id=f.org_id order by id loop
@@ -117,6 +127,10 @@ begin
       or exists(select 1 from caseproof.audit_events where org_id=f.org_id and case_id=c
          and (actor_type is distinct from 'human' or actor_user_id is distinct from f.owner_id))
    then raise exception 'M05_MATTER_OWNERSHIP_CONFLICT' using errcode='42501'; end if;
+   if exists(select 1 from caseproof._m2_correction_plans where org_id=f.org_id and case_id=c)
+      or exists(select 1 from caseproof.idempotency_records where org_id=f.org_id and case_id=c)
+      or exists(select 1 from caseproof.matter_condition_specs where org_id=f.org_id and case_id=c)
+   then raise exception 'M05_UNSUPPORTED_DEPENDENTS' using errcode='42501'; end if;
  -- Mirror the existing cleanup RPC's pre-deletion guard before returning any names.
  if (exists(select 1 from caseproof.audit_events where case_id=c and action not in
      ('dev_matter_created','dev_bundle_registered','dev_txt_registered','dev_txt_ingested','dev_binary_ingested',
@@ -162,6 +176,7 @@ begin
 ) then
    raise exception 'M05_UNRECOGNIZED_FIXTURE_ACTIVITY' using errcode='42501'; end if;
    proven:=array_append(proven,c);
+   prefixes:=array_append(prefixes,f.org_id::text||'/'||c::text);
  end loop;
  if exists(select 1 from caseproof.test_run_registry t where t.run_id=p_run and t.resource_type='matter'
        and (t.state<>'CREATED' or not(t.resource_id=any(proven::text[])))) then
@@ -169,9 +184,14 @@ begin
  -- A positive link requires the exact durable owner registration and immutable document version.
  -- Forward-journaled derivatives can instead match the owner's exact draft revision.
  -- Zero or multiple matches never authorize deleting that object. Never trust a prefix alone.
- for entry in select o.name,to_jsonb(o)->>'owner_id' as owner_id from storage.objects o where o.bucket_id='caseproof-originals-dev'
+ for entry in select o.name,to_jsonb(o)->>'owner_id' as owner_id,
+      (to_jsonb(o)->>'created_at')::timestamptz as created_at,
+      (to_jsonb(o)->>'updated_at')::timestamptz as updated_at from storage.objects o where o.bucket_id='caseproof-originals-dev'
      and split_part(o.name,'/',1) in(f.org_id::text,f.foreign_org_id::text)
      order by o.name loop
+   if entry.created_at is null or entry.updated_at is null
+      or greatest(entry.created_at,entry.updated_at)>=now()-interval '4 hours'
+   then raise exception 'M05_STORAGE_NOT_STALE' using errcode='42501'; end if;
    c:=split_part(entry.name,'/',2)::uuid;
    if c is null or not(c=any(proven)) or split_part(entry.name,'/',1)<>f.org_id::text or entry.owner_id is distinct from f.owner_id::text or c is null or split_part(entry.name,'/',2)<>c::text then
      raise exception 'M05_UNOWNED_STORAGE' using errcode='42501';
@@ -200,7 +220,7 @@ begin
            or t.resource_id !~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f]{64}$')) then
    raise exception 'M05_UNSCOPED_STORAGE_JOURNAL' using errcode='42501';
  end if;
- return jsonb_build_object('storage_paths',paths,'absent_email_reservations',absent,
+ return jsonb_build_object('storage_paths',paths,'storage_prefixes',prefixes,'absent_email_reservations',absent,
      'absent_auth_accounts',absent_accounts,'retained_shared_auth',retained,'deletable_auth_accounts',deletable,
      'proven_matter_ids',proven,'absent_matters',absent_cases);
 end $$;

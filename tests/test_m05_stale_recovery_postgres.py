@@ -21,6 +21,8 @@ def db():
         # The disposable replay bootstrap emulates storage.objects with bucket and
         # name only. The actual Storage schema exposes this canonical ownership field.
         conn.execute("alter table storage.objects add column if not exists owner_id text")
+        conn.execute("alter table storage.objects add column if not exists created_at timestamptz, "
+                     "add column if not exists updated_at timestamptz")
         yield conn
     finally:
         conn.rollback()
@@ -110,14 +112,14 @@ def shared_fixture(db):
 
 def add_matter(db, run, owner, org, *, journal=True, receipt=True):
     case, req = ident(), ident()
-    db.execute("insert into caseproof.cases(id,org_id,created_by_user,effective_policy_version) "
-               "values(%s,%s,%s,'caseproof-dev-txt-v1')", (case, org, owner))
+    db.execute("insert into caseproof.cases(id,org_id,created_by_user,effective_policy_version,created_at,updated_at) "
+               "values(%s,%s,%s,'caseproof-dev-txt-v1',now()-interval '6 hours',now()-interval '6 hours')", (case, org, owner))
     db.execute("insert into caseproof.audit_events(org_id,case_id,actor_type,actor_user_id,action,event_schema_version,"
-               "correlation_id,input_sha256_hex) values(%s,%s,'human',%s,'dev_matter_created','dev-txt-v1',%s,%s)",
+               "correlation_id,input_sha256_hex,occurred_at) values(%s,%s,'human',%s,'dev_matter_created','dev-txt-v1',%s,%s,now()-interval '6 hours')",
                (org, case, owner, req, "1"*64))
     if receipt:
-        db.execute("insert into caseproof._dev_journey_operations(org_id,actor_id,operation,request_id,input_sha,response)"
-                   "values(%s,%s,'create',%s,%s,%s::jsonb)",
+        db.execute("insert into caseproof._dev_journey_operations(org_id,actor_id,operation,request_id,input_sha,response,created_at)"
+                   "values(%s,%s,'create',%s,%s,%s::jsonb,now()-interval '6 hours')",
                    (org, owner, req, "1"*64, json.dumps({"org_id": org, "case_id": case})))
     if journal:
         record(db, run, "matter", case)
@@ -132,11 +134,11 @@ def add_original(db, owner, org, case):
                "byte_length,media_type,bundle_role) values(%s,%s,%s,1,%s,7,'application/pdf','exhibit')", (ver, org, doc, sha))
     src = {"role": "exhibit", "filename": filename, "document_id": doc, "version_id": ver,
            "sha256": sha, "byte_length": 7, "media_type": "application/pdf"}
-    db.execute("insert into caseproof._dev_journey_operations(org_id,actor_id,operation,request_id,input_sha,response)"
-               "values(%s,%s,'bundle_register',%s,%s,%s::jsonb)",
+    db.execute("insert into caseproof._dev_journey_operations(org_id,actor_id,operation,request_id,input_sha,response,created_at)"
+               "values(%s,%s,'bundle_register',%s,%s,%s::jsonb,now()-interval '6 hours')",
                (org, owner, ident(), "2"*64, json.dumps({"case_id": case, "sources": [src]})))
     name = "/".join((org, case, doc, ver, sha))
-    db.execute("insert into storage.objects(bucket_id,name,owner_id) values('caseproof-originals-dev',%s,%s)", (name, owner))
+    db.execute("insert into storage.objects(bucket_id,name,owner_id,created_at,updated_at) values('caseproof-originals-dev',%s,%s,now()-interval '6 hours',now()-interval '6 hours')", (name, owner))
     return name
 
 
@@ -148,6 +150,7 @@ def test_multi_matter_exact_receipts_storage_and_preserved_shared_accounts(db):
     service(db)
     got = manifest(db, run)
     assert set(got["proven_matter_ids"]) == {a, b}
+    assert set(got["storage_prefixes"]) == {f"{org}/{a}", f"{org}/{b}"}
     assert got["storage_paths"] == [name] and got["retained_shared_auth"] == ["owner:" + owner]
     assert not got["deletable_auth_accounts"]
     denied(db, lambda: db.execute("select public.caseproof_m05_cleanup_stale_journey(%s,%s)", (run, owner)))
@@ -155,6 +158,8 @@ def test_multi_matter_exact_receipts_storage_and_preserved_shared_accounts(db):
     # This DELETE only simulates the Storage API in an isolated rollback-only DB.
     db.execute("delete from storage.objects where bucket_id='caseproof-originals-dev' and name=%s", (name,))
     service(db)
+    replay = manifest(db, run)
+    assert not replay["storage_paths"] and replay["storage_prefixes"] == got["storage_prefixes"]
     assert db.execute("select public.caseproof_m05_cleanup_stale_journey(%s,%s)", (run, owner)).fetchone()[0] is True
     assert db.execute("select public.caseproof_m05_finish_empty(%s)", (run,)).fetchone()[0] is True
     admin(db)
@@ -162,17 +167,27 @@ def test_multi_matter_exact_receipts_storage_and_preserved_shared_accounts(db):
     assert db.execute("select count(*) from auth.users where id in (%s,%s,%s)", (owner,guest,foreign)).fetchone()[0] == 3
 
 
-@pytest.mark.parametrize("damage", ["missing_create", "foreign_owner", "unknown_object", "cross_org_membership", "legal_hold"])
+@pytest.mark.parametrize("damage", ["missing_create", "foreign_owner", "unknown_object", "cross_org_membership", "legal_hold",
+                                      "recent_case", "recent_op", "recent_object", "unsupported_fk"])
 def test_any_unproved_object_or_case_denies_entire_manifest_without_writes(db, damage):
     run, owner, org, guest, foreign = shared_fixture(db)
     case = add_matter(db, run, owner, org, receipt=damage != "missing_create")
     name = add_original(db, owner, org, case)
+    if damage == "recent_case":
+        db.execute("update caseproof.cases set updated_at=now() where id=%s", (case,))
+    if damage == "recent_op":
+        db.execute("update caseproof._dev_journey_operations set created_at=now() where org_id=%s", (org,))
+    if damage == "recent_object":
+        db.execute("update storage.objects set updated_at=now() where name=%s", (name,))
+    if damage == "unsupported_fk":
+        db.execute("insert into caseproof.idempotency_records(org_id,case_id,operation,idempotency_key,input_sha256_hex,response_reference)"
+                   "values(%s,%s,'synthetic','key',%s,'ref')", (org, case, "3"*64))
     if damage == "legal_hold":
         db.execute("update caseproof.cases set legal_hold=true where id=%s", (case,))
     if damage == "foreign_owner":
         db.execute("update storage.objects set owner_id=%s where name=%s", (foreign, name))
     if damage == "unknown_object":
-        db.execute("insert into storage.objects(bucket_id,name,owner_id) values('caseproof-originals-dev',%s,%s)",
+        db.execute("insert into storage.objects(bucket_id,name,owner_id,created_at,updated_at) values('caseproof-originals-dev',%s,%s,now()-interval '6 hours',now()-interval '6 hours')",
                    (name + "-other", owner))
     if damage == "cross_org_membership":
         db.execute("insert into caseproof.organization_members(org_id,user_id,actions) values(%s,%s,%s)",
