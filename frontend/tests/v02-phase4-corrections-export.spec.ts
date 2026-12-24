@@ -172,6 +172,48 @@ test('ExportsScreen manifest disclosure searches 52 preserved sources', async ({
   await expect(page.locator('.export-manifest-disclosure li')).toHaveCount(1);
 });
 
+/** Return an actual scoped report after recheck, not a deliberately denied GET.
+ * A 404 on an authorized dossier read correctly ends the signed session. */
+async function stubEmptyAuthorizedReport(
+  page: import('@playwright/test').Page,
+  targetBrief: string,
+  targetSnapshot: string,
+) {
+  let queueCalls = 0;
+  await page.route(
+    `**/v2/matters/${caseId}/briefs/${targetBrief}/dossier?snapshot_hash=${targetSnapshot}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          schema: 'caseproof-dossier-v1',
+          case_id: caseId,
+          brief_id: targetBrief,
+          snapshot_hash: targetSnapshot,
+          coverage: {
+            detected: 0,
+            checked: 0,
+            unresolved: 0,
+            text_coverage_complete: true,
+            reference_recall_measured: false,
+          },
+          findings: [],
+          human_decisions: [],
+        },
+      }),
+  );
+  // New revision has no AI grant; model dispatch is forbidden in this fixture.
+  await page.route('**/deep-review/consent-policy', (route) =>
+    route.fulfill({ status: 404, json: { detail: 'disabled' } }),
+  );
+  await page.route('**/deep-review/luna-queue', (route) => {
+    queueCalls++;
+    return route.fulfill({
+      status: 503,
+      json: { detail: 'synthetic test forbids AI dispatch' },
+    });
+  });
+  return () => queueCalls;
+}
 test('ScopedDocxEditor guards unsaved edits and keeps zero horizontal overflow at 390px', async ({
   page,
 }) => {
@@ -223,9 +265,16 @@ test('ScopedDocxEditor guards unsaved edits and keeps zero horizontal overflow a
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.getByRole('link', { name: 'Matter', exact: true }).click();
+  const returnLink = page.getByRole('link', {
+    name: 'Return to evidence review',
+    exact: true,
+  });
+  await expect(returnLink).toBeVisible();
+  const editorUrl = page.url();
+  await returnLink.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Stay here' }).click();
+  await expect(page).toHaveURL(editorUrl);
   await expect(textarea).toHaveValue('Modified synthetic paragraph.');
 });
 
@@ -438,12 +487,12 @@ for (const mode of ['commit', 'recover', 'native'] as const) {
           },
         });
       });
-      await page.route('**/briefs/' + nextBrief + '/dossier?*', (r) =>
-        r.fulfill({
-          status: 404,
-          json: { detail: 'fixture recheck navigation only' },
-        }),
+      const modelCalls = await stubEmptyAuthorizedReport(
+        page,
+        nextBrief,
+        nextSnapshot,
       );
+
       await openEditor(page);
       if (mode === 'native') {
         await page.route('**/dossier/editor/native/preview', (r) => {
@@ -537,6 +586,25 @@ for (const mode of ['commit', 'recover', 'native'] as const) {
       await expect(page).toHaveURL(
         new RegExp(nextBrief + '\\?snapshot=' + nextSnapshot),
       );
+      // Waiting for rendered provenance eliminates a race where the URL briefly
+      // changed but a denied dossier read revoked the session moments later.
+      await expect(page.locator('.report-overview-bar')).toBeVisible();
+      await expect(
+        page.locator('.report-overview-bar [title="' + nextSnapshot + '"]'),
+      ).toBeVisible();
+      await expect(
+        page.locator('.report-overview-bar [title="' + nextBrief + '"]'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'End session' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Connect session' }),
+      ).toHaveCount(0);
+      await expect(page).toHaveURL(
+        new RegExp(nextBrief + '\\?snapshot=' + nextSnapshot),
+      );
+      expect(modelCalls()).toBe(0);
       expect(rechecks).toBe(1);
     },
   );
