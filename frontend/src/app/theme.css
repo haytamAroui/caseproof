@@ -4132,6 +4132,41 @@ dialog {
   font-weight: 650;
 }
 
+.exhibit-selector-compact {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.exhibit-selector-field,
+.exhibit-selector-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.exhibit-selector-field select,
+.exhibit-selector-filter input {
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .correction-card {
   border-radius: 12px;
   border: 1px solid var(--cp-hairline);

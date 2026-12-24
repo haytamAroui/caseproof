@@ -733,6 +733,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Not assessed. Select a disposition only after examining the preserved source and relevant context.',
     reviewDispSupported: 'Confirm supported after inspection',
     reviewDispQualified: 'Qualify the support',
+    reviewDispLegalQualified: 'Record a qualification or evidence gap',
     reviewDispContradicted: 'Confirm contradiction',
     reviewRationaleLabel:
       'Rationale (required, visible to authorized reviewers)',
@@ -771,6 +772,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Created (Brussels)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Detected exhibit tabs',
+    exhibitSelectLabel: 'Exhibit',
+    exhibitFilterLabel: 'Filter exhibits',
+    exhibitFilterPlaceholder: 'Filter exhibits…',
+    exhibitCountSuffix: 'exhibits',
+    leaveUnsavedTitle: 'Leave unsaved work?',
+    leaveUnsavedBody:
+      'Form values and selected files will be cleared. A stopped remote operation may already have committed; reopen its current state to reconcile.',
+    leaveUnsavedStay: 'Stay here',
+    leaveUnsavedDiscard: 'Leave and discard form',
     rightsToggleOpen: 'Processing rights',
     rightsToggleClose: 'Hide processing rights',
     rightsPanelHeading: 'Source processing rights',
@@ -1580,6 +1590,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Non évalué. Choisissez une appréciation uniquement après examen de la pièce originale et de son contexte.',
     reviewDispSupported: 'Confirmer comme étayé après inspection',
     reviewDispQualified: 'Nuancer le soutien (avec réserve)',
+    reviewDispLegalQualified: 'Consigner une nuance ou une lacune de preuve',
     reviewDispContradicted: 'Confirmer la contradiction',
     reviewRationaleLabel:
       'Motivation (obligatoire, visible par les réviseurs autorisés)',
@@ -1619,6 +1630,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Créé le (Bruxelles)',
     reportsColActions: 'Actions',
     exhibitTabsLabel: 'Onglets des pièces détectées',
+    exhibitSelectLabel: 'Pièce',
+    exhibitFilterLabel: 'Filtrer les pièces',
+    exhibitFilterPlaceholder: 'Filtrer les pièces…',
+    exhibitCountSuffix: 'pièces',
+    leaveUnsavedTitle: 'Quitter les modifications non enregistrées ?',
+    leaveUnsavedBody:
+      'Les valeurs saisies et les fichiers sélectionnés seront effacés. Une opération distante interrompue a peut-être déjà abouti ; rouvrez l’état actuel pour vérifier.',
+    leaveUnsavedStay: 'Rester ici',
+    leaveUnsavedDiscard: 'Quitter et abandonner',
     rightsToggleOpen: 'Droits de traitement',
     rightsToggleClose: 'Masquer les droits de traitement',
     rightsPanelHeading: 'Droits de traitement de la pièce',
@@ -2434,6 +2454,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
       'Niet beoordeeld. Kies pas een oordeel na inspectie van het originele stuk en de context.',
     reviewDispSupported: 'Bevestigen als onderbouwd na inspectie',
     reviewDispQualified: 'Onderbouwing nuanceren (met voorbehoud)',
+    reviewDispLegalQualified: 'Een nuancering of bewijslacune noteren',
     reviewDispContradicted: 'Tegenspraak bevestigen',
     reviewRationaleLabel:
       'Motivering (verplicht, zichtbaar voor bevoegde beoordelaars)',
@@ -2472,6 +2493,15 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     reportsColDate: 'Aangemaakt (Brussel)',
     reportsColActions: 'Acties',
     exhibitTabsLabel: 'Tabbladen van gedetecteerde stukken',
+    exhibitSelectLabel: 'Stuk',
+    exhibitFilterLabel: 'Stukken filteren',
+    exhibitFilterPlaceholder: 'Stukken filteren…',
+    exhibitCountSuffix: 'stukken',
+    leaveUnsavedTitle: 'Niet-opgeslagen werk verlaten?',
+    leaveUnsavedBody:
+      'Ingevoerde waarden en geselecteerde bestanden worden gewist. Een gestopte bewerking op afstand kan al zijn opgeslagen; heropen de actuele status ter controle.',
+    leaveUnsavedStay: 'Hier blijven',
+    leaveUnsavedDiscard: 'Verlaten en wissen',
     rightsToggleOpen: 'Verwerkingsrechten',
     rightsToggleClose: 'Verwerkingsrechten verbergen',
     rightsPanelHeading: 'Verwerkingsrechten van het bronstuk',
@@ -2553,51 +2583,78 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
 };
 
 const STATE_VALUES: Record<Locale, Record<string, string>> = {
-  en: {},
+  en: {
+    resolved: 'Identified',
+    not_in_inventory: 'Not in the inventory',
+    source_missing: 'Source missing',
+    ambiguous: 'Ambiguous',
+    not_assessed: 'Not assessed',
+    mapped: 'Page located',
+    unmapped: 'Page not located',
+    conflicting: 'Conflicting pagination',
+    exact_match: 'Exact match',
+    quote_not_found: 'Quote not found',
+    representation_conflict: 'Representation conflict',
+    ocr_unreliable: 'OCR unreliable',
+    translation_review_required: 'Translation to review',
+    multiple_matches: 'Multiple matches',
+    supported: 'Support confirmed',
+    qualified: 'Support qualified',
+    contradicted: 'Support contradicted',
+    match_observed: 'Match observed',
+    mismatch_detected: 'Mismatch detected',
+    cannot_verify: 'Cannot verify',
+  },
   fr: {
-    resolved: 'Résolue',
-    not_in_inventory: 'Absent du bordereau',
-    source_missing: 'Pièce manquante',
-    ambiguous: 'Renvoi ambigu',
-    not_assessed: 'Non évalué',
+    resolved: 'Pièce identifiée',
+    not_in_inventory: 'Absente du bordereau',
+    source_missing: 'Source introuvable',
+    ambiguous: 'Identification ambiguë',
+    not_assessed: 'Non évaluée',
     mapped: 'Page localisée',
     unmapped: 'Page non localisée',
-    conflicting: 'Pagination en conflit',
-    exact_match: 'Correspondance constatée',
-    quote_not_found: 'Écart constaté',
-    representation_conflict: 'Écart de source',
-    ocr_unreliable: 'OCR illisible',
-    translation_review_required: 'Traduction à apprécier',
-    multiple_matches: 'Plusieurs passages',
-    supported: 'Confirmé',
-    qualified: 'Confirmé avec réserve',
-    contradicted: 'Contredit',
+    conflicting: 'Pagination contradictoire',
+    exact_match: 'Citation exacte',
+    quote_not_found: 'Citation absente',
+    representation_conflict: 'Représentation contradictoire',
+    ocr_unreliable: 'Texte OCR peu fiable',
+    translation_review_required: 'Traduction à vérifier',
+    multiple_matches: 'Plusieurs correspondances',
+    supported: 'Appui confirmé',
+    qualified: 'Appui nuancé',
+    contradicted: 'Appui contredit',
     match_observed: 'Correspondance constatée',
     mismatch_detected: 'Écart constaté',
     cannot_verify: 'Contrôle impossible',
   },
   nl: {
-    resolved: 'Opgelost',
-    not_in_inventory: 'Niet op inventaris',
-    source_missing: 'Stuk ontbreekt',
-    ambiguous: 'Dubbelzinnig',
+    resolved: 'Stuk geïdentificeerd',
+    not_in_inventory: 'Niet in de inventaris',
+    source_missing: 'Bron niet gevonden',
+    ambiguous: 'Identificatie dubbelzinnig',
     not_assessed: 'Niet beoordeeld',
-    mapped: 'Pagina gekoppeld',
-    unmapped: 'Niet gekoppeld',
-    conflicting: 'Paginaconflict',
-    exact_match: 'Overeenstemming vastgesteld',
-    quote_not_found: 'Afwijking vastgesteld',
-    representation_conflict: 'Bronconflict',
-    ocr_unreliable: 'OCR onbetrouwbaar',
-    translation_review_required: 'Vertaling te beoordelen',
-    multiple_matches: 'Meerdere passages',
-    supported: 'Bevestigd',
-    qualified: 'Met voorbehoud',
-    contradicted: 'Tegengesproken',
+    mapped: 'Pagina gevonden',
+    unmapped: 'Pagina niet gevonden',
+    conflicting: 'Paginering tegenstrijdig',
+    exact_match: 'Citaat exact',
+    quote_not_found: 'Citaat niet gevonden',
+    representation_conflict: 'Weergave tegenstrijdig',
+    ocr_unreliable: 'OCR-tekst onbetrouwbaar',
+    translation_review_required: 'Vertaling te controleren',
+    multiple_matches: 'Meerdere overeenkomsten',
+    supported: 'Ondersteuning bevestigd',
+    qualified: 'Ondersteuning genuanceerd',
+    contradicted: 'Ondersteuning tegengesproken',
     match_observed: 'Overeenstemming vastgesteld',
     mismatch_detected: 'Afwijking vastgesteld',
     cannot_verify: 'Controle onmogelijk',
   },
+};
+
+const SUPPORT_NOT_ASSESSED_LABEL: Record<Locale, string> = {
+  en: 'No decision',
+  fr: 'Aucune décision',
+  nl: 'Geen beslissing',
 };
 
 const DIMENSION_LABELS: Record<Locale, Record<string, string>> = {
@@ -2623,7 +2680,7 @@ export interface LocaleContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
   t: (key: string) => string;
-  stateLabel: (value: string) => string;
+  stateLabel: (value: string, dimension?: string) => string;
   dimensionLabel: (label: string) => string;
   legalStatusLabel: (status: string) => string;
   categoryLabel: (category: ResultCategory) => string;
@@ -2653,8 +2710,17 @@ export function LocaleProvider({
       locale,
       setLocale,
       t: (key: string) => dict[key] ?? MESSAGES.en[key] ?? key,
-      stateLabel: (raw: string) =>
-        STATE_VALUES[locale][raw.toLowerCase()] ?? raw.replaceAll('_', ' '),
+      stateLabel: (raw: string, dimension?: string) => {
+        const key = raw.toLowerCase();
+        if (dimension === 'support' && key === 'not_assessed') {
+          return SUPPORT_NOT_ASSESSED_LABEL[locale];
+        }
+        return (
+          STATE_VALUES[locale][key] ??
+          STATE_VALUES.en[key] ??
+          raw.replaceAll('_', ' ')
+        );
+      },
       dimensionLabel: (label: string) =>
         DIMENSION_LABELS[locale][label] ?? label,
       legalStatusLabel: (status: string) => {
@@ -2688,7 +2754,13 @@ export function useLocale(): LocaleContextValue {
     locale: 'en',
     setLocale: () => {},
     t: (key: string) => MESSAGES.en[key] ?? key,
-    stateLabel: (raw: string) => raw.replaceAll('_', ' '),
+    stateLabel: (raw: string, dimension?: string) => {
+      const key = raw.toLowerCase();
+      if (dimension === 'support' && key === 'not_assessed') {
+        return SUPPORT_NOT_ASSESSED_LABEL.en;
+      }
+      return STATE_VALUES.en[key] ?? raw.replaceAll('_', ' ');
+    },
     dimensionLabel: (label: string) => label,
     legalStatusLabel: (status: string) => {
       if (status === 'PASS') return MESSAGES.en.legalPass ?? status;

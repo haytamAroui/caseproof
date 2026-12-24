@@ -10,7 +10,12 @@ import type { VisualDecisionBody } from '../../shared/api/review';
 import { ApiError } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
 import { useSession, useSessionController } from '../../shared/session';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  Notice,
+  UnsavedChanges,
+  useRegisterDirty,
+} from '../../shared/ui';
 
 type Scope = { caseId: string; briefId: string; snapshot: string };
 type ReviewDecision = VisualDecisionBody['decision'];
@@ -100,7 +105,15 @@ export function ReviewPanel({
         JSON.stringify(row.reviewed_region_ids) ===
           JSON.stringify(submitted.reviewed_region_ids ?? []),
     );
-  const dirty = Boolean(rationale.trim()) && outcome !== 'saved' && !saved;
+  const dirty =
+    (Boolean(rationale.trim()) || decision !== null || confirmed.length > 0) &&
+    outcome !== 'saved' &&
+    !saved;
+  const registeredInGuard = useRegisterDirty(
+    `review:${scope.snapshot}:${finding.reference_id}`,
+    dirty,
+    legal ? 'page' : 'finding',
+  );
 
   async function reconcile() {
     try {
@@ -194,7 +207,7 @@ export function ReviewPanel({
   }
   return (
     <section className="review-panel" aria-label="Human review">
-      <UnsavedChanges dirty={dirty} />
+      {!registeredInGuard && <UnsavedChanges dirty={dirty} />}
       <h3>{t('reviewDecisionTitle')}</h3>
       <Notice>{t('reviewDecisionNotice')}</Notice>
       {ledger.isPending ? (
@@ -277,7 +290,7 @@ export function ReviewPanel({
                 onChange={() => setDecision(id)}
               />
               {legal && id === 'CONFIRMED_QUALIFIED'
-                ? 'Record a qualification or evidence gap'
+                ? t('reviewDispLegalQualified')
                 : t(key)}
             </label>
           ))}

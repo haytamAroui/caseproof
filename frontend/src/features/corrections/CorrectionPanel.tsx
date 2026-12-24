@@ -5,7 +5,12 @@ import type { ApiClient, DossierView, FindingView } from '../../shared/api';
 import { ApiError, parseDossier } from '../../shared/api';
 import validateLocator from '../../shared/api/docx-locator-v1-generated-validator';
 import { useLocale } from '../../shared/i18n';
-import { Button, Notice, UnsavedChanges } from '../../shared/ui';
+import {
+  Button,
+  Notice,
+  UnsavedChanges,
+  useRegisterDirty,
+} from '../../shared/ui';
 import { WordParagraphScope } from '../../shared/ui/WordParagraphScope';
 import { useSession } from '../../shared/session';
 import { CorrectionRecovery } from './CorrectionRecovery';
@@ -541,13 +546,18 @@ export function CorrectionPanel({
     }
   }
   const redline = preview ? boundedRedline(before, after) : null;
+  const dirty = Boolean((after.trim() || preview) && !command);
+  const registeredInGuard = useRegisterDirty(
+    `correction:${scope.snapshot}:${finding.reference_id}`,
+    dirty,
+  );
   return (
     <section
       className="draft-context correction-card"
       aria-label="Correction preview and recheck"
       aria-busy={busy}
     >
-      <UnsavedChanges dirty={Boolean(preview && !command)} />
+      {!registeredInGuard && <UnsavedChanges dirty={dirty} />}
       <h3>{t('correctionTitle')}</h3>
       {stale && <p role="alert">Stale draft. Reopen the current report.</p>}
       <CorrectionRecovery

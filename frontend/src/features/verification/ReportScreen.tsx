@@ -10,6 +10,7 @@ import { useLocale, type ResultCategory } from '../../shared/i18n';
 import { CrossExhibitReconciliation } from './CrossExhibitReconciliation';
 import { ExhibitReconciliation } from './ExhibitReconciliation';
 import {
+  DirtyGuardProvider,
   IconFileDocx,
   IconFilePdf,
   IconFlag,
@@ -18,6 +19,7 @@ import {
   IconTone,
   Notice,
   StateValue,
+  useDirtyGuard,
 } from '../../shared/ui';
 import { readReport } from './api';
 import {
@@ -31,12 +33,12 @@ import { quoteMatches } from './quoteComparison';
 import {
   collectReportFailureBanners,
   countByTriageCategory,
-  matchesFailureBanner,
-  TRIAGE_PRIORITY,
   TRIAGE_TONE,
   triageCategoryOf,
   type FilterableFailureBannerKind,
 } from './triageCategory';
+import { buildQueueProjection, findingNeedsAttention } from './queueProjection';
+import { ExhibitSelector } from './ExhibitSelector';
 import { ClaimCoverage } from './ClaimCoverage';
 import { JudgmentEvidencePanel } from './JudgmentEvidencePanel';
 import { DossierLegalCheck } from './DossierLegalCheck';
@@ -48,7 +50,50 @@ import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export function ReportScreen({
+function secondaryDimensionCue(
+  f: FindingView,
+  locale: 'fr' | 'nl' | 'en',
+  dimensionLabel: (label: string) => string,
+  stateLabel: (value: string, dimension?: string) => string,
+): string {
+  const sep = locale === 'fr' ? '\u00A0: ' : ': ';
+  // Always pair the status with its explicit dimension name so contradictory
+  // shorthand like "Contrôle impossible · Résolue" cannot occur (UX-15).
+  if (f.identity !== 'resolved') {
+    return `${dimensionLabel('Identity')}${sep}${stateLabel(f.identity, 'identity')}`;
+  }
+  if (f.page_mapping !== 'mapped') {
+    return `${dimensionLabel('Page mapping')}${sep}${stateLabel(f.page_mapping, 'page_mapping')}`;
+  }
+  if (f.fidelity !== 'exact_match') {
+    return `${dimensionLabel('Fidelity')}${sep}${stateLabel(f.fidelity, 'fidelity')}`;
+  }
+  return `${dimensionLabel('Human support')}${sep}${stateLabel(f.support, 'support')}`;
+}
+
+export function ReportScreen(props: {
+  api: ApiClient;
+  renderSource?: (
+    finding: FindingView,
+    historical: boolean,
+    onInspected: () => void,
+  ) => ReactNode;
+  renderDraft?: (finding: FindingView, historical: boolean) => ReactNode;
+  renderReview?: (
+    finding: FindingView,
+    historical: boolean,
+    inspected: boolean,
+    onNext: (() => void) | undefined,
+  ) => ReactNode;
+}) {
+  return (
+    <DirtyGuardProvider>
+      <ReportScreenContent {...props} />
+    </DirtyGuardProvider>
+  );
+}
+
+function ReportScreenContent({
   api,
   renderSource,
   renderDraft,
@@ -68,12 +113,13 @@ export function ReportScreen({
     onNext: (() => void) | undefined,
   ) => ReactNode;
 }) {
+  const dirtyGuard = useDirtyGuard();
   const { caseId = '', briefId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const snapshot = params.get('snapshot') ?? '';
   const session = useSession();
-  const { t, stateLabel, categoryLabel } = useLocale();
+  const { locale, t, dimensionLabel, stateLabel, categoryLabel } = useLocale();
   const valid =
     uuid.test(caseId) && uuid.test(briefId) && /^[0-9a-f]{64}$/.test(snapshot);
   const queueRef = useRef<HTMLElement>(null);
@@ -87,6 +133,7 @@ export function ReportScreen({
     'split',
   );
   const focusReference = useRef<string | null>(null);
+  const focusExhibitKey = useRef<string | null>(null);
   const [filter, setFilter] = useState<
     'attention' | 'all' | ResultCategory | FilterableFailureBannerKind
   >('attention');
@@ -100,14 +147,26 @@ export function ReportScreen({
     enabled: valid && session.connected,
   });
   useEffect(() => {
-    if (!focusReference.current) return;
-    const target = focusReference.current;
-    focusReference.current = null;
-    const buttons =
-      queueRef.current?.querySelectorAll<HTMLButtonElement>('button.finding');
-    Array.from(buttons ?? [])
-      .find((button) => button.dataset.referenceId === target)
-      ?.focus();
+    if (focusReference.current) {
+      const target = focusReference.current;
+      focusReference.current = null;
+      const buttons =
+        queueRef.current?.querySelectorAll<HTMLButtonElement>('button.finding');
+      Array.from(buttons ?? [])
+        .find((button) => button.dataset.referenceId === target)
+        ?.focus();
+    }
+    if (focusExhibitKey.current) {
+      const targetKey = focusExhibitKey.current;
+      focusExhibitKey.current = null;
+      const tabs =
+        inspectionRef.current?.querySelectorAll<HTMLButtonElement>(
+          'button.exhibit-tab',
+        );
+      Array.from(tabs ?? [])
+        .find((tab) => tab.dataset.exhibitKey === targetKey)
+        ?.focus();
+    }
   }, [params, query.data]);
   if (!valid)
     return (
@@ -122,87 +181,96 @@ export function ReportScreen({
   const exhibitFindings = report.findings.filter(
     (finding) => finding.finding_kind !== 'legal',
   );
-  const selected =
-    exhibitFindings.find((f) => f.reference_id === params.get('finding')) ??
-    exhibitFindings[0];
-  const needsAttention = (f: FindingView) =>
-    f.identity !== 'resolved' ||
-    f.page_mapping !== 'mapped' ||
-    f.fidelity !== 'exact_match' ||
-    f.support !== 'supported';
+  const needsAttention = findingNeedsAttention;
   const triageCounts = countByTriageCategory(exhibitFindings);
   const failureBanners = collectReportFailureBanners(report);
-  const filtered = exhibitFindings
-    .filter((f) => {
-      if (filter === 'all') return true;
-      if (filter === 'attention') return needsAttention(f);
-      if (
-        filter === 'inventory_unconfirmed' ||
-        filter === 'pagination_unmapped' ||
-        filter === 'ocr_unreliable'
-      ) {
-        return matchesFailureBanner(f, filter);
-      }
-      return triageCategoryOf(f) === filter;
-    })
-    .filter((f) =>
-      f.literal.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-    )
-    .sort(
-      (a, b) =>
-        TRIAGE_PRIORITY[triageCategoryOf(a)] -
-        TRIAGE_PRIORITY[triageCategoryOf(b)],
-    );
-  function selectReference(referenceId: string) {
-    // Coverage links may target a reference hidden by the current filters.
-    // Reveal it in the queue rather than displaying a selection the queue omits.
-    const ordered = [...exhibitFindings].sort(
-      (a, b) => Number(needsAttention(b)) - Number(needsAttention(a)),
-    );
-    const index = ordered.findIndex(
-      (finding) => finding.reference_id === referenceId,
-    );
-    if (index < 0) return;
-    setFilter('all');
-    setSearch('');
-    setParams(
-      (p) => {
-        p.set('finding', referenceId);
-        p.set('page', String(Math.floor(index / 50)));
-        return p;
-      },
-      { replace: true },
-    );
-  }
   const pageSize = 50;
   const rawPage = Number(params.get('page') ?? 0);
-  const page =
-    Number.isInteger(rawPage) && rawPage >= 0
-      ? Math.min(
-          rawPage,
-          Math.max(0, Math.ceil(filtered.length / pageSize) - 1),
-        )
-      : 0;
-  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
+  const projection = buildQueueProjection(exhibitFindings, {
+    filter,
+    search,
+    rawPage,
+    pageSize,
+  });
+  const { filtered, page, visible } = projection;
+  // Default selection follows the canonical queue order (never raw unsorted index 0)
+  // so the initially inspected finding matches the top visible queue row (UX-02).
+  const selected =
+    exhibitFindings.find((f) => f.reference_id === params.get('finding')) ??
+    filtered[0] ??
+    projection.orderedAll[0];
+  function selectReference(
+    referenceId: string,
+    options?: {
+      restoreFocus?: HTMLElement | null;
+      focusExhibitKey?: string | null;
+    },
+  ) {
+    const target = projection.resolveTarget(referenceId);
+    if (!target) return;
+    const sameFinding = referenceId === selected?.reference_id;
+    if (sameFinding && !target.resetFilters && target.page === page) return;
+    const apply = () => {
+      if (options?.focusExhibitKey) {
+        focusExhibitKey.current = options.focusExhibitKey;
+      }
+      if (target.resetFilters) {
+        setFilter('all');
+        setSearch('');
+      }
+      setParams(
+        (p) => {
+          p.set('finding', referenceId);
+          p.set('page', String(target.page));
+          return p;
+        },
+        { replace: true },
+      );
+    };
+    // Revealing the already-selected finding in the queue never unmounts its form.
+    if (sameFinding) {
+      apply();
+      return;
+    }
+    dirtyGuard.requestTransition(apply, {
+      scope: 'finding',
+      restoreFocus: options?.restoreFocus,
+    });
+  }
   const selectedQueueIndex = selected
     ? filtered.findIndex((f) => f.reference_id === selected.reference_id)
     : -1;
   const nextFinding =
     selectedQueueIndex >= 0 ? filtered[selectedQueueIndex + 1] : undefined;
-  function movePage(next: number) {
-    setParams(
-      (p) => {
-        p.set('page', String(next));
-        const first = filtered[next * pageSize];
-        if (first) p.set('finding', first.reference_id);
-        return p;
-      },
-      { replace: true },
-    );
+  function movePage(next: number, restoreFocus?: HTMLElement | null) {
+    const first = filtered[next * pageSize];
+    const apply = () => {
+      setParams(
+        (p) => {
+          p.set('page', String(next));
+          if (first) p.set('finding', first.reference_id);
+          return p;
+        },
+        { replace: true },
+      );
+    };
+    if (!first || first.reference_id === selected?.reference_id) {
+      apply();
+      return;
+    }
+    dirtyGuard.requestTransition(apply, {
+      scope: 'finding',
+      restoreFocus,
+    });
   }
   function resetPage() {
     setParams(
       (p) => {
+        // Pin the currently open finding in the URL so changing a filter or search
+        // never silently unmounts an open dirty ReviewPanel/CorrectionPanel (UX-01).
+        if (!p.get('finding') && selected) {
+          p.set('finding', selected.reference_id);
+        }
         p.set('page', '0');
         return p;
       },
@@ -489,14 +557,22 @@ export function ReportScreen({
             if (event.key === ' ') {
               event.preventDefault();
               const referenceId = event.target.dataset.referenceId;
+              const trigger = event.target;
               if (referenceId && referenceId !== selected?.reference_id) {
-                setParams(
-                  (current) => {
-                    current.set('finding', referenceId);
-                    return current;
+                dirtyGuard.requestTransition(
+                  () => {
+                    setParams(
+                      (current) => {
+                        current.set('finding', referenceId);
+                        return current;
+                      },
+                      { replace: true },
+                    );
+                    inspectionRef.current?.focus();
                   },
-                  { replace: true },
+                  { scope: 'finding', restoreFocus: trigger },
                 );
+                return;
               }
               inspectionRef.current?.focus();
               return;
@@ -509,14 +585,23 @@ export function ReportScreen({
             const next = index < 0 ? undefined : filtered[nextIndex];
             if (next) {
               event.preventDefault();
-              focusReference.current = next.reference_id;
-              setParams(
-                (current) => {
-                  current.set('finding', next.reference_id);
-                  current.set('page', String(Math.floor(nextIndex / pageSize)));
-                  return current;
+              const trigger = event.target;
+              dirtyGuard.requestTransition(
+                () => {
+                  focusReference.current = next.reference_id;
+                  setParams(
+                    (current) => {
+                      current.set('finding', next.reference_id);
+                      current.set(
+                        'page',
+                        String(Math.floor(nextIndex / pageSize)),
+                      );
+                      return current;
+                    },
+                    { replace: true },
+                  );
                 },
-                { replace: true },
+                { scope: 'finding', restoreFocus: trigger },
               );
             }
           }}
@@ -598,15 +683,24 @@ export function ReportScreen({
                         ? 'true'
                         : undefined
                     }
-                    onClick={() =>
-                      setParams(
-                        (p) => {
-                          p.set('finding', f.reference_id);
-                          return p;
+                    onClick={(event) => {
+                      if (f.reference_id === selected?.reference_id) return;
+                      dirtyGuard.requestTransition(
+                        () => {
+                          setParams(
+                            (p) => {
+                              p.set('finding', f.reference_id);
+                              return p;
+                            },
+                            { replace: true },
+                          );
                         },
-                        { replace: true },
-                      )
-                    }
+                        {
+                          scope: 'finding',
+                          restoreFocus: event.currentTarget,
+                        },
+                      );
+                    }}
                   >
                     {f.reference_id === selected?.reference_id && (
                       <motion.span
@@ -629,7 +723,13 @@ export function ReportScreen({
                         />{' '}
                         {categoryLabel(triageCategoryOf(f))}
                       </span>{' '}
-                      · {stateLabel(f.identity)}
+                      ·{' '}
+                      {secondaryDimensionCue(
+                        f,
+                        locale,
+                        dimensionLabel,
+                        stateLabel,
+                      )}
                     </small>
                   </button>
                 </li>
@@ -646,14 +746,14 @@ export function ReportScreen({
               <button
                 className="button"
                 disabled={page === 0}
-                onClick={() => movePage(page - 1)}
+                onClick={(event) => movePage(page - 1, event.currentTarget)}
               >
                 Previous references
               </button>
               <button
                 className="button"
                 disabled={(page + 1) * pageSize >= filtered.length}
-                onClick={() => movePage(page + 1)}
+                onClick={(event) => movePage(page + 1, event.currentTarget)}
               >
                 Next references
               </button>
@@ -684,7 +784,7 @@ export function ReportScreen({
               <FindingInspection
                 key={`${session.epoch}:${caseId}:${briefId}:${snapshot}:${selected.reference_id}:${historical}`}
                 finding={selected}
-                findings={report.findings}
+                findings={projection.orderedAll}
                 onSelectReference={selectReference}
                 historical={historical}
                 sourceWidth={sourceWidth}
@@ -697,18 +797,25 @@ export function ReportScreen({
                 onNext={
                   nextFinding
                     ? () => {
-                        setParams(
-                          (p) => {
-                            p.set('finding', nextFinding.reference_id);
-                            p.set(
-                              'page',
-                              String(
-                                Math.floor((selectedQueueIndex + 1) / pageSize),
-                              ),
+                        dirtyGuard.requestTransition(
+                          () => {
+                            setParams(
+                              (p) => {
+                                p.set('finding', nextFinding.reference_id);
+                                p.set(
+                                  'page',
+                                  String(
+                                    Math.floor(
+                                      (selectedQueueIndex + 1) / pageSize,
+                                    ),
+                                  ),
+                                );
+                                return p;
+                              },
+                              { replace: true },
                             );
-                            return p;
                           },
-                          { replace: true },
+                          { scope: 'finding' },
                         );
                       }
                     : undefined
@@ -1001,7 +1108,13 @@ function FindingInspection({
 }: {
   finding: FindingView;
   findings: readonly FindingView[];
-  onSelectReference: (referenceId: string) => void;
+  onSelectReference: (
+    referenceId: string,
+    options?: {
+      restoreFocus?: HTMLElement | null;
+      focusExhibitKey?: string | null;
+    },
+  ) => void;
   historical: boolean;
   sourceWidth: number;
   onSourceWidthChange: (width: number) => void;
@@ -1160,27 +1273,11 @@ function FindingInspection({
               {finding.literal} · {t('originalPdfTag')}
             </span>
           </header>
-          {findings.length > 1 && (
-            <div
-              className="exhibit-tab-bar"
-              role="tablist"
-              aria-label={t('exhibitTabsLabel')}
-            >
-              {findings.slice(0, 8).map((item) => (
-                <button
-                  key={item.reference_id}
-                  type="button"
-                  role="tab"
-                  className="exhibit-tab"
-                  aria-selected={item.reference_id === finding.reference_id}
-                  onClick={() => onSelectReference(item.reference_id)}
-                >
-                  <IconFilePdf size={12} />
-                  <span>{item.literal}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <ExhibitSelector
+            findings={findings}
+            selectedReferenceId={finding.reference_id}
+            onSelectReference={onSelectReference}
+          />
           {renderSource ? (
             renderSource(finding, historical, () => setInspected(true))
           ) : (

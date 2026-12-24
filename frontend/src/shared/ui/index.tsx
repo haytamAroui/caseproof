@@ -4,6 +4,11 @@ import { useLocale } from '../i18n';
 import { IconTone } from './Icons';
 
 export * from './Icons';
+export {
+  DirtyGuardProvider,
+  useDirtyGuard,
+  useRegisterDirty,
+} from './DirtyGuard';
 export function Button(props: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
@@ -82,9 +87,28 @@ function classifyStatusTone(value: string): StatusTone {
   return 'neutral';
 }
 
-export function StateValue({ label, value }: { label: string; value: string }) {
+export function StateValue({
+  label,
+  value,
+  dimension,
+}: {
+  label: string;
+  value: string;
+  dimension?: string;
+}) {
   const tone = classifyStatusTone(value);
   const { dimensionLabel, stateLabel } = useLocale();
+  const resolvedDimension =
+    dimension ??
+    (label.toLowerCase().includes('support')
+      ? 'support'
+      : label.toLowerCase().includes('identity')
+        ? 'identity'
+        : label.toLowerCase().includes('page')
+          ? 'page_mapping'
+          : label.toLowerCase().includes('fidelity')
+            ? 'fidelity'
+            : undefined);
   return (
     <div className="dimension" data-tone={tone}>
       <dt>{dimensionLabel(label)}</dt>
@@ -92,7 +116,7 @@ export function StateValue({ label, value }: { label: string; value: string }) {
         <span className="dimension-icon" aria-hidden="true">
           <IconTone tone={tone} size={13} />
         </span>{' '}
-        {stateLabel(value)}
+        {stateLabel(value, resolvedDimension)}
       </dd>
     </div>
   );
@@ -100,6 +124,7 @@ export function StateValue({ label, value }: { label: string; value: string }) {
 
 /** Guard ephemeral form work; session loss still clears it immediately. */
 export function UnsavedChanges({ dirty }: { dirty: boolean }) {
+  const { t } = useLocale();
   const [destination, setDestination] = useState<HTMLAnchorElement | null>(
     null,
   );
@@ -159,12 +184,8 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
         setDestination(null);
       }}
     >
-      <h2 id="leave-title">Leave unsaved work?</h2>
-      <p id="leave-description">
-        Form values and selected files will be cleared. A stopped remote
-        operation may already have committed; reopen its current state to
-        reconcile.
-      </p>
+      <h2 id="leave-title">{t('leaveUnsavedTitle')}</h2>
+      <p id="leave-description">{t('leaveUnsavedBody')}</p>
       <div className="catalog-actions">
         <Button
           autoFocus
@@ -173,7 +194,7 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
             setDestination(null);
           }}
         >
-          Stay here
+          {t('leaveUnsavedStay')}
         </Button>
         <Button
           onClick={() => {
@@ -185,7 +206,7 @@ export function UnsavedChanges({ dirty }: { dirty: boolean }) {
             bypass.current = false;
           }}
         >
-          Leave and discard form
+          {t('leaveUnsavedDiscard')}
         </Button>
       </div>
     </dialog>
