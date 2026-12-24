@@ -18,6 +18,8 @@ class Fixture:
         self.absent = []
         self.absent_matters = []
         self.absent_accounts = []
+        self.retained_accounts = []
+        self.deletable_accounts = ["owner:" + OWNER]
         self.receipt = True
         self.residual = False
         self.events = []
@@ -39,6 +41,8 @@ class Fixture:
             return {
                 "storage_paths": self.paths.copy(), "absent_email_reservations": self.absent.copy(),
                 "absent_matters": self.absent_matters.copy(), "absent_auth_accounts": self.absent_accounts.copy(),
+                "deletable_auth_accounts": self.deletable_accounts.copy(),
+                "retained_shared_auth": self.retained_accounts.copy(),
             }
         assert action == "finish_empty"
         assert self.items == {("run", RUN)}
@@ -117,6 +121,7 @@ def test_foreign_object_or_multiple_matters_is_never_deleted(monkeypatch):
 def test_exact_proven_absent_email_only(monkeypatch):
     fx = Fixture(monkeypatch)
     fx.items = {("run", RUN), ("auth_user", EMAIL)}
+    fx.deletable_accounts = []
     fx.paths = []
     with pytest.raises(recovery.RecoveryFailure):
         recovery.recover_stale_run(RUN, "fake")
@@ -189,6 +194,7 @@ def test_lost_auth_delete_response_is_not_a_blanket_404_success(monkeypatch):
     assert fx.items == {("run", RUN), ("auth_user", "owner:" + OWNER)}
     fx.events.clear()
     fx.absent_accounts = ["owner:" + OWNER]
+    fx.deletable_accounts = []
     recovery.recover_stale_run(RUN, "fake")
     assert "journey" not in fx.events and not fx.items
 
@@ -199,4 +205,22 @@ def test_absence_evidence_for_unjournalled_identity_rejected_before_delete(monke
     with pytest.raises(recovery.RecoveryFailure) as fail:
         recovery.recover_stale_run(RUN, "fake")
     assert fail.value.stage is recovery.Stage.MANIFEST
+    assert fx.events == ["recovery_manifest"]
+
+
+def test_shared_reviewer_identity_is_never_deleted(monkeypatch):
+    fx = Fixture(monkeypatch)
+    fx.deletable_accounts = []
+    fx.retained_accounts = ["owner:" + OWNER]
+    recovery.recover_stale_run(RUN, "fake")
+    assert "journey" in fx.events and "delete_auth" not in fx.events and not fx.items
+
+
+@pytest.mark.parametrize("retained", [[], ["owner:" + OWNER]])
+def test_unknown_or_double_classified_account_stops_before_writes(monkeypatch, retained):
+    fx = Fixture(monkeypatch)
+    fx.deletable_accounts = retained.copy()
+    fx.retained_accounts = retained
+    with pytest.raises(recovery.RecoveryFailure):
+        recovery.recover_stale_run(RUN, "fake")
     assert fx.events == ["recovery_manifest"]

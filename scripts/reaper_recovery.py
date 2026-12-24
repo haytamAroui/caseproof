@@ -62,13 +62,18 @@ def recover_stale_run(run_id: str, key: str) -> None:
         # This RPC verifies stale age, ownership and absence of unexpected data
         # independently; it MUST succeed before any destructive operation.
         plan = call(key, "recovery_manifest", run_id)
-        fields = {"storage_paths", "absent_email_reservations", "absent_auth_accounts", "absent_matters"}
+        fields = {
+            "storage_paths", "absent_email_reservations", "absent_auth_accounts",
+            "absent_matters", "deletable_auth_accounts", "retained_shared_auth",
+        }
         if not isinstance(plan, dict) or set(plan) != fields:
             raise ValueError("invalid recovery manifest")
         existing = _strings(plan["storage_paths"])
         absent_emails = _strings(plan["absent_email_reservations"])
         absent_accounts = _strings(plan["absent_auth_accounts"])
         absent_matters = _strings(plan["absent_matters"])
+        deletable_accounts = _strings(plan["deletable_auth_accounts"])
+        retained_accounts = _strings(plan["retained_shared_auth"])
         entries = rows(key, run_id)
         if not isinstance(entries, list) or any(row["run_id"] != run_id for row in entries):
             raise ValueError("wrong ledger")
@@ -102,7 +107,11 @@ def recover_stale_run(run_id: str, key: str) -> None:
                 accounts[resource] = identity
                 if role == "owner":
                     owners.append(identity)
-        if not absent_matters <= owned["matter"] or not absent_accounts <= accounts.keys():
+        dispositions = (absent_accounts, deletable_accounts, retained_accounts)
+        if (set.union(*dispositions) != set(accounts)
+                or sum(len(items) for items in dispositions) != len(accounts)):
+            raise ValueError("unclassified or ambiguous account")
+        if not absent_matters <= owned["matter"]:
             raise ValueError("unexpected absence proof")
         if (existing or owned["storage_file"]) and absent_matters:
             raise ValueError("unexpected artifacts for absent matter")
@@ -141,14 +150,16 @@ def recover_stale_run(run_id: str, key: str) -> None:
     with _at(Stage.AUTH):
         for resource in sorted(absent_emails):
             forget(key, run_id, "auth_user", resource)
-        live_accounts = {k: v for k, v in accounts.items() if k not in absent_accounts}
+        # Frozen historical fixtures reused identities across runs. Keep those
+        # accounts; only explicit, server-verified per-run users can be deleted.
+        live_accounts = {k: v for k, v in accounts.items() if k in deletable_accounts}
         if live_accounts:
             admin = GoTrueDevAdmin(key)
             for resource, identity in live_accounts.items():
                 admin.delete(identity)
                 forget(key, run_id, "auth_user", resource)
 
-        for resource in sorted(absent_accounts):
+        for resource in sorted(absent_accounts | retained_accounts):
             forget(key, run_id, "auth_user", resource)
 
     with _at(Stage.FINALIZE):
