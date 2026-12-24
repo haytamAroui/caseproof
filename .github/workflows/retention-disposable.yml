@@ -114,7 +114,7 @@ jobs:
           CASEPROOF_GEOMETRY_BATCH_DISPOSABLE: "YES"
         run: |
           uv run --locked pytest -q tests/test_m05_stale_recovery_postgres.py --junitxml=/tmp/caseproof-stale.xml
-          uv run --locked python -c "from xml.etree import ElementTree as ET; rows=ET.parse('/tmp/caseproof-stale.xml').findall('.//testcase'); assert len(rows)>=8 and not any(r.find('skipped') is not None for r in rows)"
+          uv run --locked python -c "from xml.etree import ElementTree as ET; rows=ET.parse('/tmp/caseproof-stale.xml').findall('.//testcase'); assert len(rows)>=15 and not any(r.find('skipped') is not None for r in rows)"
       - name: Signed geometry batch actor, rights and bound checks on replay
         env:
           CASEPROOF_GEOMETRY_BATCH_DISPOSABLE: "YES"

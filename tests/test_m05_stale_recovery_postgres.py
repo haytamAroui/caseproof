@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from tests.test_reviewed_edition_postgres import role
-from tests.test_signed_geometry_batch_postgres import connect, pytestmark as pytestmark
+from tests.test_signed_geometry_batch_postgres import connect
+from tests.test_signed_geometry_batch_postgres import pytestmark as pytestmark
 
 
 def ident():
@@ -197,3 +199,58 @@ def test_any_unproved_object_or_case_denies_entire_manifest_without_writes(db, d
     admin(db)
     assert db.execute("select count(*) from storage.objects where name=%s", (name,)).fetchone()[0] == 1
     assert db.execute("select count(*) from caseproof.cases where id=%s", (case,)).fetchone()[0] == 1
+
+def add_edit_audit(db, org, case, owner, request, digest):
+    db.execute(
+        "insert into caseproof.audit_events(org_id,case_id,actor_type,actor_user_id,action,event_schema_version,"
+        "correlation_id,input_sha256_hex,occurred_at) values(%s,%s,'human',%s,'dossier_document_edit_reviewed',"
+        "'dossier-document-edit-v1',%s,%s,now()-interval '6 hours')",
+        (org, case, owner, request, digest),
+    )
+
+
+def test_fresh_profile_missing_edit_relation_rejects_edit_audit(db):
+    assert db.execute("select to_regclass('caseproof.dossier_document_edit_reviews')").fetchone()[0] is None
+    run, owner, org, _, _ = shared_fixture(db)
+    case = add_matter(db, run, owner, org)
+    name = add_original(db, owner, org, case)
+    add_edit_audit(db, org, case, owner, ident(), "e"*64)
+    service(db)
+    denied(db, lambda: manifest(db, run))
+    admin(db)
+    assert db.execute("select count(*) from storage.objects where name=%s", (name,)).fetchone()[0] == 1
+
+
+def install_historical_edit_relation(db):
+    # Use the actual DEV-applied DDL (including its original FK constraints, RLS,
+    # grants and retention trigger), not an invented test-table schema. Its other
+    # historical RPCs and permissions are intentionally outside this scoped test.
+    path = (Path(__file__).resolve().parents[1] / "db/historical_applied"
+            / "20261105081249_caseproof_document_wide_docx_editor_dev_authorization.sql")
+    sql = path.read_text(encoding="utf-8")
+    start = sql.index("create table caseproof.dossier_document_edit_reviews (")
+    stop = sql.index("create function public.caseproof_dossier_document_edit_review(", start)
+    db.execute(sql[start:stop])
+
+
+@pytest.mark.parametrize("matching", [True, False])
+def test_historical_edit_review_exact_provenance(db, matching):
+    install_historical_edit_relation(db)
+    run, owner, org, guest, _ = shared_fixture(db)
+    case = add_matter(db, run, owner, org)
+    name = add_original(db, owner, org, case)
+    request, command = ident(), "e"*64
+    add_edit_audit(db, org, case, owner, request, command)
+    # Review points to an existing immutable source version. A different actor's
+    # otherwise identical review must not license cleanup of this editor audit.
+    db.execute(
+        "insert into caseproof.dossier_document_edit_reviews(org_id,case_id,actor_id,request_id,parent_version_id,"
+        "snapshot_hash,original_sha256,command_sha256,candidate_sha256,rationale)"
+        "values(%s,%s,%s,%s,%s,%s,%s,%s,%s,'Synthetic review only')",
+        (org, case, owner if matching else guest, request, name.split("/")[-2], "b"*64, "a"*64, command, "c"*64),
+    )
+    service(db)
+    if matching:
+        assert manifest(db, run)["storage_paths"] == [name]
+    else:
+        denied(db, lambda: manifest(db, run))

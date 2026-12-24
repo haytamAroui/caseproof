@@ -131,14 +131,16 @@ begin
       or exists(select 1 from caseproof.idempotency_records where org_id=f.org_id and case_id=c)
       or exists(select 1 from caseproof.matter_condition_specs where org_id=f.org_id and case_id=c)
    then raise exception 'M05_UNSUPPORTED_DEPENDENTS' using errcode='42501'; end if;
- -- Mirror the existing cleanup RPC's pre-deletion guard before returning any names.
- if (exists(select 1 from caseproof.audit_events where case_id=c and action not in
-     ('dev_matter_created','dev_bundle_registered','dev_txt_registered','dev_txt_ingested','dev_binary_ingested',
-      'dev_unconfirmed_source','dev_authored_brief','dev_brief_corrected','m2_review_disposition','dossier_draft_reserved','dossier_draft_activated',
-      'dossier_document_edit_reviewed','dossier_document_edit_reserved','source_rights_changed'))
-    or exists(select 1 from caseproof._m1_matter_grants g
-       where g.org_id=f.org_id and g.case_id=c and g.user_id<>f.owner_id)
-    or exists(select 1 from caseproof.dossier_document_edit_reviews d
+   -- The DEV-only historical document-editor migration is deliberately absent in
+   -- fresh canonical replay. Never infer that an edit audit is safe without its
+   -- real review table; avoid referencing a missing table for ordinary no-edit runs.
+   if to_regclass('caseproof.dossier_document_edit_reviews') is null then
+     if exists(select 1 from caseproof.audit_events a
+         where a.org_id=f.org_id and a.case_id=c
+         and a.action in ('dossier_document_edit_reviewed','dossier_document_edit_reserved')) then
+       raise exception 'M05_EDIT_PROVENANCE_UNAVAILABLE' using errcode='42501'; end if;
+   else
+    if exists(select 1 from caseproof.dossier_document_edit_reviews d
        where d.org_id=f.org_id and d.case_id=c
        and d.actor_id is distinct from f.owner_id)
     or exists(select 1 from caseproof.audit_events a
@@ -159,6 +161,15 @@ begin
                     and r.reference_id='doc-edit:'||d.request_id::text
                   ))
          )))
+    then raise exception 'M05_UNRECOGNIZED_DOCUMENT_EDIT' using errcode='42501'; end if;
+   end if;
+ -- Mirror the existing cleanup RPC's pre-deletion guard before returning any names.
+ if (exists(select 1 from caseproof.audit_events where case_id=c and action not in
+     ('dev_matter_created','dev_bundle_registered','dev_txt_registered','dev_txt_ingested','dev_binary_ingested',
+      'dev_unconfirmed_source','dev_authored_brief','dev_brief_corrected','m2_review_disposition','dossier_draft_reserved','dossier_draft_activated',
+      'dossier_document_edit_reviewed','dossier_document_edit_reserved','source_rights_changed'))
+    or exists(select 1 from caseproof._m1_matter_grants g
+       where g.org_id=f.org_id and g.case_id=c and g.user_id<>f.owner_id)
     or exists(select 1 from caseproof.audit_events a
        where a.org_id=f.org_id and a.case_id=c
        and (a.actor_type<>'human' or a.actor_user_id is distinct from f.owner_id))
