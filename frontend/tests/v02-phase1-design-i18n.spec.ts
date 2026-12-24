@@ -260,6 +260,21 @@ test('Phase 1 design system: single canonical tokens, neutral PDF chip, 17px dra
       await switcher.getByRole('button').nth(2).click();
       await expect(page.locator('.cockpit-evidence')).toBeVisible();
       await expect(page.locator('.cockpit-draft')).toBeHidden();
+      await expect(page.locator('.source-viewer')).toHaveAttribute(
+        'aria-label',
+        lang === 'FR'
+          ? 'Inspection du PDF conservé'
+          : 'Inspectie van bewaarde PDF',
+      );
+      await expect(
+        page.locator('.source-viewer canvas').first(),
+      ).toHaveAttribute(
+        'aria-label',
+        lang === 'FR'
+          ? 'Pixels de la page PDF conservée'
+          : 'Pixels van de bewaarde PDF-pagina',
+      );
+
       await expect(
         page.locator('.source-viewer canvas').first(),
       ).toBeInViewport({ ratio: 0.05 });

@@ -23,6 +23,49 @@ export function detectInitialLocale(
 
 const MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
+    svAria: 'Preserved PDF inspection',
+    svOpening: 'Opening the authorized source…',
+    svRefPageSpaces: 'Reference page spaces',
+    svMapConflict: 'Conflicting mapping',
+    svMapUnmapped: 'Unmapped',
+    svOcrUnreliable:
+      'OCR is unreliable for this reference. Inspect the preserved pixels; extracted text does not resolve that uncertainty.',
+    svRepresentationConflict:
+      'The source representations conflict. Inspect the preserved pixels alongside the literal text; finding states remain unchanged.',
+    svBrowsePage: 'Browsing another PDF page. The reference targets PDF page',
+    svBrowsePageEnd:
+      'printed and bundle labels above describe that reference target.',
+    svLegacy: 'Legacy and unsupported raster regions are not guessed.',
+    svLegacyEnd:
+      'region(s) in this report have unassessed provenance. Overlay outlines are navigation aids, not an assessment or a human decision.',
+    svRasterOutline: 'source-bound raster outline(s) aligned on this page.',
+    svModes: 'Source inspection modes',
+    svOriginalPixels: 'Original pixels',
+    svHideOcrWords: 'Hide OCR word positions',
+    svShowOcrWords: 'Show OCR word positions',
+    svOcrWordsAria: 'OCR words on this page',
+    svOcrScope:
+      'Derived OCR words and numbered positions are navigation aids, not proof of accuracy or support. Only available valid positions are shown; omissions do not establish complete OCR. Compare them with the preserved pixels.',
+    svOcrPositionMissing:
+      'Some OCR positions cannot be aligned with this PDF page and are not displayed.',
+    svPageControls: 'Source page controls',
+    svSearchOccurrences:
+      'derived text locations in this page. All occurrences are retained; none is a verified match.',
+    svExploreOnly:
+      'Page 1 is an exploration starting point, not a mapped reference.',
+    svScroll: 'Scrollable source page',
+    svPixelsAria: 'Preserved PDF page pixels',
+    svCanvasFallback:
+      'Use extracted text below or inspect the original document.',
+    svDerivedText:
+      'Extracted text — derived, not an OCR or fidelity assessment',
+    svNoText:
+      'No selectable text was extracted. This does not establish OCR coverage or verification.',
+    svGeometry: 'Page geometry and provenance',
+    svRenderTimeout:
+      'Page rendering exceeded its time budget. Reopen this source to retry.',
+    svRenderFailed:
+      'This page could not be rendered. Reduce zoom or select another page.',
     covOriginalOpening: 'Opening the authorized original.',
     covOriginalRenderedLead: 'Original PDF page',
     covOriginalRenderedEnd:
@@ -1138,6 +1181,51 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalFilterAll: 'All',
   },
   fr: {
+    svAria: 'Inspection du PDF conservé',
+    svOpening: 'Ouverture de la source autorisée…',
+    svRefPageSpaces: 'Espaces de pagination de la référence',
+    svMapConflict: 'Correspondance de pages contradictoire',
+    svMapUnmapped: 'Non localisée',
+    svOcrUnreliable:
+      'L’OCR est peu fiable pour cette référence. Inspecter les pixels conservés : le texte extrait ne lève pas cette incertitude.',
+    svRepresentationConflict:
+      'Les représentations de la source sont contradictoires. Comparer les pixels conservés au texte littéral : l’état des constats reste inchangé.',
+    svBrowsePage:
+      'Vous consultez une autre page PDF. La référence vise la page PDF',
+    svBrowsePageEnd:
+      'les numéros imprimés et du dossier ci-dessus décrivent cette page de référence.',
+    svLegacy:
+      'Les zones matricielles anciennes et non prises en charge ne sont pas déduites.',
+    svLegacyEnd:
+      'zone(s) de ce rapport présentent une provenance non évaluée. Les contours superposés sont des aides à la navigation, non une évaluation ni une décision humaine.',
+    svRasterOutline:
+      'contour(s) d’image lié(s) à la source aligné(s) sur cette page.',
+    svModes: 'Modes d’inspection de la source',
+    svOriginalPixels: 'Pixels originaux',
+    svHideOcrWords: 'Masquer les positions des mots OCR',
+    svShowOcrWords: 'Afficher les positions des mots OCR',
+    svOcrWordsAria: 'Mots OCR sur cette page',
+    svOcrScope:
+      'Les mots OCR dérivés et les positions numérotées servent à naviguer, non à prouver l’exactitude ni l’appui. Seules les positions valides disponibles sont affichées ; les omissions ne prouvent pas un OCR complet. Comparer avec les pixels conservés.',
+    svOcrPositionMissing:
+      'Certaines positions OCR ne peuvent pas être alignées sur cette page PDF et ne sont pas affichées.',
+    svPageControls: 'Commandes de la page source',
+    svSearchOccurrences:
+      'emplacement(s) de texte dérivé sur cette page. Toutes les occurrences sont conservées ; aucune n’est une correspondance vérifiée.',
+    svExploreOnly:
+      'La page 1 est un point de départ d’exploration, pas une référence localisée.',
+    svScroll: 'Page source défilable',
+    svPixelsAria: 'Pixels de la page PDF conservée',
+    svCanvasFallback:
+      'Utiliser le texte extrait ci-dessous ou inspecter le document original.',
+    svDerivedText: 'Texte extrait : dérivé, sans évaluation OCR ni de fidélité',
+    svNoText:
+      'Aucun texte sélectionnable n’a été extrait. Cela ne démontre ni la couverture OCR ni une vérification.',
+    svGeometry: 'Géométrie de page et provenance',
+    svRenderTimeout:
+      'L’affichage de la page a dépassé le délai imparti. Rouvrir cette source pour réessayer.',
+    svRenderFailed:
+      'Cette page n’a pas pu être affichée. Réduire le zoom ou sélectionner une autre page.',
     covOriginalOpening: 'Ouverture de l’original autorisé.',
     covOriginalRenderedLead: 'Page PDF originale',
     covOriginalRenderedEnd:
@@ -2281,6 +2369,52 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     legalFilterAll: 'Tout',
   },
   nl: {
+    svAria: 'Inspectie van bewaarde PDF',
+    svOpening: 'De geautoriseerde bron wordt geopend…',
+    svRefPageSpaces: 'Paginastelsels van de verwijzing',
+    svMapConflict: 'Tegenstrijdige paginakoppeling',
+    svMapUnmapped: 'Niet gelokaliseerd',
+    svOcrUnreliable:
+      'OCR is onbetrouwbaar voor deze verwijzing. Controleer de bewaarde pixels; de geëxtraheerde tekst neemt die onzekerheid niet weg.',
+    svRepresentationConflict:
+      'De bronweergaven zijn tegenstrijdig. Vergelijk de bewaarde pixels met de letterlijke tekst; de bevindingsstatussen blijven ongewijzigd.',
+    svBrowsePage:
+      'U bekijkt een andere PDF-pagina. De verwijzing betreft PDF-pagina',
+    svBrowsePageEnd:
+      'de gedrukte en dossierpaginanummers hierboven horen bij dat doel van de verwijzing.',
+    svLegacy:
+      'Historische en niet-ondersteunde rasterzones worden niet geraden.',
+    svLegacyEnd:
+      'zone(s) in dit rapport hebben een niet-beoordeelde herkomst. Overlaycontouren zijn navigatiehulpmiddelen, geen beoordeling of menselijke beslissing.',
+    svRasterOutline:
+      'brongebonden rastercontour(en) uitgelijnd op deze pagina.',
+    svModes: 'Broninspectiemodi',
+    svOriginalPixels: 'Originele pixels',
+    svHideOcrWords: 'OCR-woordposities verbergen',
+    svShowOcrWords: 'OCR-woordposities weergeven',
+    svOcrWordsAria: 'OCR-woorden op deze pagina',
+    svOcrScope:
+      'Afgeleide OCR-woorden en genummerde posities zijn navigatiehulpmiddelen, geen bewijs van juistheid of onderbouwing. Alleen beschikbare geldige posities worden getoond; weglatingen bewijzen geen volledige OCR. Vergelijk met de bewaarde pixels.',
+    svOcrPositionMissing:
+      'Sommige OCR-posities kunnen niet worden uitgelijnd op deze PDF-pagina en worden niet getoond.',
+    svPageControls: 'Bediening van de bronpagina',
+    svSearchOccurrences:
+      'afgeleide tekstlocaties op deze pagina. Alle voorkomens blijven behouden; geen is een geverifieerde overeenkomst.',
+    svExploreOnly:
+      'Pagina 1 is een startpunt voor verkenning, geen gelokaliseerde verwijzing.',
+    svScroll: 'Schuifbare bronpagina',
+    svPixelsAria: 'Pixels van de bewaarde PDF-pagina',
+    svCanvasFallback:
+      'Gebruik de geëxtraheerde tekst hieronder of controleer het originele document.',
+    svDerivedText:
+      'Geëxtraheerde tekst: afgeleid, geen OCR- of getrouwheidsbeoordeling',
+    svNoText:
+      'Er is geen selecteerbare tekst geëxtraheerd. Dit bewijst geen OCR-dekking of verificatie.',
+    svGeometry: 'Paginageometrie en herkomst',
+    svRenderTimeout:
+      'De weergave van de pagina duurde te lang. Open deze bron opnieuw om het nogmaals te proberen.',
+    svRenderFailed:
+      'Deze pagina kon niet worden weergegeven. Verminder de zoom of selecteer een andere pagina.',
     covOriginalOpening: 'Het geautoriseerde origineel wordt geopend.',
     covOriginalRenderedLead: 'Originele PDF-pagina',
     covOriginalRenderedEnd:
