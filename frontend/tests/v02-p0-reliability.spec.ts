@@ -38,6 +38,7 @@ async function mockDossier(
     ? never
     : import('@playwright/test').Page,
   findings: Record<string, unknown>[],
+  legal_check?: Record<string, unknown>,
 ) {
   const report = {
     schema: 'caseproof-dossier-v1',
@@ -46,6 +47,7 @@ async function mockDossier(
     snapshot_hash: snapshot,
     coverage: { fully_checked: false, unprocessed_regions: 0 },
     findings,
+    ...(legal_check ? { legal_check } : {}),
   };
   await page.addInitScript(() => {
     window.caseproofSession = {
@@ -218,6 +220,119 @@ test('UX-01: unsaved rationale and raw correction edits guard finding switches, 
   );
   await dialog.getByRole('button', { name: 'Rester ici' }).click();
   await expect(correctionTextarea).toHaveValue('Pièce 2, p. 3');
+});
+
+test('R1: legal article switches and excluding filters guard the exact unsaved rationale', async ({
+  page,
+}) => {
+  const failing = 'law-' + 'e'.repeat(64);
+  const matching = 'law-' + 'f'.repeat(64);
+  const legalFinding = (reference_id: string, literal: string) =>
+    baseFinding(reference_id, literal, {
+      finding_kind: 'legal',
+      identity: 'not_assessed',
+      page_mapping: 'unmapped',
+      fidelity: 'not_assessed',
+      visual_assessment: { regions: [] },
+    });
+  const legalRow = (
+    reference_id: string,
+    article: string,
+    status: 'FAIL' | 'PASS',
+  ) => ({
+    reference_id,
+    article,
+    citation: `Art. ${article} C. civ.`,
+    article_excerpt: 'Synthetic source passage.',
+    article_excerpt_truncated: false,
+    reason:
+      status === 'FAIL'
+        ? 'quotation_absent_from_corpus_article_text'
+        : 'quotation_found_verbatim_in_corpus_article',
+    draft_context: 'Synthetic draft passage.',
+    draft_context_truncated: false,
+    corpus_version: 'fixture',
+    source_uri: null,
+    source_sha256: 'c'.repeat(64),
+    region: 'word/document.xml',
+    start: 0,
+    end: 12,
+    quote: 'Synthetic source passage.',
+    status,
+  });
+  await page.route('**/v2/**', (route) => route.fulfill({ json: {} }));
+  await mockDossier(
+    page,
+    [
+      legalFinding(failing, 'Art. 8.5 C. civ.'),
+      legalFinding(matching, 'Art. 8.4 C. civ.'),
+    ],
+    {
+      dataset_scope: 'synthetic_fixture_not_authority',
+      status: 'checked_scope',
+      corpus_pack_sha256: 'd'.repeat(64),
+      skipped_regions: [],
+      scanned_regions: ['word/document.xml'],
+      omitted_rows: 0,
+      claim_support: 'not_assessed',
+      rows: [
+        legalRow(failing, '8.5', 'FAIL'),
+        legalRow(matching, '8.4', 'PASS'),
+      ],
+    },
+  );
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await page.getByRole('tab', { name: /Legal sources/i }).click();
+  const firstSummary = page
+    .locator('summary')
+    .filter({ hasText: 'Art. 8.5 C. civ.' });
+  const secondSummary = page
+    .locator('summary')
+    .filter({ hasText: 'Art. 8.4 C. civ.' });
+  await firstSummary.click();
+  const first = firstSummary.locator('..');
+  await first
+    .getByRole('button', { name: 'Review this legal finding' })
+    .click();
+  const note = first.locator('.review-panel textarea');
+  await note.fill('Do not lose or attach to a different article');
+  await secondSummary.click();
+  const second = secondSummary.locator('..');
+  await second
+    .getByRole('button', { name: 'Review this legal finding' })
+    .click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stay here' }).click();
+  await expect(note).toHaveValue(
+    'Do not lose or attach to a different article',
+  );
+  const passFilter = page.locator('.legal-status-filters button').last();
+  await passFilter.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stay here' }).click();
+  await expect(note).toHaveValue(
+    'Do not lose or attach to a different article',
+  );
+  await second
+    .getByRole('button', { name: 'Review this legal finding' })
+    .click();
+  await dialog.getByRole('button', { name: 'Leave and discard form' }).click();
+  await expect(first.locator('.review-panel textarea')).toHaveCount(0);
+  await expect(second.locator('.review-panel textarea')).toHaveValue('');
+  await second
+    .locator('.review-panel textarea')
+    .fill('Different article rationale');
+  await page.locator('.legal-status-filters button').nth(1).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Leave and discard form' }).click();
+  await page.locator('.legal-status-filters button').first().click();
+  await expect(page.locator('.review-panel textarea')).toHaveCount(0);
+  await secondSummary.click();
+  await second
+    .getByRole('button', { name: 'Review this legal finding' })
+    .click();
+  await expect(second.locator('.review-panel textarea')).toHaveValue('');
 });
 
 test('UX-02 & UX-03: 50 clean + 1 mismatch keeps exact order; 10 unique exhibits selector works without dead legal tabs', async ({

@@ -132,10 +132,29 @@ export function DossierLegalCheck({
                   type="button"
                   className="button button-secondary button-compact"
                   aria-pressed={statusFilter === key}
-                  onClick={() => {
+                  onClick={(event) => {
                     if (statusFilter === key) return;
-                    const apply = () => setStatusFilter(key);
-                    if (dirtyGuard) dirtyGuard.requestTransition(apply);
+                    const hidesSelected =
+                      selected !== null &&
+                      key !== 'ALL' &&
+                      !rows.some(
+                        (row) =>
+                          row.reference_id === selected && row.status === key,
+                      );
+                    const apply = () => {
+                      setStatusFilter(key);
+                      if (hidesSelected) {
+                        setSelected(null);
+                        setInspected(false);
+                      }
+                    };
+                    // This is a local page-level legal review, not an exhibit
+                    // finding. Filters retaining the editor preserve its draft.
+                    if (hidesSelected)
+                      dirtyGuard.requestTransition(apply, {
+                        scope: 'page',
+                        restoreFocus: event.currentTarget,
+                      });
                     else apply();
                   }}
                 >
@@ -236,14 +255,16 @@ export function DossierLegalCheck({
                   <button
                     className="button"
                     type="button"
-                    onClick={() => {
+                    onClick={(event) => {
                       if (selected === row.reference_id) return;
                       const apply = () => {
                         setSelected(row.reference_id);
                         setInspected(false);
                       };
-                      if (dirtyGuard) dirtyGuard.requestTransition(apply);
-                      else apply();
+                      dirtyGuard.requestTransition(apply, {
+                        scope: 'page',
+                        restoreFocus: event.currentTarget,
+                      });
                     }}
                   >
                     {t('dossierLegalReview')}
