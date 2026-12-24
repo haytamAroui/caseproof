@@ -92,6 +92,7 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
             count_line,
             count_scope_lines,
             localized_scope_lines,
+            readable_findings,
         )
         text += "# " + PARTS[0] + "\n\n"
     for label, notice in export_scope_preamble(report):
@@ -113,6 +114,10 @@ def render_dossier_export(report: dict[str, Any], format: str) -> str:
         text += _section("Cited legal sources (claim support not assessed)", report["legal_check"])
     if reviewed:
         text += "# " + PARTS[1] + "\n\n"
+        for index, row in enumerate(readable_findings(report), 1):
+            # Never render an evidence string as active Markdown or HTML.
+            fence = "`" * max(3, 1 + max((len(m) for m in re.findall(r"`+", row)), default=0))
+            text += f"### Finding / Constat / Vaststelling {index}\n\n{fence}text\n{row}\n{fence}\n\n"
     text += _section(
         "Literal and translation assessments",
         [

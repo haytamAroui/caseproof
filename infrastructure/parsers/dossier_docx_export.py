@@ -22,6 +22,7 @@ from application.litigation.review_receipt import (
     count_scope_lines,
     localized_label,
     localized_scope_lines,
+    localized_state,
     receipt_locale,
 )
 from infrastructure.parsers.docx_edit_targets import select_editable_paragraph
@@ -226,12 +227,12 @@ def annotated_docx(original: bytes, report: dict[str, Any]) -> bytes:
             paragraph.appendChild(properties)
             header = element("r")
             style_run(header, label=True, heading=heading)
-            run_text(header, localized_label(label, language) + (" : " if language == "fr" and value is not None else ": " if value is not None else ""))
+            run_text(header, localized_label(label, language) + (" : " if language == "fr" and value is not None else ": " if value is not None else ""))
             paragraph.appendChild(header)
             if value is not None:
                 content = element("r")
                 style_run(content, label=False, heading=False, mono="SHA-256" in label)
-                run_text(content, scalar(value))
+                run_text(content, scalar(localized_state(label, value, language)))
                 paragraph.appendChild(content)
             body.insertBefore(paragraph, section)
 

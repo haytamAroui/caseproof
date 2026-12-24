@@ -178,3 +178,89 @@ def localized_label(label: str, language: str) -> str:
     if language not in ("fr", "nl") or label not in _LABELS:
         return label
     return f"{_LABELS[label][0 if language == 'fr' else 1]} ({label})"
+
+# The technical enum is retained in parentheses; only its reader-facing
+# description is translated. Evidence strings and user decisions stay verbatim.
+_STATE_COPY: dict[str, tuple[str, str]] = {
+    "not_assessed": ("Non évalué", "Niet beoordeeld"),
+    "not_in_inventory": ("Pièce absente de l’inventaire", "Stuk ontbreekt in inventaris"),
+    "source_missing": ("Source indisponible", "Bron onbeschikbaar"),
+    "ambiguous": ("Identité ambiguë", "Identiteit dubbelzinnig"),
+    "resolved": ("Pièce identifiée", "Stuk geïdentificeerd"),
+    "mapped": ("Page localisée", "Pagina gelokaliseerd"),
+    "unmapped": ("Page non localisée", "Pagina niet gelokaliseerd"),
+    "conflicting": ("Pagination contradictoire", "Tegenstrijdige paginering"),
+    "ocr_unreliable": ("OCR non fiable", "OCR onbetrouwbaar"),
+    "representation_conflict": ("Représentations contradictoires", "Tegenstrijdige representaties"),
+    "translation_review_required": ("Traduction à examiner", "Vertaling te beoordelen"),
+    "multiple_matches": ("Plusieurs occurrences", "Meerdere overeenkomsten"),
+    "exact_match": ("Correspondance littérale", "Letterlijke overeenkomst"),
+    "quote_not_found": ("Citation non retrouvée", "Citaat niet gevonden"),
+    "supported": ("Soutien humain enregistré", "Menselijke onderbouwing geregistreerd"),
+    "qualified": ("Avec réserve humaine", "Met menselijk voorbehoud"),
+    "contradicted": ("Contradiction humaine enregistrée", "Menselijke tegenspraak geregistreerd"),
+    "CONFIRMED_SUPPORTED": ("Soutien confirmé par le réviseur", "Onderbouwing bevestigd door beoordelaar"),
+    "CONFIRMED_QUALIFIED": ("Réserve confirmée par le réviseur", "Voorbehoud bevestigd door beoordelaar"),
+    "CONFIRMED_CONTRADICTED": ("Contradiction confirmée par le réviseur", "Tegenspraak bevestigd door beoordelaar"),
+    "PASS": ("Correspondance du texte contrôlé", "Overeenkomst gecontroleerde tekst"),
+    "FAIL": ("Écart du texte contrôlé", "Afwijking gecontroleerde tekst"),
+    "UNVERIFIED": ("Non vérifié", "Niet geverifieerd"),
+    "UNDETERMINED": ("Indéterminé", "Onbepaald"),
+    "partial_review": ("Revue partielle", "Gedeeltelijke beoordeling"),
+    "complete_review": ("Tous les constats détectés examinés", "Alle gedetecteerde vaststellingen beoordeeld"),
+}
+
+
+def localized_state(label: str, value: Any, language: str) -> Any:
+    if (language not in ("fr", "nl") or not isinstance(value, str)
+            or label not in ("Identity", "Page mapping", "Literal fidelity", "Human support state",
+                             "Legal text check", "Automated legal support", "Decision",
+                             "Reviewed release scope", "Review scope")):
+        return value
+    copy = _STATE_COPY.get(value)
+    return f"{copy[0 if language == 'fr' else 1]} ({value})" if copy else value
+
+
+def readable_findings(report: dict[str, Any]) -> tuple[str, ...]:
+    """Independent dimensions and attributable review near each finding.
+
+    Render these strings ONLY as inert text, never as Markdown/HTML syntax.
+    Technical detail remains in canonical JSON and separate evidence blocks.
+    """
+    language = receipt_locale(report)
+    not_recorded = {"en": "No saved decision for this finding.",
+                    "fr": "Aucune décision enregistrée pour ce constat.",
+                    "nl": "Geen opgeslagen beslissing voor deze vaststelling."}[language]
+    labels = (
+        ("reference_id", "Reference ID"), ("literal", "Literal citation"),
+        ("identity", "Identity"), ("page_mapping", "Page mapping"),
+        ("fidelity", "Literal fidelity"), ("support", "Human support state"),
+        ("version_id", "Preserved source version"), ("source_sha256", "Source SHA-256"),
+        ("pdf_page", "Physical PDF page"), ("printed_page", "Printed page"), ("bundle_page", "Bundle page"),
+        ("quoted_text", "Quoted text"), ("legal_status", "Legal text check"),
+        ("legal_reason", "Legal text check reason"), ("legal_corpus_version", "Pinned law version"),
+        ("legal_corpus_text_sha256", "Pinned law text SHA-256"),
+    )
+    by_ref: dict[str, list[dict[str, Any]]] = {}
+    for decision in report.get("human_decisions", []):
+        if isinstance(decision, dict) and isinstance(decision.get("reference_id"), str):
+            by_ref.setdefault(decision["reference_id"], []).append(decision)
+    rows: list[str] = []
+    for finding in report.get("findings", []):
+        if not isinstance(finding, dict):
+            raise ValueError("invalid readable finding")
+        lines = [f"{localized_label(label, language)}: {localized_state(label, finding[key], language)}"
+                 for key, label in labels if key in finding and finding[key] is not None]
+        lines.append(f"{localized_label('Automated legal support', language)}: "
+                     f"{localized_state('Automated legal support', 'not_assessed', language)}")
+        decisions = by_ref.get(str(finding.get("reference_id")), [])
+        if not decisions:
+            lines.append(not_recorded)
+        for decision in decisions:
+            for field, label in (("decision", "Decision"), ("reviewer_id", "Reviewer identity"),
+                                 ("timestamp", "Review timestamp"), ("request_id", "Review request ID"),
+                                 ("rationale", "Rationale")):
+                if field in decision and decision[field] is not None:
+                    lines.append(f"{localized_label(label, language)}: {localized_state(label, decision[field], language)}")
+        rows.append("\n".join(lines))
+    return tuple(rows)

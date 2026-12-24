@@ -278,6 +278,7 @@ def test_readable_localized_receipt_separates_scope_and_untested_ai(language, la
         assert "Revue partielle." in receipt and "Gedeeltelijke beoordeling." in receipt
         assert "Couverture Word incomplète" in receipt and "Word-dekking onvolledig" in receipt
         assert "separate frozen manifest" in receipt
+        assert ("Correspondance littérale" if language == "fr" else "Letterlijke overeenkomst") in receipt
         assert "UNSCOPED_SUMMARY_MUST_STAY_OUT" not in receipt
         assert receipt.index("Part 1") < receipt.index("Part 2") < receipt.index("Part 3") < receipt.index("Part 4")
     assert Document(io.BytesIO(word)).paragraphs[0].text == "Preserved draft"
