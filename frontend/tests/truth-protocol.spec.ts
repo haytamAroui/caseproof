@@ -1,5 +1,14 @@
-import { readFile } from 'node:fs/promises';
-import { test, expect, type Page } from '@playwright/test';
+import {
+  readFile,
+  mkdir,
+  mkdtemp,
+  writeFile,
+  realpath,
+  rm,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, basename, dirname } from 'node:path';
+import { test, expect, chromium, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
 const caseId = '11111111-1111-4111-8111-111111111111';
@@ -463,7 +472,7 @@ function lunaPayload() {
   };
 }
 
-test.beforeEach(async ({ page }) => {
+async function installTruthFixtures(page: Page) {
   await page.addInitScript(() => {
     window.caseproofSession = {
       getBearer: async () => 'synthetic-truth-protocol',
@@ -545,8 +554,28 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
+  await page.route('**/viewer/regions', (r) =>
+    r.fulfill({
+      json: {
+        schema: 'caseproof-raster-overlays-v1',
+        snapshot_hash: snapshot,
+        original_sha256: pdfSource.sha256,
+        source_version_id: 'source',
+        regions: [],
+        unassessed_region_count: 0,
+        interpretation: 'navigation_only_never_a_verdict',
+      },
+    }),
+  );
   await page.route('**/original', (r) =>
-    r.fulfill({ contentType: 'application/pdf', body: originalPdf }),
+    r.fulfill({
+      contentType: 'application/pdf',
+      body: originalPdf,
+      headers: {
+        'X-CaseProof-Snapshot': snapshot,
+        'X-CaseProof-Original-SHA256': pdfSource.sha256,
+      },
+    }),
   );
   await page.route('**/dossier/snapshots/*/corrections', (r) =>
     r.fulfill({
@@ -559,7 +588,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/dossier/snapshots/*/reviewed-eu', (r) =>
     r.fulfill({ status: 404, json: { detail: 'none' } }),
   );
-});
+}
+
+test.beforeEach(async ({ page }) => installTruthFixtures(page));
 
 test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL labels, greyscale signifiers, T6 scope, T7 actor+timestamp, T8 UNVERIFIED, T9 canvas filter, T10 forbidden words, WCAG 1.4.11 borders', async ({
   page,
@@ -582,6 +613,9 @@ test('Truth Rules T2–T11 (AI-off): dimensions, no global score, EN/FR/NL label
   // Wait for PDF canvas and overview bar.
   const canvas = page.locator('.source-viewer canvas').first();
   await expect(canvas).toBeVisible();
+  await expect(page.locator('.viewer-status-bar')).toContainText(
+    'Source page rendered.',
+  );
   await expect
     .poll(async () => (await evidenceFilters(page)).nonwhite)
     .toBeGreaterThan(10);
@@ -1064,7 +1098,7 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
   await expect(aiTab).toBeVisible();
   await aiTab.click();
 
-  // T1: No [data-origin="ai"] carries data-tone="success" or ✓, and uses dashed border.
+  // T1: no AI-origin status carries a pass, and the actual advisory wrapper is dotted.
   const aiCards = page.locator('[data-origin="ai"]');
   await expect(aiCards.first()).toBeVisible();
   await expect(
@@ -1085,6 +1119,14 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
   expect(selectedGrant).toBe(true);
   expect(selectedDispatches).toBe(1);
 
+  const panel = page.locator('.ai-review-panel, .ai-advisory-card');
+  await expect(panel.first()).toBeVisible();
+  for (const wrapper of await panel.all()) {
+    if (await wrapper.isVisible())
+      expect(
+        await wrapper.evaluate((el) => getComputedStyle(el).borderTopStyle),
+      ).toBe('dotted');
+  }
   const aiCheck = await aiCards.evaluateAll((els) =>
     els.map((el) => ({
       tone: el.getAttribute('data-tone'),
@@ -1122,4 +1164,184 @@ test('Truth Rules T1 & T12 (AI-enabled): consent discloses scope/recipient/5min/
   await expect(withdrawBtn).toBeVisible();
   await withdrawBtn.click();
   await expect.poll(() => revokeCalled).toBe(true);
+});
+
+// Resolve and validate the uniquely-created temporary test profile before
+// removing it; never inspect or delete any installed browser user profile.
+async function removeZoomProfile(sandbox: string) {
+  const realSandbox = await realpath(sandbox);
+  const realTemp = await realpath(tmpdir());
+  if (
+    dirname(realSandbox) !== realTemp ||
+    !basename(realSandbox).startsWith('caseproof-browser-zoom-')
+  )
+    throw Error('Refusing to remove unexpected path');
+  await rm(realSandbox, { recursive: true, force: true });
+}
+
+test('genuine Chromium tab zoom 200% keeps original review evidence accessible in FR and NL', async ({
+  browserName,
+  baseURL,
+}, testInfo) => {
+  test.skip(
+    browserName !== 'chromium',
+    'Chrome tabs.setZoom extension is Chromium-specific; no browser zoom result on this platform',
+  );
+  test.setTimeout(90_000);
+  if (!baseURL) throw Error('A synthetic local baseURL is required');
+  // No existing browser profile or extension is touched. Only this test's
+  // temporary Chromium profile can load this inert MV3 test helper.
+  const sandbox = await mkdtemp(join(tmpdir(), 'caseproof-browser-zoom-'));
+  const extension = join(sandbox, 'extension');
+  const profile = join(sandbox, 'profile');
+  let context:
+    Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
+  try {
+    await mkdir(extension);
+    await writeFile(
+      join(extension, 'manifest.json'),
+      JSON.stringify({
+        manifest_version: 3,
+        name: 'CaseProof local browser zoom test',
+        version: '1.0',
+        permissions: ['tabs'],
+        background: { service_worker: 'worker.js' },
+      }),
+    );
+    await writeFile(
+      join(extension, 'worker.js'),
+      'chrome.runtime.onInstalled.addListener(() => {});',
+    );
+    context = await chromium.launchPersistentContext(profile, {
+      channel: 'chromium',
+      headless: true,
+      baseURL,
+      viewport: null,
+      args: [
+        '--window-size=1440,900',
+        `--disable-extensions-except=${extension}`,
+        `--load-extension=${extension}`,
+      ],
+    });
+    const worker =
+      context
+        .serviceWorkers()
+        .find((w) => w.url().startsWith('chrome-extension://')) ??
+      (await context.waitForEvent('serviceworker', {
+        predicate: (w) => w.url().startsWith('chrome-extension://'),
+        timeout: 15000,
+      }));
+    const page = context.pages()[0] ?? (await context.newPage());
+    await installTruthFixtures(page);
+    await page.route('**/deep-review/**', (r) =>
+      r.fulfill({
+        status: 404,
+        json: { detail: 'AI disabled in synthetic zoom test' },
+      }),
+    );
+    await page.goto(
+      `/workspace/matters/${caseId}/briefs/${briefId}?snapshot=${snapshot}&finding=r-match`,
+    );
+    await page.getByRole('button', { name: 'Connect session' }).click();
+    await expect(page.locator('.report-overview-bar')).toBeVisible();
+    const geometry = () =>
+      page.evaluate(() => ({
+        width: innerWidth,
+        height: innerHeight,
+        dpr: devicePixelRatio,
+        visualScale: visualViewport?.scale ?? 1,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      }));
+    const normal = await geometry();
+    expect(normal.width).toBeGreaterThanOrEqual(1280);
+    // Browser extension API, not viewport resizing, CSS zoom, or CDP pinch zoom.
+    // Verify both the actual reported zoom factor and the real change to layout CSS
+    // viewport / devicePixelRatio. visualViewport.scale remains desktop (1).
+    const setTabZoom = async (factor: number) =>
+      worker.evaluate(
+        async ({ url, factor }) => {
+          const chromeApi = (
+            globalThis as unknown as {
+              chrome: {
+                tabs: {
+                  query: (
+                    query: Record<string, never>,
+                  ) => Promise<{ id?: number; url?: string }[]>;
+                  setZoom: (id: number, factor: number) => Promise<void>;
+                  getZoom: (id: number) => Promise<number>;
+                };
+              };
+            }
+          ).chrome;
+          const tab = (await chromeApi.tabs.query({})).find(
+            (t) => t.url === url,
+          );
+          if (tab?.id === undefined) throw new Error('test tab not found');
+          await chromeApi.tabs.setZoom(tab.id, factor);
+          return chromeApi.tabs.getZoom(tab.id);
+        },
+        { url: page.url(), factor },
+      );
+    expect(await setTabZoom(2)).toBe(2);
+    await expect
+      .poll(async () => (await geometry()).dpr / normal.dpr)
+      .toBeCloseTo(2, 1);
+    await expect
+      .poll(async () => (await geometry()).width / normal.width)
+      .toBeLessThan(0.6);
+    const twice = await geometry();
+    expect(twice.visualScale).toBeCloseTo(1, 1);
+    const measurements: Record<string, unknown> = {
+      method: 'chrome.tabs.setZoom(tab.id,2)',
+      normal,
+      factor: 2,
+      geometry: twice,
+      locales: {},
+    };
+    const localeMetrics: Record<string, unknown> = {};
+    for (const lang of ['FR', 'NL'] as const) {
+      await page.getByRole('button', { name: lang, exact: true }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const switcher = page.locator('.mobile-pane-switcher');
+      await expect(switcher).toBeInViewport();
+      const pane = await switcher.boundingBox();
+      expect(pane).not.toBeNull();
+      expect(pane!.y + pane!.height).toBeLessThanOrEqual(
+        (await geometry()).height,
+      );
+      await switcher.getByRole('button').nth(2).click();
+      const canvas = page.locator('.source-viewer canvas').first();
+      await expect(canvas).toBeInViewport({ ratio: 0.05 });
+      await expect(page.locator('.viewer-status-bar')).toContainText(
+        lang === 'FR' ? 'Page originale affichée.' : 'Bronpagina weergegeven.',
+      );
+      await expect
+        .poll(async () => (await evidenceFilters(page)).nonwhite)
+        .toBeGreaterThan(10);
+      const rendered = await evidenceFilters(page);
+      requireOriginalVisual(rendered, rendered.pixels);
+      const resized = await geometry();
+      expect(resized.overflow).toBeLessThanOrEqual(1);
+      const box = await canvas.boundingBox();
+      localeMetrics[lang] = {
+        ...resized,
+        pane,
+        source: box,
+        nonwhite_pixels: rendered.nonwhite,
+      };
+      await testInfo.attach(`actual-browser-zoom-200-${lang}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+    measurements.locales = localeMetrics;
+    await testInfo.attach('genuine-browser-zoom-metrics', {
+      body: JSON.stringify(measurements, null, 2),
+      contentType: 'application/json',
+    });
+    expect(await setTabZoom(1)).toBe(1);
+  } finally {
+    await context?.close();
+    await removeZoomProfile(sandbox);
+  }
 });

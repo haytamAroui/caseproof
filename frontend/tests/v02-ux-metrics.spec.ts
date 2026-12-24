@@ -160,7 +160,7 @@ const VIEWPORTS = [
   { name: '320x844', width: 320, height: 844 },
 ] as const;
 
-test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 200% zoom, forced-colors, reduced-motion, axe)', async ({
+test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narrow resize, forced-colors, reduced-motion, axe)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -320,13 +320,14 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 200% zoom, 
     vpMetrics[vp.name] = entry;
   }
 
-  // 200% zoom check (720px logical width @ 1440px)
+  // A narrow resize is only a responsive layout check, NOT physical browser zoom.
+  // Genuine Chromium desktop zoom is tested in truth-protocol.spec.ts.
   await page.setViewportSize({ width: 720, height: 450 });
-  const zoomOverflow = await page.evaluate(
+  const narrowOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
-  vpMetrics['zoom_200_720x450'] = { overflow_px: zoomOverflow };
-  expect(zoomOverflow).toBeLessThanOrEqual(1);
+  vpMetrics['narrow_resize_720x450'] = { overflow_px: narrowOverflow };
+  expect(narrowOverflow).toBeLessThanOrEqual(1);
 
   // FR & NL zero-overflow + axe serious/critical check
   await page.setViewportSize({ width: 1440, height: 900 });
