@@ -33,7 +33,10 @@ function consentReceipt(
     ...policy,
     queue_item_id: item,
     status,
-    expires_at: status === 'granted' ? '2099-12-01T10:00:00Z' : null,
+    expires_at:
+      status === 'granted'
+        ? new Date(Date.now() + 300_000).toISOString()
+        : null,
   };
 }
 
@@ -699,6 +702,9 @@ for (const lang of ['fr', 'nl'] as const) {
     'engine-only',
     'changed-draft',
     'uncertain-receipt',
+    'expired-receipt',
+    'expires-during-review',
+    'revoke-in-flight',
   ] as const) {
     test(`[${lang.toUpperCase()}] Verify records human consent only for the disclosed Word revision (${mode})`, async ({
       page,
@@ -707,6 +713,16 @@ for (const lang of ['fr', 'nl'] as const) {
       let checked = false,
         granted = false,
         providerStubDispatches = 0;
+      let regranting = false;
+      let revoked = false;
+      let releaseRun!: () => void;
+      const runGate = new Promise<void>((resolve) => {
+        releaseRun = resolve;
+      });
+      const expectsRun =
+        mode === 'grant' ||
+        mode === 'expires-during-review' ||
+        mode === 'revoke-in-flight';
       const snapshotReport = {
         ...makeReport(lang, briefV1, snapV1),
         sources: [
@@ -795,30 +811,51 @@ for (const lang of ['fr', 'nl'] as const) {
           ...policy,
           queue_item_id: null,
         });
-        expect(mode === 'grant' || mode === 'uncertain-receipt').toBe(true);
+        if (route.request().method() === 'DELETE') {
+          revoked = true;
+          return route.fulfill({ json: consentReceipt(null, 'revoked') });
+        }
+        expect(
+          regranting ||
+            expectsRun ||
+            mode === 'uncertain-receipt' ||
+            mode === 'expired-receipt',
+        ).toBe(true);
         granted = true;
+        const receipt = consentReceipt(null);
         return route.fulfill({
           json:
-            mode === 'uncertain-receipt'
-              ? { ...consentReceipt(null), snapshot_hash: snapV2 }
-              : consentReceipt(null),
+            !regranting && mode === 'uncertain-receipt'
+              ? { ...receipt, snapshot_hash: snapV2 }
+              : !regranting && mode === 'expired-receipt'
+                ? {
+                    ...receipt,
+                    expires_at: new Date(Date.now() - 10_000).toISOString(),
+                  }
+                : receipt,
         });
       });
-      await page.route('**/deep-review/luna-queue', (route) => {
+      await page.route('**/deep-review/luna-queue', async (route) => {
         expect(checked).toBe(true);
-        expect(mode).toBe('grant');
+        expect(regranting || expectsRun).toBe(true);
         expect(granted).toBe(true);
         if (granted) providerStubDispatches++;
-        return route.fulfill({
-          json: granted
-            ? makeQueue(lang, briefV1, snapV1)
-            : makeQueue(lang, briefV1, snapV1, {
-                status: 'unavailable',
-                unavailableReason: 'authorization_missing',
-                claims: [],
-              }),
-        });
+        if (mode === 'revoke-in-flight') await runGate;
+        return route
+          .fulfill({
+            json: granted
+              ? makeQueue(lang, briefV1, snapV1)
+              : makeQueue(lang, briefV1, snapV1, {
+                  status: 'unavailable',
+                  unavailableReason: 'authorization_missing',
+                  claims: [],
+                }),
+          })
+          .catch((err) => {
+            if (!revoked) throw err;
+          });
       });
+      if (mode === 'expires-during-review') await page.clock.install();
       await page.goto(`${intakePath}?lang=${lang}`);
       await page.getByRole('button', { name: 'Connect session' }).click();
       const names =
@@ -844,7 +881,7 @@ for (const lang of ['fr', 'nl'] as const) {
       await expect(
         page.getByRole('heading', { name: copy.engineHeading }),
       ).toBeVisible();
-      if (mode === 'grant') {
+      if (expectsRun) {
         await page
           .getByRole('tab', {
             name: lang === 'fr' ? /Revue IA/ : /AI-beoordeling/,
@@ -852,15 +889,59 @@ for (const lang of ['fr', 'nl'] as const) {
           .click();
       }
       const region = page.getByRole('region', { name: copy.passagesHeading });
-      if (mode === 'grant') {
+      if (mode === 'revoke-in-flight') {
+        await expect(
+          region.getByText(copy.runningText, { exact: false }),
+        ).toBeVisible();
+        await region
+          .getByRole('button', {
+            name:
+              lang === 'fr'
+                ? 'Retirer l’autorisation d’analyse'
+                : 'Toestemming voor analyse intrekken',
+          })
+          .click();
+        await expect.poll(() => revoked).toBe(true);
+        releaseRun();
+        await expect(region.getByText(copy.omissionQuote)).toHaveCount(0);
+        await page
+          .getByRole('tab', {
+            name: lang === 'fr' ? /Sources juridiques/ : /Juridische bronnen/,
+          })
+          .click();
+        await page
+          .getByRole('tab', {
+            name: lang === 'fr' ? /Revue IA/ : /AI-beoordeling/,
+          })
+          .click();
+        expect(providerStubDispatches).toBe(1);
+      } else if (expectsRun) {
         await expect(
           region.getByText(copy.analyzedLabel, { exact: true }),
         ).toBeVisible();
+        if (mode === 'expires-during-review') {
+          await page.clock.fastForward(300_001);
+          await expect(
+            region.getByText(
+              lang === 'fr' ? /Autorisation expirée/ : /Toestemming verlopen/,
+            ),
+          ).toBeVisible();
+          await expect(region.getByText(copy.omissionQuote)).toHaveCount(0);
+          expect(providerStubDispatches).toBe(1);
+        }
       } else {
         await expect(region).toHaveCount(0);
       }
-      expect(granted).toBe(mode === 'grant' || mode === 'uncertain-receipt');
-      if (mode === 'changed-draft' || mode === 'uncertain-receipt') {
+      expect(granted).toBe(
+        expectsRun ||
+          mode === 'uncertain-receipt' ||
+          mode === 'expired-receipt',
+      );
+      if (
+        mode === 'changed-draft' ||
+        mode === 'uncertain-receipt' ||
+        mode === 'expired-receipt'
+      ) {
         await expect(
           page.getByText(
             lang === 'fr'
@@ -870,7 +951,50 @@ for (const lang of ['fr', 'nl'] as const) {
           ),
         ).toBeVisible();
       }
-      expect(providerStubDispatches).toBe(mode === 'grant' ? 1 : 0);
+      expect(providerStubDispatches).toBe(expectsRun ? 1 : 0);
+      // A real user can decline, or lose the receipt, then explicitly grant on
+      // the same frozen revision. The old negative choice cannot latch forever.
+      if (
+        mode === 'engine-only' ||
+        mode === 'uncertain-receipt' ||
+        mode === 'expired-receipt'
+      ) {
+        const article = page
+          .locator('summary')
+          .filter({ hasText: copy.articleCite });
+        await article.click();
+        await article
+          .locator('..')
+          .getByRole('button', {
+            name:
+              lang === 'fr'
+                ? 'Examiner ce constat juridique'
+                : 'Deze juridische bevinding beoordelen',
+          })
+          .click();
+        await expect(page.locator('[data-origin="ai"]')).toHaveCount(0);
+        await page.goBack();
+        await expect(
+          page.getByRole('button', { name: names[0]!, exact: true }),
+        ).toBeVisible();
+        checked = false;
+        granted = false;
+        regranting = true;
+        await page
+          .getByRole('button', { name: names[0]!, exact: true })
+          .click();
+        await expect.poll(() => providerStubDispatches).toBe(1);
+        await page
+          .getByRole('tab', {
+            name: lang === 'fr' ? /Revue IA/ : /AI-beoordeling/,
+          })
+          .click();
+        await expect(
+          region.getByText(copy.analyzedLabel, { exact: true }),
+        ).toBeVisible();
+        expect(granted).toBe(true);
+        expect(providerStubDispatches).toBe(1);
+      }
     });
   }
 

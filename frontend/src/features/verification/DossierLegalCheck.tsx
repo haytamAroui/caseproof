@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { ApiClient, DossierView, FindingView } from '../../shared/api';
+import { workbenchCopy } from './workbenchCopy';
 import { useLocale } from '../../shared/i18n';
 import { FrozenStatutorySource } from './FrozenStatutorySource';
 import { OriginalPublicationSource } from './OriginalPublicationSource';
@@ -16,6 +17,7 @@ export function DossierLegalCheck({
   findings,
   historical,
   aiEnabled = true,
+  legacyAdviceEnabled = aiEnabled,
   renderReview,
 }: {
   check: DossierView['legal_check'];
@@ -24,6 +26,7 @@ export function DossierLegalCheck({
   findings: FindingView[];
   historical: boolean;
   aiEnabled?: boolean;
+  legacyAdviceEnabled?: boolean;
   renderReview?:
     | ((
         finding: FindingView,
@@ -33,7 +36,8 @@ export function DossierLegalCheck({
       ) => ReactNode)
     | undefined;
 }) {
-  const { t, legalStatusLabel } = useLocale();
+  const { t, locale, legalStatusLabel } = useLocale();
+  const copy = workbenchCopy[locale];
   const dirtyGuard = useDirtyGuard();
   const reasonLabel = (reason: string): string => {
     switch (reason) {
@@ -159,6 +163,10 @@ export function DossierLegalCheck({
                 {check.claim_support === 'not_assessed'
                   ? ` · ${t('legalArgumentNotChecked')}`
                   : ''}
+                {(row.status === 'UNVERIFIED' ||
+                  row.status === 'UNDETERMINED') && (
+                  <> · {reasonLabel(row.reason)}</>
+                )}
                 {row.semantic_advisory
                   ? ` · ${t('dossierPossibleOverstatement')}`
                   : ''}
@@ -258,23 +266,26 @@ export function DossierLegalCheck({
                     row.article_excerpt &&
                     !row.article_excerpt_truncated && (
                       <div key={scope.snapshot + ':' + row.reference_id}>
-                        <LegalModelAdvisory
-                          api={api}
-                          scope={{
-                            ...scope,
-                            corpusHash: check.corpus_pack_sha256,
-                          }}
-                          row={row}
-                        />
-                        <SelectedClaimAdvisory
-                          api={api}
-                          scope={{
-                            ...scope,
-                            corpusHash: check.corpus_pack_sha256,
-                          }}
-                          row={row}
-                          aiEnabled={aiEnabled}
-                        />
+                        {legacyAdviceEnabled && (
+                          <LegalModelAdvisory
+                            api={api}
+                            scope={{
+                              ...scope,
+                              corpusHash: check.corpus_pack_sha256,
+                            }}
+                            row={row}
+                          />
+                        )}
+                        {aiEnabled && (
+                          <SelectedClaimAdvisory
+                            api={api}
+                            scope={{
+                              ...scope,
+                              corpusHash: check.corpus_pack_sha256,
+                            }}
+                            row={row}
+                          />
+                        )}
                       </div>
                     )}
                   {renderReview(review, historical, inspected, undefined)}
@@ -309,12 +320,16 @@ export function DossierLegalCheck({
           </section>
         </details>
       )}
+      {((check.omitted_rows ?? 0) > 0 || check.skipped_regions.length > 0) && (
+        <p className="small">
+          {copy.omitted}: {check.omitted_rows} · {copy.skippedRegions}:{' '}
+          {check.skipped_regions.length}
+        </p>
+      )}
       {check.unassessed_article_inventory &&
         (unassessedCount > 0 ||
           check.unassessed_article_inventory.omitted_locations > 0 ||
-          check.unassessed_article_inventory.skipped_regions.length > 0) &&
-        (check.status === 'not_configured' ||
-          check.status === 'corpus_unavailable') && (
+          check.unassessed_article_inventory.skipped_regions.length > 0) && (
           <details className="legal-secondary-disclosure">
             <summary>
               {t('lawUnassessedSummary')} ({unassessedCount})

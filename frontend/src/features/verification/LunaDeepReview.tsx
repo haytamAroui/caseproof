@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { passReason } from './workbenchCopy';
 import { useLocale } from '../../shared/i18n';
 import { Button, Notice } from '../../shared/ui';
 import { compareExhibits, type ExhibitReading } from './exhibitComparison';
@@ -20,7 +21,7 @@ type QueueFilter = 'all' | 'pass1' | 'pass2' | 'uncited' | 'eligible';
  * Switching tabs never unmounts or aborts the parent hook's in-flight request.
  */
 export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
-  const { t, legalStatusLabel } = useLocale();
+  const { t, locale, legalStatusLabel } = useLocale();
   const consentDescriptionId = useId();
   const [filter, setFilter] = useState<QueueFilter>('all');
 
@@ -31,6 +32,8 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
     linkStates,
     withdrawal,
     consentPolicy,
+    consentState,
+    expiresAt,
     refreshQueue,
     withdrawAuthorization,
     examineSourceLink,
@@ -85,11 +88,55 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
       data-origin="ai"
     >
       <h2>{t('lunaDeepReviewTitle')}</h2>
-      {withdrawal === 'confirmed' && (
+      {(withdrawal === 'confirmed' || consentState === 'revoked') && (
         <Notice>{t('lunaConsentWithdrawn')}</Notice>
       )}
-      {withdrawal === 'error' && (
+      {(withdrawal === 'error' ||
+        consentState === 'withdrawal_unconfirmed') && (
         <Notice error>{t('lunaConsentWithdrawalUnconfirmed')}</Notice>
+      )}
+      {consentState === 'expired' && (
+        <Notice>
+          {
+            {
+              fr: 'Autorisation expirée. Aucun nouvel extrait ne sera envoyé. Revenez à la vérification pour autoriser cette version à nouveau.',
+              nl: 'Toestemming verlopen. Er worden geen nieuwe fragmenten verzonden. Ga terug naar de verificatie om deze versie opnieuw toe te staan.',
+              en: 'Consent expired. No new excerpts will be sent. Return to verification to authorize this revision again.',
+            }[locale]
+          }
+        </Notice>
+      )}
+      {consentState === 'policy_changed' && (
+        <Notice>
+          {
+            {
+              fr: 'La destination du traitement a changé. Vérifiez les nouvelles conditions avant de relancer.',
+              nl: 'De bestemming van de verwerking is gewijzigd. Controleer de nieuwe voorwaarden vóór een nieuwe analyse.',
+              en: 'The processing destination changed. Review the new terms before restarting.',
+            }[locale]
+          }
+        </Notice>
+      )}
+      {consentState === 'authorization_missing' && !queue && (
+        <Notice>{t('lunaDeepReviewUnavailable_authorization_missing')}</Notice>
+      )}
+      {expiresAt !== null && (
+        <p className="small">
+          {
+            {
+              fr: 'Dernière autorisation confirmée : expiration prévue à',
+              nl: 'Laatst bevestigde toestemming: vervalt om',
+              en: 'Last confirmed consent: scheduled to expire at',
+            }[locale]
+          }{' '}
+          <time dateTime={new Date(expiresAt).toISOString()}>
+            {new Intl.DateTimeFormat(locale, {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            }).format(new Date(expiresAt))}
+          </time>
+        </p>
       )}
       {withdrawal !== 'confirmed' && phase === 'running' && (
         <p role="status">{t('lunaDeepReviewRunning')}</p>
@@ -180,7 +227,15 @@ export function LunaDeepReview({ state }: { state: LunaDeepReviewState }) {
             <ul>
               {queue.coverage.paragraphs.map((p) => (
                 <li key={p.ordinal}>
-                  <strong>§{p.ordinal}</strong> — {stateLabel(p.state)}
+                  <strong>§{p.ordinal}</strong> · {stateLabel(p.state)}
+                  <small>
+                    {' '}
+                    · {passReason(locale, p.pass1Status)}
+                    {p.pass2Status !== 'not_run' &&
+                    p.pass2Status !== p.pass1Status
+                      ? ' · ' + passReason(locale, p.pass2Status)
+                      : ''}
+                  </small>
                 </li>
               ))}
             </ul>

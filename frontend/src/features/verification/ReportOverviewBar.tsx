@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { workbenchCopy } from './workbenchCopy';
 import { useLocale, type ResultCategory } from '../../shared/i18n';
 import { IconTone } from '../../shared/ui';
 import {
@@ -50,12 +51,22 @@ function CopyableHash({ label, hash }: { label: string; hash: string }) {
 export function ReportOverviewBar({
   snapshotHash,
   corpusHash,
+  matterTitle,
+  revisionId,
+  draftFilename,
+  legalCount,
+  unknownLegalCount,
   triageCounts,
   showCounts,
   activeFilter,
   onToggleCategory,
 }: {
   snapshotHash: string;
+  matterTitle?: string | undefined;
+  revisionId?: string | undefined;
+  draftFilename?: unknown;
+  legalCount?: number | undefined;
+  unknownLegalCount?: number | undefined;
   corpusHash?: string | null | undefined;
   triageCounts: Record<ResultCategory, number>;
   showCounts: boolean;
@@ -63,16 +74,43 @@ export function ReportOverviewBar({
     'attention' | 'all' | ResultCategory | FilterableFailureBannerKind;
   onToggleCategory: (category: ResultCategory) => void;
 }) {
-  const { t, categoryLabel } = useLocale();
+  const { t, locale, categoryLabel } = useLocale();
+  const copy = workbenchCopy[locale];
 
   return (
     <div className="report-overview-bar">
       <div className="report-provenance-line">
+        {matterTitle && (
+          <span>
+            {copy.matter}: <strong>{matterTitle}</strong>
+          </span>
+        )}
+        {revisionId && (
+          <span className="small" title={revisionId}>
+            {copy.revision}:{' '}
+            {typeof draftFilename === 'string' && draftFilename
+              ? draftFilename + ' · '
+              : ''}
+            <code>{shortHash(revisionId)}</code>
+          </span>
+        )}
         <CopyableHash label={t('wbSnapshotShortLabel')} hash={snapshotHash} />
         {corpusHash && (
           <CopyableHash label={t('wbCorpusShortLabel')} hash={corpusHash} />
         )}
       </div>
+      {(legalCount !== undefined || unknownLegalCount !== undefined) && (
+        <p className="small">
+          {copy.legal}: {legalCount ?? '—'}
+          {unknownLegalCount !== undefined && (
+            <>
+              {' '}
+              · {copy.legalNotExamined}: {unknownLegalCount}
+            </>
+          )}
+        </p>
+      )}
+      {showCounts && <p className="small">{copy.exhibits}</p>}
       {showCounts && (
         <div
           className="legal-kpi-strip report-triage-strip report-overview-counts"

@@ -4,6 +4,8 @@ import {
   ApiError,
   changeDeepReviewConsent,
   readDeepReviewConsentPolicy,
+  readDeepReviewChoice,
+  recordDeepReviewChoice,
   type ApiClient,
   type DeepReviewConsentPolicy,
   type DossierView,
@@ -57,6 +59,18 @@ export interface LunaDeepReviewState {
   linkStates: Record<string, LunaSourceLinkState>;
   withdrawal: 'idle' | 'pending' | 'confirmed' | 'error';
   consentPolicy: DeepReviewConsentPolicy | null;
+  consentState:
+    | 'unknown'
+    | 'granted'
+    | 'expired'
+    | 'revoked'
+    | 'authorization_missing'
+    | 'policy_changed'
+    | 'unconfirmed'
+    | 'withdrawal_unconfirmed';
+  expiresAt: number | null;
+  selectedAdviceEnabled: boolean;
+  legacyAdviceEnabled: boolean;
   refreshQueue: () => void;
   withdrawAuthorization: () => Promise<void>;
   examineSourceLink: (claim: LunaQueueClaim) => Promise<void>;
@@ -84,6 +98,30 @@ export function useLunaDeepReview({
   const controller = useSessionController();
   const { caseId, briefId, snapshot } = scope;
   const active = enabled && session.connected;
+  const scopeIdentity = JSON.stringify([
+    session.epoch,
+    caseId,
+    briefId,
+    snapshot,
+  ]);
+  const choice = readDeepReviewChoice(controller, session.epoch, scope);
+  const choiceKind = choice?.kind;
+  const expiresAt =
+    choice?.kind === 'granted' ? choice.receipt.expiresAt : null;
+  const choiceDestination =
+    choice?.kind === 'granted' ? choice.receipt.destination : null;
+  const [stateScope, setStateScope] = useState('');
+  // A grant's deadline is displayed only when it is known from a validated
+  // receipt. Re-render at the exact deadline even if the user is idle.
+  const [, updateClock] = useState(0);
+  useEffect(() => {
+    if (!active || expiresAt === null) return;
+    const timer = setTimeout(
+      () => updateClock((n) => n + 1),
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [active, expiresAt]);
 
   const [refresh, setRefresh] = useState(0);
   const requestScope = useRef<AbortController | null>(null);
@@ -108,11 +146,38 @@ export function useLunaDeepReview({
 
   const consentStatus = consentQuery.status;
   const consentDestination = consentQuery.data?.destination ?? null;
+  const policyChanged = Boolean(
+    choiceDestination &&
+    consentDestination &&
+    choiceDestination !== consentDestination,
+  );
+  const stopped =
+    choiceKind === 'revoked' ||
+    choiceKind === 'expired' ||
+    choiceKind === 'unconfirmed' ||
+    choiceKind === 'withdrawal_unconfirmed' ||
+    choiceKind === 'engine_only' ||
+    choiceKind === 'authorization_missing' ||
+    policyChanged;
   const basePath = `/v2/matters/${encodeURIComponent(caseId)}/briefs/${encodeURIComponent(briefId)}/dossier/snapshots/${encodeURIComponent(snapshot)}/deep-review`;
 
   useEffect(() => {
     if (!active) {
       pendingSelections.current.clear();
+      return;
+    }
+    if (stopped) {
+      requestScope.current?.abort();
+      requestScope.current = null;
+      pendingSelections.current.clear();
+      // Keep old queue/AI opinions inaccessible when the exact authority
+      // expires or becomes uncertain. A renewed grant is a fresh action.
+      void Promise.resolve().then(() => {
+        setStateScope(scopeIdentity);
+        setQueue(null);
+        setLinkStates({});
+        setPhase('ready');
+      });
       return;
     }
     if (consentStatus === 'pending') {
@@ -123,6 +188,7 @@ export function useLunaDeepReview({
       requestScope.current = null;
       pendingSelections.current.clear();
       void Promise.resolve().then(() => {
+        setStateScope(scopeIdentity);
         setQueue(null);
         setLinkStates({});
         setWithdrawal('idle');
@@ -136,6 +202,7 @@ export function useLunaDeepReview({
     const activeScope = { caseId, briefId, snapshot };
     void Promise.resolve().then(async () => {
       if (abort.signal.aborted) return;
+      setStateScope(scopeIdentity);
       setPhase('running');
       setQueue(null);
       setLinkStates({});
@@ -154,6 +221,13 @@ export function useLunaDeepReview({
         if (!parsed) {
           setPhase('error');
           return;
+        }
+        if (parsed.unavailableReason === 'authorization_missing') {
+          // A valid policy is not proof of an active grant. Remember this
+          // response for this session; navigating back cannot start a call.
+          recordDeepReviewChoice(controller, epoch, activeScope, {
+            kind: 'authorization_missing',
+          });
         }
         setQueue(parsed);
         setPhase('ready');
@@ -190,20 +264,27 @@ export function useLunaDeepReview({
     controller,
     session.epoch,
     refresh,
+    scopeIdentity,
+    stopped,
   ]);
 
   const legalRows: ModelLegalRow[] = legalCheck?.rows ?? [];
   const corpusHash = legalCheck?.corpus_pack_sha256 ?? '';
   const consentPolicy =
+    active &&
+    !stopped &&
     !consentQuery.isError &&
     consentQuery.data &&
-    (!queue || queue.destination === consentQuery.data.destination)
+    (stateScope !== scopeIdentity ||
+      !queue ||
+      queue.destination === consentQuery.data.destination)
       ? consentQuery.data
       : null;
 
   async function withdrawAuthorization() {
     const current = requestScope.current;
     if (
+      stopped ||
       !current ||
       current.signal.aborted ||
       !consentPolicy ||
@@ -227,6 +308,7 @@ export function useLunaDeepReview({
       current.abort();
       setQueue(null);
       setLinkStates({});
+      recordDeepReviewChoice(controller, epoch, scope, { kind: 'revoked' });
       setWithdrawal('confirmed');
     } catch {
       if (!current.signal.aborted && controller.getSnapshot().epoch === epoch) {
@@ -242,6 +324,7 @@ export function useLunaDeepReview({
     const refId = tier1Context?.referenceId;
     const pending = requestScope.current;
     if (
+      stopped ||
       !pending ||
       pending.signal.aborted ||
       withdrawal !== 'idle' ||
@@ -336,17 +419,39 @@ export function useLunaDeepReview({
     }
   }
 
-  const effectivePhase: LunaPhase = active ? phase : 'idle';
-  const effectiveQueue = active ? queue : null;
-  const effectiveLinkStates = active ? linkStates : {};
-  const effectiveWithdrawal = active ? withdrawal : 'idle';
+  const sameScope = stateScope === scopeIdentity;
+  const effectivePhase: LunaPhase = active && sameScope ? phase : 'idle';
+  const effectiveQueue = active && sameScope && !stopped ? queue : null;
+  const effectiveLinkStates = active && sameScope && !stopped ? linkStates : {};
+  const effectiveWithdrawal = active && sameScope ? withdrawal : 'idle';
+  const consentState: LunaDeepReviewState['consentState'] = policyChanged
+    ? 'policy_changed'
+    : choiceKind === 'revoked'
+      ? 'revoked'
+      : choiceKind === 'expired'
+        ? 'expired'
+        : choiceKind === 'unconfirmed'
+          ? 'unconfirmed'
+          : choiceKind === 'withdrawal_unconfirmed'
+            ? 'withdrawal_unconfirmed'
+            : choiceKind === 'authorization_missing' ||
+                effectiveQueue?.unavailableReason === 'authorization_missing'
+              ? 'authorization_missing'
+              : choiceKind === 'granted' && consentPolicy
+                ? 'granted'
+                : 'unknown';
   const showAiTab =
     active &&
-    Boolean(consentPolicy) &&
+    !consentQuery.isError &&
+    Boolean(consentDestination) &&
     effectivePhase !== 'idle' &&
-    effectivePhase !== 'unavailable' &&
-    !(effectivePhase === 'error' && !effectiveQueue && !consentPolicy);
-
+    effectivePhase !== 'unavailable';
+  const mayOfferAdvice =
+    active &&
+    !stopped &&
+    effectiveWithdrawal === 'idle' &&
+    consentState !== 'authorization_missing' &&
+    effectivePhase !== 'stale';
   return {
     enabled: active,
     phase: effectivePhase,
@@ -354,7 +459,15 @@ export function useLunaDeepReview({
     linkStates: effectiveLinkStates,
     withdrawal: effectiveWithdrawal,
     consentPolicy,
-    refreshQueue: () => setRefresh((n) => n + 1),
+    consentState,
+    expiresAt: consentState === 'granted' ? expiresAt : null,
+    selectedAdviceEnabled: mayOfferAdvice && Boolean(consentPolicy),
+    // The independently signed legacy model-capability lookup remains its
+    // own authority. Never mount it for an explicit engine-only choice.
+    legacyAdviceEnabled: mayOfferAdvice,
+    refreshQueue: () => {
+      if (!stopped) setRefresh((n) => n + 1);
+    },
     withdrawAuthorization,
     examineSourceLink,
     showAiTab,

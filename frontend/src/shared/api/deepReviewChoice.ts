@@ -10,6 +10,7 @@ export type DeepReviewChoice =
       kind:
         | 'engine_only'
         | 'unconfirmed'
+        | 'withdrawal_unconfirmed'
         | 'revoked'
         | 'expired'
         | 'authorization_missing';

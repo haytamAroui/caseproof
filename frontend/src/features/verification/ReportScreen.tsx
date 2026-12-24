@@ -2,10 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import type { ApiClient, FindingView } from '../../shared/api';
+import {
+  readDeepReviewChoice,
+  parseMatters,
+  type ApiClient,
+  type FindingView,
+} from '../../shared/api';
 import capacity from '../../shared/api/capacity-policy.json';
 import { SplitHandle } from '../../shared/ui/SplitHandle';
-import { useSession } from '../../shared/session';
+import { useSession, useSessionController } from '../../shared/session';
 import { useLocale, type ResultCategory } from '../../shared/i18n';
 import { CrossExhibitReconciliation } from './CrossExhibitReconciliation';
 import { ExhibitReconciliation } from './ExhibitReconciliation';
@@ -52,9 +57,6 @@ import { OriginalDraftDownload } from './OriginalDraftDownload';
 import type { ReactNode } from 'react';
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-// Persists Engine-Only choices across in-session route transitions so leaving
-// ReportScreen and returning never re-dispatches POST /luna-queue.
-const skippedAiSnapshotKeys = new Set<string>();
 function secondaryDimensionCue(
   f: FindingView,
   locale: 'fr' | 'nl' | 'en',
@@ -148,20 +150,32 @@ function ReportScreenContent({
   const [showInlineInventory, setShowInlineInventory] = useState(false);
   const [showOmissionShortcut, setShowOmissionShortcut] = useState(false);
   const [search, setSearch] = useState('');
-  const snapshotKey = `${session.epoch}:${caseId}:${briefId}:${snapshot}`;
-  const stateSkipsAi = location.state?.skipAdditionalReview === true;
-  useEffect(() => {
-    if (stateSkipsAi) {
-      skippedAiSnapshotKeys.add(snapshotKey);
-    }
-  }, [stateSkipsAi, snapshotKey]);
-  const skipAdditionalReview =
-    stateSkipsAi || skippedAiSnapshotKeys.has(snapshotKey);
+  const sessionController = useSessionController();
+  const choice = readDeepReviewChoice(sessionController, session.epoch, {
+    caseId,
+    briefId,
+    snapshot,
+  });
+  // Browser history is only a fallback hint, never a grant. The newest explicit,
+  // receipt-validated choice supersedes old navigation state for this revision.
+  const skipAdditionalReview = choice
+    ? choice.kind === 'engine_only' || choice.kind === 'unconfirmed'
+    : location.state?.skipAdditionalReview === true;
   const query = useQuery({
     queryKey: ['report', session.epoch, caseId, briefId, snapshot],
     queryFn: ({ signal }) =>
       readReport(api, { caseId, briefId, snapshot }, signal),
     enabled: valid && session.connected,
+  });
+  const matterQuery = useQuery({
+    queryKey: ['matters', session.epoch],
+    queryFn: async ({ signal }) =>
+      parseMatters(await api.get('/v2/workspace/matters', signal)),
+    // The title supplements the exact report if a signed matter catalogue
+    // has already been read in this session. A bare report link need not
+    // perform another private catalogue operation just to show a title.
+    enabled: false,
+    retry: false,
   });
   const loadedReport = query.data?.report;
   const loadedHistorical = query.data?.mode === 'historical_read_only';
@@ -429,7 +443,9 @@ function ReportScreenContent({
         </div>
         <p>{t('reviewSubtitle')}</p>
       </header>
-      {location.state?.additionalReviewCouldNotConfirm === true &&
+      {(choice?.kind === 'unconfirmed' ||
+        (!choice &&
+          location.state?.additionalReviewCouldNotConfirm === true)) &&
         !historical && <Notice>{t('lunaConsentNotConfirmed')}</Notice>}
       {showOmissionShortcut && !historical && (
         <section className="draft-context" aria-label={t('omissionQuickTitle')}>
@@ -451,6 +467,23 @@ function ReportScreenContent({
           : t('snapshotCurrentNotice')}
       </Notice>
       <ReportOverviewBar
+        matterTitle={
+          matterQuery.data?.matters.find((m) => m.case_id === caseId)?.title ??
+          undefined
+        }
+        revisionId={report.brief_id}
+        draftFilename={
+          Array.isArray(report.sources)
+            ? report.sources.find(
+                (row) =>
+                  row?.role === 'draft' && row.version_id === report.brief_id,
+              )?.filename
+            : undefined
+        }
+        legalCount={report.legal_check?.rows.length}
+        unknownLegalCount={
+          report.legal_check?.unassessed_article_inventory?.locations.length
+        }
         snapshotHash={report.snapshot_hash}
         corpusHash={report.legal_check?.corpus_pack_sha256}
         triageCounts={triageCounts}
@@ -579,7 +612,8 @@ function ReportScreenContent({
               (finding) => finding.finding_kind === 'legal',
             )}
             historical={historical}
-            aiEnabled={Boolean(luna.consentPolicy)}
+            aiEnabled={luna.selectedAdviceEnabled}
+            legacyAdviceEnabled={luna.legacyAdviceEnabled}
             renderReview={renderReview}
           />
           {!historical && (
