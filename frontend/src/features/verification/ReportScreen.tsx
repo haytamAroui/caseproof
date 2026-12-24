@@ -1453,7 +1453,21 @@ function FindingInspection({
             type="button"
             className="button button-secondary button-compact"
             aria-pressed={readingMode === 'source'}
-            onClick={() => onReadingModeChange('source')}
+            onClick={() => {
+              onReadingModeChange('source');
+              // An intentional reading-mode change should take the reviewer to
+              // the preserved original, even when a short laptop viewport or a
+              // large exhibit selector places its pixels below the first fold.
+              // Keep the source mounted and all review state unchanged.
+              requestAnimationFrame(() => {
+                const target =
+                  readerRef.current?.querySelector<HTMLElement>(
+                    '.viewer-scroll',
+                  );
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'start', behavior: 'instant' });
+              });
+            }}
           >
             {t('sourceFocus')}
           </button>

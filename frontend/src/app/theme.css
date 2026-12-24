@@ -5558,3 +5558,50 @@ select {
       10px minmax(0, 1fr);
   }
 }
+
+/* Large exhibit sets and short laptops: preserve full control targets while
+   removing redundant vertical spacing before the preserved original. */
+.report-overview-bar > p {
+  margin: 0;
+}
+.cockpit-toolbar .cockpit-view-switch .button,
+.exhibit-selector-compact :is(input, select) {
+  min-height: 44px;
+}
+.exhibit-selector-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 8px;
+}
+.exhibit-selector-compact > :is(label, span) {
+  min-width: 0;
+}
+.exhibit-selector-compact :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.exhibit-selector-compact .exhibit-selector-field {
+  flex: 1 1 auto;
+}
+@container inspection (min-width: 732px) {
+  .exhibit-selector-compact:has(.exhibit-selector-filter) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .exhibit-selector-compact > .small {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Long translated labels must fit narrow two-column status counts. */
+.report-overview-counts .legal-kpi {
+  min-width: 0;
+  min-height: 44px;
+}
+.report-overview-counts .legal-kpi-count {
+  flex-shrink: 0;
+}
+.report-overview-counts .legal-kpi-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

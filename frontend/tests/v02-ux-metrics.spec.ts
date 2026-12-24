@@ -388,6 +388,8 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
     const locales: Record<string, unknown> = {};
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
+      // Independent fresh layout comparison, not cumulative source-focus state.
+      // Previous viewport leaves split already restored below.
       await page.evaluate(() => window.scrollTo(0, 0));
       const entry: Record<string, unknown> = {
         width: vp.width,
@@ -396,13 +398,17 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
       const proofStart = Date.now();
       let actions = 0;
       const switcher = page.locator('.mobile-pane-switcher');
-      if (await switcher.isVisible()) {
+      const isMobile = await switcher.isVisible();
+      if (isMobile) {
         await expect(switcher).toBeInViewport();
         const swBox = await switcher.boundingBox();
         expect(swBox).not.toBeNull();
         expect(swBox!.y + swBox!.height).toBeLessThanOrEqual(vp.height);
         entry.mobile_switcher_y = Math.round(swBox!.y);
         entry.mobile_switcher_bottom_y = Math.round(swBox!.y + swBox!.height);
+        entry.initial_source_y =
+          (await page.locator('.source-viewer canvas').first().boundingBox())
+            ?.y ?? null;
         // Actual first-fold source-pane action instead of scrolling past diagnostics.
         await switcher.getByRole('button').nth(2).click();
         actions++;
@@ -415,6 +421,41 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
         entry.evidence_width_px = Math.round(proofBox!.width);
       }
       const canvas = page.locator('.source-viewer canvas').first();
+      await expect(page.locator('.viewer-status-bar')).toContainText(
+        lang === 'FR' ? 'Page originale affichée.' : 'Bronpagina weergegeven.',
+      );
+      const initialBox = await canvas.boundingBox();
+      if (!isMobile) {
+        entry.initial_source_y = initialBox ? Math.round(initialBox.y) : null;
+        const initialRatio = await canvas.evaluate(
+          (el) =>
+            new Promise<number>((resolve) => {
+              const observer = new IntersectionObserver(([position]) => {
+                observer.disconnect();
+                resolve(position?.intersectionRatio ?? 0);
+              });
+              observer.observe(el);
+            }),
+        );
+        entry.initial_source_visible_fraction = initialRatio;
+        if (initialRatio < 0.05) {
+          const sourceFocus = page
+            .locator('.cockpit-view-switch')
+            .getByRole('button')
+            .nth(2);
+          const actionBox = await sourceFocus.boundingBox();
+          expect(actionBox).not.toBeNull();
+          expect(actionBox!.y).toBeGreaterThanOrEqual(0);
+          expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(
+            vp.height,
+          );
+          expect(actionBox!.height).toBeGreaterThanOrEqual(44);
+          entry.source_focus_y = Math.round(actionBox!.y);
+          await sourceFocus.click();
+          await expect(page.locator('.viewer-scroll')).toBeFocused();
+          actions++;
+        }
+      }
       await expect(canvas).toBeInViewport({ ratio: 0.05 });
       await expect(page.locator('.viewer-status-bar')).toContainText(
         lang === 'FR' ? 'Page originale affichée.' : 'Bronpagina weergegeven.',
@@ -447,7 +488,21 @@ test('v0.2.0 UX acceptance metrics benchmark (FR & NL, 7 viewports + 720px narro
       );
       expect(overflow).toBeLessThanOrEqual(1);
       entry.overflow_px = overflow;
+      expect(actions).toBeLessThanOrEqual(1);
       locales[vp.name] = entry;
+      if (!isMobile && actions === 1) {
+        await page
+          .locator('.cockpit-view-switch')
+          .getByRole('button')
+          .first()
+          .click();
+        await expect(page.locator('.cockpit-inspection')).toHaveClass(
+          /cockpit-mode-split/,
+        );
+      } else if (isMobile) {
+        await switcher.getByRole('button').nth(1).click();
+        await expect(page.locator('.cockpit-evidence')).toBeHidden();
+      }
     }
     vpMetrics[lang] = locales;
   }
