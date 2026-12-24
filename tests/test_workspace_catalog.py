@@ -52,6 +52,8 @@ def test_catalog_requires_signed_bearer_and_preserves_server_projection():
     [{**ROW, "case_revision": 0}], [{**ROW, "case_id": "wrong"}],
     [{**ROW, "case_id": "00000000-0000-0000-0000-000000000000"}],
     [{**ROW, "org_id": "private"}], [{**ROW, "state": ""}],
+    [{**ROW, "title": "   "}], [{**ROW, "title": "x" * 161}],
+    [{**ROW, "updated_at": "2026-12-24T10:00:00"}],
 ])
 def test_invalid_catalog_fails_closed_without_exposing_rows(rows):
     response = client(Catalog(rows)).get("/v2/workspace/matters", headers={"Authorization": "Bearer signed"})

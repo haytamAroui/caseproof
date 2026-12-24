@@ -12,12 +12,15 @@ remain authoritative and are preserved verbatim as sub-results.
   the checked representation), never a legal conclusion.
 - UNDETERMINED: the machine cannot decide: evidence insufficient or ambiguous,
   the check not applicable or not run, or a human review still pending.
-- UNVERIFIED is RESERVED: it names exactly one situation, a legal article absent
-  from the corpus chosen for the case. No current rule family returns it; it
-  becomes active when legal-source rules are wired (later roadmap task). A
-  missing source, unconfirmed inventory, unmapped page, failed extraction or
-  unreadable text is UNDETERMINED with its granular reason preserved, never
-  UNVERIFIED. UNVERIFIED never means the reference does not exist.
+- UNVERIFIED: the chosen authority set cannot verify the referenced item.
+  Active producers outside this projection module cover (1) a legal article
+  absent from the corpus chosen for the case, (2) an exhibit reference absent
+  from the declared bordereau (`R_ABSENT` in `exhibit_coverage.py`), and
+  (3) a lawyer-defined condition with zero matching passages across all
+  targeted, fully read exhibits. A missing source file, unconfirmed inventory,
+  unmapped page, failed extraction or unreadable text stays UNDETERMINED with
+  its granular reason preserved, never UNVERIFIED. UNVERIFIED never means the
+  reference or exhibit does not exist.
 
 See docs/standards/rule-result-contract-v1.md for the written mapping of every
 existing rule family. Human dispositions (confirm/qualify/reject/waive) live in

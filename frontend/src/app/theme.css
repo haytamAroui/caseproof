@@ -3809,11 +3809,16 @@ footer {
   color: var(--muted);
 }
 
-.hash-chip:hover,
+.hash-chip:hover {
+  border-color: var(--control-line);
+  color: var(--ink);
+}
+
 .hash-chip:focus-visible {
-  max-width: none;
-  white-space: normal;
-  word-break: break-all;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--control-line);
+  color: var(--ink);
 }
 
 .legal-conditions-form {
@@ -4452,6 +4457,23 @@ input[type='radio'] {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.matter-cell-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.matter-cell-title {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.matter-cell-meta {
+  color: var(--muted);
 }
 
 .matter-cell-primary code {

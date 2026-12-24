@@ -38,9 +38,14 @@ insert into caseproof._m1_matter_grants(org_id,case_id,user_id,role,permissions)
         _run(f"insert into caseproof.dossier_snapshots(org_id,case_id,snapshot_hash,bundle_signature,serialized)"
              f"values('{org}','{case}','{digest}',repeat('a',64),'{{\"brief_id\":\"{brief}\"}}');", env)
     first = json.loads(read())
-    assert len(first['reports']) == 20 and first['next_cursor'] == f'{19:064x}'
+    assert len(first['reports']) == 20
+    assert first['reports'][0]['snapshot_hash'] == f'{24:064x}'
+    assert first['reports'][-1]['snapshot_hash'] == f'{5:064x}'
+    assert first['next_cursor'].endswith(f'_{5:064x}')
     second = json.loads(read(after=first['next_cursor']))
     assert len(second['reports']) == 5 and second['next_cursor'] is None
+    assert second['reports'][0]['snapshot_hash'] == f'{4:064x}'
+    assert second['reports'][-1]['snapshot_hash'] == f'{0:064x}'
     assert {r['snapshot_hash'] for r in first['reports']}.isdisjoint(r['snapshot_hash'] for r in second['reports'])
     for user in (guest, foreign):
         read(user=user, succeeds=False)

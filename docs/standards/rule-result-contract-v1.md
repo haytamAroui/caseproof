@@ -14,7 +14,7 @@ existing rule family. Each rule result is one of exactly four statuses:
 | `PASS` | The rule ran with sufficient evidence and its condition holds. |
 | `FAIL` | The rule ran with sufficient evidence and its condition is violated. |
 | `UNDETERMINED` | The machine cannot decide: evidence insufficient or ambiguous, the check not applicable or not run, an input missing or unreadable, or a human review still pending. |
-| `UNVERIFIED` | Reserved: a legal article absent from the corpus chosen for the case. No current rule family returns it. |
+| `UNVERIFIED` | The chosen authority set cannot verify the referenced item: a legal article absent from the corpus chosen for the case, an exhibit reference absent from the declared bordereau (`R_ABSENT`), or a lawyer condition with zero matching passages across all targeted fully-read exhibits. |
 
 Every `RuleResult` names: the rule (`rule_id`) and its version (`rule_version`,
 the existing engine/contract constant that produced the check), the assessed
@@ -35,12 +35,14 @@ that have a digest, the `reason`, and the original granular states as
   never upgraded silently: a result only moves when the underlying check is
   re-run on new input. `UNVERIFIED` never means that a reference, article or
   source does not exist; it means the chosen corpus cannot verify it.
-- `UNVERIFIED` keeps the exact meaning of the product concept: a legal article
-  absent from the case's selected corpus. That rule family is wired by a later
-  task; until then every existing family resolves to `PASS`, `FAIL` or
-  `UNDETERMINED` only, and a missing source, unconfirmed inventory, unmapped
-  page, failed extraction or unreadable text stays `UNDETERMINED` with its
-  granular reason preserved in the sub-results.
+- `UNVERIFIED` is used when the chosen authority set cannot verify the
+  referenced item: a legal article absent from the case's selected corpus, an
+  exhibit reference absent from the declared bordereau (`R_ABSENT` in
+  `application/litigation/exhibit_coverage.py`), or a lawyer-defined condition
+  with no matching passage after reading every targeted exhibit. Every
+  missing source file, unconfirmed inventory, unmapped page, failed extraction
+  or unreadable text stays `UNDETERMINED` with its granular reason preserved
+  in the sub-results. `UNVERIFIED` never means the item does not exist.
 - Human dispositions (confirm, qualify, reject, waive) are separate records in
   the signed review path. The machine finding they refer to is preserved
   unchanged; this contract does not model waivers and does not decide whether

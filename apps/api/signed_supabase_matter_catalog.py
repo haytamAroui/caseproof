@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import http.client
 import json
+from datetime import datetime
 from uuid import UUID
 
 from apps.api.access_control import AccessFailure, AccessRejected
@@ -28,7 +29,8 @@ class SignedMatterCatalog:
         conn = http.client.HTTPSConnection(supabase_host(), timeout=12)
         try:
             path = ("/rest/v1/caseproof_private_matters?"
-                    "select=case_id,case_revision,state&order=case_id&limit=101")
+                    "select=case_id,case_revision,state,title,updated_at"
+                    "&order=updated_at.desc,case_id.asc&limit=101")
             conn.request("GET", path, headers={
                 "apikey": self._key, "Authorization": "Bearer " + bearer,
                 "Accept": "application/json", "Cache-Control": "no-store",
@@ -54,7 +56,30 @@ class SignedMatterCatalog:
                         or UUID(case_id).int == 0 or type(revision) is not int or revision < 1
                         or not isinstance(state, str) or len(state) > 64):
                     raise ValueError("invalid matter")
-                result.append({"case_id": case_id, "case_revision": revision, "state": state})
+                entry: dict[str, object] = {
+                    "case_id": case_id,
+                    "case_revision": revision,
+                    "state": state,
+                }
+                if "title" in row:
+                    title = row["title"]
+                    if title is not None and (
+                        not isinstance(title, str)
+                        or not 1 <= len(title) <= 160
+                        or not title.strip()
+                    ):
+                        raise ValueError("invalid matter title")
+                    entry["title"] = title
+                if "updated_at" in row:
+                    updated_at = row["updated_at"]
+                    if updated_at is not None:
+                        if not isinstance(updated_at, str) or not 1 <= len(updated_at) <= 64:
+                            raise ValueError("invalid matter updated_at")
+                        parsed = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+                        if parsed.tzinfo is None or parsed.utcoffset() is None:
+                            raise ValueError("invalid matter updated_at timezone")
+                    entry["updated_at"] = updated_at
+                result.append(entry)
             return result
         except (ValueError, TypeError, KeyError):
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None

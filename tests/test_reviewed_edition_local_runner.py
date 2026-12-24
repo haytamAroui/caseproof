@@ -14,7 +14,7 @@ def test_literal_inventory_and_no_remote_environment_inheritance(monkeypatch, tm
     assert "must_not_be_inherited" not in clean.values()
     assert clean["PGHOST"] == str(tmp_path / "socket") and clean["HOME"] == str(tmp_path)
     assert clean["PGPORT"] == "56427" and clean["PGDATABASE"] == "caseproof_302_synthetic"
-    assert len(literal_paths()) == 85
+    assert len(literal_paths()) == 86
 
 
 @pytest.mark.parametrize("extra", ["<skipped/>", "<error/>", "<failure/>"])

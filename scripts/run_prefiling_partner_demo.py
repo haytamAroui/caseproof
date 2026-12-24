@@ -1034,6 +1034,8 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
                         "case_id": DEMO_CASE_ID,
                         "case_revision": 1,
                         "state": "synthetic_partner_demo",
+                        "title": "Dossier synthétique démo — Bruxelles / Brussel",
+                        "updated_at": "2026-11-01T12:00:00Z",
                     }
                 ],
             }
@@ -1047,16 +1049,25 @@ def create_partner_demo_app(*, frontend_dist: Path | None = None) -> FastAPI:
         if case_id != DEMO_CASE_ID:
             raise HTTPException(404, "unknown demo matter")
         _current_audit()
-        # `frontend/src/shared/api/reports.ts` enforces strictly ascending
-        # lexicographical order by `snapshot_hash` (unique hashes, cursor > after).
+
+        def _row_key(row: dict[str, Any]) -> tuple[datetime, str]:
+            dt = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00")).astimezone(UTC)
+            return (dt, row["snapshot_hash"])
+
         unique_by_hash = {
             row["snapshot_hash"]: row for row in state["reports_catalog"]
         }
-        ordered = [unique_by_hash[h] for h in sorted(unique_by_hash)]
+        ordered = sorted(unique_by_hash.values(), key=_row_key, reverse=True)
         if after is not None:
-            ordered = [row for row in ordered if row["snapshot_hash"] > after]
+            ts_raw, after_hash = after.split("_", 1)
+            after_key = (datetime.fromisoformat(ts_raw.replace("Z", "+00:00")).astimezone(UTC), after_hash)
+            ordered = [row for row in ordered if _row_key(row) < after_key]
         page = ordered[:20]
-        next_cursor = page[-1]["snapshot_hash"] if len(ordered) > 20 else None
+        if len(ordered) > 20:
+            last_dt, last_hash = _row_key(page[-1])
+            next_cursor: str | None = f"{last_dt.strftime('%Y-%m-%dT%H:%M:%S.%fZ')}_{last_hash}"
+        else:
+            next_cursor = None
         return ReportCatalogView.model_validate(
             {
                 "schema": "caseproof-workspace-reports-v1",

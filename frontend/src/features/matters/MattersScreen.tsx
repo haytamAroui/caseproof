@@ -7,7 +7,7 @@ import { useSession } from '../../shared/session';
 import { Button, IconFolder, IconInbox, Notice } from '../../shared/ui';
 
 export function MattersScreen({ api }: { api: ApiClient }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
@@ -23,6 +23,7 @@ export function MattersScreen({ api }: { api: ApiClient }) {
   const matters = needle
     ? allMatters.filter(
         (m) =>
+          (m.title ?? '').toLowerCase().includes(needle) ||
           m.case_id.toLowerCase().includes(needle) ||
           m.state.toLowerCase().includes(needle),
       )
@@ -126,8 +127,34 @@ export function MattersScreen({ api }: { api: ApiClient }) {
                     >
                       <span className="matter-cell-primary">
                         <IconFolder size={15} />
-                        <span>
-                          Matter <code>{matter.case_id}</code>
+                        <span className="matter-cell-text">
+                          <span className="matter-cell-title">
+                            {matter.title?.trim() ||
+                              t('mattersUntitledFallback')}
+                          </span>
+                          <span className="matter-cell-meta small">
+                            <code title={matter.case_id}>
+                              {matter.case_id.slice(0, 8)}
+                            </code>
+                            {matter.updated_at ? (
+                              <span className="tabular-nums">
+                                {' · '}
+                                {t('mattersUpdatedPrefix')}{' '}
+                                {new Intl.DateTimeFormat(
+                                  locale === 'fr'
+                                    ? 'fr-BE'
+                                    : locale === 'nl'
+                                      ? 'nl-BE'
+                                      : 'en-GB',
+                                  {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                    timeZone: 'Europe/Brussels',
+                                  },
+                                ).format(new Date(matter.updated_at))}
+                              </span>
+                            ) : null}
+                          </span>
                         </span>
                       </span>
                       <span className="small">

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiClient, parseReports } from '../../shared/api';
+import { REPORT_CURSOR_RE } from '../../shared/api/reports';
 import { useLocale } from '../../shared/i18n';
 import { useSession } from '../../shared/session';
 import { Button, IconFileCheck, IconInbox, Notice } from '../../shared/ui';
@@ -14,14 +15,14 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
       caseId,
     ) &&
-    (after === null || /^[0-9a-f]{64}$/.test(after));
+    (after === null || REPORT_CURSOR_RE.test(after));
   const query = useQuery({
     queryKey: ['reports', session.epoch, caseId, after],
     enabled: valid && session.connected,
     queryFn: async ({ signal }) =>
       parseReports(
         await api.get(
-          `/v2/workspace/matters/${encodeURIComponent(caseId)}/reports${after ? `?after=${after}` : ''}`,
+          `/v2/workspace/matters/${encodeURIComponent(caseId)}/reports${after ? `?after=${encodeURIComponent(after)}` : ''}`,
           signal,
         ),
         caseId,
@@ -46,11 +47,7 @@ export function ReportsScreen({ api }: { api: ApiClient }) {
           </Link>
         </div>
       </header>
-      <Notice>
-        Reports are ordered by snapshot identifier, not by date. Each is a
-        historical check; opening it rechecks current access and source
-        bindings. No new check runs when you select a report.
-      </Notice>
+      <Notice>{t('reportsChronologicalNotice')}</Notice>
       {!valid ? (
         <Notice error>This matter link is invalid.</Notice>
       ) : query.isPending ? (

@@ -4,6 +4,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+REPORT_CURSOR_PATTERN = (
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z_[0-9a-f]{64}$"
+)
+
 
 class MatterView(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -11,6 +15,25 @@ class MatterView(BaseModel):
     case_revision: int = Field(ge=1)
     # Descriptive database state, never interpreted as an action permission.
     state: str = Field(min_length=1, max_length=64)
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    updated_at: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @field_validator("title")
+    @classmethod
+    def non_blank_title(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Title cannot be blank")
+        return value
+
+    @field_validator("updated_at")
+    @classmethod
+    def aware_updated_time(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("Timezone required")
+        return value
 
 
 class MatterCatalogView(BaseModel):
@@ -48,7 +71,7 @@ class ReportCatalogView(BaseModel):
     schema_version: Literal["caseproof-workspace-reports-v1"] = Field(alias="schema")
     case_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     reports: list[ReportLinkView] = Field(max_length=20)
-    next_cursor: str | None = Field(pattern="^[0-9a-f]{64}$")
+    next_cursor: str | None = Field(pattern=REPORT_CURSOR_PATTERN)
 
 class ReviewDecisionView(BaseModel):
     """A persisted signed human disposition, never a machine finding."""

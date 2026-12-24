@@ -107,7 +107,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
-      - name: Replay all 85 tracked SQL files in canonical filename order
+      - name: Replay all 86 tracked SQL files in canonical filename order
         run: uv run --locked python -m scripts.disposable_replay_candidate --output /tmp/caseproof-replay-candidate.json
       - name: Signed geometry batch actor, rights and bound checks on replay
         env:
