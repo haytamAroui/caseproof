@@ -55,7 +55,10 @@ class CatalogTests(unittest.TestCase):
     def test_exact_identity_language_and_normalized_structural_forms(self) -> None:
         fr = sample()
         nl = sample("nl", title="Fictieve wet")
-        labels = ("I.1", "I.4/1", "1:1", "D.1er", "1.1.0.0.1", "4/1", "1er", "1bis/1", "enig")
+        labels = (
+            "I.1", "I.4/1", "1:1", "D.1er", "1.1.0.0.1", "4/1", "1er", "1bis/1", "enig",
+            "32undecies", "135duodecies", "32quaterdecies", "387terdecies",
+        )
         index = self.build(CatalogEntry(fr, labels), CatalogEntry(nl, labels))
         for doc in (fr, nl):
             for raw in labels:
@@ -106,6 +109,19 @@ class CatalogTests(unittest.TestCase):
         )
         self.assertEqual(index.resolve(CatalogQuery("fr", "1", numac=first.numac)).reason, "ambiguous_identity")
         self.assertEqual(index.resolve(CatalogQuery("fr", "1", numac=repeated.numac)).reason, "ambiguous_identity")
+
+    def test_narrowed_type_title_or_date_cannot_override_duplicate_identity(self) -> None:
+        first = sample(document_type="act")
+        other = replace(first, path="fr/2022012345-competing.md", document_type="decree-law", title="Different")
+        index = self.build(CatalogEntry(first, ("1",)), CatalogEntry(other, ("2",)))
+        # Every selector could narrow one path, but the competing same-language
+        # mirror NUMAC remains an identity conflict regardless of article body.
+        for query in (
+            CatalogQuery("fr", "1", numac=first.numac, document_type="act"),
+            CatalogQuery("fr", "1", title=first.title),
+            CatalogQuery("fr", "1", signature_date=first.signature_date, document_type="act"),
+        ):
+            self.assertEqual(index.resolve(query).reason, "ambiguous_identity")
 
     def test_only_curated_act_parts_can_locate_by_unique_structural_article(self) -> None:
         one = sample(act="belgium:code-judiciaire", subdivision="part-1", document_type="code")
@@ -208,7 +224,8 @@ class CatalogTests(unittest.TestCase):
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 replace(doc, **kwargs)
-        with self.assertRaises(ValueError):
-            CatalogQuery("fr", "1' OR 1=1", numac=doc.numac)
+        for label in ("1' OR 1=1", "N1", "1N", "1erter", "12undeciester"):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                CatalogQuery("fr", label, numac=doc.numac)
         with self.assertRaises(ValueError):
             CatalogResult("CANDIDATE")
