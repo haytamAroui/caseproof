@@ -48,7 +48,11 @@ _MIRROR_FILENAME = re.compile(r"([0-9]{4}[0-9A-Za-z][0-9]{5})-[a-z0-9-]+\.md", r
 _TOKEN = re.compile(r"[a-z][a-z0-9:-]{0,95}", re.ASCII)
 _BE = re.compile(r"be(?:-[a-z0-9]{1,16})*", re.ASCII)
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
-_SUFFIX = r"bis|ter|quater|quinquies|sexies|septies|octies|novies|decies"
+_SUFFIX = (
+    r"bis|ter|quater|quinquies|sexies|septies|octies|novies|decies|"
+    r"undecies|duodecies|terdecies|quaterdecies|quinquiesdecies|"
+    r"sexiesdecies|septiesdecies|octiesdecies|noviesdecies|vicies"
+)
 # Structural forms seen in the bilingual corpus: 8.5, 1:1, I.4/1,
 # D.1er, 1.1.0.0.1, 4/1, 1bis/1. Preserve every numeric segment.
 _SEGMENT = rf"(?:[0-9]{{1,6}}(?:{_SUFFIX})?|[A-Z]{{1,8}})"
@@ -495,7 +499,7 @@ class CatalogIndex:
         where = " AND ".join(f"{column}=?" for column, _ in terms)
         params = tuple(value for _, value in terms)
         documents = db.execute(
-            "SELECT id FROM catalog_documents WHERE " + where + " AND language=? LIMIT 2",
+            "SELECT id,numac FROM catalog_documents WHERE " + where + " AND language=? LIMIT 2",
             (*params, query.language),
         ).fetchall()
         if not documents:
@@ -511,6 +515,17 @@ class CatalogIndex:
                     ).fetchone():
                         return abstain("identity_conflict")
             return abstain("document_not_indexed")
+        def duplicate_identity(identifier: int, numac: str) -> bool:
+            return db.execute(
+                "SELECT 1 FROM catalog_documents WHERE numac=? AND language=? AND id<>? LIMIT 1",
+                (numac, query.language, identifier),
+            ).fetchone() is not None
+
+        # A different source path with the same NUMAC and language is a mirror
+        # identity conflict even if its category/region metadata differs. Do not
+        # choose one competing representation from inconsistent classification.
+        if len(documents) == 1 and duplicate_identity(documents[0][0], documents[0][1]):
+            return abstain("ambiguous_identity", ambiguous=True)
         # A title or NUMAC must identify its document independently of article
         # availability. Only the exact curated act grouping can span parts.
         if len(documents) > 1 and (
@@ -520,13 +535,13 @@ class CatalogIndex:
         ):
             return abstain("ambiguous_identity", ambiguous=True)
         matched = db.execute(
-            "SELECT d.id,a.occurrences FROM catalog_documents d JOIN catalog_articles a "
+            "SELECT d.id,d.numac,a.occurrences FROM catalog_documents d JOIN catalog_articles a "
             "ON a.document_id=d.id WHERE " + where + " AND d.language=? AND a.article=? LIMIT 2",
             (*params, query.language, query.article),
         ).fetchall()
         if not matched:
             return abstain("article_not_indexed")
-        if len(matched) > 1 or matched[0][1] != 1:
+        if len(matched) > 1 or matched[0][2] != 1 or duplicate_identity(matched[0][0], matched[0][1]):
             return abstain("ambiguous_identity", ambiguous=True)
         row = db.execute(
             "SELECT " + _COLS + " FROM catalog_documents WHERE id=?", (matched[0][0],),
