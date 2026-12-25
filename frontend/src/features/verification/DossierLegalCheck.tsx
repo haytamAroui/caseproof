@@ -7,6 +7,7 @@ import { OriginalPublicationSource } from './OriginalPublicationSource';
 import { ReviewedEditionChoice } from './ReviewedEditionChoice';
 import { LegalModelAdvisory } from './LegalModelAdvisory';
 import { SelectedClaimAdvisory } from './SelectedClaimAdvisory';
+import { LegalDiscoveryPanel } from './LegalDiscoveryPanel';
 import type { ModelAdvisoryScope } from './modelAdvisoryContract';
 import { Notice, UnverifiedBadge, useDirtyGuard } from '../../shared/ui';
 
@@ -375,6 +376,13 @@ export function DossierLegalCheck({
             </section>
           </details>
         )}
+      {!historical && (
+        <LegalDiscoveryPanel
+          key={scope.caseId + ':' + scope.briefId + ':' + scope.snapshot}
+          api={api}
+          scope={scope}
+        />
+      )}
     </section>
   );
 }
