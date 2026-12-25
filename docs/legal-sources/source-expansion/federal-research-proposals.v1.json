@@ -1,0 +1,118 @@
+{
+  "schema": "caseproof-federal-research-proposals-v1",
+  "use": "human_research_proposal_only",
+  "evidence_checked_on": "2026-12-25",
+  "runtime": false,
+  "reviewed_editions": 0,
+  "granted_operations": [],
+  "proposals": [
+    {
+      "key": "senlex-constitution-36-fr",
+      "scope": "constitution_article_locator",
+      "related_numac": "1994021048",
+      "article": "36",
+      "language": "fr",
+      "publisher": "Belgian Senate",
+      "locator": "https://senlex.senate.be/fr/dia/structure/str_138/article/art_132_fr_2014-01-06/",
+      "history_locator": "https://senlex.senate.be/fr/dia/structure/str_129/article/art_132_fr_2014-01-06/articleversions",
+      "parallel_publication": "https://www.senate.be/doc/20250625_CONSTITUTION.pdf",
+      "observation": "Article heading and following paragraph observed in the Senate PDF; SenLex article/history is search-indexed but direct live page extraction was inconclusive. The URL date is not a commencement date.",
+      "observed_publication_label": "2025-06-25",
+      "applicable_edition": null,
+      "article_effective_date": null,
+      "review_gate": "Check actual Gazette, language and case date; Senate Internet rights scope for this operation is not approved."
+    },
+    {
+      "key": "senlex-constitution-36-nl",
+      "scope": "constitution_article_locator",
+      "related_numac": "1994021048",
+      "article": "36",
+      "language": "nl",
+      "publisher": "Belgian Senate",
+      "locator": "https://senlex.senate.be/nl/dia/structure/str_128/article/art_132_nl_2014-01-06/articletext",
+      "history_locator": "https://senlex.senate.be/nl/dia/structure/str_1/article/art_132_nl_2014-01-06/articleversions/",
+      "parallel_publication": "https://www.senate.be/doc/20250625_GRONDWET.pdf",
+      "observation": "Article heading and following paragraph observed in the Senate PDF; SenLex article/history is search-indexed but direct live page extraction was inconclusive. The URL date is not a commencement date.",
+      "observed_publication_label": "2025-06-25",
+      "applicable_edition": null,
+      "article_effective_date": null,
+      "review_gate": "Check actual Gazette, language and case date; Senate Internet rights scope for this operation is not approved."
+    },
+    {
+      "key": "wipo-historical-ancien-code-civil-1134-fr",
+      "scope": "historical_snapshot_locator",
+      "related_numac": "1804032153",
+      "article": "1134",
+      "language": "fr",
+      "publisher": "WIPO Lex",
+      "locator": "https://www.wipo.int/wipolex/en/legislation/details/11668",
+      "history_locator": null,
+      "parallel_publication": null,
+      "observation": "Article heading observed in this language's edition. Provider points to the Belgian eJustice source: common lineage, not independent authority. Database terms bar automated queries; no text is bundled.",
+      "observed_publication_label": "2012-04-06",
+      "applicable_edition": null,
+      "article_effective_date": null,
+      "review_gate": "Manual research pointer only: confirm dated original text, repealer and transitional rule independently. Never infer commencement from updated-through date."
+    },
+    {
+      "key": "wipo-historical-ancien-code-civil-1134-nl",
+      "scope": "historical_snapshot_locator",
+      "related_numac": "1804032153",
+      "article": "1134",
+      "language": "nl",
+      "publisher": "WIPO Lex",
+      "locator": "https://www.wipo.int/wipolex/en/legislation/details/11668",
+      "history_locator": null,
+      "parallel_publication": null,
+      "observation": "Article heading observed in this language's edition. Provider points to the Belgian eJustice source: common lineage, not independent authority. Database terms bar automated queries; no text is bundled.",
+      "observed_publication_label": "2012-04-06",
+      "applicable_edition": null,
+      "article_effective_date": null,
+      "review_gate": "Manual research pointer only: confirm dated original text, repealer and transitional rule independently. Never infer commencement from updated-through date."
+    }
+  ],
+  "observed_public_metadata": [
+    {
+      "provider": "Wikidata",
+      "record": "Q16009475",
+      "pinned_revision": 2172108567,
+      "observed_entity_updated": "2024-06-04T07:05:04Z",
+      "documented_license": "CC0 for structured Wikidata content only",
+      "primary_url": "https://www.wikidata.org/w/index.php?title=Q16009475&oldid=2172108567",
+      "api_url": "https://www.wikidata.org/wiki/Special:EntityData/Q16009475.json?revision=2172108567",
+      "terms": "https://www.wikidata.org/wiki/Wikidata:Data_access",
+      "fr_label": "Article 36 de la Constitution belge",
+      "nl_label": null,
+      "parent_entity": "Q633629",
+      "country_entity": "Q31",
+      "instance_of_entity": "Q19917774",
+      "effectivity_or_edition": null,
+      "scope": "Bibliographic alternative only, not a basis for exact provision text or date."
+    }
+  ],
+  "unresolved_conflicts": [
+    {
+      "id": "be-constitution-22ter-commencement",
+      "amending_numac": "2021201324",
+      "observed_dates": [
+        {
+          "date": "2021-03-30",
+          "claimed_meaning": "commencement stated by the mirror",
+          "url": "https://github.com/geektortoise/La-Constitution-Belge/blob/348714964a9e15bdfb67392caf39e1540049fe60/README.md"
+        },
+        {
+          "date": "2021-03-30",
+          "claimed_meaning": "Gazette publication date in Senate list",
+          "url": "https://www.senate.be/doc/const_fr"
+        },
+        {
+          "date": "2021-04-09",
+          "claimed_meaning": "in-force start displayed on Wallex amending-act record",
+          "url": "https://wallex.wallonie.be/eli/autre/2021/03/17/2021201324/2021/04/09"
+        }
+      ],
+      "effective_date": null,
+      "review_gate": "A reviewer must distinguish amendment and provision, publication and commencement; never compute applicability by majority vote or arithmetic."
+    }
+  ]
+}

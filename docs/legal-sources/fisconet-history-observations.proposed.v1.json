@@ -1,0 +1,29 @@
+{
+  "schema": "caseproof-fisconet-history-locators-v1",
+  "records": [
+    {
+      "article": "49",
+      "language": "fr",
+      "guid": "b7d01f64-3a6a-424a-bc8a-1ea600acd4dd",
+      "official_title": "Article 49, CIR 92 (historique)"
+    },
+    {
+      "article": "49",
+      "language": "nl",
+      "guid": "aa62cf01-5424-4125-9916-3d63d70f7014",
+      "official_title": "Artikel 49, WIB 92 (historisch)"
+    },
+    {
+      "article": "344",
+      "language": "fr",
+      "guid": "c07c1f4b-748e-4f88-b3d1-023eb46451ed",
+      "official_title": "Article 344, CIR 92 (historique)"
+    },
+    {
+      "article": "344",
+      "language": "nl",
+      "guid": "cf4c8914-9910-451a-b1ed-ae42c55acdbd",
+      "official_title": "Artikel 344, WIB 92 (historisch)"
+    }
+  ]
+}
