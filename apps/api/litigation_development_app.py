@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from application.litigation.legal_discovery_catalog import CatalogDocument, CatalogIndex
 from application.litigation.legal_discovery_history import HistoricalResearchPort, HistoryDisplayPolicy
+from application.litigation.legal_discovery_locators import LocatorDisplayPolicy, ResearchLocatorIndex
 from application.litigation.legal_references import LegalCorpusConfig
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.data_rights_enforcement import SignedRightsGate
@@ -212,6 +213,8 @@ def create_litigation_development_app(
     legal_discovery_catalog_may_display: Callable[[CatalogDocument], bool] | None = None,
     legal_discovery_history: HistoricalResearchPort | None = None,
     legal_discovery_history_may_display: HistoryDisplayPolicy | None = None,
+    legal_discovery_locators: ResearchLocatorIndex | None = None,
+    legal_discovery_locator_may_display: LocatorDisplayPolicy | None = None,
     regional_law: RegionalService | None = None,
     legal_model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
@@ -226,6 +229,7 @@ def create_litigation_development_app(
     if any(port is not None for port in (
         legal_discovery_catalog, legal_discovery_catalog_may_display,
         legal_discovery_history, legal_discovery_history_may_display,
+        legal_discovery_locators, legal_discovery_locator_may_display,
     )) and (not publishable_key or rights_gate is None):
         raise ValueError("Legal discovery requires signed storage and rights composition")
     if write_authorizer is not None and (
@@ -318,6 +322,8 @@ def create_litigation_development_app(
             legal_discovery_catalog_may_display=legal_discovery_catalog_may_display,
             legal_discovery_history=legal_discovery_history,
             legal_discovery_history_may_display=legal_discovery_history_may_display,
+            legal_discovery_locators=legal_discovery_locators,
+            legal_discovery_locator_may_display=legal_discovery_locator_may_display,
         )
     )
     app.include_router(create_regional_dossier_router(dossier_store, regional_law))

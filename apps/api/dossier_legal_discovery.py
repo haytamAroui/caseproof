@@ -35,6 +35,11 @@ from application.litigation.legal_discovery_history import (
     HistoryDisplayPolicy,
     ReviewedHistoricalBinding,
 )
+from application.litigation.legal_discovery_locators import (
+    LocatorDisplayPolicy,
+    ResearchLocatorIndex,
+    ResearchLocatorRecord,
+)
 from application.litigation.legal_references import draft_article_citations
 from application.litigation.statutory_occurrence import (
     MAX_CHARS,
@@ -174,6 +179,8 @@ class _Location:
     coverage_reason: CoverageReason | None = None
     date_capture: DateCapture | None = None
     qualifier: LocatorQualifier | None = None
+    # None on a qualified span means complex or unsupported, never unqualified.
+    research_paragraph: int | None = None
 
     def unexamined_view(self) -> dict[str, Any]:
         if self.coverage_reason is None or self.query is not None:
@@ -359,7 +366,16 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                 if len(result) >= MAX_ROWS:
                     partial = True
                     break
-                result[_key(anchor)] = _Location(anchor, replacement, qualifier=mention.qualifier)
+                paragraph = None
+                if mention.qualifier is not None:
+                    q = mention.qualifier
+                    if anchor.start <= q.start < q.end <= anchor.end:
+                        label = "paragraphe" if anchor.language == "fr" else "paragraaf"
+                        m = re.fullmatch(rf"(?:§|par\.|{label})[ \t\u00a0\u202f\u2009]*([1-9][0-9]{{0,2}})",
+                                         text[q.start:q.end], re.IGNORECASE | re.ASCII)
+                        paragraph = int(m[1]) if m is not None else None
+                result[_key(anchor)] = _Location(anchor, replacement, qualifier=mention.qualifier,
+                                                 research_paragraph=paragraph)
 
             # Coverage-only fallback uses the same authorized extracted text,
             # current region/row bounds and exact span validation. It cannot
@@ -536,6 +552,29 @@ def _historical_projection(
     return asdict(item)
 
 
+def _may_show_locator(
+    record: ResearchLocatorRecord, document: CatalogDocument | None, catalog: CatalogIndex,
+    expected_sha256: str, display_document: Callable[[CatalogDocument], bool], display_link: LocatorDisplayPolicy,
+) -> bool:
+    # Metadata from multiple sources is one indivisible disclosure. Read-only
+    # host policies must explicitly allow every exact resource. An optional
+    # policy outage is a denial, not an exception payload sent to a client.
+    try:
+        return bool(
+            (document is None or display_document(document) is True)
+            and all(display_link(record, link) is True for link in record.links)
+            and catalog.research_pin_current(expected_sha256)
+        )
+    except AccessRejected:
+        raise
+    except HTTPException as exc:
+        if exc.status_code == 412:
+            raise HTTPException(412, "draft superseded") from None
+        raise AccessRejected(AccessFailure.PERMISSION_DENIED) from None
+    except Exception:
+        return False
+
+
 def bind_legal_discovery(
     router: APIRouter,
     base: str,
@@ -548,11 +587,17 @@ def bind_legal_discovery(
     may_display_catalog: Callable[[CatalogDocument], bool] | None = None,
     history: HistoricalResearchPort | None = None,
     may_display_history: HistoryDisplayPolicy | None = None,
+    research_locators: ResearchLocatorIndex | None = None,
+    may_display_locator: LocatorDisplayPolicy | None = None,
 ) -> None:
     path = base + "/snapshots/{snapshot_hash}/legal-discovery"
     catalog_enabled = catalog_index is not None and may_display_catalog is not None
     if (history is None) != (may_display_history is None) or (history is not None and not catalog_enabled):
         raise ValueError("Historical discovery requires a catalog and both display policies")
+
+    if ((research_locators is None) != (may_display_locator is None)
+            or research_locators is not None and (not catalog_enabled or type(research_locators) is not ResearchLocatorIndex)):
+        raise ValueError("Locator research requires a pinned catalog and an independent metadata display policy")
 
     def scope(
         store: _Reader, bearer: str, case: str, brief: str, snapshot: str,
@@ -624,6 +669,7 @@ def bind_legal_discovery(
         # boundary. Metadata display is independently granted per record.
         requested = location.query.requested_date if location.query else None
         payload: dict[str, Any]
+        pending_locator: tuple[ResearchLocatorRecord, CatalogDocument | None] | None = None
         if catalog_enabled:
             assert catalog_index is not None and may_display_catalog is not None
             payload, primary = _catalog_assessment(location, catalog_index)
@@ -640,6 +686,16 @@ def bind_legal_discovery(
                 payload["historical_research"] = _historical_projection(
                     primary, day, history, may_display_history, recheck,
                 )
+                if (research_locators is not None and may_display_locator is not None
+                        and isinstance(location.query, CatalogQuery)
+                        and (location.qualifier is None or location.research_paragraph is not None)):
+                    match = research_locators.locate(location.query, primary, location.research_paragraph, catalog_index)
+                    if match is not None:
+                        record, catalog_document = match
+                        recheck()
+                        if _may_show_locator(record, catalog_document, catalog_index, research_locators.catalog_sha256,
+                                             may_display_catalog, may_display_locator):
+                            pending_locator = match
         else:
             assert index is not None and may_display is not None
             result = (index.resolve(location.query) if isinstance(location.query, DiscoveryQuery)
@@ -650,6 +706,16 @@ def bind_legal_discovery(
             payload = asdict(result)
         # Recheck after the display-policy callback as well.
         scope(store, bearer, case_id, brief_id, snapshot_hash)
+        # Recheck the FULL link bundle after final signed scope I/O, not just
+        # after the first link. A withdrawn/expired grant drops the whole
+        # optional handoff while leaving the underlying abstention unchanged.
+        if pending_locator is not None:
+            assert catalog_index is not None and may_display_catalog is not None
+            assert research_locators is not None and may_display_locator is not None
+            record, catalog_document = pending_locator
+            if _may_show_locator(record, catalog_document, catalog_index, research_locators.catalog_sha256,
+                                 may_display_catalog, may_display_locator):
+                payload["research_handoff"] = record.projection()
         protect(response)
         return {
             **metadata(case_id, brief_id, snapshot_hash),

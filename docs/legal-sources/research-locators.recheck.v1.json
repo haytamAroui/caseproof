@@ -1,0 +1,112 @@
+{
+  "purpose": "Independent research observations for human review; not a release, rights decision, attestation, configuration or verdict.",
+  "checked_on_utc": "2026-12-25",
+  "checked_by_time_utc": "2026-12-25T18:16:00Z",
+  "completed_at_clause": "Date/time of this bounded recheck, not the date material took legal effect.",
+  "frozen_stage_commit": "4253f51bce38989ee1d5ffee42a24830d836d7db",
+  "prior_report_markdown_sha256": "012d3c82bf46729e47799712d4757286adccb3a9b4e3ff6c698778e8927c8f8b",
+  "prior_zip_sha256": "788dab04b2372911941d7167fc58fd71b7d470b083392be4fb0eaa4edf83f1d5",
+  "prior_packet_sha256": "cd91b61d4bfeb8fbb013c120802d6c82daf0a46077e9e0a5000e7a6e9ade63fc",
+  "proposed_manifest_file": "research-locators.proposed.v1.json",
+  "proposed_manifest_sha256": "8f8f2437383e7ef2876d238cb695a5b037d01d9d6658cdf9e8d995658bf5c419",
+  "record_digest_rule": "SHA-256 of UTF-8 compact JSON for the complete individual proposal record, sort_keys=True, ensure_ascii=False, separators=(comma,colon). This identifies only the metadata, not the official file.",
+  "passage_digest_rule": "SHA-256 of the UTF-8 rendering after Unicode whitespace collapse and trim. Omit article header and, for the NL substitution, only enclosing legislative quotation delimiters; preserve section number, punctuation, words and digits.",
+  "observations": [
+    {
+      "case": "FR-01",
+      "record_sha256": "1079221362b312bbaca23e5011d6ba7765a4288bf9b3f62e692cf44578d4d222",
+      "target": {
+        "numac": "1804032153",
+        "language": "fr",
+        "article": "1134",
+        "paragraph": null
+      },
+      "representation_freshly_read": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?arch=047&caller=eli&cn_search=1804032133&language=fr&lg_txt=fr&numac_search=1804032153&sort=&type=&view_numac=1804032153frx1804032133frx",
+      "bounded_observation": "Archive 047, article 1134, three paragraphs; reached via official old Civil Code subdivision, archive listing, archive 047. The exact emitted URL ends in frx1804032133frx. Prior packet used a longer view_numac value; it is not an allowed alias for this display packet.",
+      "freshly_read_supporting_source": {
+        "url": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022032058/justel",
+        "observation": "FR Justel Book 5 enacting law; article 62(6°) repeals 1131–1137; article 64 reserves earlier effects/obligations and party agreement; general commencement 2023-01-01 per article 65."
+      },
+      "bounded_text_characters": 230,
+      "bounded_text_sha256": "5d42beec92abaa4f434f5a12b6345171ae8e3da1348b5d6b5fe9a9c1cb146396",
+      "prior_passage_digest_agrees": true,
+      "proposal_links": [
+        {
+          "role": "archive",
+          "url": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?arch=047&caller=eli&cn_search=1804032133&language=fr&lg_txt=fr&numac_search=1804032153&sort=&type=&view_numac=1804032153frx1804032133frx",
+          "scope_of_check": "reopened_exact_representation"
+        },
+        {
+          "role": "repeal_publication",
+          "url": "https://www.ejustice.just.fgov.be/mopdf/2022/07/01_1.pdf#page=50",
+          "scope_of_check": "prior_packet_observation_only_pdf_not_reopened_in_this_check"
+        }
+      ]
+    },
+    {
+      "case": "FR-07",
+      "record_sha256": "cc59e0868ca3a9c5debeaefc359fcd55f3e643dd07c3fc58fed1c543f2536792",
+      "target": {
+        "numac": "1992041050",
+        "language": "fr",
+        "article": "49",
+        "paragraph": null
+      },
+      "representation_freshly_read": "https://finances.wallonie.be/files/NOSTRA/textes%20legaux/code%20des%20impots%20sur%20le%20revenu%20-%20exercice%202022.pdf#page=121",
+      "bounded_observation": "FisconetPlus volume hosted by Service public de Wallonie, article 49, two paragraphs, printed page 120 / PDF page 121. PDF image and heading/adjacent articles inspected. Its filename says 2022; its internal title says income 2025 / assessment 2026. Federal provisions cutoff 2024-12-31.",
+      "freshly_read_supporting_source": {
+        "url": "https://www.ejustice.just.fgov.be/eli/loi/1992/04/10/1992041050/justel",
+        "observation": "French 1992 code identity; publisher states consolidation suspended from 2002. Not an article-text source."
+      },
+      "bounded_text_characters": 639,
+      "bounded_text_sha256": "1c625f7b3ab143c208b8760f60be0da2d22f5b2c82ba768fc3be05ccf6a8eb96",
+      "prior_passage_digest_agrees": true,
+      "proposal_links": [
+        {
+          "role": "tax_year_publication",
+          "url": "https://finances.wallonie.be/files/NOSTRA/textes%20legaux/code%20des%20impots%20sur%20le%20revenu%20-%20exercice%202022.pdf#page=121",
+          "scope_of_check": "reopened_publication_and_rendered_page"
+        }
+      ]
+    },
+    {
+      "case": "NL-04",
+      "record_sha256": "6fe77fb58d0d997b185d1ab8ad9b3547e8352d84061c18660eb8aa4965036d9c",
+      "target": {
+        "numac": "1992041050",
+        "language": "nl",
+        "article": "344",
+        "paragraph": 1
+      },
+      "representation_freshly_read": "https://www.ejustice.just.fgov.be/eli/wet/2012/03/29/2012021063/justel",
+      "bounded_observation": "Programme Act (I), publisher Justel representation dated 2012-03-29; article 167, Dutch replacement of section 1, six rendered lines. Article 169 covers assessment year 2013 onward plus specified 2012 transactions, with closing-date qualification. This is not a full consolidated article.",
+      "freshly_read_supporting_source": {
+        "url": "https://www.ejustice.just.fgov.be/eli/wet/1992/04/10/1992041050/justel",
+        "observation": "Dutch 1992 code identity; publisher states consolidation suspended from 2002. Not an article-text source."
+      },
+      "bounded_text_characters": 1555,
+      "bounded_text_sha256": "59fe090ae626fb7ae50e5ec844443abc71e2bca51945e7d58f527b6b3081de80",
+      "prior_passage_digest_agrees": true,
+      "proposal_links": [
+        {
+          "role": "amending_publication",
+          "url": "https://www.ejustice.just.fgov.be/mopdf/2012/04/06_3.pdf#page=48",
+          "scope_of_check": "prior_packet_observation_only_pdf_not_reopened_in_this_check"
+        }
+      ]
+    }
+  ],
+  "rights_terms": {
+    "reference": "https://www.ejustice.just.fgov.be/img_2024/pdf/GebruiksvoorwaardenFR.pdf",
+    "summary": "Justice portal sections I and III distinguish consolidated information from authentic publication and allow general reuse subject to stated exceptions. Source/date attribution is recommended. Specific restrictions including multimedia require separate attention. This does not decide the rights of other hosts, the Fisconet compilation, bulk acquisition, or individual CaseProof operations.",
+    "caseproof_approvals_recorded": false
+  },
+  "coverage": {
+    "official_publication_bytes_rehashed": false,
+    "lawyer_reviewed": false,
+    "dossier_edition_established": false,
+    "original_vs_consolidated_full_comparison": false,
+    "current_amendment_chain_confirmed": false,
+    "legal_text_included": false
+  }
+}

@@ -1,0 +1,21 @@
+# Research links for a missing source
+
+A lawyer may want to inspect a publisher's archive, a dated tax volume or the publication of an amendment even when the pinned catalogue cannot supply an article. This read-only feature provides that next step **without changing the original discovery result**. If the publication describes a different time from the matter date, it is still just a historical or bibliographic reference. An assessment year and a calendar date are not interchangeable.
+
+## What the signed request does
+
+1. Reopen the exact, still-current authorized DOCX revision. Locate the exact region and span; do not accept caller-supplied NUMAC, paragraph, links or dates.
+2. Run the existing catalogue lookup and, if configured, historical search unchanged. No handoff on a candidate, ambiguity, conflict, unavailable index or unexamined span.
+3. For an eligible missing article or instrument only, compare the **entire** supported selector tuple, language, article and simple paragraph (if any) to one immutable operator-installed locator record. No substring matching, language substitution, compound-to-singular or modern/old-code fallback. A split instrument matched by family, rather than explicit NUMAC, additionally requires a catalogued part with exactly the reviewed target NUMAC and document hash. A duplicate target representation abstains.
+4. Check the same catalogue digest, exact signed dossier scope, existing source-metadata permission for a catalogued part, and independent display grant for **every** link on the record. Absent or partial permission yields no handoff, not a partially shown source. A signed matter or revision denial remains an access error. The optional links themselves never cause a network request.
+5. The signed POST may add a `research_handoff` field, not a finding or candidate. It carries an explicit `RESEARCH_ONLY`, `verified: false`, `edition: NOT_ESTABLISHED`, and the reviewed publication metadata. Article text, legal support, a governing edition, an authority receipt and permission to release are **not** returned. No change to signed report, review history, engine, export, Luna or Decision-1.
+
+## Onboard or withdraw a locator
+
+The example [proposal](research-locators.proposed.v1.json) contains public **proposed** metadata, not approved access or permission to redistribute any text. It is not loaded by default. Preserve the signed change-control record outside this file; see [operator composition](LEGAL_DISCOVERY_HISTORY_COMPOSITION.md) for the application-specific trusted local settings.
+
+- Trace the source role (archive, repeal, tax-year or amending publication), subject language and exact publication link; distinguish the subject statute from the amending act. Check identity and source scope; record the date evidence and what cannot be concluded. Do not select an edition for a dossier.
+- Pin the catalogue artifact and the complete manifest independently. All requested metadata fields are closed and bounded; duplicate JSON members, duplicate selectors, unexpected fields, wrong URLs, hash mismatches and invalid dates are rejected. Adding more supported articles requires reviewed records, not changes to candidate scoring. Additional publication kinds/hosts require a separately reviewed validator and browser change.
+- Provide protected, time-bounded per-link metadata display authorization separately. Bind it to the whole selected record (including selector, URLs, temporal scope and catalogue witness), plus the link's role and URL. An HTTPS link or text match is not a grant. Never generate review identities, authorize the bundled proposal by default, or use live client data in a fixture.
+- Withdraw by removing/replacing protected permission or locator files. Packaged composition checks their file fingerprints and validity periods for every use. Install changed artifacts as a new version with new pins and reviewed grants. The prior version cannot inherit new grants.
+- No new CI, DB, paid model call or deployment is required to exercise the local fixtures. Their temporary positive policy is not a production grant. The 3 historical/practitioner reference cases are regressions, not a blind accuracy benchmark or review of the complete catalog.

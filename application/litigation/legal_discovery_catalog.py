@@ -580,6 +580,43 @@ class CatalogIndex:
             raise ValueError("catalog provenance mismatch")
         return CatalogResult("CANDIDATE", candidates=(doc,), article=query.article)
 
+    def research_pin_current(self, expected: str) -> bool:
+        """Same installation that produced the abstention; not an edition check."""
+        if self._expected_sha256 is None or expected != self._expected_sha256:
+            return False
+        try:
+            self._checked_file()
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def research_document(self, numac: str, language: str, expected: str) -> CatalogDocument | None:
+        """Exact identity witness for a textless handoff, never an article candidate.
+
+        No first-result wins: a competing representation is a veto even within
+        a split act. Do not select by article, title, source order or label.
+        """
+        if language not in ("fr", "nl") or not self.research_pin_current(expected):
+            return None
+        try:
+            if _numac(numac) != numac:
+                return None
+            path, before = self._checked_file()
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True, timeout=1.0)) as db:
+                db.execute("PRAGMA trusted_schema = OFF")
+                db.execute("PRAGMA query_only = ON")
+                if _fingerprint(path) != before:
+                    return None
+                synthetic = self._check_schema(db)
+                rows = db.execute("SELECT " + _COLS + " FROM catalog_documents "
+                                  "WHERE numac=? AND language=? LIMIT 2", (numac, language)).fetchall()
+                if len(rows) != 1 or _fingerprint(path) != before:
+                    return None
+                doc = CatalogDocument(*rows[0])
+                return doc if doc.synthetic == synthetic else None
+        except (OSError, sqlite3.Error, TypeError, ValueError):
+            return None
+
     def resolve(self, query: CatalogQuery) -> CatalogResult:
         if query.act in {AMBIGUOUS_CIVIL_ACT, "belgium:code-penal-unspecified"}:
             return CatalogResult("AMBIGUOUS", "ambiguous_act", article=query.article)

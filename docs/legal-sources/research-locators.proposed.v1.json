@@ -1,0 +1,103 @@
+{
+  "schema": "caseproof-research-locators-v1",
+  "catalog_sha256": "62f1b5b39694497f2d3bc0662d2ec532f7beccac3b129cf033193654fa7d862b",
+  "records": [
+    {
+      "selector": {
+        "act": "belgium:old-code-civil",
+        "numac": null,
+        "language": "fr",
+        "article": "1134",
+        "paragraph": null,
+        "document_type": null,
+        "signature_date": null
+      },
+      "target_numac": "1804032153",
+      "catalog_document_sha256": "bd55a1bcc0dcc05fb57de0557f8602130f93957a91a92dfb78ad6892d58ff20b",
+      "primary_reason": "article_not_indexed",
+      "kind": "repeal_archive",
+      "links": [
+        {
+          "role": "archive",
+          "url": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?arch=047&caller=eli&cn_search=1804032133&language=fr&lg_txt=fr&numac_search=1804032153&sort=&type=&view_numac=1804032153frx1804032133frx"
+        },
+        {
+          "role": "repeal_publication",
+          "url": "https://www.ejustice.just.fgov.be/mopdf/2022/07/01_1.pdf#page=50"
+        }
+      ],
+      "scope": {
+        "archive_number": "047",
+        "repeal_date": "2023-01-01",
+        "income_year": null,
+        "assessment_year": null,
+        "updated_through": null,
+        "amending_numac": "2022032058",
+        "amendment_article": "62",
+        "application_article": "64"
+      }
+    },
+    {
+      "selector": {
+        "act": null,
+        "numac": "1992041050",
+        "language": "fr",
+        "article": "49",
+        "paragraph": null,
+        "document_type": "act",
+        "signature_date": "1992-04-10"
+      },
+      "target_numac": "1992041050",
+      "catalog_document_sha256": null,
+      "primary_reason": "document_not_indexed",
+      "kind": "tax_year_publication",
+      "links": [
+        {
+          "role": "tax_year_publication",
+          "url": "https://finances.wallonie.be/files/NOSTRA/textes%20legaux/code%20des%20impots%20sur%20le%20revenu%20-%20exercice%202022.pdf#page=121"
+        }
+      ],
+      "scope": {
+        "archive_number": null,
+        "repeal_date": null,
+        "income_year": 2025,
+        "assessment_year": 2026,
+        "updated_through": "2024-12-31",
+        "amending_numac": null,
+        "amendment_article": null,
+        "application_article": null
+      }
+    },
+    {
+      "selector": {
+        "act": null,
+        "numac": "1992041050",
+        "language": "nl",
+        "article": "344",
+        "paragraph": 1,
+        "document_type": "act",
+        "signature_date": "1992-04-10"
+      },
+      "target_numac": "1992041050",
+      "catalog_document_sha256": null,
+      "primary_reason": "document_not_indexed",
+      "kind": "amending_publication",
+      "links": [
+        {
+          "role": "amending_publication",
+          "url": "https://www.ejustice.just.fgov.be/mopdf/2012/04/06_3.pdf#page=48"
+        }
+      ],
+      "scope": {
+        "archive_number": null,
+        "repeal_date": null,
+        "income_year": null,
+        "assessment_year": null,
+        "updated_through": null,
+        "amending_numac": "2012021063",
+        "amendment_article": "167",
+        "application_article": "169"
+      }
+    }
+  ]
+}
