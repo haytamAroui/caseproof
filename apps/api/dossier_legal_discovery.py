@@ -9,6 +9,7 @@ from datetime import date
 from typing import Any, Literal, Protocol, TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Response
+from pydantic import Field
 
 from application.litigation.dossier_legal_check import _attached_legal_date
 from application.litigation.legal_discovery import (
@@ -17,20 +18,38 @@ from application.litigation.legal_discovery import (
     DiscoveryRecord,
     DiscoveryResult,
 )
+from application.litigation.legal_discovery_catalog import (
+    CatalogDocument,
+    CatalogIndex,
+    CatalogQuery,
+    CatalogResult,
+    normalize_article_identifier,
+)
 from application.litigation.legal_references import draft_article_citations
 from application.litigation.statutory_occurrence import (
     MAX_CHARS,
     MAX_ROWS,
     DraftArticleAnchor,
     UnassessedArticleInventory,
-    UnassessedArticleLocation,
     document_article_routes,
 )
 from apps.api.access_control import AccessFailure, AccessRejected
+from apps.api.dossier_legal_catalog_discovery import catalog_mentions, explicit_numac_suffix
 from domains.disputes.statute_parser import StatuteCitation
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
 _SCHEMA = "caseproof-legal-discovery-v1"
+_CATALOG_SCHEMA = "caseproof-legal-discovery-v2"
+
+
+class DiscoveryAnchor(DraftArticleAnchor):
+    """Siblings only: preserve the engine's immutable, narrower anchor schema."""
+    article: str = Field(pattern=r"^(?:unique|[0-9A-Z][0-9A-Za-z.:/-]{0,95})$")
+
+
+class DiscoveryLocation(DiscoveryAnchor):
+    language: Literal["fr", "nl"]
+
 
 
 class _Reader(Protocol):
@@ -125,8 +144,8 @@ def _foreign_qualified(text: str, end: int) -> bool:
 
 @dataclass(frozen=True)
 class _Location:
-    anchor: UnassessedArticleLocation
-    query: DiscoveryQuery | None
+    anchor: DiscoveryLocation
+    query: DiscoveryQuery | CatalogQuery | None
 
 
 def _requested_date(text: str, end: int) -> str | None:
@@ -147,7 +166,7 @@ def _key(anchor: DraftArticleAnchor) -> tuple[str, int, int, str]:
     return anchor.region, anchor.start, anchor.end, anchor.article
 
 
-def _locations(report: dict[str, Any], original: bytes) -> tuple[list[_Location], bool]:
+def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False) -> tuple[list[_Location], bool]:
     """Authorized frozen report rows plus strictly anchored discovery-only old-code spans."""
     check = report.get("legal_check")
     if not isinstance(check, dict):
@@ -162,7 +181,11 @@ def _locations(report: dict[str, Any], original: bytes) -> tuple[list[_Location]
             raise AccessRejected(AccessFailure.SERVICE_UNAVAILABLE) from None
         partial |= bool(inventory.omitted_locations or inventory.skipped_regions)
         allowed.update({_key(a): a.language for a in inventory.locations})
+    bound_starts: set[tuple[str, int]] = set()
     for row in check.get("rows", []):
+        if row.get("status") in {"PASS", "FAIL"} or row.get("edition_source") is not None:
+            if isinstance(row.get("region"), str) and type(row.get("start")) is int:
+                bound_starts.add((row["region"], row["start"]))
         if row.get("status") not in {"UNDETERMINED", "UNVERIFIED"} or row.get("edition_source") is not None:
             continue
         try:
@@ -189,33 +212,101 @@ def _locations(report: dict[str, Any], original: bytes) -> tuple[list[_Location]
                     or hit.span.start in starts.get(part, ())
                     or text[hit.span.start:hit.span.end] != hit.citation.raw_text):
                 continue
-            anchor = UnassessedArticleLocation(region=part, start=hit.span.start, end=hit.span.end,
-                article=hit.citation.article, language=hit.citation.language)
+            end = hit.span.end
+            query: DiscoveryQuery | CatalogQuery | None
             try:
-                query = (None if _foreign_qualified(text, hit.span.end) else
-                         query_from_citation(hit.citation, _requested_date(text, hit.span.end)))
+                if catalog:
+                    numac, expanded_end, valid = explicit_numac_suffix(text, end)
+                    foreign = _foreign_qualified(text, end) or _foreign_qualified(text, expanded_end)
+                    end = expanded_end
+                    citation = hit.citation
+                    act = "belgium:unsupported-act"
+                    subdivision = None
+                    if citation.code == "C.civ.":
+                        modern = re.match(r"^([1-9])\.", citation.article)
+                        if modern:
+                            act = "belgium:code-civil"
+                            subdivision = "book-" + modern.group(1)
+                        else:
+                            act = "belgium:civil-code-unspecified"
+                    elif citation.code == "Ger.W.":
+                        act = "belgium:code-judiciaire"
+                    elif citation.code == "WER":
+                        act = "belgium:code-economique"
+                    query = (CatalogQuery(language=citation.language, article=citation.article,
+                                          act=act, subdivision=subdivision, numac=numac,
+                                          requested_date=_requested_date(text, end))
+                             if valid and not foreign else None)
+                else:
+                    legacy = query_from_citation(hit.citation, _requested_date(text, end))
+                    query = None if _foreign_qualified(text, end) else legacy
             except ValueError:
                 query = None
+            anchor = DiscoveryLocation(region=part, start=hit.span.start, end=end,
+                article=hit.citation.article, language=hit.citation.language)
             if len(result) >= MAX_ROWS:
                 partial = True
                 break
-            result[key] = _Location(anchor, query)
+            result[_key(anchor)] = _Location(anchor, query)
         # Exact old-code lead from the same authorized, hash-checked Word file.
         # Neither the index nor a free-form caller string can add a location.
         patterns: tuple[tuple[re.Pattern[str], Literal["fr", "nl"]], ...] = ((_OLD_FR, "fr"), (_OLD_NL, "nl"))
         for pattern, lang in patterns:
             for old_hit in pattern.finditer(text):
-                if old_hit.start() in starts.get(part, ()):
+                if old_hit.start() in starts.get(part, ()) or (catalog and (part, old_hit.start()) in bound_starts):
                     continue
                 if len(result) >= MAX_ROWS:
                     partial = True
                     break
-                anchor = UnassessedArticleLocation(region=part, start=old_hit.start(), end=old_hit.end(),
+                anchor = DiscoveryLocation(region=part, start=old_hit.start(), end=old_hit.end(),
                     article=old_hit["article"].lower(), language=lang)
-                query = (None if _foreign_qualified(text, old_hit.end()) else
-                         DiscoveryQuery("belgium:old-code-civil", None, anchor.article, lang,
-                                        _requested_date(text, old_hit.end())))
+                end = old_hit.end()
+                if catalog:
+                    numac, expanded_end, valid = explicit_numac_suffix(text, end)
+                    foreign = _foreign_qualified(text, end) or _foreign_qualified(text, expanded_end)
+                    anchor = anchor.model_copy(update={"end": expanded_end})
+                    query = (CatalogQuery(language=lang, article=anchor.article, act="belgium:old-code-civil",
+                                          numac=numac, requested_date=_requested_date(text, expanded_end))
+                             if valid and not foreign else None)
+                else:
+                    query = (None if _foreign_qualified(text, end) else
+                             DiscoveryQuery("belgium:old-code-civil", None, anchor.article, lang,
+                                            _requested_date(text, end)))
                 result[_key(anchor)] = _Location(anchor, query)
+        if catalog:
+            # Broader exact anchors come only from the same signed draft. A
+            # longer full citation supersedes the canonical parser's prefix
+            # instead of allowing an unqualified shorter query to bypass it.
+            for mention in catalog_mentions(text, requested_date=_requested_date, foreign_qualified=_foreign_qualified):
+                if (mention.start in starts.get(part, ())
+                        or (part, mention.start) in bound_starts):
+                    continue
+                try:
+                    anchor = DiscoveryLocation(region=part, start=mention.start, end=mention.end,
+                                               article=mention.article, language=mention.language)
+                except ValueError:
+                    partial = True
+                    continue
+                overlapping = [k for k in result if k[0] == part and k[1] == mention.start]
+                if any(k[2] > mention.end for k in overlapping):
+                    continue
+                identical = [result[k].query for k in overlapping if k[2] == mention.end]
+                replacement = mention.query
+                if identical and all(q == replacement for q in identical):
+                    continue
+                # A generic exact form may supersede an unsupported canonical
+                # prefix; conflicting equal-length interpretations abstain.
+                if identical and any(
+                    isinstance(q, CatalogQuery) and q.act not in (None, "belgium:unsupported-act")
+                    and q != replacement for q in identical
+                ):
+                    replacement = None
+                for k in overlapping:
+                    del result[k]
+                if len(result) >= MAX_ROWS:
+                    partial = True
+                    break
+                result[_key(anchor)] = _Location(anchor, replacement)
     return list(result.values()), partial
 
 
@@ -224,10 +315,14 @@ def bind_legal_discovery(
     base: str,
     active: Callable[[str | None], tuple[_Store, str]],
     read_draft: Callable[[_Store, str, str, str, dict[str, Any]], bytes],
-    index: DiscoveryIndex,
-    may_display: Callable[[DiscoveryRecord], bool],
+    index: DiscoveryIndex | None,
+    may_display: Callable[[DiscoveryRecord], bool] | None,
+    *,
+    catalog_index: CatalogIndex | None = None,
+    may_display_catalog: Callable[[CatalogDocument], bool] | None = None,
 ) -> None:
     path = base + "/snapshots/{snapshot_hash}/legal-discovery"
+    catalog_enabled = catalog_index is not None and may_display_catalog is not None
 
     def scope(
         store: _Reader, bearer: str, case: str, brief: str, snapshot: str,
@@ -250,7 +345,7 @@ def bind_legal_discovery(
 
     def metadata(case: str, brief: str, snapshot: str) -> dict[str, str]:
         return {
-            "schema": _SCHEMA, "case_id": case, "brief_id": brief, "snapshot_hash": snapshot,
+            "schema": _CATALOG_SCHEMA if catalog_enabled else _SCHEMA, "case_id": case, "brief_id": brief, "snapshot_hash": snapshot,
         }
 
     def protect(response: Response) -> None:
@@ -267,7 +362,7 @@ def bind_legal_discovery(
         store, bearer = active(authorization)
         report = scope(store, bearer, case_id, brief_id, snapshot_hash)
         original = read_draft(store, bearer, case_id, brief_id, report)
-        locations, partial = _locations(report, original)
+        locations, partial = _locations(report, original, catalog=catalog_enabled)
         scope(store, bearer, case_id, brief_id, snapshot_hash)
         protect(response)
         return {
@@ -278,34 +373,48 @@ def bind_legal_discovery(
 
     @router.post(path)
     def lookup(
-        case_id: str, brief_id: str, snapshot_hash: str, anchor: DraftArticleAnchor,
+        case_id: str, brief_id: str, snapshot_hash: str, anchor: DiscoveryAnchor,
         response: Response, authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
         store, bearer = active(authorization)
         report = scope(store, bearer, case_id, brief_id, snapshot_hash)
         original = read_draft(store, bearer, case_id, brief_id, report)
-        locations, _ = _locations(report, original)
+        locations, _ = _locations(report, original, catalog=catalog_enabled)
         matches = [location for location in locations if _key(location.anchor) == _key(anchor)]
         if len(matches) != 1:
             raise AccessRejected(AccessFailure.RESOURCE_MASKED)
         location = matches[0]
-        if location.query is None:
-            result = DiscoveryResult("NOT_FOUND", "unsupported_act")
-        else:
-            result = index.resolve(location.query)
+        # Both routes use the same signed source and current permission
+        # boundary. Metadata display is independently granted per record.
         requested = location.query.requested_date if location.query else None
-        # Never echo draft text, model output or legally relied-on source text.
-        # Recheck current rights/snapshot after reading and resolving.
+        payload: dict[str, Any]
+        if catalog_enabled:
+            assert catalog_index is not None and may_display_catalog is not None
+            normalized: str | None
+            try:
+                normalized = normalize_article_identifier(anchor.article)
+            except ValueError:
+                normalized = None
+            catalog_result = (catalog_index.resolve(location.query) if isinstance(location.query, CatalogQuery)
+                              else CatalogResult("NOT_FOUND", "unsupported_act", article=normalized))
+            scope(store, bearer, case_id, brief_id, snapshot_hash)
+            if any(may_display_catalog(record) is not True for record in catalog_result.candidates):
+                raise AccessRejected(AccessFailure.PERMISSION_DENIED)
+            payload = asdict(catalog_result)
+        else:
+            assert index is not None and may_display is not None
+            result = (index.resolve(location.query) if isinstance(location.query, DiscoveryQuery)
+                      else DiscoveryResult("NOT_FOUND", "unsupported_act"))
+            scope(store, bearer, case_id, brief_id, snapshot_hash)
+            if any(may_display(record) is not True for record in result.candidates):
+                raise AccessRejected(AccessFailure.PERMISSION_DENIED)
+            payload = asdict(result)
+        # Recheck after the display-policy callback as well.
         scope(store, bearer, case_id, brief_id, snapshot_hash)
-        # Import/retention rights do not grant display. This trusted port must
-        # explicitly authorize current metadata display before any candidate
-        # is serialized. No policy is supplied by the deployed app.
-        if any(may_display(record) is not True for record in result.candidates):
-            raise AccessRejected(AccessFailure.PERMISSION_DENIED)
         protect(response)
         return {
             **metadata(case_id, brief_id, snapshot_hash),
             "anchor": anchor.model_dump(), "language": location.anchor.language,
             "requested_date": requested,
-            **asdict(result),
+            **payload,
         }
