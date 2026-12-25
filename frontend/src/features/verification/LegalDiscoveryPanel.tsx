@@ -1,3 +1,4 @@
+import { HistoricalResearchPanel } from './HistoricalResearchPanel';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type ApiClient } from '../../shared/api';
 import { useLocale } from '../../shared/i18n';
@@ -620,6 +621,14 @@ export function LegalDiscoveryPanel({
                       )}
         </Notice>
       )}
+      {result &&
+        result.status !== 'NOT_EXAMINED' &&
+        schema === 'caseproof-legal-discovery-v2' && (
+          <HistoricalResearchPanel
+            msg={msg}
+            research={result.historicalResearch}
+          />
+        )}
     </section>
   );
 }

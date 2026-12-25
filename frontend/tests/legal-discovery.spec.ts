@@ -367,6 +367,26 @@ for (const locale of ['fr', 'nl', 'en'] as const) {
                 rule: `${language}_post_version_date`,
                 spans: [{ start: 28, end: 39, iso_date: '2024-02-29' }],
               },
+              // Explicit unavailable history does not remove a current candidate
+              // or turn its publisher link into an applicable historical edition.
+              historical_research: {
+                status: 'NOT_CONFIGURED',
+                reason: 'not_configured',
+                requested_date: '2024-02-29',
+                mapping: null,
+                source: null,
+                pinned_commit: null,
+                source_act: null,
+                source_article: null,
+                language: null,
+                lead: null,
+                timing: [],
+                details: [],
+                numac: null,
+                edition: 'NOT_ESTABLISHED',
+                research_only: true,
+                verified: false,
+              },
               edition: 'NOT_ESTABLISHED',
               verified: false,
               status: 'CANDIDATE',
@@ -436,6 +456,24 @@ for (const locale of ['fr', 'nl', 'en'] as const) {
         await expect(
           panel.getByRole('link', { name: copy.official }),
         ).toBeVisible();
+        const historical = panel.getByRole('region', {
+          name: {
+            fr: 'Recherche historique · non vérifiée',
+            nl: 'Historisch onderzoek · niet geverifieerd',
+            en: 'Historical research · not verified',
+          }[locale],
+        });
+        await expect(
+          historical.getByText(
+            {
+              fr: 'La recherche historique n’est pas configurée.',
+              nl: 'Historisch zoeken is niet ingesteld.',
+              en: 'Historical lookup is not configured.',
+            }[locale],
+            { exact: false },
+          ),
+        ).toBeVisible();
+        await expect(historical.getByRole('link')).toHaveCount(0);
         const datePanel = panel.getByRole('region', { name: copy.dateTitle });
         await expect(datePanel.locator('time')).toHaveText('2024-02-29');
         await datePanel.getByText(copy.dateLocations, { exact: true }).click();

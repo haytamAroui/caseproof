@@ -1,0 +1,122 @@
+{
+  "catalog_commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e",
+  "catalog_sha256": "62f1b5b39694497f2d3bc0662d2ec532f7beccac3b129cf033193654fa7d862b",
+  "entries": [
+    {
+      "catalog_blob_sha256": "299ea4f016344a42ed6212fe1bfc31d3aa65b24acb2fbbd358efc3dbfd9472f3",
+      "evidence_sha256": "891bcba71a6dcc9778d4896dd3b76b0a54bee570b35b34f81fe57ac67875e0ad",
+      "identity": {
+        "act": "belgium:code-international-prive",
+        "article": "41",
+        "language": "fr",
+        "numac": "2004009511",
+        "subdivision": null
+      },
+      "review_id": "synthetic-technical-20261225-01",
+      "source_act": "code-droit-international-prive",
+      "source_article": "art-041"
+    },
+    {
+      "catalog_blob_sha256": "34dd43a05700947bf753a4054263eab93b582b45a730d16d5e172c91ca8a589a",
+      "evidence_sha256": "7c5ff7bf16aefd2d7239057258c528c178f2b9443a48f69551dd23f4c979005d",
+      "identity": {
+        "act": "belgium:code-nationalite",
+        "article": "5",
+        "language": "fr",
+        "numac": "1984900065",
+        "subdivision": null
+      },
+      "review_id": "synthetic-technical-20261225-02",
+      "source_act": "code-nationalite",
+      "source_article": "art-005"
+    },
+    {
+      "catalog_blob_sha256": "76c0d45f4918cd1268da082b95c67a49fbace517ad347eb177d559f31597c7e5",
+      "evidence_sha256": "a70f3af3f45a84dbdc50bb05d81ce391c9c51688a4dfea4d6777f9a74217d527",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "article": "2247",
+        "language": "fr",
+        "numac": "1804032155",
+        "subdivision": null
+      },
+      "review_id": "synthetic-technical-20261225-03",
+      "source_act": "ancien-code-civil",
+      "source_article": "art-2247"
+    },
+    {
+      "catalog_blob_sha256": "bcccebc9fe2a0d9c4b40a04e2574eaf42c21bf11288dbd143b5b2314bece009e",
+      "evidence_sha256": "3659d9ce850f32cb5d329edeaf944f724af383b64ac769d9afc9b3d010c163f5",
+      "identity": {
+        "act": "belgium:code-instruction-criminelle",
+        "article": "356",
+        "language": "fr",
+        "numac": "1808120950",
+        "subdivision": "book-2-title-2"
+      },
+      "review_id": "synthetic-technical-20261225-04",
+      "source_act": "code-instruction-criminelle-livre-2-titre-2",
+      "source_article": "art-356"
+    },
+    {
+      "catalog_blob_sha256": "78a672711864739b0c8a8a3d14c4040ef075146e256ef141d4b2f0b8dd684a00",
+      "evidence_sha256": "fc117d048a536ad4a3aea70a6e39a8c6eab735d71ab2d7effffd577abc1a7792",
+      "identity": {
+        "act": "belgium:code-instruction-criminelle",
+        "article": "545",
+        "language": "nl",
+        "numac": "1808121450",
+        "subdivision": "book-2-titles-5-6"
+      },
+      "review_id": "synthetic-technical-20261225-05",
+      "source_act": "wetboek-van-strafvordering-boek-2-titels-5-6",
+      "source_article": "art-545"
+    },
+    {
+      "catalog_blob_sha256": "37911c41c9ee6a84d3684b95ff1c8a973989e046c2f016c3ea7062c4183eb2ad",
+      "evidence_sha256": "fb8a49c0813567ca9f82b952072e02b3357e97156127579b783eadb71c8562c9",
+      "identity": {
+        "act": "belgium:code-instruction-criminelle",
+        "article": "275",
+        "language": "nl",
+        "numac": "1808120950",
+        "subdivision": "book-2-title-2"
+      },
+      "review_id": "synthetic-technical-20261225-06",
+      "source_act": "wetboek-van-strafvordering-boek-2-titel-2",
+      "source_article": "art-275"
+    },
+    {
+      "catalog_blob_sha256": "37911c41c9ee6a84d3684b95ff1c8a973989e046c2f016c3ea7062c4183eb2ad",
+      "evidence_sha256": "c3aa3bbb4e5380051b2200075d8f7fdc3ec5342b55ee9373c70d8449b8a73919",
+      "identity": {
+        "act": "belgium:code-instruction-criminelle",
+        "article": "313",
+        "language": "nl",
+        "numac": "1808120950",
+        "subdivision": "book-2-title-2"
+      },
+      "review_id": "synthetic-technical-20261225-07",
+      "source_act": "wetboek-van-strafvordering-boek-2-titel-2",
+      "source_article": "art-313"
+    },
+    {
+      "catalog_blob_sha256": "37911c41c9ee6a84d3684b95ff1c8a973989e046c2f016c3ea7062c4183eb2ad",
+      "evidence_sha256": "5a08f33501d4cdc88722177cb00d2936b3293f513be7a1a882f1af3f997e78af",
+      "identity": {
+        "act": "belgium:code-instruction-criminelle",
+        "article": "353",
+        "language": "nl",
+        "numac": "1808120950",
+        "subdivision": "book-2-title-2"
+      },
+      "review_id": "synthetic-technical-20261225-08",
+      "source_act": "wetboek-van-strafvordering-boek-2-titel-2",
+      "source_article": "art-353"
+    }
+  ],
+  "history_commit": "7023dea256288742b76655079a4c4722555975d4",
+  "history_sha256": "19a162afc15391c785aa13b9e03cc63b57944b3131bb6eb6ef6b6d3667a675ba",
+  "schema": "caseproof-reviewed-historical-research-mapping-v1",
+  "scope": "local_acceptance_only"
+}

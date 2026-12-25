@@ -25,6 +25,16 @@ from application.litigation.legal_discovery_catalog import (
     CatalogResult,
     normalize_article_identifier,
 )
+from application.litigation.legal_discovery_history import (
+    HistoricalDisplayDenied,
+    HistoricalMappingReceipt,
+    HistoricalResearchPort,
+    HistoricalResearchResult,
+    HistoricalTimingNotice,
+    HistoricalVersionLead,
+    HistoryDisplayPolicy,
+    ReviewedHistoricalBinding,
+)
 from application.litigation.legal_references import draft_article_citations
 from application.litigation.statutory_occurrence import (
     MAX_CHARS,
@@ -353,36 +363,36 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
             # create a query, bypass an existing legal result, or duplicate a
             # document-owned citation. A recognised single-article prefix of
             # an explicit range must not appear as a candidate for the range.
-            for mention in coverage_mentions(text):
-                partial |= mention.truncated
-                if (mention.cue_start in starts.get(part, ())
-                        or (part, mention.cue_start) in bound_starts):
+            for coverage in coverage_mentions(text):
+                partial |= coverage.truncated
+                if (coverage.cue_start in starts.get(part, ())
+                        or (part, coverage.cue_start) in bound_starts):
                     continue
-                start = mention.start
+                start = coverage.start
                 all_overlaps = [k for k in result if k[0] == part
-                                and k[1] < mention.end and start < k[2]]
-                if start < mention.cue_start and any(k[2] <= mention.cue_start for k in all_overlaps):
+                                and k[1] < coverage.end and start < k[2]]
+                if start < coverage.cue_start and any(k[2] <= coverage.cue_start for k in all_overlaps):
                     # A code-shaped suffix belonging to a preceding citation
                     # is not the owner of the next citation. Keep the second
                     # exact occurrence visible without stealing the first.
-                    start = mention.cue_start
+                    start = coverage.cue_start
                 overlapping = [k for k in result if k[0] == part
-                               and k[1] < mention.end and start < k[2]]
+                               and k[1] < coverage.end and start < k[2]]
                 same_cue = bool(overlapping) and all(
-                    k[1] == mention.cue_start and k[2] <= mention.end and result[k].coverage_reason is None
+                    k[1] == coverage.cue_start and k[2] <= coverage.end and result[k].coverage_reason is None
                     for k in overlapping)
-                safe_range = (mention.reason == "range_unresolved" and same_cue
+                safe_range = (coverage.reason == "range_unresolved" and same_cue
                               and all(not _foreign_qualified(text, k[2]) and _explicit_numac(text, k[2])[2]
                                       for k in overlapping))
-                conflicting_reversed_owner = (start < mention.cue_start and same_cue
+                conflicting_reversed_owner = (start < coverage.cue_start and same_cue
                                                and any(isinstance(result[k].query, CatalogQuery)
                                                        for k in overlapping))
                 replaces_prefix = safe_range or conflicting_reversed_owner
                 if overlapping and not replaces_prefix:
                     continue
                 try:
-                    coverage_anchor = CoverageLocation(region=part, start=start, end=mention.end,
-                                                       article=mention.article, language=mention.language)
+                    coverage_anchor = CoverageLocation(region=part, start=start, end=coverage.end,
+                                                       article=coverage.article, language=coverage.language)
                 except ValueError:
                     partial = True  # Never manufacture a token or truncate an invalid locator.
                     continue
@@ -392,7 +402,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                 if len(result) >= MAX_ROWS:
                     partial = True
                     break
-                result[_key(coverage_anchor)] = _Location(coverage_anchor, None, mention.reason)
+                result[_key(coverage_anchor)] = _Location(coverage_anchor, None, coverage.reason)
                 partial = True
 
             # Temporal cues are resolved only after exact identity arbitration.
@@ -415,7 +425,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
     return list(result.values()), partial
 
 
-def _catalog_lookup(location: _Location, index: CatalogIndex) -> tuple[dict[str, Any], tuple[CatalogDocument, ...]]:
+def _catalog_assessment(location: _Location, index: CatalogIndex) -> tuple[dict[str, Any], CatalogResult | None]:
     """One read-only projection used by the signed POST and offline replay.
 
     Coverage-only spans have no query and cannot reach the catalog at all.
@@ -427,7 +437,7 @@ def _catalog_lookup(location: _Location, index: CatalogIndex) -> tuple[dict[str,
         return {
             "status": "NOT_EXAMINED", "reason": location.coverage_reason, "candidates": (),
             "article": location.anchor.article, "edition": "NOT_ESTABLISHED", "verified": False,
-        }, ()
+        }, None
     normalized: str | None
     try:
         normalized = normalize_article_identifier(location.anchor.article)
@@ -439,7 +449,77 @@ def _catalog_lookup(location: _Location, index: CatalogIndex) -> tuple[dict[str,
     if location.date_capture is not None:
         payload["date_capture"] = asdict(location.date_capture)
         payload["requested_date"] = location.date_capture.requested_date
-    return payload, result.candidates
+    return payload, result
+
+
+def _catalog_lookup(location: _Location, index: CatalogIndex) -> tuple[dict[str, Any], tuple[CatalogDocument, ...]]:
+    # Keep the stage-3 replay contract. The HTTP handler uses the same lookup
+    # once and retains its exact typed primary result for historical research.
+    payload, result = _catalog_assessment(location, index)
+    return payload, result.candidates if result is not None else ()
+
+
+def _historical_projection(
+    primary: CatalogResult,
+    requested_date: str | None,
+    history: HistoricalResearchPort | None,
+    may_display: HistoryDisplayPolicy | None,
+    recheck: Callable[[], None],
+) -> dict[str, Any]:
+    if history is None:
+        return asdict(HistoricalResearchResult.not_configured(requested_date))
+    if may_display is None:
+        raise AccessRejected(AccessFailure.PERMISSION_DENIED)
+    if primary.status != "CANDIDATE":
+        return asdict(HistoricalResearchResult("NO_LEAD", "primary_unresolved", requested_date))
+    if requested_date is None:
+        return asdict(HistoricalResearchResult("NO_LEAD", "historical_date_required", None))
+    document, = primary.candidates
+    authorized: HistoricalResearchResult | None = None
+    denied = False
+
+    def display(binding: ReviewedHistoricalBinding, item: HistoricalResearchResult) -> bool:
+        nonlocal authorized, denied
+        # A port cannot ignore a negative policy decision and return an older
+        # allowed object. Permission applies to precisely one mapped result.
+        if denied or authorized is not None:
+            denied = True
+            raise HistoricalDisplayDenied()
+        denied = True
+        recheck()
+        if type(item) is not HistoricalResearchResult or type(binding) is not ReviewedHistoricalBinding:
+            raise HistoricalDisplayDenied()
+        identity = binding.identity
+        receipt = item.mapping
+        if (
+            type(receipt) is not HistoricalMappingReceipt
+            or (item.lead is not None and type(item.lead) is not HistoricalVersionLead)
+            or any(type(notice) is not HistoricalTimingNotice for notice in item.timing)
+            or item.requested_date != requested_date or item.language != document.language
+            or (identity.act, identity.numac, identity.subdivision, identity.language, identity.article)
+            != (document.act, document.numac, document.subdivision, document.language, primary.article)
+            or binding.catalog_blob_sha256 != document.blob_sha256
+            or (item.source_act, item.source_article) != (binding.source_act, binding.source_article)
+            or (receipt.review_id, receipt.evidence_sha256) != (binding.review_id, binding.evidence_sha256)
+        ):
+            raise HistoricalDisplayDenied()
+        if may_display is None or may_display(binding, item) is not True:
+            raise HistoricalDisplayDenied()
+        recheck()
+        denied = False
+        authorized = item
+        return True
+
+    try:
+        recheck()
+        item = history.lookup(primary, requested_date, may_display=display)
+        recheck()
+        if (denied or type(item) is not HistoricalResearchResult or item.requested_date != requested_date
+                or (item.mapping is not None and item is not authorized)):
+            raise HistoricalDisplayDenied()
+    except HistoricalDisplayDenied:
+        raise AccessRejected(AccessFailure.PERMISSION_DENIED) from None
+    return asdict(item)
 
 
 def bind_legal_discovery(
@@ -452,9 +532,13 @@ def bind_legal_discovery(
     *,
     catalog_index: CatalogIndex | None = None,
     may_display_catalog: Callable[[CatalogDocument], bool] | None = None,
+    history: HistoricalResearchPort | None = None,
+    may_display_history: HistoryDisplayPolicy | None = None,
 ) -> None:
     path = base + "/snapshots/{snapshot_hash}/legal-discovery"
     catalog_enabled = catalog_index is not None and may_display_catalog is not None
+    if (history is None) != (may_display_history is None) or (history is not None and not catalog_enabled):
+        raise ValueError("Historical discovery requires a catalog and both display policies")
 
     def scope(
         store: _Reader, bearer: str, case: str, brief: str, snapshot: str,
@@ -528,10 +612,20 @@ def bind_legal_discovery(
         payload: dict[str, Any]
         if catalog_enabled:
             assert catalog_index is not None and may_display_catalog is not None
-            payload, candidates = _catalog_lookup(location, catalog_index)
-            scope(store, bearer, case_id, brief_id, snapshot_hash)
-            if any(may_display_catalog(record) is not True for record in candidates):
-                raise AccessRejected(AccessFailure.PERMISSION_DENIED)
+            payload, primary = _catalog_assessment(location, catalog_index)
+
+            def recheck() -> None:
+                scope(store, bearer, case_id, brief_id, snapshot_hash)
+
+            if primary is not None:  # no lookup or historical disclosure for NOT_EXAMINED anchors
+                recheck()
+                if any(may_display_catalog(record) is not True for record in primary.candidates):
+                    raise AccessRejected(AccessFailure.PERMISSION_DENIED)
+                recheck()
+                day = location.date_capture.requested_date if location.date_capture is not None else requested
+                payload["historical_research"] = _historical_projection(
+                    primary, day, history, may_display_history, recheck,
+                )
         else:
             assert index is not None and may_display is not None
             result = (index.resolve(location.query) if isinstance(location.query, DiscoveryQuery)

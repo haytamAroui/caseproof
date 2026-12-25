@@ -1,3 +1,8 @@
+import { calendarDate } from './legalDiscoveryDates';
+import {
+  parseHistoricalResearch,
+  type HistoricalResearch,
+} from './legalDiscoveryHistoricalContract';
 import type { DossierView } from '../../shared/api';
 
 type LegalCheck = NonNullable<DossierView['legal_check']>;
@@ -97,6 +102,7 @@ export type DiscoveryDateCapture =
     };
 type DateCaptureProjection = {
   dateCapture?: DiscoveryDateCapture;
+  historicalResearch?: HistoricalResearch;
 };
 export type DiscoveryResult =
   | ({
@@ -116,34 +122,6 @@ const obj = (x: unknown): Record<string, unknown> | null =>
     : null;
 const date = (x: unknown): x is string =>
   typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
-function calendarDate(x: unknown): x is string {
-  if (!date(x)) return false;
-  const year = Number(x.slice(0, 4));
-  const month = Number(x.slice(5, 7));
-  const day = Number(x.slice(8, 10));
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const monthDays = [
-    31,
-    leap ? 29 : 28,
-    31,
-    30,
-    31,
-    30,
-    31,
-    31,
-    30,
-    31,
-    30,
-    31,
-  ];
-  return (
-    year > 0 &&
-    month >= 1 &&
-    month <= 12 &&
-    day >= 1 &&
-    day <= (monthDays[month - 1] ?? 0)
-  );
-}
 const pilotSchema = 'caseproof-legal-discovery-v1';
 const catalogSchema = 'caseproof-legal-discovery-v2';
 type DiscoverySchema = typeof pilotSchema | typeof catalogSchema;
@@ -377,6 +355,7 @@ export function parseDiscoveryResult(
       x.candidates.length !== 0 ||
       x.requested_date !== null ||
       x.date_capture !== undefined ||
+      x.historical_research !== undefined ||
       (x.article !== null && x.article !== location.article) ||
       !validUnexaminedReason(x.reason) ||
       ('status' in location && x.reason !== location.reason)
@@ -393,6 +372,20 @@ export function parseDiscoveryResult(
     dateProjection = {
       dateCapture: parseDateCapture(x.date_capture, x.requested_date),
     };
+  }
+
+  if (x.historical_research !== undefined) {
+    if (schema !== catalogSchema || !dateProjection.dateCapture)
+      throw Error('historical research requires dated catalog schema');
+    dateProjection.historicalResearch = parseHistoricalResearch(
+      x.historical_research,
+      {
+        primaryStatus: x.status,
+        article: location.article,
+        language: location.language,
+        requestedDate: dateProjection.dateCapture.requestedDate,
+      },
+    );
   }
 
   if (x.status === 'AMBIGUOUS' || x.status === 'NOT_FOUND') {
