@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from application.litigation.legal_discovery_catalog import normalize_article_identifier
+from apps.api.legal_locator_qualifiers import coverage_locator_end
 
 CoverageReason = Literal[
     "unsupported_citation_format", "unrecognized_act_alias", "identity_unbound", "range_unresolved",
@@ -173,8 +174,11 @@ def coverage_mentions(text: str) -> Iterator[CoverageMention]:
         compound = prefix in {"articles", "artikels", "artikelen", "arts", "arts."}
         # Keep a bounded explicit list/range as one unresolved span. Never
         # turn it into a sequence of article lookup requests.
+        language = _language(prefix)
+        end, sub_list, sub_truncated = coverage_locator_end(text, end, language)
         end, extra, truncated = _range_end(text, end)
-        compound |= extra
+        compound |= extra or sub_list
+        truncated |= sub_truncated
         tail = _tail(text, end)
         if _NON_LAW_OWNER.match(tail):
             continue
@@ -183,9 +187,10 @@ def coverage_mentions(text: str) -> Iterator[CoverageMention]:
             truncated |= (owner_end == _MAX_ADJACENT and end + owner_end < len(text)
                           and text[end + owner_end] not in "\r\n")
             end += owner_end
+            end, sub_list, sub_truncated = coverage_locator_end(text, end, language)
             end, extra, more = _range_end(text, end)
-            compound |= extra
-            truncated |= more
+            compound |= extra or sub_list
+            truncated |= more or sub_truncated
         start = hit.start()
         before = text[max(0, start - _MAX_ADJACENT):start]
         reversed_owner = _REVERSED.search(before)

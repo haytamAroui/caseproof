@@ -279,6 +279,23 @@ class CatalogQuery:
             raise ValueError("unbound query subdivision")
 
 
+
+@dataclass(frozen=True, slots=True)
+class DatedTitleQuery(CatalogQuery):
+    """Draft-only exact publisher title forms; ordinary CLI queries are unchanged."""
+    dated_title_variants: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        CatalogQuery.__post_init__(self)
+        if type(self.dated_title_variants) is not tuple or len(self.dated_title_variants) > 8:
+            raise ValueError("invalid bounded title alternatives")
+        if self.dated_title_variants:
+            if self.title is None or self.document_type is None or self.signature_date is None:
+                raise ValueError("unbound alternatives for a dated title")
+            normalized = tuple(dict.fromkeys(normalize_title(t) for t in self.dated_title_variants))
+            object.__setattr__(self, "dated_title_variants", tuple(t for t in normalized if t != self.title))
+
+
 CatalogStatus = Literal["CANDIDATE", "AMBIGUOUS", "NOT_FOUND"]
 CatalogReason = Literal[
     "missing_identity", "unsupported_jurisdiction", "unsupported_act",
@@ -496,8 +513,17 @@ class CatalogIndex:
                 ("act", query.act), ("subdivision", query.subdivision), ("region", query.region),
             ) if value is not None
         ]
-        where = " AND ".join(f"{column}=?" for column, _ in terms)
-        params = tuple(value for _, value in terms)
+        # Select *all* exact title variants together, before looking at
+        # articles. Choosing the first spelling, or the document containing
+        # the requested article, would hide a competing instrument.
+        alternatives = query.dated_title_variants if isinstance(query, DatedTitleQuery) else ()
+        selectors = [
+            (column, (value, *alternatives) if column == "title_key" else (value,))
+            for column, value in terms
+        ]
+        where = " AND ".join(f"{column} IN ({','.join('?' for _ in values)})"
+                             for column, values in selectors)
+        params = tuple(v for _, values in selectors for v in values)
         documents = db.execute(
             "SELECT id,numac FROM catalog_documents WHERE " + where + " AND language=? LIMIT 2",
             (*params, query.language),
@@ -508,10 +534,11 @@ class CatalogIndex:
             # An independently matched explicit identity contradicted by
             # another selector is an identity conflict, not a nonexistent law.
             if len(terms) > 1:
-                for column, value in terms:
+                for column, values in selectors:
+                    placeholders = ",".join("?" for _ in values)
                     if column in {"numac", "title_key", "act"} and db.execute(
-                        f"SELECT 1 FROM catalog_documents WHERE {column}=? AND language=? LIMIT 1",
-                        (value, query.language),
+                        f"SELECT 1 FROM catalog_documents WHERE {column} IN ({placeholders}) AND language=? LIMIT 1",
+                        (*values, query.language),
                     ).fetchone():
                         return abstain("identity_conflict")
             return abstain("document_not_indexed")

@@ -52,6 +52,7 @@ from apps.api.dossier_legal_catalog_discovery import (
 )
 from apps.api.dossier_legal_coverage import CoverageReason, coverage_mentions
 from apps.api.legal_discovery_dates import CitationSpan, DateCapture, capture_requested_dates
+from apps.api.legal_locator_qualifiers import LocatorQualifier
 from domains.disputes.statute_parser import StatuteCitation
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -172,6 +173,7 @@ class _Location:
     query: DiscoveryQuery | CatalogQuery | None
     coverage_reason: CoverageReason | None = None
     date_capture: DateCapture | None = None
+    qualifier: LocatorQualifier | None = None
 
     def unexamined_view(self) -> dict[str, Any]:
         if self.coverage_reason is None or self.query is not None:
@@ -247,6 +249,12 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
             continue
         remaining -= len(text)
         for hit in draft_article_citations(text):
+            # The engine's legacy paragraph parser permits mixed-locale
+            # abbreviations and vertical whitespace. In catalog mode, only
+            # the bounded, language-specific grammar may locate a qualified
+            # article. Otherwise keep a visible coverage-only mention.
+            if catalog and hit.citation.paragraph is not None:
+                continue
             key = (part, hit.span.start, hit.span.end, hit.citation.article)
             if (key not in allowed or allowed[key] not in {None, hit.citation.language}
                     or hit.span.start in starts.get(part, ())
@@ -337,7 +345,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                     # The exact expanded generic selector was not parsed.
                     # Never use the shorter identity instead.
                     replacement = None
-                if identical and all(q == replacement for q in identical):
+                if identical and all(q == replacement for q in identical) and mention.qualifier is None:
                     continue
                 # A generic exact form may supersede an unsupported canonical
                 # prefix; conflicting equal-length interpretations abstain.
@@ -351,7 +359,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                 if len(result) >= MAX_ROWS:
                     partial = True
                     break
-                result[_key(anchor)] = _Location(anchor, replacement)
+                result[_key(anchor)] = _Location(anchor, replacement, qualifier=mention.qualifier)
 
             # Coverage-only fallback uses the same authorized extracted text,
             # current region/row bounds and exact span validation. It cannot
@@ -450,6 +458,8 @@ def _catalog_assessment(location: _Location, index: CatalogIndex) -> tuple[dict[
     result = (index.resolve(location.query) if isinstance(location.query, CatalogQuery)
               else CatalogResult("NOT_FOUND", "unsupported_act", article=normalized))
     payload = asdict(result)
+    if location.qualifier is not None:
+        payload["locator_qualifier"] = location.qualifier.projection()
     if location.date_capture is not None:
         payload["date_capture"] = asdict(location.date_capture)
         payload["requested_date"] = location.date_capture.requested_date

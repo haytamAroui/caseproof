@@ -9,11 +9,22 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal
 
-from application.litigation.legal_discovery_catalog import CatalogQuery, normalize_article_identifier
+from application.litigation.legal_discovery_catalog import (
+    CatalogQuery,
+    DatedTitleQuery,
+    normalize_article_identifier,
+)
+from apps.api.dossier_legal_identity_aliases import ALIASES, WRAPPERS, annotated_selector, named_selector
+from apps.api.legal_locator_qualifiers import (
+    LocatorQualifier,
+    coverage_qualifier,
+    incomplete_locator,
+    owner_separator,
+)
 
 Language = Literal["fr", "nl"]
 _SUFFIX = (
@@ -31,13 +42,11 @@ _ARTICLE = rf"(?:unique|enig|{_SEGMENT}(?:[.:/-]{_SEGMENT})*)"
 _PREFIX = rf"(?<![\w.])(?P<prefix>Article|Artikel|Art\.?){_WS}(?P<article>{_ARTICLE})(?:\.(?={_H}))?(?![\w.:/-])"
 _NUMAC = r"(?P<numac>[0-9]{4}[0-9A-Za-z][0-9]{5})(?![\w])"
 _NUMAC_MARKER = re.compile(rf"^{_H}*(?:[,(]{_H}*)?NUMAC\b", re.IGNORECASE)
-_NUMAC_SUFFIX = re.compile(
-    rf"^{_H}*(?:,{_H}*)?(?P<paren>\()?(?:{_H}*)NUMAC\b(?:{_H}*[:#]{_H}*|{_WS}){_NUMAC}(?(paren)\))",
-    re.IGNORECASE,
-)
+_NUMAC_BODY = rf"(?P<paren>\()?(?:{_H}*)NUMAC\b(?:{_H}*[:#]{_H}*|{_WS}){_NUMAC}(?(paren)\))"
+_NUMAC_SUFFIX = re.compile(rf"^{_H}*(?:,{_H}*)?" + _NUMAC_BODY, re.IGNORECASE)
 _DIRECT_NUMAC = re.compile(_PREFIX + _NUMAC_SUFFIX.pattern.removeprefix("^"), re.IGNORECASE)
 _CONNECTORS = {
-    "fr": rf"(?:(?:de{_WS}la|du|de){_WS}|de{_WS}l['’]{_H}*)",
+    "fr": rf"(?:(?:de{_WS}la|des|du|de){_WS}|de{_WS}l['’]{_H}*)",
     "nl": rf"(?:van(?:{_WS}(?:de|het))?{_WS})",
 }
 # Tokens are the mirror's declared document types/regions, not legal
@@ -79,6 +88,7 @@ _CODE_ACTS = {
         "Code civil": "belgium:civil-code-unspecified",
         "Nouveau Code civil": "belgium:civil-code-unspecified",
         "ancien Code civil": "belgium:old-code-civil",
+        "désormais ancien Code civil": "belgium:old-code-civil",
         "ancien C. civ.": "belgium:old-code-civil",
         "ancien C.civ.": "belgium:old-code-civil",
         "nouveau Code pénal": "belgium:code-penal-2024",
@@ -141,6 +151,7 @@ _CODE_ACTS = {
         "Sv.": "belgium:code-instruction-criminelle",
         "Codex over het welzijn op het werk": "belgium:code-bien-etre-travail",
         "Wetboek van economisch recht": "belgium:code-economique",
+        "Wetboek Economisch Recht": "belgium:code-economique",
         "WER": "belgium:code-economique",
         "Strafwetboek 2024": "belgium:code-penal-2024",
         "Strafwetboek van 2024": "belgium:code-penal-2024",
@@ -160,8 +171,8 @@ _CODE_ACTS = {
     },
 }
 _CODE_TITLES = {
-    "fr": ("Code belge de la Navigation", "Code électoral"),
-    "nl": ("Belgisch Scheepvaartwetboek", "Kieswetboek"),
+    "fr": ("Code belge de la Navigation", "Code électoral", *ALIASES["fr"]),
+    "nl": ("Belgisch Scheepvaartwetboek", "Kieswetboek", *ALIASES["nl"]),
 }
 
 
@@ -172,6 +183,7 @@ class CatalogMention:
     article: str
     language: Language
     query: CatalogQuery | None
+    qualifier: LocatorQualifier | None = None
 
 
 def _prefix_language(prefix: str, language: Language) -> bool:
@@ -214,11 +226,15 @@ def _alternatives(values: Iterable[str]) -> str:
     return "|".join(_literal_phrase(value) for value in sorted(values, key=len, reverse=True))
 
 
+def _owner_prefix(language: Language) -> str:
+    return _PREFIX + owner_separator(language)
+
+
 def _dated_pattern(language: Language) -> re.Pattern[str]:
     connector = _CONNECTORS[language]
     kinds = _alternatives(tuple(_TYPES[language]))
     return re.compile(
-        _PREFIX + _WS + connector
+        _owner_prefix(language) + connector
         + rf"(?P<kind>{kinds}){_WS}(?:du|van){_WS}"
         + _date_pattern(language),
         re.IGNORECASE,
@@ -231,14 +247,14 @@ def _title_pattern(language: Language) -> re.Pattern[str]:
     # paragraph; no nearby title or free-form statement can become the query.
     quotes = r'(?:«(?P<guillemet>[^«»\r\n]{1,1024})»|“(?P<curly>[^“”\r\n]{1,1024})”|"(?P<straight>[^"\r\n]{1,1024})")'
     kinds = _alternatives(tuple(_TYPES[language]))
-    return re.compile(_PREFIX + _WS + connector + rf"(?:(?:{kinds}){_WS})?" + quotes, re.IGNORECASE)
+    return re.compile(_owner_prefix(language) + connector + rf"(?:(?:{kinds}){_WS})?" + quotes, re.IGNORECASE)
 
 
 def _code_pattern(language: Language) -> re.Pattern[str]:
     titles = _alternatives((*_CODE_ACTS[language], *_CODE_TITLES[language]))
     # The same explicitly language-bound aliases can appear after a connector
     # or as a bare code citation. Prefix language still must agree.
-    return re.compile(_PREFIX + _WS + rf"(?:{_CONNECTORS[language]})?(?P<title>{titles})(?![\w])", re.IGNORECASE)
+    return re.compile(_owner_prefix(language) + rf"(?:{_CONNECTORS[language]})?(?P<title>{titles})(?![\w])", re.IGNORECASE)
 
 
 # These literal subdivisions match the reviewed document identities, not
@@ -263,7 +279,7 @@ _PART_CUE = re.compile(
 )
 _PART_GROUP = re.compile(rf"^{_H}*\((?P<label>[^()\r\n]{{1,128}})\)")
 _UNRESOLVED_PART_START = re.compile(rf"^{_H}*(?:[,;(]{_H}*)?(?:livres?|titres?|parties?|boeken?|boek|titels?|delen|deel|voorafgaande titel)\b", re.IGNORECASE)
-_OWNER_NAMES = _alternatives(tuple(alias for lang in ("fr", "nl") for alias in _CODE_ACTS[lang]))
+_OWNER_NAMES = _alternatives(tuple(alias for lang in ("fr", "nl") for alias in (*_CODE_ACTS[lang], *_CODE_TITLES[lang])))
 _REVERSE_OWNER = re.compile(rf"(?<![\w.])(?P<owner>{_OWNER_NAMES})(?![\w]){_H}*[,;:\u2013\u2014]{_H}*$", re.IGNORECASE)
 _YEAR_QUALIFIER = re.compile(rf"^{_H}+(?:(?:de|van){_WS})?(?:18|19|20)[0-9]{{2}}(?![\w])", re.IGNORECASE)
 # An explicit but unrecognized year must not be discarded by matching
@@ -404,6 +420,26 @@ def _has_reverse_owner(text: str, start: int) -> bool:
     return True
 
 
+# Two overt owners without a repeated article cue are not two proven
+# citations. A generic noun needs an attached title/date cue: ordinary
+# commentary ("et la loi le prévoit") does not name a second instrument.
+_SECOND_NAMED_LAW = (
+    rf"(?:{_alternatives((*_TYPES['fr'], *_TYPES['nl'], 'lois'))}){_WS}"
+    rf"(?=(?:du|van){_WS}[0-9]|[«“\"‘]|(?:relatif|relative|portant|sur|modifiant|"
+    rf"concernant|visant|betreffende|houdende|tot|inzake|over|coordonnées)\b)"
+)
+_CONJOINED_OWNER = re.compile(
+    rf"^{_H}*(?:(?:[,;]{_H}*)?(?:et|ou|en|of|ainsi{_WS}que|evenals|dan{_WS}wel){_WS}|[/–—]{_H}*)"
+    rf"(?:{_CONNECTORS['fr']}|{_CONNECTORS['nl']}|(?:la|le|les|de|het){_WS}|l['’])?"
+    rf"(?:(?:{_OWNER_NAMES})(?![\w])|{_SECOND_NAMED_LAW}|(?:code|wetboek){_WS}\w)", re.I,
+)
+_FOREIGN_LAW_SUFFIX = re.compile(
+    rf"^{_H}*(?:,{_H}*)?(?:de{_WS}droit|naar|volgens){_WS}"
+    rf"(?:het{_WS})?{FOREIGN_JURISDICTION}(?![\w])", re.I,
+)
+_QUALIFIER_OWNER = re.compile(rf"^{_H}*(?:,{_H}*)?(?:de|du|des|van|uit)(?![\w])", re.I)
+
+
 def _unsafe_owner_suffix(
     text: str, end: int, foreign_qualified: Callable[[str, int], bool],
 ) -> bool:
@@ -415,7 +451,7 @@ def _unsafe_owner_suffix(
     if foreign_qualified(text, end):
         return True
     tail = text[end:end + 128].split("\n", 1)[0].split("\r", 1)[0]
-    if _NEXT_OWNER.match(tail):
+    if _NEXT_OWNER.match(tail) or _CONJOINED_OWNER.match(tail) or _FOREIGN_LAW_SUFFIX.match(tail):
         return True
     # An attached slash/dash followed by nonspace is not a reviewed alias.
     if re.match(r"^[-/\u2013\u2014][^\s]", tail):
@@ -441,7 +477,7 @@ def _date(match: re.Match[str], lang: Language) -> str | None:
 _ADJACENT_TITLE_SELECTOR = re.compile(
     r"^[ \t\u00a0]*(?:[,;(][ \t\u00a0]*)?"
     r"(?:(?:de(?:[ \t]+la)?|du|van(?:[ \t]+(?:de|het))?)[ \t\u00a0]*)?"
-    r"(?:[«“\"]|(?:loi|décret|decret|ordonnance|wet|decreet|ordonnantie|code|wetboek)"
+    r"(?:[«“‘’\"]|(?:loi|décret|decret|ordonnance|wet|decreet|ordonnantie|code|wetboek)"
     r"[ \t\u00a0]+(?:du|van|[«“\"])|relati[fv]e?|portant|concernant|"
     r"betreffende|houdende|tot[ \t]+(?:regeling|wijziging)|sur[ \t]+l['’])",
     re.IGNORECASE,
@@ -459,20 +495,44 @@ _TRAILING_RANGE = re.compile(
 )
 
 
-def _formal_title(text: str, hit: re.Match[str]) -> tuple[str | None, int]:
+def _formal_title(text: str, hit: re.Match[str]) -> tuple[str | None, str | None, int, bool]:
     """Bound a formal title to the same sentence, retaining its terminal dot.
 
     A suffix that accidentally includes explanatory prose will not match the
     catalog's exact title key; it must never be dropped to make a date unique.
     """
     tail = text[hit.end():hit.end() + 1024].split("\n", 1)[0]
+    # French and Dutch practitioners often quote *only the title suffix*
+    # after the date. Build the literal published kind + suffix while keeping
+    # the date as its own exact selector. An apostrophe inside l’internement
+    # cannot close the quotation. A malformed explicit title vetoes fallback.
+    quote = re.match(rf"^{_H}*(?:,{_H}*)?(?P<left>[‘’«»“”\"'])", tail)
+    if quote:
+        right = dict(WRAPPERS).get(quote["left"])
+        if right is None:
+            return None, None, hit.end() + quote.end(), False
+        for offset in range(quote.end(), len(tail)):
+            if tail[offset] != right:
+                continue
+            if (right in {"’", "'"} and offset > quote.end() and offset + 1 < len(tail)
+                    and tail[offset - 1].isalnum() and tail[offset + 1].isalnum()):
+                continue  # Apostrophe within a word, not a quotation delimiter.
+            body = tail[quote.end():offset].strip()
+            end = hit.end() + offset + 1
+            if (not body or not _FORMAL_TITLE_CUE.match(" " + body)
+                    or (offset + 1 < len(tail) and tail[offset + 1].isalnum())):
+                return None, None, end, False
+            return text[hit.start("kind"):hit.end()] + " " + body, hit["kind"] + " " + body, end, True
+        return None, None, hit.end() + quote.end(), False
     if not _FORMAL_TITLE_CUE.match(tail):
-        return None, hit.end()
+        return None, None, hit.end(), True
     dot = tail.find(".")
     semicolon = tail.find(";")
     # Keep a formal terminal period because publisher titles can include it.
     if dot >= 0 and (semicolon < 0 or dot < semicolon):
         end = hit.end() + dot + 1
+        if dot + 1 < len(tail) and tail[dot + 1].isalnum():
+            return None, None, end, False  # Internal dot, not the end of a title.
     elif semicolon >= 0:
         end = hit.end() + semicolon
     else:
@@ -483,11 +543,11 @@ def _formal_title(text: str, hit: re.Match[str]) -> tuple[str | None, int]:
                        text[hit.end():end], re.IGNORECASE)
     if marker:
         end = hit.end() + marker.start()
-    return text[hit.start("kind"):end].strip(), end
+    return (text[hit.start("kind"):end].strip(),
+            hit["kind"] + " " + text[hit.end():end].strip(), end, True)
 
 
-
-def catalog_mentions(
+def _base_mentions(
     text: str,
     *,
     requested_date: Callable[[str, int], str | None],
@@ -500,7 +560,7 @@ def catalog_mentions(
     Art. when unambiguous. Dated matches use the real mirror type and signature
     date, never applicability. The catalog decides identity before the article.
     """
-    for hit in _DIRECT_NUMAC.finditer(text):
+    for hit in _direct_mentions(text):
         prefix = hit["prefix"].casefold()
         if prefix in {"art", "art."}:
             continue
@@ -520,7 +580,9 @@ def catalog_mentions(
                                      requested_date=requested_date(text, hit.end()))
             except ValueError:
                 pass  # An unsupported locator stays visibly unresolved.
-        yield CatalogMention(hit.start(), hit.end(), article, direct_lang, query)
+        qualifier = (LocatorQualifier(*hit.span("qualifier"))
+                     if hit.groupdict().get("qualifier") is not None else None)
+        yield CatalogMention(hit.start(), hit.end(), article, direct_lang, query, qualifier)
 
     languages: tuple[Language, ...] = ("fr", "nl")
     for lang in languages:
@@ -535,10 +597,10 @@ def catalog_mentions(
                 article = _article(hit["article"])
                 if article is None:
                     continue
-                formal_title, identity_end = (_formal_title(text, hit) if identity == "dated-type"
-                                              else (None, hit.end()))
+                formal_title, short_title, identity_end, selector_valid = (
+                    _formal_title(text, hit) if identity == "dated-type" else (None, None, hit.end(), True)
+                )
                 act = subdivision = None
-                selector_valid = True
                 if identity == "named-code":
                     act, subdivision, identity_end, selector_valid = _named_selection(
                         hit["title"], article, text, identity_end, lang,
@@ -563,16 +625,87 @@ def catalog_mentions(
                             signed = _date(hit, lang)
                             if signed is not None:
                                 kind, region = _TYPES[lang][_alias_key(hit["kind"])]
-                                query = CatalogQuery(
-                                    language=lang, article=article, numac=numac,
-                                    signature_date=signed, document_type=kind, region=region, title=formal_title,
-                                    requested_date=requested_date(text, end),
-                                )
+                                variants: list[str] = []
+                                if short_title is not None and formal_title is not None:
+                                    # The signature date is already constrained separately.
+                                    # The catalogue may include it in the title or omit it.
+                                    terminal_dot = text[identity_end - 1:identity_end] == "."
+                                    for form in (short_title, formal_title):
+                                        variants.append(form)
+                                        if terminal_dot and form.endswith("."):
+                                            variants.append(form[:-1])
+                                    canonical = short_title.removesuffix(".") if terminal_dot else short_title
+                                    annotated = annotated_selector(lang, kind, signed, canonical)
+                                    if annotated is not None and annotated.title is not None:
+                                        variants.append(annotated.title)
+                                    query = DatedTitleQuery(
+                                        language=lang, article=article, numac=numac,
+                                        signature_date=signed, document_type=kind, region=region, title=formal_title,
+                                        dated_title_variants=tuple(variants), requested_date=requested_date(text, end),
+                                    )
+                                else:
+                                    query = CatalogQuery(
+                                        language=lang, article=article, numac=numac, signature_date=signed,
+                                        document_type=kind, region=region, requested_date=requested_date(text, end),
+                                    )
                         else:
                             title = hit["title"]
-                            query = CatalogQuery(language=lang, article=article, act=act, subdivision=subdivision,
-                                                 title=title if act is None else None, numac=numac,
-                                                 requested_date=requested_date(text, end))
+                            pinned = named_selector(lang, title)
+                            if pinned is not None:
+                                if numac in (None, pinned.numac):
+                                    query = CatalogQuery(
+                                        language=lang, article=article, numac=pinned.numac, title=pinned.title,
+                                        document_type=pinned.document_type, signature_date=pinned.signature_date,
+                                        requested_date=requested_date(text, end),
+                                    )
+                            else:
+                                query = CatalogQuery(language=lang, article=article, act=act, subdivision=subdivision,
+                                                     title=title if act is None else None, numac=numac,
+                                                     requested_date=requested_date(text, end))
                     except ValueError:
                         query = None
-                yield CatalogMention(hit.start(), end, article, lang, query)
+                qualifier = (LocatorQualifier(*hit.span("qualifier"))
+                             if hit.groupdict().get("qualifier") is not None else None)
+                yield CatalogMention(hit.start(), end, article, lang, query, qualifier)
+
+
+def _direct_mentions(text: str) -> Iterator[re.Match[str]]:
+    yield from _DIRECT_NUMAC.finditer(text)
+    # A direct identifier does not supply a language. Require the exact full
+    # language-bearing prefix rather than importing a language from NUMAC.
+    prefixes: tuple[tuple[Language, str], ...] = (("fr", "article"), ("nl", "artikel"))
+    for lang, prefix in prefixes:
+        pattern = re.compile(_owner_prefix(lang) + _NUMAC_BODY, re.I)
+        for hit in pattern.finditer(text):
+            if hit["prefix"].casefold() == prefix and hit["qualifier"] is not None:
+                yield hit
+
+
+def catalog_mentions(
+    text: str, *, requested_date: Callable[[str, int], str | None],
+    foreign_qualified: Callable[[str, int], bool],
+) -> Iterator[CatalogMention]:
+    """Qualifiers are exact Word spans, never predicates of a catalog lookup."""
+    for mention in _base_mentions(text, requested_date=requested_date, foreign_qualified=foreign_qualified):
+        end = mention.end
+        suffix = coverage_qualifier(text, end, mention.language)
+        if suffix is not None:
+            end = suffix.end
+        qualifier = mention.qualifier or suffix
+        if qualifier is None:
+            # Even without a recognized qualifier, do not erase an immediately
+            # attached malformed/plural locator while publishing the article.
+            if incomplete_locator(text, end):
+                mention = replace(mention, query=None)
+            yield mention
+            continue
+        _, adjacent_numac_end, valid_numac = explicit_numac_suffix(text, end)
+        denied = (
+            (suffix is not None and (mention.qualifier is not None or _QUALIFIER_OWNER.match(text[end:end + 96])))
+            or incomplete_locator(text, end)
+            or _unsafe_owner_suffix(text, end, foreign_qualified)
+            or _ADJACENT_TITLE_SELECTOR.match(text[end:end + 100]) is not None
+            or not valid_numac or adjacent_numac_end != end
+        )
+        query = None if denied else mention.query
+        yield replace(mention, end=end, qualifier=qualifier, query=query)
