@@ -8,7 +8,7 @@ private draft are sent back to callers, published, or written to an index.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
@@ -16,21 +16,29 @@ from typing import Literal
 from application.litigation.legal_discovery_catalog import CatalogQuery, normalize_article_identifier
 
 Language = Literal["fr", "nl"]
-_SUFFIX = "bis|ter|quater|quinquies|sexies|septies|octies|novies|decies"
-_SEGMENT = rf"(?:[0-9]{{1,6}}(?:er|ste|[ \t]?(?:{_SUFFIX}))?|[A-Z]{{1,8}})"
+_SUFFIX = (
+    "bis|ter|quater|quinquies|sexies|septies|octies|novies|decies|"
+    "undecies|duodecies|terdecies|quaterdecies|quinquiesdecies|"
+    "sexiesdecies|septiesdecies|octiesdecies|noviesdecies|vicies"
+)
+_H = r"[ \t\u00a0\u202f\u2009]"
+_WS = _H + "+"
+# The structural parser and catalog own the canonical identifiers. Whitespace
+# around an established Latin ordinal may be normalized; numeric punctuation
+# is never guessed or rewritten.
+_SEGMENT = rf"(?:[0-9]{{1,6}}(?:er|ste|{_H}?(?:{_SUFFIX}))?|[A-Z]{{1,8}})"
 _ARTICLE = rf"(?:unique|enig|{_SEGMENT}(?:[.:/-]{_SEGMENT})*)"
-_WS = r"[ \t\u00a0]+"
-_PREFIX = rf"(?<![\w.])(?P<prefix>Article|Artikel|Art\.){_WS}(?P<article>{_ARTICLE})(?![\w.:/-])"
+_PREFIX = rf"(?<![\w.])(?P<prefix>Article|Artikel|Art\.?){_WS}(?P<article>{_ARTICLE})(?:\.(?={_H}))?(?![\w.:/-])"
 _NUMAC = r"(?P<numac>[0-9]{4}[0-9A-Za-z][0-9]{5})(?![\w])"
-_NUMAC_MARKER = re.compile(r"^[ \t\u00a0]*(?:[,(][ \t\u00a0]*)?NUMAC\b", re.IGNORECASE)
+_NUMAC_MARKER = re.compile(rf"^{_H}*(?:[,(]{_H}*)?NUMAC\b", re.IGNORECASE)
 _NUMAC_SUFFIX = re.compile(
-    rf"^[ \t\u00a0]*(?:,[ \t\u00a0]*)?(?P<paren>\()?[ \t\u00a0]*NUMAC\b(?:[ \t\u00a0]*[:#][ \t\u00a0]*|[ \t\u00a0]+){_NUMAC}(?(paren)\))",
+    rf"^{_H}*(?:,{_H}*)?(?P<paren>\()?(?:{_H}*)NUMAC\b(?:{_H}*[:#]{_H}*|{_WS}){_NUMAC}(?(paren)\))",
     re.IGNORECASE,
 )
 _DIRECT_NUMAC = re.compile(_PREFIX + _NUMAC_SUFFIX.pattern.removeprefix("^"), re.IGNORECASE)
 _CONNECTORS = {
-    "fr": r"(?:de[ \t]+la|de[ \t]+l['’]|du|de)(?:[ \t\u00a0]*)",
-    "nl": r"(?:van(?:[ \t]+(?:de|het))?)(?:[ \t\u00a0]*)",
+    "fr": rf"(?:(?:de{_WS}la|du|de){_WS}|de{_WS}l['’]{_H}*)",
+    "nl": rf"(?:van(?:{_WS}(?:de|het))?{_WS})",
 }
 # Tokens are the mirror's declared document types/regions, not legal
 # validity or an inference about who is competent in the user's case.
@@ -63,13 +71,39 @@ _MONTHS = {
 }
 _CODE_ACTS = {
     "fr": {
+        "C. jud.": "belgium:code-judiciaire",
+        "C.jud.": "belgium:code-judiciaire",
+        "Code judiciaire": "belgium:code-judiciaire",
+        "C. civ.": "belgium:civil-code-unspecified",
+        "C.civ.": "belgium:civil-code-unspecified",
+        "Code civil": "belgium:civil-code-unspecified",
+        "Nouveau Code civil": "belgium:civil-code-unspecified",
+        "ancien Code civil": "belgium:old-code-civil",
+        "ancien C. civ.": "belgium:old-code-civil",
+        "ancien C.civ.": "belgium:old-code-civil",
+        "nouveau Code pénal": "belgium:code-penal-2024",
+        "Const.": "belgium:constitution",
+        "CNB": "belgium:code-nationalite",
+        "C. DIP": "belgium:code-international-prive",
+        "C.DIP": "belgium:code-international-prive",
+        "CODIP": "belgium:code-international-prive",
+        "CDIP": "belgium:code-international-prive",
+        "C. instr. crim.": "belgium:code-instruction-criminelle",
+        "C.instr.crim.": "belgium:code-instruction-criminelle",
+        "Code du bien-être au travail": "belgium:code-bien-etre-travail",
         "Code de droit économique": "belgium:code-economique",
         "CDE": "belgium:code-economique",
         "Code pénal 2024": "belgium:code-penal-2024",
         "Code pénal social": "belgium:code-penal-social",
+        "C. pén. soc.": "belgium:code-penal-social",
+        "C.pén.soc.": "belgium:code-penal-social",
+        "C. soc. pén.": "belgium:code-penal-social",
+        "C.soc.pén.": "belgium:code-penal-social",
         "Code de droit international privé": "belgium:code-international-prive",
         "Code du bien-être au travail 2017": "belgium:code-bien-etre-travail",
         "Code pénal": "belgium:code-penal-unspecified",
+        "C. pén.": "belgium:code-penal-unspecified",
+        "C.pén.": "belgium:code-penal-unspecified",
         "Code d'instruction criminelle": "belgium:code-instruction-criminelle",
         "Code d’instruction criminelle": "belgium:code-instruction-criminelle",
         "Code de la nationalité belge": "belgium:code-nationalite",
@@ -81,6 +115,28 @@ _CODE_ACTS = {
         "Constitution": "belgium:constitution",
     },
     "nl": {
+        "Ger.W.": "belgium:code-judiciaire",
+        "Ger. W.": "belgium:code-judiciaire",
+        "Gerechtelijk Wetboek": "belgium:code-judiciaire",
+        "Burgerlijk Wetboek": "belgium:civil-code-unspecified",
+        "BW": "belgium:civil-code-unspecified",
+        "B.W.": "belgium:civil-code-unspecified",
+        "NBW": "belgium:civil-code-unspecified",
+        "Nieuw Burgerlijk Wetboek": "belgium:civil-code-unspecified",
+        "oud Burgerlijk Wetboek": "belgium:old-code-civil",
+        "oude Burgerlijk Wetboek": "belgium:old-code-civil",
+        "oud BW": "belgium:old-code-civil",
+        "oude BW": "belgium:old-code-civil",
+        "oud B.W.": "belgium:old-code-civil",
+        "oude B.W.": "belgium:old-code-civil",
+        "nieuw Strafwetboek": "belgium:code-penal-2024",
+        "Gw.": "belgium:constitution",
+        "WBN": "belgium:code-nationalite",
+        "WIPR": "belgium:code-international-prive",
+        "Soc.Sw.": "belgium:code-penal-social",
+        "Soc. Sw.": "belgium:code-penal-social",
+        "Sv.": "belgium:code-instruction-criminelle",
+        "Codex over het welzijn op het werk": "belgium:code-bien-etre-travail",
         "Wetboek van economisch recht": "belgium:code-economique",
         "WER": "belgium:code-economique",
         "Strafwetboek 2024": "belgium:code-penal-2024",
@@ -88,6 +144,7 @@ _CODE_ACTS = {
         "Wetboek van internationaal privaatrecht": "belgium:code-international-prive",
         "Codex over het welzijn op het werk 2017": "belgium:code-bien-etre-travail",
         "Strafwetboek": "belgium:code-penal-unspecified",
+        "Sw.": "belgium:code-penal-unspecified",
         "Wetboek van Strafvordering": "belgium:code-instruction-criminelle",
         "Wetboek van de Belgische nationaliteit": "belgium:code-nationalite",
         "Wetboek van vennootschappen en verenigingen": "belgium:code-societes-associations",
@@ -114,12 +171,12 @@ class CatalogMention:
 
 
 def _prefix_language(prefix: str, language: Language) -> bool:
-    return prefix.casefold() in {"art.", "article" if language == "fr" else "artikel"}
+    return prefix.casefold() in {"art", "art.", "article" if language == "fr" else "artikel"}
 
 
 def _article(token: str) -> str | None:
     try:
-        return normalize_article_identifier(token)
+        return normalize_article_identifier(token.translate({0xA0: " ", 0x202F: " ", 0x2009: " "}))
     except ValueError:
         return None
 
@@ -141,9 +198,21 @@ def _date_pattern(language: Language) -> str:
     )
 
 
+def _alias_key(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+def _literal_phrase(value: str) -> str:
+    return _WS.join(re.escape(token) for token in value.split(" "))
+
+
+def _alternatives(values: Iterable[str]) -> str:
+    return "|".join(_literal_phrase(value) for value in sorted(values, key=len, reverse=True))
+
+
 def _dated_pattern(language: Language) -> re.Pattern[str]:
     connector = _CONNECTORS[language]
-    kinds = "|".join(re.escape(k) for k in sorted(_TYPES[language], key=len, reverse=True))
+    kinds = _alternatives(tuple(_TYPES[language]))
     return re.compile(
         _PREFIX + _WS + connector
         + rf"(?P<kind>{kinds}){_WS}(?:du|van){_WS}"
@@ -157,15 +226,112 @@ def _title_pattern(language: Language) -> re.Pattern[str]:
     # Quote delimiters are matched in pairs. A title never crosses a Word
     # paragraph; no nearby title or free-form statement can become the query.
     quotes = r'(?:«(?P<guillemet>[^«»\r\n]{1,1024})»|“(?P<curly>[^“”\r\n]{1,1024})”|"(?P<straight>[^"\r\n]{1,1024})")'
-    kinds = "|".join(re.escape(k) for k in sorted(_TYPES[language], key=len, reverse=True))
+    kinds = _alternatives(tuple(_TYPES[language]))
     return re.compile(_PREFIX + _WS + connector + rf"(?:(?:{kinds}){_WS})?" + quotes, re.IGNORECASE)
 
 
 def _code_pattern(language: Language) -> re.Pattern[str]:
-    titles = "|".join(re.escape(t) for t in sorted((*_CODE_ACTS[language], *_CODE_TITLES[language]), key=len, reverse=True))
+    titles = _alternatives((*_CODE_ACTS[language], *_CODE_TITLES[language]))
     # The same explicitly language-bound aliases can appear after a connector
     # or as a bare code citation. Prefix language still must agree.
     return re.compile(_PREFIX + _WS + rf"(?:{_CONNECTORS[language]})?(?P<title>{titles})(?![\w])", re.IGNORECASE)
+
+
+# These literal subdivisions match the reviewed document identities, not
+# inferred chapter numbering or legal applicability. In particular V and VI
+# share one mirror document, and neither alone proves a title-level binding.
+_PROCEDURE_PARTS = {
+    "fr": {
+        "livre i": "book-1", "titre préliminaire": "preliminary-title",
+        "livre ii, titre i": "book-2-title-1", "livre ii, titre ii": "book-2-title-2",
+        "livre ii, titre iii": "book-2-title-3", "livre ii, titre iv": "book-2-title-4",
+        "livre ii, titres v et vi": "book-2-titles-5-6", "livre ii, titre vii": "book-2-title-7",
+    },
+    "nl": {
+        "boek i": "book-1", "voorafgaande titel": "preliminary-title",
+        "boek ii, titel i": "book-2-title-1", "boek ii, titel ii": "book-2-title-2",
+        "boek ii, titel iii": "book-2-title-3", "boek ii, titel iv": "book-2-title-4",
+        "boek ii, titels v en vi": "book-2-titles-5-6", "boek ii, titel vii": "book-2-title-7",
+    },
+}
+_PART_CUE = re.compile(
+    r"(?:livres?|titres?|parties?|boeken?|boek|titels?|delen|deel|voorafgaande titel)\b", re.IGNORECASE,
+)
+_PART_GROUP = re.compile(rf"^{_H}*\((?P<label>[^()\r\n]{{1,128}})\)")
+_UNRESOLVED_PART_START = re.compile(rf"^{_H}*(?:[,;(]{_H}*)?(?:livres?|titres?|parties?|boeken?|boek|titels?|delen|deel|voorafgaande titel)\b", re.IGNORECASE)
+_OWNER_NAMES = _alternatives(tuple(alias for lang in ("fr", "nl") for alias in _CODE_ACTS[lang]))
+_REVERSE_OWNER = re.compile(rf"(?<![\w.])(?P<owner>{_OWNER_NAMES})(?![\w]){_H}*[,;:\u2013\u2014]{_H}*$", re.IGNORECASE)
+_YEAR_QUALIFIER = re.compile(rf"^{_H}+(?:(?:de|van){_WS})?(?:18|19|20)[0-9]{{2}}(?![\w])", re.IGNORECASE)
+_NEXT_OWNER = re.compile(rf"^{_H}*(?:[,;:/(\[\u2013\u2014-]{_H}*)?(?:{_OWNER_NAMES})(?![\w])", re.IGNORECASE)
+
+
+def _named_selection(
+    title: str, article: str, text: str, end: int, language: Language,
+) -> tuple[str | None, str | None, int, bool]:
+    """Resolve only reviewed family/subdivision syntax, retaining original offsets."""
+    act = next((identity for alias, identity in _CODE_ACTS[language].items()
+                if _alias_key(alias) == _alias_key(title)), None)
+    subdivision = None
+    if act == "belgium:civil-code-unspecified":
+        modern = re.match(r"^([1-9])\.", article)
+        if modern is not None:
+            act, subdivision = "belgium:code-civil", "book-" + modern.group(1)
+    tail = text[end:end + 160].split("\n", 1)[0].split("\r", 1)[0]
+    part = _PART_GROUP.match(tail)
+    if part is not None:
+        raw_label = part["label"]
+        label = re.sub(r"\s*,\s*", ", ", _alias_key(raw_label))
+        if _PART_CUE.match(label):
+            end += part.end()
+            if act == "belgium:code-instruction-criminelle":
+                subdivision = _PROCEDURE_PARTS[language].get(label)
+                return act, subdivision, end, subdivision is not None
+            if act == "belgium:code-civil":
+                # Explicit book and distinctive dotted article must agree.
+                expected_book = "livre " if language == "fr" else "boek "
+                return act, subdivision, end, label == expected_book + (subdivision or "").removeprefix("book-")
+            return act, subdivision, end, False
+    if _UNRESOLVED_PART_START.match(tail) or _YEAR_QUALIFIER.match(tail):
+        return act, subdivision, end, False
+    return act, subdivision, end, True
+
+
+def _has_reverse_owner(text: str, start: int) -> bool:
+    """An explicit prefix owner conflicting with the forward owner must abstain.
+
+    A previous complete citation is not a reversed owner of the next one.
+    Compare exact spans in bounded adjacent text, not paragraph-wide tokens.
+    """
+    before = text[max(0, start - 256):start].rsplit("\n", 1)[-1].rsplit("\r", 1)[-1]
+    reverse = _REVERSE_OWNER.search(before)
+    if reverse is None:
+        return False
+    for lang in ("fr", "nl"):
+        for hit in _code_pattern(lang).finditer(before):
+            if _prefix_language(hit["prefix"], lang) and hit.end("title") == reverse.end("owner"):
+                return False
+    return True
+
+
+def _unsafe_owner_suffix(
+    text: str, end: int, foreign_qualified: Callable[[str, int], bool],
+) -> bool:
+    """Preserve foreign/competing selectors even with Unicode layout punctuation.
+
+    The callback receives only a normalized local suffix for this guard, never
+    for constructing a lookup or altering any returned source offsets.
+    """
+    if foreign_qualified(text, end):
+        return True
+    tail = text[end:end + 128].split("\n", 1)[0].split("\r", 1)[0]
+    if _NEXT_OWNER.match(tail):
+        return True
+    # An attached slash/dash followed by nonspace is not a reviewed alias.
+    if re.match(r"^[-/\u2013\u2014][^\s]", tail):
+        return True
+    normalized = tail.translate({0xA0: " ", 0x202F: " ", 0x2009: " "})
+    normalized = re.sub(r"^[ \t]*(?:[:\u2013\u2014-][ \t]*)?", "", normalized, count=1)
+    return foreign_qualified(normalized, 0)
 
 
 def _date(match: re.Match[str], lang: Language) -> str | None:
@@ -245,15 +411,17 @@ def catalog_mentions(
     """
     for hit in _DIRECT_NUMAC.finditer(text):
         prefix = hit["prefix"].casefold()
-        if prefix == "art.":
+        if prefix in {"art", "art."}:
             continue
         direct_lang: Language = "fr" if prefix == "article" else "nl"
         article = _article(hit["article"])
         if article is None:
             continue
         query: CatalogQuery | None = None
-        if (not foreign_qualified(text, hit.end()) and
-                not _ADJACENT_TITLE_SELECTOR.match(text[hit.end():hit.end() + 100])):
+        if (not _unsafe_owner_suffix(text, hit.end(), foreign_qualified)
+                and not _has_reverse_owner(text, hit.start())
+                and not _ADJACENT_TITLE_SELECTOR.match(text[hit.end():hit.end() + 100])
+                and not _TRAILING_RANGE.match(text[hit.end():hit.end() + 100])):
             try:
                 query = CatalogQuery(language=direct_lang, article=article,
                                      numac=hit["numac"].upper(),
@@ -277,12 +445,21 @@ def catalog_mentions(
                     continue
                 formal_title, identity_end = (_formal_title(text, hit) if identity == "dated-type"
                                               else (None, hit.end()))
+                act = subdivision = None
+                selector_valid = True
+                if identity == "named-code":
+                    act, subdivision, identity_end, selector_valid = _named_selection(
+                        hit["title"], article, text, identity_end, lang,
+                    )
                 numac, end, valid = explicit_numac_suffix(text, identity_end)
                 query = None
                 trailing_selector = bool(_ADJACENT_TITLE_SELECTOR.match(text[end:end + 100])
                                          or _TRAILING_RANGE.match(text[end:end + 100]))
-                if (valid and not trailing_selector and not foreign_qualified(text, hit.end())
-                        and not foreign_qualified(text, end)):
+                if (valid and selector_valid and not trailing_selector
+                        and not _has_reverse_owner(text, hit.start())
+                        and not _unsafe_owner_suffix(text, hit.end(), foreign_qualified)
+                        and not _unsafe_owner_suffix(text, identity_end, foreign_qualified)
+                        and not _unsafe_owner_suffix(text, end, foreign_qualified)):
                     try:
                         if identity == "quoted-title":
                             title = hit["guillemet"] or hit["curly"] or hit["straight"]
@@ -292,7 +469,7 @@ def catalog_mentions(
                         elif identity == "dated-type":
                             signed = _date(hit, lang)
                             if signed is not None:
-                                kind, region = _TYPES[lang][hit["kind"].casefold()]
+                                kind, region = _TYPES[lang][_alias_key(hit["kind"])]
                                 query = CatalogQuery(
                                     language=lang, article=article, numac=numac,
                                     signature_date=signed, document_type=kind, region=region, title=formal_title,
@@ -300,9 +477,7 @@ def catalog_mentions(
                                 )
                         else:
                             title = hit["title"]
-                            act = next((identity for alias, identity in _CODE_ACTS[lang].items()
-                                        if alias.casefold() == title.casefold()), None)
-                            query = CatalogQuery(language=lang, article=article, act=act,
+                            query = CatalogQuery(language=lang, article=article, act=act, subdivision=subdivision,
                                                  title=title if act is None else None, numac=numac,
                                                  requested_date=requested_date(text, end))
                     except ValueError:
