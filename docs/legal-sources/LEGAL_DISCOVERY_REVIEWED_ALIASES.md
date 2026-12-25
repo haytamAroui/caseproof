@@ -9,6 +9,7 @@ All exact aliases in the Stage 2 table are listed below for review. Existing lit
 | FR | `C. DIP` | `belgium:code-international-prive` |
 | FR | `C. civ.` | `belgium:civil-code-unspecified` |
 | FR | `C. instr. crim.` | `belgium:code-instruction-criminelle` |
+| FR | `C. i. cr.` | `belgium:code-instruction-criminelle` |
 | FR | `C. jud.` | `belgium:code-judiciaire` |
 | FR | `C. pén.` | `belgium:code-penal-unspecified` |
 | FR | `C. pén. soc.` | `belgium:code-penal-social` |
@@ -16,6 +17,7 @@ All exact aliases in the Stage 2 table are listed below for review. Existing lit
 | FR | `C.DIP` | `belgium:code-international-prive` |
 | FR | `C.civ.` | `belgium:civil-code-unspecified` |
 | FR | `C.instr.crim.` | `belgium:code-instruction-criminelle` |
+| FR | `C.i.cr.` | `belgium:code-instruction-criminelle` |
 | FR | `C.jud.` | `belgium:code-judiciaire` |
 | FR | `C.pén.` | `belgium:code-penal-unspecified` |
 | FR | `C.pén.soc.` | `belgium:code-penal-social` |
@@ -37,6 +39,7 @@ All exact aliases in the Stage 2 table are listed below for review. Existing lit
 | FR | `Code judiciaire` | `belgium:code-judiciaire` |
 | FR | `Code pénal` | `belgium:code-penal-unspecified` |
 | FR | `Code pénal 2024` | `belgium:code-penal-2024` |
+| FR | `Code pénal de 2024` | `belgium:code-penal-2024` |
 | FR | `Code pénal social` | `belgium:code-penal-social` |
 | FR | `Const.` | `belgium:constitution` |
 | FR | `Constitution` | `belgium:constitution` |
@@ -68,6 +71,7 @@ All exact aliases in the Stage 2 table are listed below for review. Existing lit
 | NL | `Sociaal Strafwetboek` | `belgium:code-penal-social` |
 | NL | `Strafwetboek` | `belgium:code-penal-unspecified` |
 | NL | `Strafwetboek 2024` | `belgium:code-penal-2024` |
+| NL | `Strafwetboek van 2024` | `belgium:code-penal-2024` |
 | NL | `Sv.` | `belgium:code-instruction-criminelle` |
 | NL | `Sw.` | `belgium:code-penal-unspecified` |
 | NL | `WBN` | `belgium:code-nationalite` |
@@ -90,7 +94,9 @@ All exact aliases in the Stage 2 table are listed below for review. Existing lit
 ## Safety and acceptance
 
 - Validate exact source article, language and subdivision; do not infer NUMAC from an abbreviation alone.
+- The explicit French and Dutch 2024 forms identify the 2024 Penal Code family in this catalog; `2024` in the title is not a requested legal version date. The short French procedure citation identifies a family with multiple parts, not a document or edition.
 - Only the distinctive dotted new Civil Code book/article pattern can identify the corresponding book; generic integer Civil Code/BW and generic Penal Code/Strafwetboek remain ambiguous.
+- Explicit, immediately adjacent foreign-law owner phrases (including named foreign code headings) abstain across all draft discovery routes; the denial applies to immediately adjacent coordinated citations, but never across unrelated prose, a sentence boundary, or an explicit owner change.
 - Historical book/title qualifiers must be recognized in full. Contradictory or unknown qualifiers, explicit foreign names, mixed language, invalid NUMAC, ranges and reversed competing owners must abstain.
 - Local actual draft GET/POST replay: original frozen 100/100 candidate identities; 20/20 explicit safe negatives, zero wrong candidate or authority upgrade. Historical dates still not captured at this stage.
 - First fresh holdout seed 20261227: initial 37/40; three approved aliases were missing, fixed and re-run 40/40. Fresh seed 20261228, independent new 40 positive code identities: 40/40; 19 explicit safe adversarial negatives and one intentional nonlegal contract not emitted as statutory reference. No candidates from negatives, no false verified flag.

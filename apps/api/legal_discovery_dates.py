@@ -26,7 +26,7 @@ _MAX_REGION = 300_000  # The discovery route's existing MAX_CHARS bound.
 _MAX_ANCHORS = 200
 _MAX_CONTEXT = 320
 # Horizontal spaces only: a date and citation must stay in the same paragraph.
-_H = r"[^\S\r\n\v\f]"
+_H = r"[^\S\r\n\v\f\x85\u2028\u2029]"
 _WS = _H + "+"
 _OPT = _H + "*"
 _MONTHS: dict[Language, tuple[str, ...]] = {
@@ -65,8 +65,11 @@ _PRE_CUES: dict[Language, str] = {
 _POST_CUES: dict[Language, str] = {
     "fr": (rf"(?:(?:tel(?:le)?{_WS}qu['’](?:il|elle){_WS}(?:est|[ée]tait){_WS})?"
            rf"(?:en{_WS}vigueur|applicable(?:s)?){_WS}(?:au|le|du)|"
-           rf"(?:dans{_WS}(?:sa|la){_WS})?version{_WS}{_FR_APPLICABLE})"),
-    "nl": (rf"(?:{_NL_EFFECTIVE}|(?:in{_WS}(?:de|zijn|haar){_WS})?"
+           rf"(?:dans{_WS}(?:sa|la){_WS})?version{_WS}{_FR_APPLICABLE}|"
+           rf"(?:est{_WS}(?:invoqu[ée]e?|cit[ée]e?|vis[ée]e?){_WS})?dans{_WS}(?:sa|la){_WS}"
+           rf"r[ée]daction{_WS}{_FR_APPLICABLE})"),
+    "nl": (rf"(?:{_NL_EFFECTIVE}|zoals{_WS}(?:die|dat|het){_WS}luid(?:t|de){_WS}op|"
+           rf"(?:in{_WS}(?:de|zijn|haar){_WS})?"
            rf"versie{_WS}{_NL_APPLICABLE})"),
 }
 # Permit only immediate punctuation between an already validated citation span
@@ -76,6 +79,29 @@ _POST_JOIN = rf"^{_OPT}(?:\){_OPT})?(?:[,:(]{_OPT})?"
 _PRE_PATTERNS = {
     lang: re.compile(rf"(?<![\w])(?P<cue>{cue}){_WS}(?P<day>{_DATE}){_PRE_JOIN}", re.IGNORECASE)
     for lang, cue in _PRE_CUES.items()
+}
+# Complete, sentence-initial requests for one provision. A reference verb
+# or an interrogative is permitted here only as part of this finite grammar:
+# no arbitrary intervening words, factual dates, or nearest-date heuristic.
+# Match on the original region (not a sliced string) to retain real boundaries.
+_FRAME_START = rf"(?<![^.!?;\r\n\v\f\x85\u2028\u2029]){_OPT}"
+_FRAME_SEP = rf"{_OPT}[,:]{_OPT}"
+_FR_READING = rf"(?:quelle{_WS}[ée]tait{_WS}la{_WS}(?:r[ée]daction|version)|quel{_WS}[ée]tait{_WS}le{_WS}texte)"
+_FR_TARGET = rf"de{_WS}(?:la{_WS}disposition{_WS}suivante|l['’]article{_WS}suivant)"
+_NL_READING = rf"welke{_WS}(?:tekst|versie){_WS}(?:gold{_WS}op|was{_WS}van{_WS}kracht{_WS}op)"
+_NL_TARGET = rf"voor{_WS}(?:deze{_WS}bepaling|de{_WS}volgende{_WS}bepaling|het{_WS}volgende{_WS}artikel)"
+_PRE_FRAMES = {
+    lang: tuple(re.compile(rf"{_FRAME_START}{frame}$", re.I) for frame in frames)
+    for lang, frames in {
+        "fr": (
+            rf"pour{_WS}(?P<cue>{_PRE_CUES['fr']}){_WS}(?P<day>{_DATE}){_FRAME_SEP}(?:voir|consulter){_WS}(?:l['’])?",
+            rf"(?P<cue>au|le){_WS}(?P<day>{_DATE}){_FRAME_SEP}{_FR_READING}{_WS}{_FR_TARGET}{_OPT}:{_OPT}",
+        ),
+        "nl": (
+            rf"voor{_WS}(?P<cue>{_PRE_CUES['nl']}){_WS}(?P<day>{_DATE}){_FRAME_SEP}(?:zie|raadpleeg){_WS}",
+            rf"(?P<cue>{_NL_READING}){_WS}(?P<day>{_DATE}){_WS}{_NL_TARGET}{_OPT}:{_OPT}",
+        ),
+    }.items()
 }
 _POST_PATTERNS = {
     lang: re.compile(rf"{_POST_JOIN}(?P<cue>{cue})(?![\w]){_OPT}", re.IGNORECASE)
@@ -94,7 +120,8 @@ _CONTINUATION = re.compile(
     rf"jusqu['’][aà]u?|tot(?:{_WS}en{_WS}met)?|[–—-]){_OPT}"
     rf"(?:(?:au|le|op|van|du){_WS})?(?=[0-9])", re.IGNORECASE,
 )
-_GROUP_JOIN = re.compile(rf"^{_OPT}(?:,(?:{_OPT}(?:et|en|ou|of))?|et|en|ou|of){_OPT}$", re.I)
+_COORD = rf"(?:et|en|ou|of|ainsi{_WS}que|evenals|alsook)"
+_GROUP_JOIN = re.compile(rf"^{_OPT}(?:,(?:{_OPT}{_COORD})?|{_COORD}){_OPT}(?:l['’])?$", re.I)
 # Explicitly shared/plural version grammar must remain ambiguous rather than
 # attributing a date to the final joined citation only.
 _PLURAL_POST = re.compile(rf"{_POST_JOIN}(?:applicables{_WS}(?:au|le|du)|zoals{_WS}die{_WS}golden{_WS}op)", re.I)
@@ -103,11 +130,23 @@ _OPEN_INTERVAL: dict[Language, re.Pattern[str]] = {
     "fr": re.compile(r"\b(?:en\s+vigueur|applicable)\s+du$", re.I),
     "nl": re.compile(r"\b(?:gold(?:en)?|geldend|van\s+kracht(?:\s+was)?)\s+(?:van|vanaf)$", re.I),
 }
+# Repeated or elided wording ("celle du …", "die van …") can introduce
+# a second possible as-of date. Accept those only as continuations after an
+# existing explicit version cue, never as the primary date association.
+_ELIDED_CUES: dict[Language, str] = {
+    "fr": rf"(?:celle|celui){_WS}{_FR_APPLICABLE}",
+    "nl": rf"(?:die|dat){_WS}(?:op|van|{_NL_EFFECTIVE})",
+}
+_REPEATED_CUES = {
+    lang: rf"(?:{_PRE_CUES[lang]}|{_POST_CUES[lang]}|{_ELIDED_CUES[lang]})"
+    for lang in _PRE_CUES
+}
 _PRE_RANGE_PATTERNS = {
     lang: re.compile(
-        rf"(?<![\w])(?P<cue>{cue}){_WS}(?P<first>{_DATE}){_WS}"
-        rf"(?:ou|of|et|en|au|[àa]|jusqu['’][aà]u?|tot(?:{_WS}en{_WS}met)?|[–—-]){_OPT}"
-        rf"(?:(?:au|le|op|van|du){_WS})?(?P<second>{_DATE}){_PRE_JOIN}",
+        rf"(?<![\w])(?P<cue>{cue}){_WS}(?P<first>{_DATE})"
+        rf"(?:{_WS}(?:{_COORD}|au|[àa]|jusqu['’][aà]u?|tot(?:{_WS}en{_WS}met)?|[–—-]){_OPT}"
+        rf"|{_OPT},{_OPT}(?:{_COORD}{_WS})?)"
+        rf"(?:(?:au|le|op|van|du|{_REPEATED_CUES[lang]}){_WS})?(?P<second>{_DATE}){_PRE_JOIN}",
         re.IGNORECASE,
     )
     for lang, cue in _PRE_CUES.items()
@@ -125,10 +164,11 @@ _PRE_WITHOUT_DAY = {
 }
 _NEXT_EXPLICIT = {
     lang: re.compile(
-        rf"^{_OPT}(?:[,;]{_OPT}|(?:et|en|ou|of){_WS})(?P<cue>{cue})(?![\w]){_OPT}",
+        rf"^{_OPT}(?:(?:,{_OPT})?(?P<connector>{_COORD}){_WS}|[,;]{_OPT})"
+        rf"(?P<cue>{cue})(?![\w]){_OPT}",
         re.IGNORECASE,
     )
-    for lang, cue in _POST_CUES.items()
+    for lang, cue in _REPEATED_CUES.items()
 }
 
 
@@ -223,7 +263,7 @@ def _quotes(text: str) -> tuple[tuple[int, int], ...]:
     spans: list[tuple[int, int]] = []
     stack: list[tuple[str, int]] = []
     for i, char in enumerate(text):
-        if char in "\r\n\v\f":
+        if char in "\r\n\v\f\x85\u2028\u2029":
             if stack:
                 spans.append((stack[0][1], i))
                 stack.clear()
@@ -258,7 +298,7 @@ def _inside_quote(begin: int, end: int, quotes: tuple[tuple[int, int], ...]) -> 
 
 def _context_bounds(text: str, anchor: CitationSpan) -> tuple[int, int]:
     lo, hi = max(0, anchor.start - _MAX_CONTEXT), min(len(text), anchor.end + _MAX_CONTEXT)
-    for char in "\r\n\v\f;!?":
+    for char in "\r\n\v\f\x85\u2028\u2029;!?":
         prev = text.rfind(char, lo, anchor.start)
         nxt = text.find(char, anchor.end, hi)
         if prev >= 0:
@@ -273,16 +313,8 @@ def _pre_date(
 ) -> tuple[tuple[DateSpan, ...], DateReason | None]:
     # Match the entire cue/date-to-citation join. Dates elsewhere in prose do
     # not compete just because the citation is nearby.
-    result: list[DateSpan] = []
-    for match in _PRE_PATTERNS[language].finditer(text, lo, anchor.start):
-        if match.end() != anchor.start or _inside_quote(match.start(), match.end(), quotes):
-            continue
-        value = _span(text, *match.span("day"), language)
-        if _OPEN_INTERVAL[language].search(match["cue"]):
-            return (value,), "date_role_unclear"
-        result.append(value)
-    if result:
-        return tuple(result), None
+    # Resolve a coordinated range first; a repeated cue at the end could
+    # otherwise make the last alternative look like a unique date.
     for match in _PRE_RANGE_PATTERNS[language].finditer(text, lo, anchor.start):
         if match.end() != anchor.start or _inside_quote(match.start(), match.end(), quotes):
             continue
@@ -293,6 +325,17 @@ def _pre_date(
             else "conflicting_dates"
         )
         return spans, issue
+    result: list[DateSpan] = []
+    for pattern in (_PRE_PATTERNS[language], *_PRE_FRAMES[language]):
+        match = pattern.search(text, lo, anchor.start)
+        if not match or match.end() != anchor.start or _inside_quote(match.start(), match.end(), quotes):
+            continue
+        value = _span(text, *match.span("day"), language)
+        if _OPEN_INTERVAL[language].search(match["cue"]):
+            return (value,), "date_role_unclear"
+        result.append(value)
+    if result:
+        return tuple(result), None
     for match in _PRE_WITHOUT_DAY[language].finditer(text, lo, anchor.start):
         if match.end() == anchor.start and not _inside_quote(match.start(), match.end(), quotes):
             return (), "missing_explicit_date"
@@ -334,7 +377,9 @@ def _post_date(
             assert second_cue is not None
             nextpos = end + second_cue.end()
         following = _DATE_AT.match(tail, nextpos)
-        explicit_choice |= sep is not None
+        explicit_choice |= sep is not None or (
+            second_cue is not None and second_cue["connector"] is not None
+        )
         if following is None:
             return tuple(dates), "ambiguous_date_association", rule
         if _inside_quote(anchor.end + following.start(), anchor.end + following.end(), quotes):
@@ -378,7 +423,8 @@ def _capture(
         return _NO_DATE
     if anchor.language not in ("fr", "nl"):
         # No inferred language or date for an unresolved mixed-language anchor.
-        if any(_PRE_PATTERNS[lang].search(text, lo, anchor.start)
+        if any(any(pattern.search(text, lo, anchor.start)
+                   for pattern in (_PRE_PATTERNS[lang], *_PRE_FRAMES[lang]))
                or _POST_PATTERNS[lang].match(text[anchor.end:hi]) for lang in _PRE_CUES):
             return _unresolved("date_language_not_established")
         return _NO_DATE

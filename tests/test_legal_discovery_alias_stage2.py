@@ -43,6 +43,8 @@ _ALIASES = (
     ("CDIP", "fr", "belgium:code-international-prive"),
     ("C. instr. crim.", "fr", "belgium:code-instruction-criminelle"),
     ("C.instr.crim.", "fr", "belgium:code-instruction-criminelle"),
+    ("C.i.cr.", "fr", "belgium:code-instruction-criminelle"),
+    ("C. i. cr.", "fr", "belgium:code-instruction-criminelle"),
     ("ancien C. civ.", "fr", "belgium:old-code-civil"),
     ("ancien C.civ.", "fr", "belgium:old-code-civil"),
     ("ancien Code civil", "fr", "belgium:old-code-civil"),
@@ -52,6 +54,7 @@ _ALIASES = (
     ("C. soc. pén.", "fr", "belgium:code-penal-social"),
     ("C.soc.pén.", "fr", "belgium:code-penal-social"),
     ("nouveau Code pénal", "fr", "belgium:code-penal-2024"),
+    ("Code pénal de 2024", "fr", "belgium:code-penal-2024"),
     ("C. pén.", "fr", "belgium:code-penal-unspecified"),
     ("Gw.", "nl", "belgium:constitution"),
     ("WBN", "nl", "belgium:code-nationalite"),
@@ -66,6 +69,7 @@ _ALIASES = (
     ("oud B.W.", "nl", "belgium:old-code-civil"),
     ("oude B.W.", "nl", "belgium:old-code-civil"),
     ("nieuw Strafwetboek", "nl", "belgium:code-penal-2024"),
+    ("Strafwetboek van 2024", "nl", "belgium:code-penal-2024"),
     ("Sw.", "nl", "belgium:code-penal-unspecified"),
     ("Codex over het welzijn op het werk", "nl", "belgium:code-bien-etre-travail"),
 )
@@ -75,7 +79,7 @@ def _mentions(text: str) -> list[Any]:
     return list(catalog_mentions(text, requested_date=_requested_date, foreign_qualified=_foreign_qualified))
 
 
-def _draft_locations(text: str) -> tuple[list[Any], dict[str, Any]]:
+def _draft_locations(text: str, *, catalog: bool = True) -> tuple[list[Any], dict[str, Any]]:
     document = Document()
     document.add_paragraph(text)
     buf = io.BytesIO()
@@ -84,7 +88,7 @@ def _draft_locations(text: str) -> tuple[list[Any], dict[str, Any]]:
     regions = {r.part: r.text for r in extract_docx_text_regions(original).regions}
     assert regions["word/document.xml"] == text
     report = {"legal_check": build_dossier_legal_check(regions, None)}
-    locations, _partial = _locations(report, original, catalog=True)
+    locations, _partial = _locations(report, original, catalog=catalog)
     return locations, report
 
 
@@ -220,6 +224,9 @@ class TestDiscoveryAliasesStage2(unittest.TestCase):
             "art. 545 C. instr. crim. (titre II)", "art. 545 Sv. (boek II, titel V)",
             "artikel 7.3.45 Burgerlijk Wetboek (boek 5)", "artikel 190 nieuw Strafwetboek 1867",
             "art. VI.2-2 Code du bien-être au travail 1997",
+            "article 190 du Code pénal de 1867", "artikel 190 van het Strafwetboek van 1867",
+            "article 275 C.i.cr. (livre II, titre IX)",
+            "article 190 du Code pénal de 2024 de 1867", "artikel 190 Strafwetboek van 2024 (1867)",
         ):
             with self.subTest(text=text):
                 locations, _ = _draft_locations(text)
@@ -234,6 +241,10 @@ class TestDiscoveryAliasesStage2(unittest.TestCase):
             "artikel 41 CODIP", "Gw., art. 848 Ger.W.", "art. 36 Gw., Ger.W.",
             "art. 36 Gw./Nederland", "article 36 Constitution (NUMAC bogus)",
             "art. 36 Gw. et suivants", "art. 36 Constitution en volgende",
+            "article 190 du Code pénal de 2024 (France)", "art. 275 C.i.cr. français",
+            "artikel 190 Strafwetboek van 2024 — Nederland", "artikel 275 C.i.cr.",
+            "article 190 Strafwetboek van 2024", "art. 275 C.i.cr.foo",
+            "article 190 du Code pénal de 20240",
             "article 8..5 Code civil", "art. 497/ van het oude Burgerlijk Wetboek",
         ):
             with self.subTest(text=text):
@@ -246,6 +257,83 @@ class TestDiscoveryAliasesStage2(unittest.TestCase):
         locations = sorted(locations, key=lambda x: x.anchor.start)
         self.assertEqual([x.query.act for x in locations], ["belgium:constitution", "belgium:code-judiciaire"])
         self.assertEqual([text[x.anchor.start:x.anchor.end] for x in locations], ["art. 36 Gw.", "art. 848 Ger.W."])
+
+    def test_explicit_foreign_owner_prefix_never_uses_belgian_index(self) -> None:
+        negatives = (
+            "En droit français : art. 190 du Code pénal de 2024.",
+            "Naar Nederlands recht: art. 190 van het Strafwetboek van 2024.",
+            "Selon le droit luxembourgeois, l’article 275 C.i.cr. s’applique.",
+            "Code pénal français : art. 190 du Code pénal de 2024.",
+            "Nederlands Strafwetboek — artikel 190 Strafwetboek van 2024.",
+            "Under French law: art. 190 du Code pénal de 2024.",
+            "En droit français : article 36 NUMAC 1994021048",
+            "En droit français : article 36 du Code judiciaire",
+            "En droit français : article 2247 de l’ancien Code civil",
+            "Selon le droit allemand, article 10 du Code civil",
+            "En droit français : article 36 de la loi du 10 octobre 1967",
+            'En droit français : article 36 de la loi "Synthetic 1994021048"',
+            "Selon le droit français, voir (article 36 Constitution)",
+            "Volgens het Luxemburgs recht:\u202fzie art. 36 Gw.",
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "catalog.sqlite"
+            index = _synthetic_index(path)
+            for text in negatives:
+                with self.subTest(text=text):
+                    locations, _ = _draft_locations(text)
+                    self.assertTrue(locations)
+                    self.assertTrue(all(loc.query is None for loc in locations))
+                    self.assertTrue(all(not _catalog_lookup(loc, index)[0]["candidates"] for loc in locations))
+                    self.assertTrue(all(mention.query is None for mention in _mentions(text)))
+            for text, numac in (
+                ("En droit belge : art. 190 du Code pénal de 2024.", "2024A02052"),
+                ("Volgens het Belgisch recht: art. 190 Strafwetboek van 2024.", "2024A02052"),
+                ("Le témoin réside en France. Voir l’article 275 C.i.cr. belge.", "1808120950"),
+                ("De getuige woont in Nederland. Zie art. 190 van het Strafwetboek van 2024.", "2024A02052"),
+                ("Un avocat français consulte article 36 Constitution.", "1994021048"),
+                ("En droit français, le témoin conteste la règle. Voir art. 36 Constitution.", "1994021048"),
+                ("En droit privé : article 36 Constitution.", "1994021048"),
+            ):
+                with self.subTest(text=text):
+                    locations, _ = _draft_locations(text)
+                    location, = locations
+                    result, _ = _catalog_lookup(location, index)
+                    self.assertEqual(result["status"], "CANDIDATE")
+                    self.assertEqual(result["candidates"][0]["numac"], numac)
+                    self.assertIs(result["verified"], False)
+                    self.assertEqual(result["edition"], "NOT_ESTABLISHED")
+
+    def test_foreign_owner_scope_carries_only_across_adjacent_citations(self) -> None:
+        for text, expected in (
+            ("En droit français : art. 190 du Code pénal de 2024 et art. 275 C.i.cr.", [None, None]),
+            ("Naar Nederlands recht: art. 190 Strafwetboek van 2024 en art. 275 Sv.", [None, None]),
+            ("En droit français : art. 190 Code pénal de 2024, art. 275 C.i.cr.", [None, None]),
+            ("En droit français : art. 190 Code pénal de 2024 et l’article 275 C.i.cr.", [None, None]),
+            ("En droit français : art. 190 Code pénal de 2024 et art. 275 C.i.cr. et art. 36 Constitution.",
+             [None, None, None]),
+            ("En droit français : art. 190 Code pénal de 2024. Voir art. 275 C.i.cr.",
+             [None, "belgium:code-instruction-criminelle"]),
+            ("En droit français : art. 190 Code pénal de 2024 ; en droit belge : art. 275 C.i.cr.",
+             [None, "belgium:code-instruction-criminelle"]),
+            ("En droit belge : art. 190 Code pénal de 2024 et art. 275 C.i.cr.",
+             ["belgium:code-penal-2024", "belgium:code-instruction-criminelle"]),
+        ):
+            with self.subTest(text=text):
+                locations, _ = _draft_locations(text)
+                ordered = sorted(locations, key=lambda x: x.anchor.start)
+                self.assertEqual([x.query.act if x.query else None for x in ordered], expected)
+
+    def test_explicit_foreign_owner_cannot_bypass_through_legacy_route(self) -> None:
+        for text, expected_act in (
+            ("article 8.5 du Code civil", "belgium:code-civil"),
+            ("En droit français : article 8.5 du Code civil", None),
+            ("article 2247 de l’ancien Code civil", "belgium:old-code-civil"),
+            ("Selon le droit luxembourgeois, l’article 2247 de l’ancien Code civil", None),
+        ):
+            with self.subTest(text=text):
+                locations, _ = _draft_locations(text, catalog=False)
+                location, = locations
+                self.assertEqual(location.query.act if location.query else None, expected_act)
 
     def test_real_discovery_index_exact_membership_ambiguity_and_no_authority(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -263,6 +351,13 @@ class TestDiscoveryAliasesStage2(unittest.TestCase):
                 ("art. 10 Code civil", "AMBIGUOUS", None, "10"),
                 ("art. 37 Strafwetboek", "AMBIGUOUS", None, "37"),
                 ("art. 190 nieuw Strafwetboek", "CANDIDATE", "2024A02052", "190"),
+                ("article 37 du Code pénal", "AMBIGUOUS", None, "37"),
+                ("(article 190 du Code pénal de 2024),", "CANDIDATE", "2024A02052", "190"),
+                ("Zie art. 190 van het Strafwetboek van 2024.", "CANDIDATE", "2024A02052", "190"),
+                ("art. 191 du Code pénal de 2024", "NOT_FOUND", None, "191"),
+                ("Voir Art. 275 C.i.cr..", "CANDIDATE", "1808120950", "275"),
+                ("article 545 C.\u202fi.\u202fcr.", "AMBIGUOUS", None, "545"),
+                ("article 545 C.i.cr. (livre II, titres V et VI)", "CANDIDATE", "1808121450", "545"),
                 ("art. 44 C. pén. soc.", "CANDIDATE", "2010A09589", "44"),
                 ("art. 41 CODIP", "CANDIDATE", "2004009511", "41"),
                 ("art. 545 Sv.", "AMBIGUOUS", None, "545"),

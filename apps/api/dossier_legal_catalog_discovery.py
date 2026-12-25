@@ -90,10 +90,13 @@ _CODE_ACTS = {
         "CDIP": "belgium:code-international-prive",
         "C. instr. crim.": "belgium:code-instruction-criminelle",
         "C.instr.crim.": "belgium:code-instruction-criminelle",
+        "C.i.cr.": "belgium:code-instruction-criminelle",
+        "C. i. cr.": "belgium:code-instruction-criminelle",
         "Code du bien-être au travail": "belgium:code-bien-etre-travail",
         "Code de droit économique": "belgium:code-economique",
         "CDE": "belgium:code-economique",
         "Code pénal 2024": "belgium:code-penal-2024",
+        "Code pénal de 2024": "belgium:code-penal-2024",
         "Code pénal social": "belgium:code-penal-social",
         "C. pén. soc.": "belgium:code-penal-social",
         "C.pén.soc.": "belgium:code-penal-social",
@@ -140,6 +143,7 @@ _CODE_ACTS = {
         "Wetboek van economisch recht": "belgium:code-economique",
         "WER": "belgium:code-economique",
         "Strafwetboek 2024": "belgium:code-penal-2024",
+        "Strafwetboek van 2024": "belgium:code-penal-2024",
         "Sociaal Strafwetboek": "belgium:code-penal-social",
         "Wetboek van internationaal privaatrecht": "belgium:code-international-prive",
         "Codex over het welzijn op het werk 2017": "belgium:code-bien-etre-travail",
@@ -262,7 +266,92 @@ _UNRESOLVED_PART_START = re.compile(rf"^{_H}*(?:[,;(]{_H}*)?(?:livres?|titres?|p
 _OWNER_NAMES = _alternatives(tuple(alias for lang in ("fr", "nl") for alias in _CODE_ACTS[lang]))
 _REVERSE_OWNER = re.compile(rf"(?<![\w.])(?P<owner>{_OWNER_NAMES})(?![\w]){_H}*[,;:\u2013\u2014]{_H}*$", re.IGNORECASE)
 _YEAR_QUALIFIER = re.compile(rf"^{_H}+(?:(?:de|van){_WS})?(?:18|19|20)[0-9]{{2}}(?![\w])", re.IGNORECASE)
+# An explicit but unrecognized year must not be discarded by matching
+# the shorter generic Penal Code title; two year qualifiers also conflict.
+_PENAL_EXTRA_YEAR = re.compile(
+    rf"^(?:{_WS}|{_H}*[\(\[]{_H}*)(?:(?:de|van){_WS})?[0-9]{{4}}", re.IGNORECASE,
+)
 _NEXT_OWNER = re.compile(rf"^{_H}*(?:[,;:/(\[\u2013\u2014-]{_H}*)?(?:{_OWNER_NAMES})(?![\w])", re.IGNORECASE)
+
+
+# Same reviewed jurisdiction tokens as the suffix guard in the signed route.
+# A country reference elsewhere in the paragraph says nothing about the
+# current citation. Reject only an explicit, immediately adjacent owner
+# phrase, never a country found by scanning unrelated prose.
+FOREIGN_JURISDICTION = (
+    r"(?:fran[çc]ais(?:e)?|france|luxembourgeois(?:e)?|luxembourg|"
+    r"n[ée]erlandais(?:e)?|pays[- ]bas|nederland(?:s(?:e)?)?|"
+    r"frankrijk|frans(?:e)?|luxemburg(?:s(?:e)?)?|"
+    r"allemand(?:e)?|allemagne|duits(?:e|land)?|suisse|zwitsers(?:e)?|"
+    r"espagnol(?:e)?|espagne|spaans(?:e)?|spanje|italien(?:ne)?|italie|"
+    r"italiaans(?:e)?|itali[ëe]|portugais(?:e)?|portugal|"
+    r"canadien(?:ne)?|canada|qu[ée]b[ée]cois(?:e)?|qu[ée]bec|"
+    r"marocain(?:e)?|maroc|marokkaans(?:e)?|marokko|"
+    r"tunisien(?:ne)?|tunisie|al[gj][ée]rien(?:ne)?|alg[ée]rie|"
+    r"s[ée]n[ée]gal(?:ais(?:e)?)?|congolais(?:e)?|congo|"
+    r"autrichien(?:ne)?|autriche|oostenrijk(?:s(?:e)?)?)"
+)
+_FOREIGN_EN_ADJECTIVE = (
+    r"(?:French|Dutch|German|Luxembourgish|Swiss|Spanish|Italian|Portuguese|"
+    r"Canadian|Moroccan|Tunisian|Algerian|Senegalese|Congolese|Austrian|"
+    r"British|English|Irish|Scottish|American)"
+)
+_FOREIGN_OWNER_PREFIX = re.compile(
+    rf"(?<![\w.])(?:"
+    rf"(?:en{_WS}droit|selon{_WS}le{_WS}droit|d['’]après{_WS}le{_WS}droit|"
+    rf"en{_WS}vertu{_WS}du{_WS}droit){_WS}{FOREIGN_JURISDICTION}|"
+    rf"(?:naar|volgens|onder){_WS}(?:(?:het|de){_WS})?{FOREIGN_JURISDICTION}{_WS}recht|"
+    rf"(?:under|according{_WS}to){_WS}(?:the{_WS})?{_FOREIGN_EN_ADJECTIVE}{_WS}law|"
+    rf"(?:{_OWNER_NAMES}){_WS}(?:(?:de|du|des|van){_WS}(?:(?:la|het){_WS})?)?"
+    rf"{FOREIGN_JURISDICTION}|"
+    rf"{FOREIGN_JURISDICTION}{_WS}(?:{_OWNER_NAMES}))"
+    rf"(?:{_WS}|{_H}*[,;:\u2013\u2014]{_H}*)"
+    rf"(?:(?:voir|zie|see){_WS})?"
+    rf"(?:{_H}*\({_H}*)?(?:l['’]|(?:le|het|the){_WS})?$",
+    re.IGNORECASE,
+)
+
+
+def foreign_owner_prefix(text: str, start: int) -> bool:
+    """Abstain on a local explicit foreign owner, without changing source offsets.
+
+    This is not a determination of applicable law. Prefix and suffix guards
+    protect the Belgian discovery index against a contradictory owner only.
+    """
+    before = text[max(0, start - 256):start].rsplit("\n", 1)[-1].rsplit("\r", 1)[-1]
+    return _FOREIGN_OWNER_PREFIX.search(before) is not None
+
+
+_FOREIGN_SCOPE_JOIN = re.compile(
+    rf"{_H}*(?:,{_H}*(?:(?:et|en|and){_WS})?|(?:et|en|and){_WS})"
+    rf"(?:l['’]|(?:le|het|the){_WS})?",
+    re.IGNORECASE,
+)
+
+
+def foreign_owner_scope_starts(text: str, spans: Iterable[tuple[int, int]]) -> set[int]:
+    """Carry a denied owner only through an exact adjacent citation list.
+
+    No propagation across a new sentence, paragraph, unrelated clause, or
+    explicit change of owner. Keep all original spans available for review.
+    """
+    exact_spans: dict[int, int] = {}
+    for start, end in spans:
+        exact_spans[start] = max(end, exact_spans.get(start, end))
+    denied: set[int] = set()
+    previous_end: int | None = None
+    for start, end in sorted(exact_spans.items()):
+        continued = (
+            previous_end is not None
+            and 0 <= start - previous_end <= 96
+            and _FOREIGN_SCOPE_JOIN.fullmatch(text[previous_end:start]) is not None
+        )
+        if foreign_owner_prefix(text, start) or continued:
+            denied.add(start)
+            previous_end = end
+        else:
+            previous_end = None
+    return denied
 
 
 def _named_selection(
@@ -291,6 +380,8 @@ def _named_selection(
                 expected_book = "livre " if language == "fr" else "boek "
                 return act, subdivision, end, label == expected_book + (subdivision or "").removeprefix("book-")
             return act, subdivision, end, False
+    if act in {"belgium:code-penal-unspecified", "belgium:code-penal-2024"} and _PENAL_EXTRA_YEAR.match(tail):
+        return act, subdivision, end, False
     if _UNRESOLVED_PART_START.match(tail) or _YEAR_QUALIFIER.match(tail):
         return act, subdivision, end, False
     return act, subdivision, end, True
@@ -420,6 +511,7 @@ def catalog_mentions(
         query: CatalogQuery | None = None
         if (not _unsafe_owner_suffix(text, hit.end(), foreign_qualified)
                 and not _has_reverse_owner(text, hit.start())
+                and not foreign_owner_prefix(text, hit.start())
                 and not _ADJACENT_TITLE_SELECTOR.match(text[hit.end():hit.end() + 100])
                 and not _TRAILING_RANGE.match(text[hit.end():hit.end() + 100])):
             try:
@@ -457,6 +549,7 @@ def catalog_mentions(
                                          or _TRAILING_RANGE.match(text[end:end + 100]))
                 if (valid and selector_valid and not trailing_selector
                         and not _has_reverse_owner(text, hit.start())
+                        and not foreign_owner_prefix(text, hit.start())
                         and not _unsafe_owner_suffix(text, hit.end(), foreign_qualified)
                         and not _unsafe_owner_suffix(text, identity_end, foreign_qualified)
                         and not _unsafe_owner_suffix(text, end, foreign_qualified)):

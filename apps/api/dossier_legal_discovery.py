@@ -44,7 +44,12 @@ from application.litigation.statutory_occurrence import (
     document_article_routes,
 )
 from apps.api.access_control import AccessFailure, AccessRejected
-from apps.api.dossier_legal_catalog_discovery import catalog_mentions, explicit_numac_suffix
+from apps.api.dossier_legal_catalog_discovery import (
+    FOREIGN_JURISDICTION,
+    catalog_mentions,
+    explicit_numac_suffix,
+    foreign_owner_scope_starts,
+)
 from apps.api.dossier_legal_coverage import CoverageReason, coverage_mentions
 from apps.api.legal_discovery_dates import CitationSpan, DateCapture, capture_requested_dates
 from domains.disputes.statute_parser import StatuteCitation
@@ -144,17 +149,7 @@ _FOREIGN_QUALIFIER = re.compile(
     r"^[ \t\u00a0\u202f\u2009]*(?:[,/\[(–—−\-][ \t\u00a0\u202f\u2009]*)?"
     r"(?:(?:de(?:[ \t\u00a0\u202f\u2009]+la)?|du|des|van(?:[ \t\u00a0\u202f\u2009]+het)?|of)"
     r"[ \t\u00a0\u202f\u2009]+)?"
-    r"(?:fran[çc]ais(?:e)?|france|luxembourgeois(?:e)?|luxembourg|"
-    r"n[ée]erlandais(?:e)?|pays[- ]bas|nederland(?:s(?:e)?)?|"
-    r"frankrijk|frans(?:e)?|luxemburg(?:s(?:e)?)?|"
-    r"allemand(?:e)?|allemagne|duits(?:e|land)?|suisse|zwitsers(?:e)?|"
-    r"espagnol(?:e)?|espagne|spaans(?:e)?|spanje|italien(?:ne)?|italie|"
-    r"italiaans(?:e)?|itali[ëe]|portugais(?:e)?|portugal|"
-    r"canadien(?:ne)?|canada|qu[ée]b[ée]cois(?:e)?|qu[ée]bec|"
-    r"marocain(?:e)?|maroc|marokkaans(?:e)?|marokko|"
-    r"tunisien(?:ne)?|tunisie|al[gj][ée]rien(?:ne)?|alg[ée]rie|"
-    r"s[ée]n[ée]gal(?:ais(?:e)?)?|congolais(?:e)?|congo|"
-    r"autrichien(?:ne)?|autriche|oostenrijk(?:s(?:e)?)?)(?![\w])",
+    rf"{FOREIGN_JURISDICTION}(?![\w])",
     re.IGNORECASE,
 )
 _EXPLICIT_NON_BELGIAN_NAME = re.compile(
@@ -422,6 +417,15 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                     if isinstance(location.query, CatalogQuery) else location.query
                 )
                 result[key] = replace(location, query=query, date_capture=capture)
+    for region, text in regions.items():
+        region_keys = [key for key in result if key[0] == region]
+        denied = foreign_owner_scope_starts(
+            text, ((result[key].anchor.start, result[key].anchor.end) for key in region_keys),
+        )
+        for key in region_keys:
+            location = result[key]
+            if location.query is not None and location.anchor.start in denied:
+                result[key] = replace(location, query=None)
     return list(result.values()), partial
 
 
