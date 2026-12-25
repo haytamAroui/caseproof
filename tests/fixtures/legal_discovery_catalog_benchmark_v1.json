@@ -1,0 +1,1926 @@
+{
+  "schema": "caseproof-catalog-engineering-benchmark-v1",
+  "origin": "developer_inspected_pinned_mirror_metadata",
+  "lawcodex_commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e",
+  "snapshot_date": "2026-10-15",
+  "practitioner_signoff_verified": false,
+  "notes": "Expected identities derived by independent Git tree/blob inspection at the pin before running the catalog. Only titles, identifiers, dates, source links, blob checksums and marker line numbers are retained; no legal texts, authority or verified edition claims. Not a practitioner holdout.",
+  "cases": [
+    {
+      "id": "C01-fr",
+      "category": "constitution",
+      "query": {
+        "language": "fr",
+        "article": "7bis",
+        "requested_date": null,
+        "title": "La Constitution coordonnée.",
+        "document_type": "constitution",
+        "signature_date": "1994-02-17"
+      }
+    },
+    {
+      "id": "C01-nl",
+      "category": "constitution",
+      "query": {
+        "language": "nl",
+        "article": "7bis",
+        "requested_date": null,
+        "title": "De gecoördineerde Grondwet.",
+        "document_type": "constitution",
+        "signature_date": "1994-02-17"
+      }
+    },
+    {
+      "id": "C02-fr",
+      "category": "new_criminal_code_requested_before_entry_into_force",
+      "query": {
+        "language": "fr",
+        "article": "2",
+        "requested_date": "2020-01-01",
+        "numac": "2024A02052"
+      }
+    },
+    {
+      "id": "C02-nl",
+      "category": "new_criminal_code_requested_before_entry_into_force",
+      "query": {
+        "language": "nl",
+        "article": "2",
+        "requested_date": "2020-01-01",
+        "numac": "2024A02052"
+      }
+    },
+    {
+      "id": "C03-fr",
+      "category": "economic_law_roman_slash",
+      "query": {
+        "language": "fr",
+        "article": "I.4/1",
+        "requested_date": null,
+        "numac": "2013A11134"
+      }
+    },
+    {
+      "id": "C03-nl",
+      "category": "economic_law_roman_slash",
+      "query": {
+        "language": "nl",
+        "article": "I.4/1",
+        "requested_date": null,
+        "numac": "2013A11134"
+      }
+    },
+    {
+      "id": "C04-fr",
+      "category": "company_code_colon",
+      "query": {
+        "language": "fr",
+        "article": "1:1",
+        "requested_date": null,
+        "title": "Code des sociétés et des associations",
+        "document_type": "code",
+        "signature_date": "2019-03-23"
+      }
+    },
+    {
+      "id": "C04-nl",
+      "category": "company_code_colon",
+      "query": {
+        "language": "nl",
+        "article": "1:1",
+        "requested_date": null,
+        "title": "Wetboek van vennootschappen en verenigingen",
+        "document_type": "code",
+        "signature_date": "2019-03-23"
+      }
+    },
+    {
+      "id": "C05-fr",
+      "category": "flemish_tax_multidot",
+      "query": {
+        "language": "fr",
+        "article": "1.1.0.0.1",
+        "requested_date": null,
+        "numac": "2013036154"
+      }
+    },
+    {
+      "id": "C05-nl",
+      "category": "flemish_tax_multidot",
+      "query": {
+        "language": "nl",
+        "article": "1.1.0.0.1",
+        "requested_date": null,
+        "numac": "2013036154"
+      }
+    },
+    {
+      "id": "C06-fr",
+      "category": "walloon_agriculture_prefix",
+      "query": {
+        "language": "fr",
+        "article": "D.2",
+        "requested_date": null,
+        "numac": "2014027151"
+      }
+    },
+    {
+      "id": "C06-nl",
+      "category": "walloon_agriculture_prefix",
+      "query": {
+        "language": "nl",
+        "article": "D.2",
+        "requested_date": null,
+        "numac": "2014027151"
+      }
+    },
+    {
+      "id": "C07-fr",
+      "category": "brussels_repealed_article_marker",
+      "query": {
+        "language": "fr",
+        "article": "4/1",
+        "requested_date": null,
+        "numac": "2004A31182"
+      }
+    },
+    {
+      "id": "C07-nl",
+      "category": "brussels_repealed_article_marker",
+      "query": {
+        "language": "nl",
+        "article": "4/1",
+        "requested_date": null,
+        "numac": "2004A31182"
+      }
+    },
+    {
+      "id": "C08-fr",
+      "category": "employment_law",
+      "query": {
+        "language": "fr",
+        "article": "3bis",
+        "requested_date": null,
+        "numac": "1978070303"
+      }
+    },
+    {
+      "id": "C08-nl",
+      "category": "employment_law",
+      "query": {
+        "language": "nl",
+        "article": "3bis",
+        "requested_date": null,
+        "numac": "1978070303"
+      }
+    },
+    {
+      "id": "C09-fr",
+      "category": "federal_royal_decree",
+      "query": {
+        "language": "fr",
+        "article": "2",
+        "requested_date": null,
+        "numac": "1966071802"
+      }
+    },
+    {
+      "id": "C09-nl",
+      "category": "federal_royal_decree",
+      "query": {
+        "language": "nl",
+        "article": "2",
+        "requested_date": null,
+        "numac": "1966071802"
+      }
+    },
+    {
+      "id": "C10-fr",
+      "category": "nationality_law",
+      "query": {
+        "language": "fr",
+        "article": "7bis",
+        "requested_date": null,
+        "numac": "1984900065"
+      }
+    },
+    {
+      "id": "C10-nl",
+      "category": "nationality_law",
+      "query": {
+        "language": "nl",
+        "article": "7bis",
+        "requested_date": null,
+        "numac": "1984900065"
+      }
+    },
+    {
+      "id": "C11-fr",
+      "category": "civil_book3_property",
+      "query": {
+        "language": "fr",
+        "article": "3.2",
+        "requested_date": null,
+        "numac": "2020A20347"
+      }
+    },
+    {
+      "id": "C11-nl",
+      "category": "civil_book3_property",
+      "query": {
+        "language": "nl",
+        "article": "3.2",
+        "requested_date": null,
+        "numac": "2020A20347"
+      }
+    },
+    {
+      "id": "C12-fr",
+      "category": "civil_book4_inheritance",
+      "query": {
+        "language": "fr",
+        "article": "4.2",
+        "requested_date": null,
+        "numac": "2022B30600"
+      }
+    },
+    {
+      "id": "C12-nl",
+      "category": "civil_book4_inheritance",
+      "query": {
+        "language": "nl",
+        "article": "4.2",
+        "requested_date": null,
+        "numac": "2022B30600"
+      }
+    },
+    {
+      "id": "C13-fr",
+      "category": "civil_book6_tort",
+      "query": {
+        "language": "fr",
+        "article": "6.3",
+        "requested_date": null,
+        "numac": "2024A01600"
+      }
+    },
+    {
+      "id": "C13-nl",
+      "category": "civil_book6_tort",
+      "query": {
+        "language": "nl",
+        "article": "6.3",
+        "requested_date": null,
+        "numac": "2024A01600"
+      }
+    },
+    {
+      "id": "C14-fr",
+      "category": "civil_book7_special_contracts",
+      "query": {
+        "language": "fr",
+        "article": "7.1.1",
+        "requested_date": "2025-01-01",
+        "numac": "2026A05775"
+      }
+    },
+    {
+      "id": "C14-nl",
+      "category": "civil_book7_special_contracts",
+      "query": {
+        "language": "nl",
+        "article": "7.1.1",
+        "requested_date": "2025-01-01",
+        "numac": "2026A05775"
+      }
+    },
+    {
+      "id": "C15-fr",
+      "category": "civil_procedure",
+      "query": {
+        "language": "fr",
+        "article": "664",
+        "requested_date": null,
+        "numac": "1967101055"
+      }
+    },
+    {
+      "id": "C15-nl",
+      "category": "civil_procedure",
+      "query": {
+        "language": "nl",
+        "article": "664",
+        "requested_date": null,
+        "numac": "1967101055"
+      }
+    },
+    {
+      "id": "C16-fr",
+      "category": "old_civil_code_repealed_marker_historical_request",
+      "query": {
+        "language": "fr",
+        "article": "1134",
+        "requested_date": "2010-03-04",
+        "numac": "1804032153"
+      }
+    },
+    {
+      "id": "C16-nl",
+      "category": "old_civil_code_repealed_marker_historical_request",
+      "query": {
+        "language": "nl",
+        "article": "1134",
+        "requested_date": "2010-03-04",
+        "numac": "1804032153"
+      }
+    },
+    {
+      "id": "C17-fr",
+      "category": "brussels_regional_ordinance",
+      "query": {
+        "language": "fr",
+        "article": "2",
+        "requested_date": null,
+        "numac": "2025005145"
+      }
+    },
+    {
+      "id": "C17-nl",
+      "category": "brussels_regional_ordinance",
+      "query": {
+        "language": "nl",
+        "article": "2",
+        "requested_date": null,
+        "numac": "2025005145"
+      }
+    },
+    {
+      "id": "C18-fr",
+      "category": "social_criminal_code",
+      "query": {
+        "language": "fr",
+        "article": "1/1",
+        "requested_date": null,
+        "numac": "2010A09589"
+      }
+    },
+    {
+      "id": "C18-nl",
+      "category": "social_criminal_code",
+      "query": {
+        "language": "nl",
+        "article": "1/1",
+        "requested_date": null,
+        "numac": "2010A09589"
+      }
+    },
+    {
+      "id": "C19-fr",
+      "category": "unknown_article",
+      "query": {
+        "language": "fr",
+        "article": "9999",
+        "numac": "1994021048"
+      }
+    },
+    {
+      "id": "C19-nl",
+      "category": "unknown_article",
+      "query": {
+        "language": "nl",
+        "article": "9999",
+        "numac": "1994021048"
+      }
+    },
+    {
+      "id": "C20-fr",
+      "category": "unknown_document",
+      "query": {
+        "language": "fr",
+        "article": "1",
+        "numac": "2099999999"
+      }
+    },
+    {
+      "id": "C20-nl",
+      "category": "unknown_document",
+      "query": {
+        "language": "nl",
+        "article": "1",
+        "numac": "2099999999"
+      }
+    },
+    {
+      "id": "C21-fr",
+      "category": "duplicate_document_identity",
+      "query": {
+        "language": "fr",
+        "article": "2",
+        "numac": "1916101150"
+      }
+    },
+    {
+      "id": "C21-nl",
+      "category": "duplicate_document_identity",
+      "query": {
+        "language": "nl",
+        "article": "2",
+        "numac": "1916101150"
+      }
+    },
+    {
+      "id": "C22-fr",
+      "category": "wrong_language",
+      "query": {
+        "language": "fr",
+        "article": "2",
+        "numac": "2026004817"
+      }
+    },
+    {
+      "id": "C22-nl",
+      "category": "wrong_language",
+      "query": {
+        "language": "nl",
+        "article": "2",
+        "numac": "2025003498"
+      }
+    },
+    {
+      "id": "C23-fr",
+      "category": "foreign_jurisdiction",
+      "query": {
+        "language": "fr",
+        "article": "1",
+        "numac": "1994021048",
+        "jurisdiction": "fr"
+      }
+    },
+    {
+      "id": "C23-nl",
+      "category": "foreign_jurisdiction",
+      "query": {
+        "language": "nl",
+        "article": "1",
+        "numac": "1994021048",
+        "jurisdiction": "fr"
+      }
+    },
+    {
+      "id": "C24-fr",
+      "category": "identity_conflict",
+      "query": {
+        "language": "fr",
+        "article": "1",
+        "numac": "2019A40586",
+        "title": "La Constitution coordonnée."
+      }
+    },
+    {
+      "id": "C24-nl",
+      "category": "identity_conflict",
+      "query": {
+        "language": "nl",
+        "article": "1",
+        "numac": "2019A40586",
+        "title": "De gecoördineerde Grondwet."
+      }
+    },
+    {
+      "id": "C25-fr",
+      "category": "ambiguous_old_new_code",
+      "query": {
+        "language": "fr",
+        "article": "1134",
+        "act": "belgium:civil-code-unspecified"
+      }
+    },
+    {
+      "id": "C25-nl",
+      "category": "ambiguous_old_new_code",
+      "query": {
+        "language": "nl",
+        "article": "1134",
+        "act": "belgium:civil-code-unspecified"
+      }
+    },
+    {
+      "id": "C26-fr",
+      "category": "old_civil_code_nonempty_marker_historical_request",
+      "query": {
+        "language": "fr",
+        "article": "1582",
+        "numac": "1804032154",
+        "requested_date": "2010-03-04"
+      }
+    },
+    {
+      "id": "C26-nl",
+      "category": "old_civil_code_nonempty_marker_historical_request",
+      "query": {
+        "language": "nl",
+        "article": "1582",
+        "numac": "1804032154",
+        "requested_date": "2010-03-04"
+      }
+    }
+  ],
+  "labels": [
+    {
+      "id": "C01-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "7bis",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/constitution/1994021048-la-constitution-coordonnee.md",
+        "numac": "1994021048",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "constitution",
+        "signature_date": "1994-02-17",
+        "title": "La Constitution coordonnée.",
+        "eli": "https://www.ejustice.just.fgov.be/eli/constitution/1994/02/17/1994021048/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1994-02-17",
+        "last_amended": "2026-07-24",
+        "blob_sha256": "0466e9728cf85297a39d436a607b9dca67aa48da9ecf13b4ae6a05b08e8cc329",
+        "git_blob_oid": "6f708c1a5d6033887cc8a4674bfd2de526cfb03a",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        68
+      ]
+    },
+    {
+      "id": "C01-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "7bis",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/grondwet/1994021048-de-gecoordineerde-grondwet.md",
+        "numac": "1994021048",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "constitution",
+        "signature_date": "1994-02-17",
+        "title": "De gecoördineerde Grondwet.",
+        "eli": "https://www.ejustice.just.fgov.be/eli/grondwet/1994/02/17/1994021048/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1994-02-17",
+        "last_amended": "2026-07-24",
+        "blob_sha256": "ee60c43e0490d55035a7101d859aff7517e6d7667c64a5f2552d23d5e0479701",
+        "git_blob_oid": "5fc70367559f3fd44d0081c73d8bf7947ba1490c",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        68
+      ]
+    },
+    {
+      "id": "C02-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-penal/2024a02052-code-penal-2024-entree-en-vigueur-01-09-2026.md",
+        "numac": "2024A02052",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2024-02-29",
+        "title": "Code pénal 2024.(Entrée en vigueur : 01-09-2026)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2024/02/29/2024A02052/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2024-04-08",
+        "last_amended": "2026-04-02",
+        "blob_sha256": "14cf908ada86e9942930fa735047d655fc245f685f4478a2ef71d1512edbf1a1",
+        "git_blob_oid": "e191ca8ea6c656767bf85afae9c50e5e24ed98bf",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        42
+      ]
+    },
+    {
+      "id": "C02-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/strafwetboek/2024a02052-strafwetboek-2024-inwerkingtreding-01-09-2026.md",
+        "numac": "2024A02052",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2024-02-29",
+        "title": "Strafwetboek 2024. (Inwerkingtreding : 01-09-2026)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2024/02/29/2024A02052/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2024-04-08",
+        "last_amended": "2026-04-02",
+        "blob_sha256": "bd3c069608a87b8d914d717a6d08f8fbee7213eb08c01702e15a7f9ea88f3248",
+        "git_blob_oid": "d7c165df33121f07bdd672e5bbd9a90eb3a0b012",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        41
+      ]
+    },
+    {
+      "id": "C03-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "I.4/1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-de-droit-economique/2013a11134-code-de-droit-economique.md",
+        "numac": "2013A11134",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2013-02-28",
+        "title": "Code de droit économique",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2013/02/28/2013A11134/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2013-03-29",
+        "last_amended": "2026-08-04",
+        "blob_sha256": "6fa14bca185801f9f38af6aafb6a49e252ec64bff5ad4da8fbfffd833c5e5529",
+        "git_blob_oid": "36488420f7f4fea1f367c9e4cefcd19179333cc4",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        208
+      ]
+    },
+    {
+      "id": "C03-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "I.4/1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/wetboek-van-economisch-recht/2013a11134-wetboek-van-economisch-recht.md",
+        "numac": "2013A11134",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2013-02-28",
+        "title": "Wetboek van economisch recht",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2013/02/28/2013A11134/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2013-03-29",
+        "last_amended": "2026-08-04",
+        "blob_sha256": "8f337541b0c0b6ee3a0537c45fcbc0d7d679f21a0bb9abf7250e42c90415e20e",
+        "git_blob_oid": "51ba1c4e39ea7e37d5d56472991886b990bf049b",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        209
+      ]
+    },
+    {
+      "id": "C04-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1:1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-des-societes-et-des-associations/2019a40586-code-des-societes-et-des-associations.md",
+        "numac": "2019A40586",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2019-03-23",
+        "title": "Code des sociétés et des associations",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/03/23/2019A40586/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2019-04-04",
+        "last_amended": "2026-04-02",
+        "blob_sha256": "6e3cdf2dc7b837e9d2f6fba1bcbabe28af08a4b603a78786a4bfedbc46fdef8c",
+        "git_blob_oid": "2f44154ac7af31bd4bfc4e13782d15850a82b4fb",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        30
+      ]
+    },
+    {
+      "id": "C04-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1:1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/wetboek-van-vennootschappen-en-verenigingen/2019a40586-wetboek-van-vennootschappen-en-verenigingen.md",
+        "numac": "2019A40586",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2019-03-23",
+        "title": "Wetboek van vennootschappen en verenigingen",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/03/23/2019A40586/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2019-04-04",
+        "last_amended": "2026-04-02",
+        "blob_sha256": "a9eced8d7cb5bddca3cac4c8212105397b5c9d9cc6094d87ef9de8387efdc7f3",
+        "git_blob_oid": "9f9540e425f55838dee85d5d3b7bc5f28b68344e",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        30
+      ]
+    },
+    {
+      "id": "C05-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1.1.0.0.1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-flamand-de-la-fiscalite/2013036154-decret-portant-le-code-flamand-de-la-fiscalite-cite-comme-code-flamand-de-la.md",
+        "numac": "2013036154",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2013-12-13",
+        "title": "Décret portant le Code flamand de la Fiscalité (cité comme Code flamand de la Fiscalité du 13 décembre 2013)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/decret/2013/12/13/2013036154/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2013-12-23",
+        "last_amended": "2026-06-30",
+        "blob_sha256": "198a97c8b01dd1b9a913e6eb67bf15071f733f3a9cb8542220d05d461b423f3e",
+        "git_blob_oid": "2e2d0f842364f5b3b8066a01eef6651a7de2fe0f",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        30
+      ]
+    },
+    {
+      "id": "C05-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1.1.0.0.1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/vlaamse-codex-fiscaliteit/2013036154-decreet-houdende-de-vlaamse-codex-fiscaliteit-aangehaald-als-vlaamse-codex.md",
+        "numac": "2013036154",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2013-12-13",
+        "title": "Decreet houdende de Vlaamse Codex Fiscaliteit (aangehaald als : Vlaamse Codex Fiscaliteit van 13 december 2013)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/decreet/2013/12/13/2013036154/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2013-12-23",
+        "last_amended": "2026-06-30",
+        "blob_sha256": "448bc04b8b0aeafef3c0b96092e0cf19d96f43d1c7ff2c5b64980731aa617844",
+        "git_blob_oid": "616b91e1d8c46a7f21252e1502a98331a08b8830",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        30
+      ]
+    },
+    {
+      "id": "C06-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "D.2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-wallon-de-l-agriculture/2014027151-decret-relatif-au-code-wallon-de-l-agriculture.md",
+        "numac": "2014027151",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2014-03-27",
+        "title": "Décret relatif au Code wallon de l'Agriculture",
+        "eli": "https://www.ejustice.just.fgov.be/eli/decret/2014/03/27/2014027151/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2014-06-05",
+        "last_amended": "2026-04-21",
+        "blob_sha256": "c2b6287d96dd7bf5d9efaec7aaded2ec007b9c04a41903c206dc5da59cc5b582",
+        "git_blob_oid": "daf300ce2f96b5e93708ad630ae40657dea9a127",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        88
+      ]
+    },
+    {
+      "id": "C06-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "D.2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/waals-landbouwwetboek/2014027151-decreet-betreffende-het-waalse-landbouwwetboek.md",
+        "numac": "2014027151",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2014-03-27",
+        "title": "Decreet betreffende het Waalse Landbouwwetboek",
+        "eli": "https://www.ejustice.just.fgov.be/eli/decreet/2014/03/27/2014027151/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2014-06-05",
+        "last_amended": "2026-04-21",
+        "blob_sha256": "44c275445fe1aea21dae2598e6988ec33e709d50cbbb5e09eab7aee208a5aa65",
+        "git_blob_oid": "50dfcec1a4f7abc8cf3216617fa5791317ec6af9",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        88
+      ]
+    },
+    {
+      "id": "C07-fr",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "fr/codes/code-bruxellois-de-l-amenagement-du-territoire/2004a31182-code-bruxellois-de-l-amenagement-du-territoire-cobat.md",
+          "numac": "2004A31182",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "code",
+          "signature_date": "2004-04-09",
+          "title": "Code bruxellois de l'aménagement du territoire (CoBAT)",
+          "eli": "https://www.ejustice.just.fgov.be/eli/ordonnance/2004/04/09/2004A31182/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "2004-05-26",
+          "last_amended": "2026-08-10",
+          "blob_sha256": "1895f8fc29aa948cdf46113ef603d07d982ae2b5d16cf2a6cf8c4ef4540d5335",
+          "git_blob_oid": "a321f97fc59902cb89a0bf9bc2a119941a7df63b",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ],
+      "repealed_marker_lines": [
+        74
+      ]
+    },
+    {
+      "id": "C07-nl",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "nl/wetboeken/brussels-wetboek-van-ruimtelijke-ordening/2004a31182-brussels-wetboek-van-ruimtelijke-ordening-bwro.md",
+          "numac": "2004A31182",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "code",
+          "signature_date": "2004-04-09",
+          "title": "Brussels Wetboek van Ruimtelijke Ordening (BWRO)",
+          "eli": "https://www.ejustice.just.fgov.be/eli/ordonnantie/2004/04/09/2004A31182/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "2004-05-26",
+          "last_amended": "2026-08-10",
+          "blob_sha256": "f8c066e307e58213f74c3fa9a75b9fbdc6db65cedcb1c38659d01180b1591215",
+          "git_blob_oid": "c29fcd922c8a6c8b6bcd79ce236a1338c7355c77",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ],
+      "repealed_marker_lines": [
+        74
+      ]
+    },
+    {
+      "id": "C08-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "3bis",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/lois/1978/1978070303-loi-relative-aux-contrats-de-travail.md",
+        "numac": "1978070303",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "act",
+        "signature_date": "1978-07-03",
+        "title": "Loi relative aux contrats de travail",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1978/07/03/1978070303/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1978-08-22",
+        "last_amended": "2026-06-15",
+        "blob_sha256": "7d783cab4ea7390f3220b54b2a52fa0415083789bbba6be0184ad0dff5e18cc6",
+        "git_blob_oid": "4c96346d138971e04ca06412125b27f7d6ada93c",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        57
+      ]
+    },
+    {
+      "id": "C08-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "3bis",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetten/1978/1978070303-wet-betreffende-de-arbeidsovereenkomsten.md",
+        "numac": "1978070303",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "act",
+        "signature_date": "1978-07-03",
+        "title": "Wet betreffende de arbeidsovereenkomsten.",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1978/07/03/1978070303/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1978-08-22",
+        "last_amended": "2026-06-15",
+        "blob_sha256": "fc63d5c905945e4a7f0b8990bfdb05f6645e296b59e53afbb78dab32b96c3a20",
+        "git_blob_oid": "7cb0a11ed83beef2f71c5abf8b5460efa27d11c6",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        56
+      ]
+    },
+    {
+      "id": "C09-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/arretes-royaux/1966/1966071802-arrete-royal-portant-coordination-des-lois-sur-l-emploi-des-langues-en-matiere.md",
+        "numac": "1966071802",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "royal-decree",
+        "signature_date": "1966-07-18",
+        "title": "Arrêté royal portant coordination des lois sur l'emploi des langues en matière administrative.",
+        "eli": "https://www.ejustice.just.fgov.be/eli/arrete/1966/07/18/1966071802/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1966-08-02",
+        "last_amended": null,
+        "blob_sha256": "0efc5bce89d865ae93f59ba3028af3bca5e7871e4a76a8318afbd6ab4f6e2c04",
+        "git_blob_oid": "76b55466967b2b8f10af4ab2992406e7357e2bc2",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        37
+      ]
+    },
+    {
+      "id": "C09-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/koninklijke-besluiten/1966/1966071802-koninklijk-besluit-houdende-coordinatie-van-de-wetten-op-het-gebruik-van-de.md",
+        "numac": "1966071802",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "royal-decree",
+        "signature_date": "1966-07-18",
+        "title": "Koninklijk besluit houdende coördinatie van de wetten op het gebruik van de talen in bestuurszaken.",
+        "eli": "https://www.ejustice.just.fgov.be/eli/besluit/1966/07/18/1966071802/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1966-08-02",
+        "last_amended": null,
+        "blob_sha256": "2ddce51dd66dfde44e973db2657884ab3d5696c0157cdc6138ddd3eb690165b6",
+        "git_blob_oid": "9496b80d5b36049e71569f5d806020a6c7cd4330",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        37
+      ]
+    },
+    {
+      "id": "C10-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "7bis",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-de-la-nationalite-belge/1984900065-code-de-la-nationalite-belge.md",
+        "numac": "1984900065",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "1984-06-28",
+        "title": "Code de la nationalité belge",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1984/06/28/1984900065/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1984-07-12",
+        "last_amended": "2026-03-10",
+        "blob_sha256": "34dd43a05700947bf753a4054263eab93b582b45a730d16d5e172c91ca8a589a",
+        "git_blob_oid": "8ca51ed4ee1e3172e0caa07e37dfedb648ff1c13",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        134
+      ]
+    },
+    {
+      "id": "C10-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "7bis",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/wetboek-van-de-belgische-nationaliteit/1984900065-wetboek-van-de-belgische-nationaliteit.md",
+        "numac": "1984900065",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "1984-06-28",
+        "title": "Wetboek van de Belgische nationaliteit",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1984/06/28/1984900065/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1984-07-12",
+        "last_amended": "2026-03-10",
+        "blob_sha256": "f1f4598b66f4d2239daf2e90a20772da5d37b88a6ef76aa14a62b55ad9473f6c",
+        "git_blob_oid": "d53f14537283b43dfa4084f6acb0a005cf1e38b6",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        134
+      ]
+    },
+    {
+      "id": "C11-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "3.2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-civil/2020a20347-code-civil-livre-3-les-biens.md",
+        "numac": "2020A20347",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2020-02-04",
+        "title": "CODE CIVIL - LIVRE 3 : \" Les biens \"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2020/02/04/2020A20347/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2020-03-17",
+        "last_amended": "2026-02-16",
+        "blob_sha256": "efedcada87cf3c02ed32459528e52f63ca1868dd8f43cc38f745e8191d15c5ef",
+        "git_blob_oid": "e88afefabf93ea1577004913f3580b7d4604e254",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        40
+      ]
+    },
+    {
+      "id": "C11-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "3.2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/burgerlijk-wetboek/2020a20347-burgerlijk-wetboek-boek-3-goederen.md",
+        "numac": "2020A20347",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2020-02-04",
+        "title": "BURGERLIJK WETBOEK - BOEK 3 : \" Goederen \"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2020/02/04/2020A20347/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2020-03-17",
+        "last_amended": "2026-02-16",
+        "blob_sha256": "c739393f04524a95f217b050eebbe0ecdd30028e1f122a61ca4d86751fba4dbd",
+        "git_blob_oid": "18685cd1457f99c49500998cf2bb2b4d35afc428",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        39
+      ]
+    },
+    {
+      "id": "C12-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "4.2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-civil/2022b30600-code-civil-livre-4-les-successions-donations-et-testaments.md",
+        "numac": "2022B30600",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2022-01-19",
+        "title": "CODE CIVIL - LIVRE 4 : \" Les successions, donations et testaments \"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/01/19/2022B30600/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2022-03-14",
+        "last_amended": "2026-04-02",
+        "blob_sha256": "34827de1303b04e1026bd6ef7741b01485d0cd7aeb2a5f857c26b0c2dfd0e766",
+        "git_blob_oid": "852de2202ed55c4723aed6da7198d1f5bf636a13",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        38
+      ]
+    },
+    {
+      "id": "C12-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "4.2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/burgerlijk-wetboek/2022b30600-burgerlijk-wetboek-boek-4-nalatenschappen-schenkingen-en-testamenten.md",
+        "numac": "2022B30600",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2022-01-19",
+        "title": "BURGERLIJK WETBOEK - BOEK 4 : \" Nalatenschappen, schenkingen en testamenten \"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/01/19/2022B30600/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2022-03-14",
+        "last_amended": "2026-04-02",
+        "blob_sha256": "db31b0e9f48dd042c03ceb1e64ce7add46840ce8710997b6f0c55b2dc34e6414",
+        "git_blob_oid": "99359f0955d36a9886fa3421c8cf742cf1a3a875",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        38
+      ]
+    },
+    {
+      "id": "C13-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "6.3",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-civil/2024a01600-code-civil-livre-6-la-responsabilite-extracontractuelle-du-code-civil.md",
+        "numac": "2024A01600",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2024-02-27",
+        "title": "Code civil, livre 6 \" La responsabilité extracontractuelle \" du Code civil",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2024/02/27/2024A01600/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2024-07-01",
+        "last_amended": null,
+        "blob_sha256": "366e9654ae3828d3aeba77a580e7a5550c85fbc35732b35e5567d953c0c7db75",
+        "git_blob_oid": "12ce4f3af4180e6544c02521c71ec033732d3915",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        44
+      ]
+    },
+    {
+      "id": "C13-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "6.3",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/burgerlijk-wetboek/2024a01600-burgerlijk-wetboek-boek-6-buitencontractuele-aansprakelijkheid.md",
+        "numac": "2024A01600",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2024-02-27",
+        "title": "Burgerlijk Wetboek, boek 6 \"Buitencontractuele aansprakelijkheid\"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2024/02/27/2024A01600/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2024-07-01",
+        "last_amended": null,
+        "blob_sha256": "596bbe0bb75fb6d1e3a526fa9a0042e5346854e84abc08848729b8ae6664c103",
+        "git_blob_oid": "2b9a82ad9fe7467d3a94d6eee9ec1d1af96eb109",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        44
+      ]
+    },
+    {
+      "id": "C14-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "7.1.1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-civil/2026a05775-code-civil-livre-7-les-contrats-speciaux.md",
+        "numac": "2026A05775",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2026-07-22",
+        "title": "Code civil, livre 7 \" Les contrats spéciaux \"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2026/07/22/2026A05775/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2026-09-23",
+        "last_amended": null,
+        "blob_sha256": "650b10dd21a6917747882193b6fa95476a2f580d58d17d68821678b7e079d17e",
+        "git_blob_oid": "daedac56b7c3ddb192ae44ed61683804b2aa6aaa",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        28
+      ]
+    },
+    {
+      "id": "C14-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "7.1.1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/burgerlijk-wetboek/2026a05775-burgerlijk-wetboek-boek-7-bijzondere-contracten.md",
+        "numac": "2026A05775",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2026-07-22",
+        "title": "Burgerlijk Wetboek , boek 7 \"Bijzondere contracten\"",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2026/07/22/2026A05775/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": null,
+        "last_amended": null,
+        "blob_sha256": "bdeccbcf825bd2caf839ad760f21e1dc2065a02e2c24b2b470b2f8eda5b9ccf0",
+        "git_blob_oid": "d36e40c60802aaee83f51652c8eca89a9f77fd70",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        26
+      ]
+    },
+    {
+      "id": "C15-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "664",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-judiciaire/1967101055-code-judiciaire-quatrieme-partie-de-la-procedure-civile-art-664-a.md",
+        "numac": "1967101055",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "1967-10-10",
+        "title": "CODE JUDICIAIRE - Quatrième partie : DE LA PROCEDURE CIVILE. (art. 664 à 1385octiesdecies)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1967-10-31",
+        "last_amended": "2026-06-12",
+        "blob_sha256": "e8560187fb49ef124b4c838d4f4e91b9b4b92c9f4b3f27fe685247cddb075743",
+        "git_blob_oid": "91005ba0b9fd35d0d008aa98dadfacb339372902",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        28
+      ]
+    },
+    {
+      "id": "C15-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "664",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/gerechtelijk-wetboek/1967101055-gerechtelijk-wetboek-deel-iv-burgerlijke-rechtspleging-art-664-tot.md",
+        "numac": "1967101055",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "1967-10-10",
+        "title": "GERECHTELIJK WETBOEK - Deel IV : BURGERLIJKE RECHTSPLEGING. (art. 664 tot 1385octiesdecies)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1967-10-31",
+        "last_amended": "2026-06-12",
+        "blob_sha256": "74b3b508bf5c921dd5d9938be39c5c2bf97d1621a52d14dcf6d1e8bbb50cd686",
+        "git_blob_oid": "4c012234b5a58108f413fca4c77713db0f0f5fc0",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        27
+      ]
+    },
+    {
+      "id": "C16-fr",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "fr/codes/code-civil/1804032153-ancien-code-civil-livre-iii-manieres-dont-on-acquiert-la-propriete-titre-iii-a.md",
+          "numac": "1804032153",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "code",
+          "signature_date": "1804-03-21",
+          "title": "[ANCIEN] CODE CIVIL. - LIVRE III : Manières dont on acquiert la propriété. - TITRE III à V (art. 1101-1581) (Intitulé modifié par L 2019-04-13/28 , art. 2, 045; En vigueur : 01-11-2020)",
+          "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032153/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1807-09-03",
+          "last_amended": "2026-04-02",
+          "blob_sha256": "bd55a1bcc0dcc05fb57de0557f8602130f93957a91a92dfb78ad6892d58ff20b",
+          "git_blob_oid": "d77242f45d5b88351dbdcf02a442ea5858ae7758",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ],
+      "repealed_marker_lines": [
+        185
+      ]
+    },
+    {
+      "id": "C16-nl",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "nl/wetboeken/burgerlijk-wetboek/1804032153-oud-burgerlijk-wetboek-boek-iii-wijze-van-eigendomsverkrijging-titel-iii-tot-v.md",
+          "numac": "1804032153",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "code",
+          "signature_date": "1804-03-21",
+          "title": "[OUD] BURGERLIJK WETBOEK. - BOEK III : Wijze van eigendomsverkrijging. - TITEL III tot V (art. 1101 - 1581) (Opschrift gewijzigd door W 2019-04-13/28 , art. 2, 045; Inwerkingtreding : 01-11-2020)",
+          "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032153/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": null,
+          "last_amended": "2026-04-02",
+          "blob_sha256": "a3afaa959dc403ed04e606e4671f9b5cfaf21d07191eaed74ffd03aa8aa1e767",
+          "git_blob_oid": "0cb920cb92b8653e48d79c36f7ee821f9a5caf27",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ],
+      "repealed_marker_lines": [
+        183
+      ]
+    },
+    {
+      "id": "C17-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/regions/bruxelles/ordonnances/2025/2025005145-ordonnance-modifiant-le-code-des-impots-sur-les-revenus-1992.md",
+        "numac": "2025005145",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "ordinance",
+        "signature_date": "2025-07-03",
+        "title": "Ordonnance modifiant le Code des impôts sur les revenus 1992",
+        "eli": "https://www.ejustice.just.fgov.be/eli/ordonnance/2025/07/03/2025005145/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2025-07-11",
+        "last_amended": null,
+        "blob_sha256": "c068ee97546e7ba1188040d6a0508acd99cf92df9d233d3889fbad8c48943c5c",
+        "git_blob_oid": "6deaa01f9d1af4523156d9d13c4722e3d946366e",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        27
+      ]
+    },
+    {
+      "id": "C17-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "2",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/gewesten/brussel/ordonnanties/2025/2025005145-ordonnantie-tot-wijziging-van-het-wetboek-van-de-inkomstenbelastingen-1992.md",
+        "numac": "2025005145",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "ordinance",
+        "signature_date": "2025-07-03",
+        "title": "Ordonnantie tot wijziging van het Wetboek van de Inkomstenbelastingen 1992",
+        "eli": "https://www.ejustice.just.fgov.be/eli/ordonnantie/2025/07/03/2025005145/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2025-07-11",
+        "last_amended": null,
+        "blob_sha256": "23ce3f53f8a1e4e3393938f8df056529627d981231fbde688e50527568865c1c",
+        "git_blob_oid": "2410c10a6aaae4d361b1ce5217033109804ecba6",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        27
+      ]
+    },
+    {
+      "id": "C18-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1/1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-penal-social/2010a09589-code-penal-social.md",
+        "numac": "2010A09589",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2010-06-06",
+        "title": "Code pénal social",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2010/06/06/2010A09589/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2010-07-01",
+        "last_amended": "2026-06-01",
+        "blob_sha256": "d5907385426be274b606239eb259d620c0c9db44f8ccde045bef60a69c0e8155",
+        "git_blob_oid": "a840ab7b1e89f19e4f93529cd62426159edd9f0d",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        44
+      ]
+    },
+    {
+      "id": "C18-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1/1",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/sociaal-strafwetboek/2010a09589-sociaal-strafwetboek.md",
+        "numac": "2010A09589",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "2010-06-06",
+        "title": "Sociaal Strafwetboek",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2010/06/06/2010A09589/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "2010-07-01",
+        "last_amended": "2026-06-01",
+        "blob_sha256": "f704730ef0dcf2a12054ccd400b2b44689607dac4ca1a83b29b1f8e482e25e7d",
+        "git_blob_oid": "ed8174d73662f635960b9ed177cfdac7baacfc90",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        44
+      ]
+    },
+    {
+      "id": "C19-fr",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "fr/constitution/1994021048-la-constitution-coordonnee.md",
+          "numac": "1994021048",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "constitution",
+          "signature_date": "1994-02-17",
+          "title": "La Constitution coordonnée.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/constitution/1994/02/17/1994021048/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1994-02-17",
+          "last_amended": "2026-07-24",
+          "blob_sha256": "0466e9728cf85297a39d436a607b9dca67aa48da9ecf13b4ae6a05b08e8cc329",
+          "git_blob_oid": "6f708c1a5d6033887cc8a4674bfd2de526cfb03a",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C19-nl",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "nl/grondwet/1994021048-de-gecoordineerde-grondwet.md",
+          "numac": "1994021048",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "constitution",
+          "signature_date": "1994-02-17",
+          "title": "De gecoördineerde Grondwet.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/grondwet/1994/02/17/1994021048/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1994-02-17",
+          "last_amended": "2026-07-24",
+          "blob_sha256": "ee60c43e0490d55035a7101d859aff7517e6d7667c64a5f2552d23d5e0479701",
+          "git_blob_oid": "5fc70367559f3fd44d0081c73d8bf7947ba1490c",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C20-fr",
+      "status": "NOT_FOUND",
+      "reason": "document_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": []
+    },
+    {
+      "id": "C20-nl",
+      "status": "NOT_FOUND",
+      "reason": "document_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": []
+    },
+    {
+      "id": "C21-fr",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_identity",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "fr/arretes-lois/1916/1916101150-arrete-loi-relatif-a-l-etat-de-guerre-et-a-l-etat-de-siege.md",
+          "numac": "1916101150",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "decree-law",
+          "signature_date": "1916-10-11",
+          "title": "Arrêté-loi relatif à l'état de guerre et à l'état de siège.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/loi/1916/10/11/1916101150/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1916-10-15",
+          "last_amended": null,
+          "blob_sha256": "de93a0cee5bc3301a23295d29288d2959d51bd65224ee33abdc11a711ef36c36",
+          "git_blob_oid": "12d0893aaffa7640a68f44ba4d5ec4932607d4dc",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        },
+        {
+          "path": "fr/lois/1916/1916101150-arrete-loi-relatif-a-l-etat-de-guerre-et-a-l-etat-de-siege.md",
+          "numac": "1916101150",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "act",
+          "signature_date": "1916-10-11",
+          "title": "Arrêté-loi relatif à l'état de guerre et à l'état de siège.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/loi/1916/10/11/1916101150/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1916-10-15",
+          "last_amended": null,
+          "blob_sha256": "d0fae1cff999fb55f62ccfc2f0ca1eed5f1cc8ec639bcaa05e120f9d9c98d2ca",
+          "git_blob_oid": "a23a769cbaeac1e9a602a350390350f37abbadaa",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C21-nl",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_identity",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "nl/besluitwetten/1916/1916101150-besluitwet-betreffende-de-staat-van-oorlog-en-de-staat-van-beleg.md",
+          "numac": "1916101150",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "decree-law",
+          "signature_date": "1916-10-11",
+          "title": "Besluitwet betreffende de staat van oorlog en de staat van beleg.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/wet/1916/10/11/1916101150/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1916-10-15",
+          "last_amended": null,
+          "blob_sha256": "91485ec6d99276f4ca0cf36812f016ed19d98b1c41928708f8837e8687df0215",
+          "git_blob_oid": "7e63824f49e6a6d9d3aa935b74c557113f98af3c",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        },
+        {
+          "path": "nl/wetten/1916/1916101150-besluitwet-betreffende-de-staat-van-oorlog-en-de-staat-van-beleg.md",
+          "numac": "1916101150",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "act",
+          "signature_date": "1916-10-11",
+          "title": "Besluitwet betreffende de staat van oorlog en de staat van beleg.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/wet/1916/10/11/1916101150/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1916-10-15",
+          "last_amended": null,
+          "blob_sha256": "1a0dfb9a6c2de56a1d25f1316db60e44ed8c1b0b0798a57214c1402378b295e0",
+          "git_blob_oid": "d76fc4e57c2bb957ce66c7d72169389445c88377",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C22-fr",
+      "status": "NOT_FOUND",
+      "reason": "language_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "nl/wetten/2026/2026004817-wet-houdende-de-eerste-aanpassing-van-de-middelenbegroting-voor-het.md",
+          "numac": "2026004817",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "act",
+          "signature_date": "2026-06-28",
+          "title": "Wet houdende de eerste aanpassing van de Middelenbegroting voor het begrotingsjaar 2026",
+          "eli": "https://www.ejustice.just.fgov.be/eli/wet/2026/06/28/2026004817/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "2026-07-02",
+          "last_amended": null,
+          "blob_sha256": "1cc7777e300efd96681f617ccf910dbba2e03de8037b5ca5cde0b1c9a85254a4",
+          "git_blob_oid": "64d03cde280f6b4510ccd62a67a754712a08f524",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C22-nl",
+      "status": "NOT_FOUND",
+      "reason": "language_not_indexed",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "fr/regions/communaute-francaise/decrets/2025/2025003498-decret-relatif-aux-exigences-en-matiere-d-accessibilite-des-livres-numeriques.md",
+          "numac": "2025003498",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "decree",
+          "signature_date": "2025-04-24",
+          "title": "Décret relatif aux exigences en matière d'accessibilité des livres numériques",
+          "eli": "https://www.ejustice.just.fgov.be/eli/decret/2025/04/24/2025003498/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "2025-05-08",
+          "last_amended": null,
+          "blob_sha256": "a5829281d4d426ae70d944f34a2b374f66fdc47b8d00a98ed8acf6b25a4f50a8",
+          "git_blob_oid": "8718d8037277916a50d813563fada9abc552d9d0",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C23-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_jurisdiction",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": []
+    },
+    {
+      "id": "C23-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_jurisdiction",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": []
+    },
+    {
+      "id": "C24-fr",
+      "status": "NOT_FOUND",
+      "reason": "identity_conflict",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "fr/codes/code-des-societes-et-des-associations/2019a40586-code-des-societes-et-des-associations.md",
+          "numac": "2019A40586",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "code",
+          "signature_date": "2019-03-23",
+          "title": "Code des sociétés et des associations",
+          "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/03/23/2019A40586/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "2019-04-04",
+          "last_amended": "2026-04-02",
+          "blob_sha256": "6e3cdf2dc7b837e9d2f6fba1bcbabe28af08a4b603a78786a4bfedbc46fdef8c",
+          "git_blob_oid": "2f44154ac7af31bd4bfc4e13782d15850a82b4fb",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        },
+        {
+          "path": "fr/constitution/1994021048-la-constitution-coordonnee.md",
+          "numac": "1994021048",
+          "language": "fr",
+          "jurisdiction": "be",
+          "document_type": "constitution",
+          "signature_date": "1994-02-17",
+          "title": "La Constitution coordonnée.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/constitution/1994/02/17/1994021048/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1994-02-17",
+          "last_amended": "2026-07-24",
+          "blob_sha256": "0466e9728cf85297a39d436a607b9dca67aa48da9ecf13b4ae6a05b08e8cc329",
+          "git_blob_oid": "6f708c1a5d6033887cc8a4674bfd2de526cfb03a",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C24-nl",
+      "status": "NOT_FOUND",
+      "reason": "identity_conflict",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": [
+        {
+          "path": "nl/wetboeken/wetboek-van-vennootschappen-en-verenigingen/2019a40586-wetboek-van-vennootschappen-en-verenigingen.md",
+          "numac": "2019A40586",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "code",
+          "signature_date": "2019-03-23",
+          "title": "Wetboek van vennootschappen en verenigingen",
+          "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/03/23/2019A40586/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "2019-04-04",
+          "last_amended": "2026-04-02",
+          "blob_sha256": "a9eced8d7cb5bddca3cac4c8212105397b5c9d9cc6094d87ef9de8387efdc7f3",
+          "git_blob_oid": "9f9540e425f55838dee85d5d3b7bc5f28b68344e",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        },
+        {
+          "path": "nl/grondwet/1994021048-de-gecoordineerde-grondwet.md",
+          "numac": "1994021048",
+          "language": "nl",
+          "jurisdiction": "be",
+          "document_type": "constitution",
+          "signature_date": "1994-02-17",
+          "title": "De gecoördineerde Grondwet.",
+          "eli": "https://www.ejustice.just.fgov.be/eli/grondwet/1994/02/17/1994021048/justel",
+          "snapshot_date": "2026-10-15",
+          "published_date": "1994-02-17",
+          "last_amended": "2026-07-24",
+          "blob_sha256": "ee60c43e0490d55035a7101d859aff7517e6d7667c64a5f2552d23d5e0479701",
+          "git_blob_oid": "5fc70367559f3fd44d0081c73d8bf7947ba1490c",
+          "source": "LawCodex/be",
+          "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+        }
+      ]
+    },
+    {
+      "id": "C25-fr",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_act",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": []
+    },
+    {
+      "id": "C25-nl",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_act",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "evidence": []
+    },
+    {
+      "id": "C26-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1582",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "fr/codes/code-civil/1804032154-ancien-code-civil-livre-iii-manieres-dont-on-acquiert-la-propriete-titre-vi-a.md",
+        "numac": "1804032154",
+        "language": "fr",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "1804-03-21",
+        "title": "[ANCIEN] CODE CIVIL. - LIVRE III : Manières dont on acquiert la propriété - TITRE VI à XIII (art. 1582 - 2010) (Intitulé modifié par L 2019-04-13/28 , art. 2, 026; En vigueur : 01-11-2020)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032154/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": "1807-09-03",
+        "last_amended": "2024-05-28",
+        "blob_sha256": "9dc804f71ccd1f2ea944548cc2d9709dcafbff2187edca72304db80303b84c87",
+        "git_blob_oid": "5135d503d46a92ac9c22eb9845905b0da7d19017",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        25
+      ]
+    },
+    {
+      "id": "C26-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "article": "1582",
+      "edition": "NOT_ESTABLISHED",
+      "verified": false,
+      "identity": {
+        "path": "nl/wetboeken/burgerlijk-wetboek/1804032154-oud-burgerlijk-wetboek-boek-iii-wijze-van-eigendomsverkrijging-titel-vi-tot.md",
+        "numac": "1804032154",
+        "language": "nl",
+        "jurisdiction": "be",
+        "document_type": "code",
+        "signature_date": "1804-03-21",
+        "title": "[OUD] BURGERLIJK WETBOEK. - BOEK III : Wijze van eigendomsverkrijging. - TITEL VI tot XIII (art. 1582-2010). (Opschrift gewijzigd door W 2019-04-13/28 , art. 2, 026; Inwerkingtreding : 01-11-2020)",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032154/justel",
+        "snapshot_date": "2026-10-15",
+        "published_date": null,
+        "last_amended": "2024-05-28",
+        "blob_sha256": "68463725d7c39076d8cc1785c486ba8531c6f70b5fdcec7b6769e40ac3d3cdc8",
+        "git_blob_oid": "abacfcdb5f9e9e7cbfd4205b8bd0be1a58ec0a49",
+        "source": "LawCodex/be",
+        "commit": "cbfb9da3336b0360cd663b8aadecefabd950ef4e"
+      },
+      "article_marker_lines": [
+        23
+      ]
+    }
+  ],
+  "preflight_revision": {
+    "provisional_metadata_only_sha256": "a5e4727077dded643ab01df6fc324d7dc52640ac4083e6e008bae919cb9c3849",
+    "reason": "Before the first catalog run, independent inspection of marker-adjacent source data identified sole repeal tombstones in C07-fr/nl and C16-fr/nl; those now expect abstention. C26 adds a separate old-code nonempty marker with a dated request. No resolver output was used to revise these expectations."
+  }
+}
