@@ -51,7 +51,11 @@ describe('discovery is not legal verification', () => {
         { ...envelope, available: true, locations: [location], partial: false },
         scope,
       ),
-    ).toEqual({ locations: [location], partial: false });
+    ).toEqual({
+      schema: envelope.schema,
+      locations: [location],
+      partial: false,
+    });
     expect(
       parseDiscoveryCapability(
         {
@@ -149,5 +153,138 @@ describe('discovery is not legal verification', () => {
         location,
       ),
     ).toEqual({ status: 'NOT_FOUND', reason: 'language_not_indexed' });
+  });
+});
+
+describe('broad catalog metadata is independently schema-bound', () => {
+  const schema = 'caseproof-legal-discovery-v2' as const;
+  const regionalLocation: DiscoveryLocation = {
+    ...location,
+    article: '1',
+    language: 'nl',
+  };
+  const doc = {
+    ...candidate,
+    numac: '1972050301',
+    language: 'nl',
+    eli: 'https://www.ejustice.just.fgov.be/eli/decreet/1972/05/03/1972050301/justel',
+    title:
+      'Decreet tot regeling van het gebruik van de Nederlandse taal bij de eedaflegging.',
+    jurisdiction: 'be',
+    region: 'flandre',
+    document_type: 'decree',
+    signature_date: '1972-05-03',
+    published_date: '1972-05-27',
+    mirror_status: 'in_force',
+  };
+  const view = {
+    ...result,
+    schema,
+    anchor: { ...result.anchor, article: '1' },
+    language: 'nl',
+    article: '1',
+    candidates: [doc],
+  };
+  it('accepts a pinned regional metadata candidate and does not invent an ELI if absent', () => {
+    const found = parseDiscoveryResult(view, scope, regionalLocation, schema);
+    expect(found).toMatchObject({
+      status: 'CANDIDATE',
+      candidate: {
+        numac: '1972050301',
+        title: doc.title,
+        region: 'flandre',
+        documentType: 'decree',
+        signatureDate: '1972-05-03',
+      },
+    });
+    expect(
+      parseDiscoveryResult(
+        { ...view, candidates: [{ ...doc, eli: null }] },
+        scope,
+        regionalLocation,
+        schema,
+      ),
+    ).toMatchObject({
+      status: 'CANDIDATE',
+      candidate: { eli: null },
+    });
+    expect(() => parseDiscoveryResult(view, scope, regionalLocation)).toThrow();
+  });
+  it('accepts a broader structural article identifier in v2 capability only', () => {
+    expect(
+      parseDiscoveryCapability(
+        {
+          ...envelope,
+          schema,
+          available: true,
+          partial: true,
+          locations: [{ ...regionalLocation, article: '1:1' }],
+        },
+        scope,
+      ),
+    ).toMatchObject({ schema, partial: true });
+    expect(
+      parseDiscoveryCapability(
+        {
+          ...envelope,
+          available: true,
+          partial: true,
+          locations: [{ ...regionalLocation, article: '1:1' }],
+        },
+        scope,
+      ),
+    ).toBeNull();
+  });
+  it.each([
+    { article: '2' },
+    { verified: true },
+    { candidates: [{ ...doc, eli: doc.eli.replace('/decreet/', '/decret/') }] },
+    { candidates: [{ ...doc, jurisdiction: 'fr' }] },
+    { candidates: [{ ...doc, mirror_status: 'repealed' }] },
+    { candidates: [{ ...doc, region: ['flandre'] }] },
+    { candidates: [{ ...doc, snapshot_date: '2025-01-01' }] },
+  ])('refuses unsafe broad metadata or mismatched article (%j)', (altered) => {
+    expect(() =>
+      parseDiscoveryResult(
+        { ...view, ...altered },
+        scope,
+        regionalLocation,
+        schema,
+      ),
+    ).toThrow();
+  });
+  it('ambiguity and incompatible explicit identities carry no promoted document', () => {
+    expect(
+      parseDiscoveryResult(
+        {
+          ...view,
+          status: 'AMBIGUOUS',
+          reason: 'ambiguous_identity',
+          candidates: [],
+        },
+        scope,
+        regionalLocation,
+        schema,
+      ),
+    ).toEqual({
+      status: 'AMBIGUOUS',
+      reason: 'ambiguous_identity',
+    });
+    expect(
+      parseDiscoveryResult(
+        {
+          ...view,
+          status: 'NOT_FOUND',
+          reason: 'identity_conflict',
+          candidates: [],
+        },
+        scope,
+        regionalLocation,
+        schema,
+      ),
+    ).toEqual({
+      status: 'NOT_FOUND',
+      reason: 'identity_conflict',
+    });
   });
 });
