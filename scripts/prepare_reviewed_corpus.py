@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import importlib
+import hashlib
 import json
 import re
 from pathlib import Path
 
 from application.litigation.corpus import CorpusError
+from application.litigation.legal_source_registry import DEFAULT_REGISTRY, RegistryError, SourceRegistry
 from application.litigation.local_corpus_library import MAX_PACK_BYTES
 from application.litigation.reviewed_corpus_pack import (
     ReviewedCandidate,
@@ -28,6 +29,28 @@ def _bounded(path: Path, limit: int) -> bytes:
     return data
 
 
+def _pinned_registry(path: Path | None, expected_sha256: str | None) -> tuple[SourceRegistry, str]:
+    if (path is None) != (expected_sha256 is None):
+        raise CorpusError("operator registry and independent registry pin must be supplied together")
+    if expected_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+        raise CorpusError("invalid registry pin")
+    selected = (path if path is not None else DEFAULT_REGISTRY).absolute()
+    if selected != selected.resolve():
+        raise CorpusError("registry path must not use symlinks or path aliases")
+    raw = _bounded(selected, 512_000)
+    actual = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None and actual != expected_sha256:
+        raise CorpusError("registry pin mismatch")
+    try:
+        # Verify and parse the same bounded bytes; never reopen a separately supplied path.
+        registry = SourceRegistry.from_json(raw.decode("utf-8"))
+    except (UnicodeError, RegistryError) as exc:
+        raise CorpusError("invalid operator registry") from exc
+    if expected_sha256 is None and any(source.allowed_operations for source in registry.sources.values()):
+        raise CorpusError("operator registry with grants requires an independent pin")
+    return registry, actual
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     commands = p.add_subparsers(dest="command", required=True)
@@ -35,11 +58,14 @@ def main() -> None:
     for x in ("spec", "plan", "objects", "out"):
         b.add_argument("--" + x, type=Path, required=True)
     b.add_argument("--expected-plan-sha256", required=True)
+    b.add_argument("--registry", type=Path, help="Current trusted operator registry, not a dossier file.")
+    b.add_argument("--expected-registry-sha256", help="Digest from independent operator approval.")
     check = commands.add_parser("verify")
     check.add_argument("--candidate", type=Path, required=True)
     check.add_argument("--trusted-manifest-sha256", required=True)
     args = p.parse_args()
     if args.command == "prepare":
+        registry, registry_sha256 = _pinned_registry(args.registry, args.expected_registry_sha256)
 
         def reader(digest: str) -> bytes:
             if not re.fullmatch(r"[a-f0-9]{64}", digest):
@@ -49,10 +75,6 @@ def main() -> None:
         bundles, _, chosen = _load_spec_bundles(args.spec)
         if chosen:
             raise CorpusError("candidate versions must be declared in the independently reviewed plan")
-        # #298 supplies the domain registry. No user-supplied URL or permission map.
-        registry = importlib.import_module(
-            "application.litigation.legal_source_registry"
-        ).SourceRegistry.from_file()
         item = build_reviewed_candidate(
             bundles,
             plan_bytes=_bounded(args.plan, 1024 * 1024),
@@ -69,6 +91,7 @@ def main() -> None:
                 {
                     "state": "unpublished_candidate",
                     "manifest_sha256": item.manifest_sha256,
+                    "registry_sha256": registry_sha256,
                     "published": False,
                 }
             )

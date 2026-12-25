@@ -15,18 +15,19 @@ This operator path produces an **unpublished candidate**, not legal approval, a 
 
 ## Operator commands
 
-Run on a trusted host with the #298 registry available. A registry lacking the applicable store/extract permission will reject preparation. The spec supplies the corresponding original local files, preserved PDF layer where applicable and UTC acquisition timestamps. It does not choose versions in place of the plan.
+Run on a trusted host with the current operator-approved #298 registry. Pass its exact private file and independently approved SHA-256 together. The importer hashes the bounded raw bytes and parses those same bytes. It refuses mismatched pins, invalid registries and symlinked paths. The file and digest must be obtained independently of the untrusted spec/plan: a hash authenticates the selected bytes against the trusted pin, not the underlying permissions. Do not retain a stale pin after rights change. The shipped locator registry grants no operations; omitting the paired options cannot grant any. A registry lacking current store/extract permission for the exact act, subdivision and language rejects preparation. The spec supplies the corresponding original local files, preserved PDF layer where applicable and UTC acquisition timestamps. It does not choose versions in place of the plan.
 
 ```bash
 uv run --locked python -m scripts.prepare_reviewed_corpus prepare \
   --spec "$CAPTURES/bundles.json" --plan "$APPROVED_PLAN" \
   --expected-plan-sha256 "$EXTERNAL_PLAN_PIN" --objects "$REVIEWED_OBJECTS" \
+  --registry "$CURRENT_OPERATOR_REGISTRY" --expected-registry-sha256 "$EXTERNAL_REGISTRY_PIN" \
   --out "$NEW_PRIVATE_CANDIDATE_DIR"
 uv run --locked python -m scripts.prepare_reviewed_corpus verify \
   --candidate "$NEW_PRIVATE_CANDIDATE_DIR" --trusted-manifest-sha256 "$EXTERNAL_MANIFEST_PIN"
 ```
 
-Preparation requires a fresh destination and has no publishing/install command. `candidate.pack` contains the originals: restrict it accordingly. `manifest.json` is canonical JSON with independent logical and ZIP-byte digests, opt-in component edition pins, exact per-language coverage, source offsets, missing IDs and evidence links. The manifest digest is not a digital signature or a legal approval. Never point a matter at the staging directory.
+Preparation requires a fresh destination and has no publishing/install command. The preparation receipt names the SHA-256 of the exact registry bytes used; the downstream reader must still check the latest approved registry and operation-specific rights before use. `candidate.pack` contains the originals: restrict it accordingly. `manifest.json` is canonical JSON with independent logical and ZIP-byte digests, opt-in component edition pins, exact per-language coverage, source offsets, missing IDs and evidence links. The manifest digest is not a digital signature or a legal approval. Never point a matter at the staging directory.
 
 ## Transport compatibility and bounded work
 
