@@ -92,7 +92,7 @@ export function LegalDiscoveryPanel({
       </Notice>
     );
   if (capability?.path !== path) return null;
-  const { locations, partial } = capability;
+  const { locations, partial, schema } = capability;
   const location = locations[selected];
   if (!location && !partial) return null;
 
@@ -115,7 +115,7 @@ export function LegalDiscoveryPanel({
         run.signal,
       );
       if (!run.signal.aborted)
-        setResult(parseDiscoveryResult(value, scope, location));
+        setResult(parseDiscoveryResult(value, scope, location, schema));
     } catch {
       if (!run.signal.aborted) setFailed(true);
     } finally {
@@ -141,9 +141,9 @@ export function LegalDiscoveryPanel({
       </h3>
       <p>
         {msg(
-          'Recherche locale dans un index indépendant. Elle ne modifie aucun contrôle du dossier.',
-          'Lokale zoekopdracht in een aparte index. Geen enkele dossiercontrole wordt gewijzigd.',
-          'Local lookup in a separate index. It does not change any dossier check.',
+          'Recherche locale dans un index indépendant, non exhaustif. Elle ne modifie aucun contrôle du dossier.',
+          'Lokale zoekopdracht in een aparte, niet-uitputtende index. Geen enkele dossiercontrole wordt gewijzigd.',
+          'Local lookup in a separate, non-exhaustive index. It does not change any dossier check.',
         )}
       </p>
       {partial && (
@@ -221,6 +221,57 @@ export function LegalDiscoveryPanel({
               'Applicable edition not established. The official link may point to a later text.',
             )}
           </p>
+          {result.candidate.title && (
+            <p>
+              <strong>{result.candidate.title}</strong>
+            </p>
+          )}
+          {result.candidate.signatureDate && (
+            <p>
+              {msg(
+                'Date du texte selon les métadonnées :',
+                'Datum van de tekst volgens metadata:',
+                'Act date according to metadata:',
+              )}{' '}
+              {result.candidate.signatureDate}
+            </p>
+          )}
+          {result.candidate.publishedDate && (
+            <p>
+              {msg(
+                'Publication selon les métadonnées :',
+                'Publicatie volgens metadata:',
+                'Publication according to metadata:',
+              )}{' '}
+              {result.candidate.publishedDate}
+            </p>
+          )}
+          {result.candidate.region && (
+            <p>
+              {msg(
+                'Région indiquée :',
+                'Vermelde regio:',
+                'Region in metadata:',
+              )}{' '}
+              {
+                {
+                  flandre: msg('Flandre', 'Vlaanderen', 'Flanders'),
+                  wallonie: msg('Wallonie', 'Wallonië', 'Wallonia'),
+                  bruxelles: msg('Bruxelles', 'Brussel', 'Brussels'),
+                  'communaute-francaise': msg(
+                    'Communauté française',
+                    'Franse Gemeenschap',
+                    'French Community',
+                  ),
+                  'communaute-germanophone': msg(
+                    'Communauté germanophone',
+                    'Duitstalige Gemeenschap',
+                    'German-speaking Community',
+                  ),
+                }[result.candidate.region]
+              }
+            </p>
+          )}
           {result.requestedDate && (
             <p>
               {msg(
@@ -256,26 +307,43 @@ export function LegalDiscoveryPanel({
               {result.candidate.last_amended}
             </p>
           )}
-          <a
-            href={result.candidate.eli}
-            target="_blank"
-            rel="noopener noreferrer"
-            referrerPolicy="no-referrer"
-          >
+          <p>
             {msg(
-              'Ouvrir la source officielle',
-              'Officiële bron openen',
-              'Open official source',
+              'L’index est un instantané : sa couverture et l’actualité du texte ne sont pas garanties.',
+              'De index is een momentopname: dekking en actualiteit zijn niet gegarandeerd.',
+              'The index is a snapshot: coverage and currency are not guaranteed.',
             )}
-          </a>
+          </p>
+          {result.candidate.eli ? (
+            <a
+              href={result.candidate.eli}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+            >
+              {msg(
+                'Ouvrir la source officielle',
+                'Officiële bron openen',
+                'Open official source',
+              )}
+            </a>
+          ) : (
+            <Notice>
+              {msg(
+                'Aucun lien officiel établi dans cet index.',
+                'Geen officiële link vastgesteld in deze index.',
+                'No official link established in this index.',
+              )}
+            </Notice>
+          )}
         </div>
       )}
       {result?.status === 'AMBIGUOUS' && (
         <Notice>
           {msg(
-            'Source ambiguë. Identifiez le texte exact ; aucun résultat vérifié.',
-            'Dubbelzinnige bron. Identificeer de juiste tekst; geen geverifieerd resultaat.',
-            'Ambiguous source. Identify the exact act; no verified result.',
+            'Source ambiguë : plusieurs textes peuvent correspondre. Précisez le NUMAC ou le titre exact dans le projet ; aucun résultat vérifié.',
+            'Dubbelzinnige bron: meerdere teksten kunnen overeenkomen. Vermeld het NUMAC-nummer of de exacte titel in het ontwerp; geen geverifieerd resultaat.',
+            'Ambiguous source: several acts may match. Specify the NUMAC or exact title in the draft; no verified result.',
           )}
         </Notice>
       )}
@@ -287,24 +355,37 @@ export function LegalDiscoveryPanel({
                 'Index niet beschikbaar. Geen controle uitgevoerd.',
                 'Index unavailable. No check performed.',
               )
-            : result.reason === 'unsupported_act' ||
-                result.reason === 'unsupported_subdivision'
+            : result.reason === 'identity_conflict'
               ? msg(
-                  'Hors du périmètre de cet index. Aucun contrôle effectué.',
-                  'Buiten het bereik van deze index. Geen controle uitgevoerd.',
-                  'Outside this index’s scope. No check performed.',
+                  'Les identifiants se contredisent : aucune source retenue.',
+                  'De identificatoren spreken elkaar tegen: geen bron gekozen.',
+                  'Identifiers conflict: no source selected.',
                 )
-              : result.reason === 'language_not_indexed'
+              : result.reason === 'missing_identity'
                 ? msg(
-                    'Non trouvé dans la langue citée. Aucun remplacement par une autre langue.',
-                    'Niet gevonden in de geciteerde taal. Geen vervanging door een andere taal.',
-                    'Not found in the cited language. No substitution from another language.',
+                    'Identité du texte insuffisante. Précisez le NUMAC ou le titre exact.',
+                    'Onvoldoende identificatie. Vermeld het NUMAC-nummer of de exacte titel.',
+                    'Insufficient identity. Specify the NUMAC or exact title.',
                   )
-                : msg(
-                    'Introuvable dans cet index. Cela ne prouve pas l’inexistence de l’article.',
-                    'Niet gevonden in deze index. Dat bewijst niet dat het artikel niet bestaat.',
-                    'Not found in this index. This does not prove that the article is nonexistent.',
-                  )}
+                : result.reason === 'unsupported_act' ||
+                    result.reason === 'unsupported_jurisdiction' ||
+                    result.reason === 'unsupported_subdivision'
+                  ? msg(
+                      'Hors du périmètre de cet index. Aucun contrôle effectué.',
+                      'Buiten het bereik van deze index. Geen controle uitgevoerd.',
+                      'Outside this index’s scope. No check performed.',
+                    )
+                  : result.reason === 'language_not_indexed'
+                    ? msg(
+                        'Non trouvé dans la langue citée. Aucun remplacement par une autre langue.',
+                        'Niet gevonden in de geciteerde taal. Geen vervanging door een andere taal.',
+                        'Not found in the cited language. No substitution from another language.',
+                      )
+                    : msg(
+                        'Introuvable dans cet index. Cela ne prouve pas l’inexistence de l’article.',
+                        'Niet gevonden in deze index. Dat bewijst niet dat het artikel niet bestaat.',
+                        'Not found in this index. This does not prove that the article is nonexistent.',
+                      )}
         </Notice>
       )}
     </section>
