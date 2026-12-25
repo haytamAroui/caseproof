@@ -53,6 +53,7 @@ from application.litigation.exhibit_milestone_gap import compare_exhibit_milesto
 from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
 from application.litigation.legal_discovery import DiscoveryIndex, DiscoveryRecord
+from application.litigation.legal_discovery_catalog import CatalogDocument, CatalogIndex
 from application.litigation.legal_model_pipeline import EVIDENCE_POLICY_VERSION, run_legal_review
 from application.litigation.legal_model_review import prepare_legal_review_input
 from application.litigation.legal_references import LegalCorpusConfig
@@ -2099,6 +2100,8 @@ def create_dossier_router(
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
     legal_discovery_index: DiscoveryIndex | None = None,
     legal_discovery_may_display: Callable[[DiscoveryRecord], bool] | None = None,
+    legal_discovery_catalog: CatalogIndex | None = None,
+    legal_discovery_catalog_may_display: Callable[[CatalogDocument], bool] | None = None,
 ) -> APIRouter:
     router = APIRouter()
     base = "/v2/matters/{case_id}/briefs/{brief_id}/dossier"
@@ -2140,11 +2143,13 @@ def create_dossier_router(
             gate.require_bundle(bearer=bearer, case_id=case_id, sources=drafts, action=Action.PROCESS)
         return raw
 
-    if legal_discovery_index is not None and legal_discovery_may_display is not None:
+    if ((legal_discovery_index is not None and legal_discovery_may_display is not None)
+            or (legal_discovery_catalog is not None and legal_discovery_catalog_may_display is not None)):
         from apps.api.dossier_legal_discovery import bind_legal_discovery
 
         bind_legal_discovery(
             router, base, active, frozen_draft_bytes, legal_discovery_index, legal_discovery_may_display,
+            catalog_index=legal_discovery_catalog, may_display_catalog=legal_discovery_catalog_may_display,
         )
 
     if model_advisor is not None:
