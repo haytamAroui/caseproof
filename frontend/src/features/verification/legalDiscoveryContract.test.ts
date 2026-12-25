@@ -436,3 +436,155 @@ describe('coverage-only legal mentions cannot become source candidates', () => {
     ).toThrow();
   });
 });
+
+describe('reference-date discovery stays distinct from a legal edition', () => {
+  const schema = 'caseproof-legal-discovery-v2' as const;
+  const datedResponse = {
+    ...result,
+    schema,
+    article: location.article,
+    status: 'NOT_FOUND',
+    reason: 'article_not_indexed',
+    candidates: [],
+    requested_date: '2024-02-29',
+    date_capture: {
+      state: 'ATTACHED',
+      requested_date: '2024-02-29',
+      reason: null,
+      rule: 'fr_pre_version_date',
+      spans: [{ start: 0, end: 4, iso_date: '2024-02-29' }],
+    },
+  };
+  it('displays attached reference-date evidence even when discovery abstains', () => {
+    expect(
+      parseDiscoveryResult(datedResponse, scope, location, schema),
+    ).toEqual({
+      status: 'NOT_FOUND',
+      reason: 'article_not_indexed',
+      dateCapture: {
+        state: 'ATTACHED',
+        requestedDate: '2024-02-29',
+        reason: null,
+        rule: 'fr_pre_version_date',
+        spans: [{ start: 0, end: 4, isoDate: '2024-02-29' }],
+      },
+    });
+  });
+  it('keeps absent and unresolved states explicit without selecting a day', () => {
+    expect(
+      parseDiscoveryResult(
+        {
+          ...datedResponse,
+          requested_date: null,
+          date_capture: {
+            state: 'NO_DATE',
+            requested_date: null,
+            reason: 'no_version_date_cue',
+            rule: null,
+            spans: [],
+          },
+        },
+        scope,
+        location,
+        schema,
+      ),
+    ).toMatchObject({
+      dateCapture: { state: 'NO_DATE', requestedDate: null },
+    });
+    expect(
+      parseDiscoveryResult(
+        {
+          ...datedResponse,
+          requested_date: null,
+          date_capture: {
+            state: 'UNRESOLVED',
+            requested_date: null,
+            reason: 'conflicting_dates',
+            rule: 'fr_pre_and_post_version_date',
+            spans: [
+              { start: 0, end: 4, iso_date: '2024-02-29' },
+              { start: 28, end: 40, iso_date: '2025-03-01' },
+            ],
+          },
+        },
+        scope,
+        location,
+        schema,
+      ),
+    ).toMatchObject({
+      dateCapture: {
+        state: 'UNRESOLVED',
+        reason: 'conflicting_dates',
+        requestedDate: null,
+      },
+    });
+  });
+  it.each([
+    { requested_date: '2024-03-01' },
+    { verified: true },
+    { edition: '2024-02-29' },
+    { date_capture: { ...datedResponse.date_capture, spans: [] } },
+    {
+      date_capture: {
+        ...datedResponse.date_capture,
+        spans: [{ start: 5, end: 4, iso_date: '2024-02-29' }],
+      },
+    },
+    {
+      requested_date: '2025-02-29',
+      date_capture: {
+        ...datedResponse.date_capture,
+        requested_date: '2025-02-29',
+        spans: [{ start: 0, end: 4, iso_date: '2025-02-29' }],
+      },
+    },
+    {
+      date_capture: {
+        ...datedResponse.date_capture,
+        spans: [
+          { start: 0, end: 4, iso_date: '2024-02-29' },
+          { start: 3, end: 6, iso_date: '2024-02-29' },
+        ],
+      },
+    },
+    {
+      date_capture: {
+        ...datedResponse.date_capture,
+        state: 'UNRESOLVED',
+        reason: 'conflicting_dates',
+      },
+    },
+    {
+      date_capture: {
+        ...datedResponse.date_capture,
+        rule: 'raw date phrase',
+      },
+    },
+  ])('refuses inconsistent or authoritative date capture (%j)', (altered) => {
+    expect(() =>
+      parseDiscoveryResult(
+        { ...datedResponse, ...altered },
+        scope,
+        location,
+        schema,
+      ),
+    ).toThrow();
+  });
+  it('does not silently consume a v2 date diagnostic on v1 or invent missing old diagnostics', () => {
+    expect(() =>
+      parseDiscoveryResult(
+        { ...datedResponse, schema: envelope.schema },
+        scope,
+        location,
+      ),
+    ).toThrow();
+    expect(
+      parseDiscoveryResult(
+        { ...datedResponse, date_capture: undefined },
+        scope,
+        location,
+        schema,
+      ),
+    ).not.toHaveProperty('dateCapture');
+  });
+});

@@ -58,9 +58,56 @@ export type UnexaminedDiscoveryLocation = Omit<
   status: 'NOT_EXAMINED';
   reason: UnexaminedDiscoveryReason;
 };
+const unresolvedDateReasons = [
+  'missing_explicit_date',
+  'invalid_date',
+  'ambiguous_date_association',
+  'conflicting_dates',
+  'date_language_not_established',
+  'date_scope_outside_bound',
+  'date_role_unclear',
+] as const;
+export type UnresolvedDateReason = (typeof unresolvedDateReasons)[number];
+type DateSpan = {
+  start: number;
+  end: number;
+  isoDate: string | null;
+};
+export type DiscoveryDateCapture =
+  | {
+      state: 'ATTACHED';
+      requestedDate: string;
+      reason: null;
+      rule: string;
+      spans: DateSpan[];
+    }
+  | {
+      state: 'NO_DATE';
+      requestedDate: null;
+      reason: 'no_version_date_cue';
+      rule: null;
+      spans: [];
+    }
+  | {
+      state: 'UNRESOLVED';
+      requestedDate: null;
+      reason: UnresolvedDateReason;
+      rule: string | null;
+      spans: DateSpan[];
+    };
+type DateCaptureProjection = {
+  dateCapture?: DiscoveryDateCapture;
+};
 export type DiscoveryResult =
-  | { status: 'CANDIDATE'; candidate: Candidate; requestedDate: string | null }
-  | { status: 'AMBIGUOUS' | 'NOT_FOUND'; reason: DiscoveryReason }
+  | ({
+      status: 'CANDIDATE';
+      candidate: Candidate;
+      requestedDate: string | null;
+    } & DateCaptureProjection)
+  | ({
+      status: 'AMBIGUOUS' | 'NOT_FOUND';
+      reason: DiscoveryReason;
+    } & DateCaptureProjection)
   | { status: 'NOT_EXAMINED'; reason: UnexaminedDiscoveryReason };
 
 const obj = (x: unknown): Record<string, unknown> | null =>
@@ -69,6 +116,34 @@ const obj = (x: unknown): Record<string, unknown> | null =>
     : null;
 const date = (x: unknown): x is string =>
   typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+function calendarDate(x: unknown): x is string {
+  if (!date(x)) return false;
+  const year = Number(x.slice(0, 4));
+  const month = Number(x.slice(5, 7));
+  const day = Number(x.slice(8, 10));
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [
+    31,
+    leap ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ];
+  return (
+    year > 0 &&
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= (monthDays[month - 1] ?? 0)
+  );
+}
 const pilotSchema = 'caseproof-legal-discovery-v1';
 const catalogSchema = 'caseproof-legal-discovery-v2';
 type DiscoverySchema = typeof pilotSchema | typeof catalogSchema;
@@ -92,6 +167,83 @@ export type DiscoveryCapability = {
 
 function validUnexaminedReason(x: unknown): x is UnexaminedDiscoveryReason {
   return unexaminedReasons.includes(x as UnexaminedDiscoveryReason);
+}
+
+function parseDateCapture(
+  value: unknown,
+  requestedDate: unknown,
+): DiscoveryDateCapture {
+  const x = obj(value);
+  if (
+    !x ||
+    x.requested_date !== requestedDate ||
+    (x.rule !== null &&
+      (typeof x.rule !== 'string' || !/^[a-z_]{1,64}$/.test(x.rule))) ||
+    !Array.isArray(x.spans) ||
+    x.spans.length > 8
+  )
+    throw Error('discovery date evidence');
+  const spans: DateSpan[] = [];
+  for (const raw of x.spans) {
+    const span = obj(raw);
+    if (!span) throw Error('discovery date span');
+    const { start, end, iso_date: isoDate } = span;
+    if (
+      typeof start !== 'number' ||
+      typeof end !== 'number' ||
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end <= start ||
+      end > 300000 ||
+      (isoDate !== null && !calendarDate(isoDate)) ||
+      spans.some((old) => old.start < end && start < old.end)
+    )
+      throw Error('discovery date span');
+    spans.push({ start, end, isoDate });
+  }
+  if (
+    x.state === 'ATTACHED' &&
+    calendarDate(x.requested_date) &&
+    x.reason === null &&
+    typeof x.rule === 'string' &&
+    spans.length > 0 &&
+    spans.every((span) => span.isoDate === x.requested_date)
+  )
+    return {
+      state: x.state,
+      requestedDate: x.requested_date,
+      reason: null,
+      rule: x.rule,
+      spans,
+    };
+  if (
+    x.state === 'NO_DATE' &&
+    x.requested_date === null &&
+    x.reason === 'no_version_date_cue' &&
+    x.rule === null &&
+    spans.length === 0
+  )
+    return {
+      state: x.state,
+      requestedDate: null,
+      reason: x.reason,
+      rule: null,
+      spans: [],
+    };
+  if (
+    x.state === 'UNRESOLVED' &&
+    x.requested_date === null &&
+    unresolvedDateReasons.includes(x.reason as UnresolvedDateReason)
+  )
+    return {
+      state: x.state,
+      requestedDate: null,
+      reason: x.reason as UnresolvedDateReason,
+      rule: x.rule,
+      spans,
+    };
+  throw Error('discovery date state');
 }
 
 export function parseDiscoveryCapability(
@@ -224,6 +376,7 @@ export function parseDiscoveryResult(
       schema !== catalogSchema ||
       x.candidates.length !== 0 ||
       x.requested_date !== null ||
+      x.date_capture !== undefined ||
       (x.article !== null && x.article !== location.article) ||
       !validUnexaminedReason(x.reason) ||
       ('status' in location && x.reason !== location.reason)
@@ -234,6 +387,13 @@ export function parseDiscoveryResult(
   // A coverage-only anchor never becomes a source candidate or a lookup
   // result, even if a response unexpectedly includes one.
   if ('status' in location) throw Error('discovery coverage-only anchor');
+  let dateProjection: DateCaptureProjection = {};
+  if (x.date_capture !== undefined) {
+    if (schema !== catalogSchema) throw Error('discovery date schema');
+    dateProjection = {
+      dateCapture: parseDateCapture(x.date_capture, x.requested_date),
+    };
+  }
 
   if (x.status === 'AMBIGUOUS' || x.status === 'NOT_FOUND') {
     if (
@@ -255,7 +415,7 @@ export function parseDiscoveryResult(
     ) {
       throw Error('discovery status');
     }
-    return { status: x.status, reason };
+    return { status: x.status, reason, ...dateProjection };
   }
 
   const c = obj(x.candidates[0]);
@@ -361,6 +521,7 @@ export function parseDiscoveryResult(
   return {
     status: 'CANDIDATE',
     requestedDate: x.requested_date,
+    ...dateProjection,
     candidate: {
       source: c.source,
       commit: c.commit,

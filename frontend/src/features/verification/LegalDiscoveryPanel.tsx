@@ -7,6 +7,7 @@ import {
   type DiscoveryResult,
   type DiscoveryScope,
   type UnexaminedDiscoveryReason,
+  type UnresolvedDateReason,
   parseDiscoveryCapability,
   parseDiscoveryResult,
 } from './legalDiscoveryContract';
@@ -127,6 +128,53 @@ export function LegalDiscoveryPanel({
           'Plage d’articles non résolue.',
           'Artikelbereik niet opgelost.',
           'Article range not resolved.',
+        );
+    }
+  }
+
+  function unresolvedDateLabel(reason: UnresolvedDateReason): string {
+    switch (reason) {
+      case 'missing_explicit_date':
+        return msg(
+          'Une date de référence est évoquée, sans date explicite.',
+          'Er wordt verwezen naar een referentiedatum, zonder expliciete datum.',
+          'A reference date is mentioned without an explicit date.',
+        );
+      case 'invalid_date':
+        return msg(
+          'La date indiquée est invalide.',
+          'De vermelde datum is ongeldig.',
+          'The stated date is invalid.',
+        );
+      case 'ambiguous_date_association':
+        return msg(
+          'Le rattachement de la date à cette référence est ambigu.',
+          'De koppeling van de datum aan deze verwijzing is dubbelzinnig.',
+          'It is ambiguous which citation the date belongs to.',
+        );
+      case 'conflicting_dates':
+        return msg(
+          'Plusieurs dates de référence se contredisent.',
+          'Meerdere referentiedatums spreken elkaar tegen.',
+          'Several reference dates conflict.',
+        );
+      case 'date_language_not_established':
+        return msg(
+          'La langue du repère temporel n’est pas établie.',
+          'De taal van de tijdsaanduiding is niet vastgesteld.',
+          'The date reference language is not established.',
+        );
+      case 'date_scope_outside_bound':
+        return msg(
+          'Le contexte dépasse les limites du contrôle des dates.',
+          'De context overschrijdt de grenzen van de datumcontrole.',
+          'The context exceeds the date-checking bounds.',
+        );
+      case 'date_role_unclear':
+        return msg(
+          'Le rôle de la date n’est pas clair.',
+          'De functie van de datum is niet duidelijk.',
+          'The role of the date is unclear.',
         );
     }
   }
@@ -287,6 +335,96 @@ export function LegalDiscoveryPanel({
           )}
         </Notice>
       )}
+      {result &&
+        result.status !== 'NOT_EXAMINED' &&
+        schema === 'caseproof-legal-discovery-v2' &&
+        !result.dateCapture && (
+          <Notice>
+            {msg(
+              'Le serveur n’a pas fourni l’analyse du repère temporel.',
+              'De server heeft geen analyse van de tijdsaanduiding verstrekt.',
+              'The server did not provide date-capture details.',
+            )}
+          </Notice>
+        )}
+      {result && result.status !== 'NOT_EXAMINED' && result.dateCapture && (
+        <section
+          aria-label={msg(
+            'Date de référence du projet, non validée',
+            'Referentiedatum in het ontwerp, niet gevalideerd',
+            'Draft reference date, not validated',
+          )}
+        >
+          <h4>
+            {msg(
+              'Date de référence du projet · non validée',
+              'Referentiedatum in het ontwerp · niet gevalideerd',
+              'Draft reference date · not validated',
+            )}
+          </h4>
+          {result.dateCapture.state === 'ATTACHED' ? (
+            <p>
+              {msg(
+                'Date explicitement rattachée à la citation :',
+                'Datum expliciet gekoppeld aan de verwijzing:',
+                'Date explicitly associated with the citation:',
+              )}{' '}
+              <time dateTime={result.dateCapture.requestedDate}>
+                {result.dateCapture.requestedDate}
+              </time>
+            </p>
+          ) : result.dateCapture.state === 'NO_DATE' ? (
+            <p>
+              {msg(
+                'Aucune date de version explicite dans le projet pour cette citation.',
+                'Geen expliciete versiedatum in het ontwerp voor deze verwijzing.',
+                'No explicit version date in the draft for this citation.',
+              )}
+            </p>
+          ) : (
+            <Notice>
+              {msg(
+                'Date non résolue.',
+                'Datum niet opgelost.',
+                'Date unresolved.',
+              )}{' '}
+              {unresolvedDateLabel(result.dateCapture.reason)}
+            </Notice>
+          )}
+          <p>
+            {msg(
+              'Ce repère ne confirme ni l’entrée en vigueur ni l’édition applicable.',
+              'Deze tijdsaanduiding bevestigt noch de inwerkingtreding noch de toepasselijke versie.',
+              'This reference does not establish commencement or the applicable edition.',
+            )}
+          </p>
+          {result.dateCapture.spans.length > 0 && location && (
+            <details className="legal-secondary-disclosure">
+              <summary>
+                {msg(
+                  'Emplacements des dates dans le projet',
+                  'Plaatsen van datums in het ontwerp',
+                  'Date locations in the draft',
+                )}{' '}
+                ({result.dateCapture.spans.length})
+              </summary>
+              <ul>
+                {result.dateCapture.spans.map((span) => (
+                  <li key={JSON.stringify([span.start, span.end])}>
+                    {span.isoDate ??
+                      msg(
+                        'Date non normalisée',
+                        'Datum niet genormaliseerd',
+                        'Date not normalized',
+                      )}{' '}
+                    · {location.region} [{span.start}, {span.end})
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
       {result?.status === 'CANDIDATE' && location && (
         <div role="status">
           <p>
@@ -356,7 +494,7 @@ export function LegalDiscoveryPanel({
               }
             </p>
           )}
-          {result.requestedDate && (
+          {result.requestedDate && !result.dateCapture && (
             <p>
               {msg(
                 'Date mentionnée, non validée :',

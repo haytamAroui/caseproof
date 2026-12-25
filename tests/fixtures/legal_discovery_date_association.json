@@ -1,0 +1,2769 @@
+{
+  "schema": "date-association-acceptance-v1-design",
+  "purpose": "Independent frozen-date and additional synthetic cases for a proposed Stage 3 design. Not run; production code unchanged. Newly authored expected states are proposal-level, not historical facts.",
+  "prior_manifest_sha256": "22a93e7946bf7628b42cb9d85496c8716d132292ffedb0ed247c2c1ac52f1d63",
+  "prior_historical_manifest_sha256": "d7a4bfa0fe536ea5ef167847b7f81f9106ec8cc33e81470eeb5683b1c5384cd8",
+  "positive_undated_and_dated_act_checks": [
+    {
+      "id": "A-fr-L01",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L02",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L03",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L04",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L05",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L06",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L07",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L08",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L09",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L10",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L11",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L12",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L13",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L14",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L15",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L16",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L17",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L18",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L19",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L20",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L21",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L22",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L23",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L24",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L25",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L26",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L27",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L28",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L29",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L30",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L31",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L32",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L33",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-fr-L34",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-01",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-02",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-03",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-04",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-05",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-06",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-07",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-08",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-09",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-fr-10",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L01",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L02",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L03",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L04",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L05",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L06",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L07",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L08",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L09",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L10",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L11",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L12",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L13",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L14",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L15",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L16",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L17",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L18",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L19",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L20",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L21",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L22",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L23",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L24",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L25",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L26",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L27",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L28",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L29",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L30",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L31",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L32",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L33",
+      "expected_requested_date": null
+    },
+    {
+      "id": "A-nl-L34",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-01",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-02",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-03",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-04",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-05",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-06",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-07",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-08",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-09",
+      "expected_requested_date": null
+    },
+    {
+      "id": "B-nl-10",
+      "expected_requested_date": null
+    }
+  ],
+  "rows": [
+    {
+      "id": "H-fr-01-1",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 14 février 2006 (art. 41 C. DIP).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        82,
+        96
+      ],
+      "citation_text": "art. 41 C. DIP",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2006-02-14",
+        "date_spans": [
+          [
+            65,
+            80
+          ]
+        ],
+        "raw": "14 février 2006",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "2004009511",
+        "article": "41",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-01-2",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 30 juin 2007 (art. 41 C. DIP).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        79,
+        93
+      ],
+      "citation_text": "art. 41 C. DIP",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2007-06-30",
+        "date_spans": [
+          [
+            65,
+            77
+          ]
+        ],
+        "raw": "30 juin 2007",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "2004009511",
+        "article": "41",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-01-3",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 2 juillet 2007 (art. 41 C. DIP).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        81,
+        95
+      ],
+      "citation_text": "art. 41 C. DIP",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2007-07-02",
+        "date_spans": [
+          [
+            65,
+            79
+          ]
+        ],
+        "raw": "2 juillet 2007",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "2004009511",
+        "article": "41",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-01-4",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 30 septembre 2004 (art. 41 C. DIP).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        84,
+        98
+      ],
+      "citation_text": "art. 41 C. DIP",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2004-09-30",
+        "date_spans": [
+          [
+            65,
+            82
+          ]
+        ],
+        "raw": "30 septembre 2004",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "2004009511",
+        "article": "41",
+        "language": "fr"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-fr-02-1",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 6 avril 2021 (art. 5 du Code de la nationalité belge).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        79,
+        117
+      ],
+      "citation_text": "art. 5 du Code de la nationalité belge",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2021-04-06",
+        "date_spans": [
+          [
+            65,
+            77
+          ]
+        ],
+        "raw": "6 avril 2021",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1984900065",
+        "article": "5",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-02-2",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 31 décembre 2023 (art. 5 du Code de la nationalité belge).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        83,
+        121
+      ],
+      "citation_text": "art. 5 du Code de la nationalité belge",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2023-12-31",
+        "date_spans": [
+          [
+            65,
+            81
+          ]
+        ],
+        "raw": "31 décembre 2023",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1984900065",
+        "article": "5",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-02-3",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 2 janvier 2024 (art. 5 du Code de la nationalité belge).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        81,
+        119
+      ],
+      "citation_text": "art. 5 du Code de la nationalité belge",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2024-01-02",
+        "date_spans": [
+          [
+            65,
+            79
+          ]
+        ],
+        "raw": "2 janvier 2024",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1984900065",
+        "article": "5",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-02-4",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 5 juillet 1991 (art. 5 du Code de la nationalité belge).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        81,
+        119
+      ],
+      "citation_text": "art. 5 du Code de la nationalité belge",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "1991-07-05",
+        "date_spans": [
+          [
+            65,
+            79
+          ]
+        ],
+        "raw": "5 juillet 1991",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1984900065",
+        "article": "5",
+        "language": "fr"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-fr-03-1",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 15 avril 2011 (art. 2247 de l’ancien C. civ.).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        80,
+        109
+      ],
+      "citation_text": "art. 2247 de l’ancien C. civ.",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2011-04-15",
+        "date_spans": [
+          [
+            65,
+            78
+          ]
+        ],
+        "raw": "15 avril 2011",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1804032155",
+        "article": "2247",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-03-2",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 12 août 2012 (art. 2247 de l’ancien C. civ.).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        79,
+        108
+      ],
+      "citation_text": "art. 2247 de l’ancien C. civ.",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2012-08-12",
+        "date_spans": [
+          [
+            65,
+            77
+          ]
+        ],
+        "raw": "12 août 2012",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1804032155",
+        "article": "2247",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-03-3",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 14 août 2012 (art. 2247 de l’ancien C. civ.).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        79,
+        108
+      ],
+      "citation_text": "art. 2247 de l’ancien C. civ.",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2012-08-14",
+        "date_spans": [
+          [
+            65,
+            77
+          ]
+        ],
+        "raw": "14 août 2012",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1804032155",
+        "article": "2247",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-03-4",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 15 décembre 2009 (art. 2247 de l’ancien C. civ.).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        83,
+        112
+      ],
+      "citation_text": "art. 2247 de l’ancien C. civ.",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2009-12-15",
+        "date_spans": [
+          [
+            65,
+            81
+          ]
+        ],
+        "raw": "15 décembre 2009",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1804032155",
+        "article": "2247",
+        "language": "fr"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-fr-04-1",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 9 février 2013 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        81,
+        126
+      ],
+      "citation_text": "art. 356 C. instr. crim. (livre II, titre II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2013-02-09",
+        "date_spans": [
+          [
+            65,
+            79
+          ]
+        ],
+        "raw": "9 février 2013",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "356",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-04-2",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 29 février 2016 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        82,
+        127
+      ],
+      "citation_text": "art. 356 C. instr. crim. (livre II, titre II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2016-02-29",
+        "date_spans": [
+          [
+            65,
+            80
+          ]
+        ],
+        "raw": "29 février 2016",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "356",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-04-3",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 2 mars 2016 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        78,
+        123
+      ],
+      "citation_text": "art. 356 C. instr. crim. (livre II, titre II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2016-03-02",
+        "date_spans": [
+          [
+            65,
+            76
+          ]
+        ],
+        "raw": "2 mars 2016",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "356",
+        "language": "fr"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-fr-04-4",
+      "language": "fr",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 15 décembre 2009 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        83,
+        128
+      ],
+      "citation_text": "art. 356 C. instr. crim. (livre II, titre II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2009-12-15",
+        "date_spans": [
+          [
+            65,
+            81
+          ]
+        ],
+        "raw": "15 décembre 2009",
+        "direction": "pre"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "356",
+        "language": "fr"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-nl-01-1",
+      "language": "nl",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 12 oktober 2015, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        51
+      ],
+      "citation_text": "art. 545 Sv. (boek II, titels V en VI)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2015-10-12",
+        "date_spans": [
+          [
+            70,
+            85
+          ]
+        ],
+        "raw": "12 oktober 2015",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808121450",
+        "article": "545",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-01-2",
+      "language": "nl",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 28 februari 2016, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        51
+      ],
+      "citation_text": "art. 545 Sv. (boek II, titels V en VI)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2016-02-28",
+        "date_spans": [
+          [
+            70,
+            86
+          ]
+        ],
+        "raw": "28 februari 2016",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808121450",
+        "article": "545",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-01-3",
+      "language": "nl",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 1 maart 2016, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        51
+      ],
+      "citation_text": "art. 545 Sv. (boek II, titels V en VI)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2016-03-01",
+        "date_spans": [
+          [
+            70,
+            82
+          ]
+        ],
+        "raw": "1 maart 2016",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808121450",
+        "article": "545",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-01-4",
+      "language": "nl",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 24 mei 2015, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        51
+      ],
+      "citation_text": "art. 545 Sv. (boek II, titels V en VI)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2015-05-24",
+        "date_spans": [
+          [
+            70,
+            81
+          ]
+        ],
+        "raw": "24 mei 2015",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808121450",
+        "article": "545",
+        "language": "nl"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-nl-02-1",
+      "language": "nl",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 9 oktober 2015, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 275 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2015-10-09",
+        "date_spans": [
+          [
+            64,
+            78
+          ]
+        ],
+        "raw": "9 oktober 2015",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "275",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-02-2",
+      "language": "nl",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 31 mei 2017, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 275 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2017-05-31",
+        "date_spans": [
+          [
+            64,
+            75
+          ]
+        ],
+        "raw": "31 mei 2017",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "275",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-02-3",
+      "language": "nl",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 2 juni 2017, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 275 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2017-06-02",
+        "date_spans": [
+          [
+            64,
+            75
+          ]
+        ],
+        "raw": "2 juni 2017",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "275",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-02-4",
+      "language": "nl",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 275 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2014-02-14",
+        "date_spans": [
+          [
+            64,
+            80
+          ]
+        ],
+        "raw": "14 februari 2014",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "275",
+        "language": "nl"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-nl-03-1",
+      "language": "nl",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 9 oktober 2016, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 313 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2016-10-09",
+        "date_spans": [
+          [
+            64,
+            78
+          ]
+        ],
+        "raw": "9 oktober 2016",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "313",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-03-2",
+      "language": "nl",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 2 juni 2019, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 313 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2019-06-02",
+        "date_spans": [
+          [
+            64,
+            75
+          ]
+        ],
+        "raw": "2 juni 2019",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "313",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-03-3",
+      "language": "nl",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 4 juni 2019, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 313 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2019-06-04",
+        "date_spans": [
+          [
+            64,
+            75
+          ]
+        ],
+        "raw": "4 juni 2019",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "313",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-03-4",
+      "language": "nl",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 313 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2014-02-14",
+        "date_spans": [
+          [
+            64,
+            80
+          ]
+        ],
+        "raw": "14 februari 2014",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "313",
+        "language": "nl"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "H-nl-04-1",
+      "language": "nl",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 9 oktober 2015, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 353 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2015-10-09",
+        "date_spans": [
+          [
+            64,
+            78
+          ]
+        ],
+        "raw": "9 oktober 2015",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "353",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-04-2",
+      "language": "nl",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 31 mei 2017, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 353 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2017-05-31",
+        "date_spans": [
+          [
+            64,
+            75
+          ]
+        ],
+        "raw": "31 mei 2017",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "353",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-04-3",
+      "language": "nl",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 2 juni 2017, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 353 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2017-06-02",
+        "date_spans": [
+          [
+            64,
+            75
+          ]
+        ],
+        "raw": "2 juni 2017",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "353",
+        "language": "nl"
+      },
+      "expected_history_status": "HISTORICAL_LEAD"
+    },
+    {
+      "id": "H-nl-04-4",
+      "language": "nl",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "source": "existing_frozen_historical",
+      "citation_span": [
+        13,
+        45
+      ],
+      "citation_text": "art. 353 Sv. (boek II, titel II)",
+      "expected_date": {
+        "status": "ATTACHED",
+        "reason": null,
+        "requested_date": "2014-02-14",
+        "date_spans": [
+          [
+            64,
+            80
+          ]
+        ],
+        "raw": "14 februari 2014",
+        "direction": "post"
+      },
+      "candidate_identity": {
+        "numac": "1808120950",
+        "article": "353",
+        "language": "nl"
+      },
+      "expected_history_status": "NO_LEAD"
+    },
+    {
+      "id": "D-fr-01",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Version applicable au 1er août 2024 (art. 848 C. jud.).",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            37,
+            53
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2024-08-01",
+            "date_spans": [
+              [
+                22,
+                35
+              ]
+            ],
+            "raw_candidates": [
+              "1er août 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-02",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. tel qu’il était en vigueur au 29 février 2024.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2024-02-29",
+            "date_spans": [
+              [
+                47,
+                62
+              ]
+            ],
+            "raw_candidates": [
+              "29 février 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-03",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. en vigueur au 22/03/2024.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2024-03-22",
+            "date_spans": [
+              [
+                31,
+                41
+              ]
+            ],
+            "raw_candidates": [
+              "22/03/2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-04",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. version applicable au 2024-02-29.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2024-02-29",
+            "date_spans": [
+              [
+                39,
+                49
+              ]
+            ],
+            "raw_candidates": [
+              "2024-02-29"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-05",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "La facture est du 18 mars 2019. Voir art. 848 C. jud..",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            37,
+            53
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-06",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Le contrat signé le 18 mars 2019 est visé à art. 848 C. jud..",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            44,
+            60
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-07",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Selon art. 2 de la loi du 16 juillet 2004.",
+      "citations": [
+        {
+          "citation_text": "art. 2 de la loi du 16 juillet 2004",
+          "citation_span": [
+            6,
+            41
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-08",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 2 de la loi du 16 juillet 2004 dans sa version applicable au 30 septembre 2004.",
+      "citations": [
+        {
+          "citation_text": "art. 2 de la loi du 16 juillet 2004",
+          "citation_span": [
+            0,
+            35
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2004-09-30",
+            "date_spans": [
+              [
+                66,
+                83
+              ]
+            ],
+            "raw_candidates": [
+              "30 septembre 2004"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-09",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. à la date des faits.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "missing_explicit_date",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-10",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. applicable au 31 février 2024.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "invalid_date",
+            "requested_date": null,
+            "date_spans": [
+              [
+                31,
+                46
+              ]
+            ],
+            "raw_candidates": [
+              "31 février 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-11",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. applicable au 29 février 2023.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "invalid_date",
+            "requested_date": null,
+            "date_spans": [
+              [
+                31,
+                46
+              ]
+            ],
+            "raw_candidates": [
+              "29 février 2023"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-12",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. applicable au 30 juin 07.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "invalid_date",
+            "requested_date": null,
+            "date_spans": [
+              [
+                31,
+                41
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 07"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-13",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. applicable au 30 juin 2007 ou au 2 juillet 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "conflicting_dates",
+            "requested_date": null,
+            "date_spans": [
+              [
+                31,
+                43
+              ],
+              [
+                50,
+                64
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007",
+              "2 juillet 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-14",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Version applicable au 30 juin 2007 (art. 848 C. jud.) en vigueur au 2 juillet 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            36,
+            52
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "conflicting_dates",
+            "requested_date": null,
+            "date_spans": [
+              [
+                22,
+                34
+              ],
+              [
+                68,
+                82
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007",
+              "2 juillet 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-15",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Version applicable au 30 juin 2007 (art. 848 C. jud.) en vigueur au 30 juin 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            36,
+            52
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                22,
+                34
+              ],
+              [
+                68,
+                80
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007",
+              "30 juin 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-16",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Version applicable au 30 juin 2007 (art. 848 C. jud.); art. 1464 C. jud. est également cité.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            36,
+            52
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                22,
+                34
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007"
+            ]
+          }
+        },
+        {
+          "citation_text": "art. 1464 C. jud.",
+          "citation_span": [
+            55,
+            72
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-17",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. applicable au 30 juin 2007; art. 1464 C. jud. applicable au 2 juillet 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                31,
+                43
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007"
+            ]
+          }
+        },
+        {
+          "citation_text": "art. 1464 C. jud.",
+          "citation_span": [
+            45,
+            62
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-07-02",
+            "date_spans": [
+              [
+                77,
+                91
+              ]
+            ],
+            "raw_candidates": [
+              "2 juillet 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-18",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud.\nVersion applicable au 14 février 2006.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-19",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Entre le 30 juin 2007 et le 2 juillet 2007, quelle version de art. 848 C. jud. s’applique ?",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            62,
+            78
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "ambiguous_date_association",
+            "requested_date": null,
+            "date_spans": [
+              [
+                9,
+                21
+              ],
+              [
+                28,
+                42
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007",
+              "2 juillet 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-20",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. : « Le contrat devient exécutoire le 30 juin 2007 ».",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-21",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "La reproduction de « version applicable au 30 juin 2007 » est discutée; art. 848 C. jud..",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            72,
+            88
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-22",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "La rédaction de l’article applicable au 14 FÉVRIER 2006 (art. 41 C. DIP).",
+      "citations": [
+        {
+          "citation_text": "art. 41 C. DIP",
+          "citation_span": [
+            57,
+            71
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2006-02-14",
+            "date_spans": [
+              [
+                40,
+                55
+              ]
+            ],
+            "raw_candidates": [
+              "14 FÉVRIER 2006"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-23",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. publié le 30 juin 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-24",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 C. jud. version applicable au 30 juin 2007 à midi.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            0,
+            16
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                39,
+                51
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-fr-25",
+      "language": "fr",
+      "source": "new_synthetic_holdout",
+      "text": "Versions des art. 848 C. jud. et art. 1464 C. jud. applicables au 30 juin 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 C. jud.",
+          "citation_span": [
+            13,
+            29
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "ambiguous_date_association",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        },
+        {
+          "citation_text": "art. 1464 C. jud.",
+          "citation_span": [
+            33,
+            50
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "ambiguous_date_association",
+            "requested_date": null,
+            "date_spans": [
+              [
+                66,
+                78
+              ]
+            ],
+            "raw_candidates": [
+              "30 juin 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-01",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De versie die gold op 1 maart 2016 (art. 848 Ger.W.).",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            36,
+            51
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2016-03-01",
+            "date_spans": [
+              [
+                22,
+                34
+              ]
+            ],
+            "raw_candidates": [
+              "1 maart 2016"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-02",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 12 oktober 2015, moet worden vastgesteld.",
+      "citations": [
+        {
+          "citation_text": "art. 545 Sv. (boek II, titels V en VI)",
+          "citation_span": [
+            13,
+            51
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2015-10-12",
+            "date_spans": [
+              [
+                70,
+                85
+              ]
+            ],
+            "raw_candidates": [
+              "12 oktober 2015"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-03",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. geldend op 29/02/2024.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2024-02-29",
+            "date_spans": [
+              [
+                27,
+                37
+              ]
+            ],
+            "raw_candidates": [
+              "29/02/2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-04",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. in de versie van 2024-02-29.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2024-02-29",
+            "date_spans": [
+              [
+                33,
+                43
+              ]
+            ],
+            "raw_candidates": [
+              "2024-02-29"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-05",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De factuur dateert van 18 maart 2019. Zie art. 848 Ger.W..",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            42,
+            57
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-06",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De overeenkomst van 18 maart 2019 verwijst naar art. 848 Ger.W..",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            48,
+            63
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-07",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "Volgens art. 2 van de wet van 16 juli 2004.",
+      "citations": [
+        {
+          "citation_text": "art. 2 van de wet van 16 juli 2004",
+          "citation_span": [
+            8,
+            42
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-08",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 2 van de wet van 16 juli 2004 zoals die gold op 30 september 2004.",
+      "citations": [
+        {
+          "citation_text": "art. 2 van de wet van 16 juli 2004",
+          "citation_span": [
+            0,
+            34
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2004-09-30",
+            "date_spans": [
+              [
+                53,
+                70
+              ]
+            ],
+            "raw_candidates": [
+              "30 september 2004"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-09",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. ten tijde van de feiten.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "missing_explicit_date",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-10",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. van kracht op 31 februari 2024.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "invalid_date",
+            "requested_date": null,
+            "date_spans": [
+              [
+                30,
+                46
+              ]
+            ],
+            "raw_candidates": [
+              "31 februari 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-11",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. geldend op 29 februari 2023.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "invalid_date",
+            "requested_date": null,
+            "date_spans": [
+              [
+                27,
+                43
+              ]
+            ],
+            "raw_candidates": [
+              "29 februari 2023"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-12",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. zoals die gold op 30 juni 07.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "invalid_date",
+            "requested_date": null,
+            "date_spans": [
+              [
+                34,
+                44
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 07"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-13",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. zoals die gold op 30 juni 2007 of op 2 juli 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "conflicting_dates",
+            "requested_date": null,
+            "date_spans": [
+              [
+                34,
+                46
+              ],
+              [
+                53,
+                64
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007",
+              "2 juli 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-14",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De versie die gold op 30 juni 2007 (art. 848 Ger.W.) geldend op 2 juli 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            36,
+            51
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "conflicting_dates",
+            "requested_date": null,
+            "date_spans": [
+              [
+                22,
+                34
+              ],
+              [
+                64,
+                75
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007",
+              "2 juli 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-15",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De versie die gold op 30 juni 2007 (art. 848 Ger.W.) geldend op 30 juni 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            36,
+            51
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                22,
+                34
+              ],
+              [
+                64,
+                76
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007",
+              "30 juni 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-16",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "De versie die gold op 30 juni 2007 (art. 848 Ger.W.); art. 1464 Ger.W. wordt ook vermeld.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            36,
+            51
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                22,
+                34
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007"
+            ]
+          }
+        },
+        {
+          "citation_text": "art. 1464 Ger.W.",
+          "citation_span": [
+            54,
+            70
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-17",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. geldend op 30 juni 2007; art. 1464 Ger.W. geldend op 2 juli 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-06-30",
+            "date_spans": [
+              [
+                27,
+                39
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007"
+            ]
+          }
+        },
+        {
+          "citation_text": "art. 1464 Ger.W.",
+          "citation_span": [
+            41,
+            57
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2007-07-02",
+            "date_spans": [
+              [
+                69,
+                80
+              ]
+            ],
+            "raw_candidates": [
+              "2 juli 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-18",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W.\nDe versie die gold op 14 februari 2006.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-19",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "Tussen 30 juni 2007 en 2 juli 2007, welke versie van art. 848 Ger.W. geldt?",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            53,
+            68
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "ambiguous_date_association",
+            "requested_date": null,
+            "date_spans": [
+              [
+                7,
+                19
+              ],
+              [
+                23,
+                34
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007",
+              "2 juli 2007"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-20",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W.: « De overeenkomst geldt vanaf 30 juni 2007 ».",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-21",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "Het citaat « geldend op 30 juni 2007 » wordt besproken; art. 848 Ger.W..",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            56,
+            71
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-22",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. zoals die gold op 14 FEBRUARI 2006.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "ATTACHED",
+            "reason": null,
+            "requested_date": "2006-02-14",
+            "date_spans": [
+              [
+                34,
+                50
+              ]
+            ],
+            "raw_candidates": [
+              "14 FEBRUARI 2006"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-23",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "art. 848 Ger.W. bekendgemaakt op 30 juni 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            0,
+            15
+          ],
+          "expected_date": {
+            "status": "NO_DATE",
+            "reason": "no_version_date_cue",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "D-nl-25",
+      "language": "nl",
+      "source": "new_synthetic_holdout",
+      "text": "Versies van art. 848 Ger.W. en art. 1464 Ger.W. zoals die golden op 30 juni 2007.",
+      "citations": [
+        {
+          "citation_text": "art. 848 Ger.W.",
+          "citation_span": [
+            12,
+            27
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "ambiguous_date_association",
+            "requested_date": null,
+            "date_spans": [],
+            "raw_candidates": []
+          }
+        },
+        {
+          "citation_text": "art. 1464 Ger.W.",
+          "citation_span": [
+            31,
+            47
+          ],
+          "expected_date": {
+            "status": "UNRESOLVED",
+            "reason": "ambiguous_date_association",
+            "requested_date": null,
+            "date_spans": [
+              [
+                68,
+                80
+              ]
+            ],
+            "raw_candidates": [
+              "30 juni 2007"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

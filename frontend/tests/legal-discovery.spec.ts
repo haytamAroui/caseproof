@@ -219,6 +219,8 @@ const coverageCopy = {
     lookup: 'Rechercher la source',
     candidate: 'Source possible · non vérifiée',
     official: 'Ouvrir la source officielle',
+    dateTitle: 'Date de référence du projet, non validée',
+    dateLocations: 'Emplacements des dates dans le projet (1)',
   },
   nl: {
     heading: 'Mogelijke bronnen, niet geverifieerd',
@@ -231,6 +233,8 @@ const coverageCopy = {
     lookup: 'Bron zoeken',
     candidate: 'Mogelijke bron · niet geverifieerd',
     official: 'Officiële bron openen',
+    dateTitle: 'Referentiedatum in het ontwerp, niet gevalideerd',
+    dateLocations: 'Plaatsen van datums in het ontwerp (1)',
   },
   en: {
     heading: 'Possible sources, not verified',
@@ -243,6 +247,8 @@ const coverageCopy = {
     lookup: 'Locate source',
     candidate: 'Possible source · not verified',
     official: 'Open official source',
+    dateTitle: 'Draft reference date, not validated',
+    dateLocations: 'Date locations in the draft (1)',
   },
 };
 
@@ -353,7 +359,14 @@ for (const locale of ['fr', 'nl', 'en'] as const) {
               anchor,
               article: modern.article,
               language,
-              requested_date: null,
+              requested_date: '2024-02-29',
+              date_capture: {
+                state: 'ATTACHED',
+                requested_date: '2024-02-29',
+                reason: null,
+                rule: `${language}_post_version_date`,
+                spans: [{ start: 28, end: 39, iso_date: '2024-02-29' }],
+              },
               edition: 'NOT_ESTABLISHED',
               verified: false,
               status: 'CANDIDATE',
@@ -422,6 +435,12 @@ for (const locale of ['fr', 'nl', 'en'] as const) {
         ).toBeVisible();
         await expect(
           panel.getByRole('link', { name: copy.official }),
+        ).toBeVisible();
+        const datePanel = panel.getByRole('region', { name: copy.dateTitle });
+        await expect(datePanel.locator('time')).toHaveText('2024-02-29');
+        await datePanel.getByText(copy.dateLocations, { exact: true }).click();
+        await expect(
+          datePanel.getByText('word/document.xml [28, 39)', { exact: false }),
         ).toBeVisible();
         await expect(
           panel.getByText(`${copy.unexamined} (4)`, { exact: true }),

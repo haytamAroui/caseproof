@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Any, Literal, Protocol, TypeVar
 
@@ -36,6 +36,7 @@ from application.litigation.statutory_occurrence import (
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_legal_catalog_discovery import catalog_mentions, explicit_numac_suffix
 from apps.api.dossier_legal_coverage import CoverageReason, coverage_mentions
+from apps.api.legal_discovery_dates import CitationSpan, DateCapture, capture_requested_dates
 from domains.disputes.statute_parser import StatuteCitation
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -165,6 +166,7 @@ class _Location:
     anchor: DiscoveryLocation | CoverageLocation
     query: DiscoveryQuery | CatalogQuery | None
     coverage_reason: CoverageReason | None = None
+    date_capture: DateCapture | None = None
 
     def unexamined_view(self) -> dict[str, Any]:
         if self.coverage_reason is None or self.query is not None:
@@ -268,7 +270,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                         act = "belgium:code-economique"
                     query = (CatalogQuery(language=citation.language, article=citation.article,
                                           act=act, subdivision=subdivision, numac=numac,
-                                          requested_date=_requested_date(text, end))
+                                          requested_date=None)
                              if valid and not foreign else None)
                 else:
                     legacy = query_from_citation(hit.citation, _requested_date(text, end))
@@ -299,7 +301,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                     foreign = _foreign_qualified(text, end) or _foreign_qualified(text, expanded_end)
                     anchor = anchor.model_copy(update={"end": expanded_end})
                     query = (CatalogQuery(language=lang, article=anchor.article, act="belgium:old-code-civil",
-                                          numac=numac, requested_date=_requested_date(text, expanded_end))
+                                          numac=numac, requested_date=None)
                              if valid and not foreign else None)
                 else:
                     query = (None if _foreign_qualified(text, end) else
@@ -310,7 +312,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
             # Broader exact anchors come only from the same signed draft. A
             # longer full citation supersedes the canonical parser's prefix
             # instead of allowing an unqualified shorter query to bypass it.
-            for mention in catalog_mentions(text, requested_date=_requested_date, foreign_qualified=_foreign_qualified):
+            for mention in catalog_mentions(text, requested_date=lambda _text, _end: None, foreign_qualified=_foreign_qualified):
                 if (mention.start in starts.get(part, ())
                         or (part, mention.start) in bound_starts):
                     continue
@@ -392,6 +394,24 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                     break
                 result[_key(coverage_anchor)] = _Location(coverage_anchor, None, mention.reason)
                 partial = True
+
+            # Temporal cues are resolved only after exact identity arbitration.
+            # Unexamined coverage anchors still bound neighbouring context, but
+            # never receive a date assessment or an index lookup themselves.
+            final_keys = [key for key in result if key[0] == part]
+            captures = capture_requested_dates(text, [
+                CitationSpan(result[key].anchor.start, result[key].anchor.end, result[key].anchor.language)
+                for key in final_keys
+            ])
+            for key, capture in zip(final_keys, captures, strict=True):
+                location = result[key]
+                if location.coverage_reason is not None:
+                    continue
+                query = (
+                    replace(location.query, requested_date=capture.requested_date)
+                    if isinstance(location.query, CatalogQuery) else location.query
+                )
+                result[key] = replace(location, query=query, date_capture=capture)
     return list(result.values()), partial
 
 
@@ -415,7 +435,11 @@ def _catalog_lookup(location: _Location, index: CatalogIndex) -> tuple[dict[str,
         normalized = None
     result = (index.resolve(location.query) if isinstance(location.query, CatalogQuery)
               else CatalogResult("NOT_FOUND", "unsupported_act", article=normalized))
-    return asdict(result), result.candidates
+    payload = asdict(result)
+    if location.date_capture is not None:
+        payload["date_capture"] = asdict(location.date_capture)
+        payload["requested_date"] = location.date_capture.requested_date
+    return payload, result.candidates
 
 
 def bind_legal_discovery(
