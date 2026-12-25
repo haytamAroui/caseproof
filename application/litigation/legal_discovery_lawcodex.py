@@ -95,6 +95,7 @@ class ImportResult:
     unsupported_labels: int
     duplicate_labels: int
     empty_or_repealed_labels: int
+    out_of_book_labels: int
 
 
 def file_identity(path: str) -> FileIdentity | None:
@@ -265,7 +266,19 @@ def parse_lawcodex_file(path: str, blob: bytes, *, synthetic: bool) -> ImportRes
             raise LawCodexError("amendment_after_snapshot")
     labels, unsupported = _article_labels(body)
     occurrences: dict[str, list[bool]] = {}
+    out_of_book = 0
+    book_prefix = None
+    if identity.act == "belgium:code-civil":
+        assert identity.subdivision is not None
+        book_prefix = identity.subdivision.removeprefix("book-") + "."
     for article, present in labels:
+        # The real Book 5/8 mirror files include final integral-only numbered
+        # labels (e.g. Art. 5 / Art. 8) beside their dotted book articles. They
+        # are not the identified book's article IDs. Retain the valid dotted
+        # inventory without assigning those other labels a false identity.
+        if book_prefix is not None and not article.startswith(book_prefix):
+            out_of_book += 1
+            continue
         occurrences.setdefault(article, []).append(present)
     duplicate = sum(len(v) > 1 for v in occurrences.values())
     empty = sum(len(v) == 1 and not v[0] for v in occurrences.values())
@@ -286,4 +299,4 @@ def parse_lawcodex_file(path: str, blob: bytes, *, synthetic: bool) -> ImportRes
         )
         for article, flags in sorted(occurrences.items()) if flags == [True]
     )
-    return ImportResult(identity, records, unsupported, duplicate, empty)
+    return ImportResult(identity, records, unsupported, duplicate, empty, out_of_book)
