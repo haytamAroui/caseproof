@@ -213,7 +213,7 @@ def build_from_local_checkout(
     records: list[DiscoveryRecord] = []
     observed: set[FileIdentity] = set()
     counts: Counter[tuple[str, str]] = Counter()
-    unsupported = duplicate = empty = 0
+    unsupported = duplicate = empty = out_of_book = 0
     for blob in blobs:
         result = parse_lawcodex_file(blob.path, _read_blob(repo, blob), synthetic=False)
         observed.add(result.identity)
@@ -221,6 +221,7 @@ def build_from_local_checkout(
         unsupported += result.unsupported_labels
         duplicate += result.duplicate_labels
         empty += result.empty_or_repealed_labels
+        out_of_book += result.out_of_book_labels
         records.extend(result.records)
         if len(records) > MAX_INDEX_RECORDS:
             raise LawCodexError("index_record_count_limit")
@@ -258,6 +259,7 @@ def build_from_local_checkout(
         "unsupported_structural_labels": unsupported,
         "ambiguous_duplicate_labels_excluded": duplicate,
         "empty_or_repealed_labels_excluded": empty,
+        "out_of_book_labels_excluded": out_of_book,
         "judicial_annex_out_of_scope": True,
         "historical_editions_established": False,
         "source_authority_established": False,
