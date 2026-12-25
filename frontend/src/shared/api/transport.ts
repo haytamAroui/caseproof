@@ -729,7 +729,7 @@ export class ApiClient {
         // On these routes a genuine 403 is not silently swallowed, and 401 always clears.
         const optionalLegalRead =
           method === 'GET' &&
-          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/(?:eu-legal-check|regional-law(?:\/vl-[0-9a-f]{64}\/(?:check|passage))?)$/.test(
+          /^\/v2\/matters\/[^/]+\/briefs\/[^/]+\/dossier\/snapshots\/[0-9a-f]{64}\/(?:eu-legal-check|legal-discovery|regional-law(?:\/vl-[0-9a-f]{64}\/(?:check|passage))?)$/.test(
             signedSnapshotPath,
           );
         // Under ENFORCE_DOCUMENT_RIGHTS=true, POST .../sources fails closed
