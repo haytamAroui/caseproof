@@ -119,11 +119,38 @@ class LawCodexParserTests(unittest.TestCase):
         self.assertEqual(parsed.duplicate_labels, 1)
         self.assertEqual(parsed.empty_or_repealed_labels, 2)
 
+    def test_modern_book_files_may_end_in_non_book_labels(self) -> None:
+        # Both genuine Book5/8 FR/NL files end in an integral-only article
+        # label. Invented article bodies reproduce the discovered structure.
+        for path, numac, sign, lang, label, article in FILES[:4]:
+            nonbook = article.split(".")[0]
+            trailing_label = f"**Art. {nonbook}**" if label.startswith("**") else f"###### Art. {nonbook}"
+            data = fixture(numac, sign, lang, label + "\n\nInvented.\n\n" + trailing_label + "\n\nOther.")
+            with self.subTest(path=path):
+                parsed = parse_lawcodex_file(path, data, synthetic=True)
+                self.assertEqual([r.article for r in parsed.records], [article])
+                self.assertEqual(parsed.out_of_book_labels, 1)
+
     def test_suffix_and_exact_numeric_article(self) -> None:
         path, numac, sign, lang, _, _ = FILES[4]
         body = "## Art. 870 bis.\n\nInvented.\n\n## Art. 870\n\nAnother invented item."
         parsed = parse_lawcodex_file(path, fixture(numac, sign, lang, body), synthetic=True)
         self.assertEqual([row.article for row in parsed.records], ["870", "870bis"])
+
+    def test_unsupported_judicial_variants_never_collapse_to_base_article(self) -> None:
+        # Observed source forms; all body text invented.
+        path = "fr/codes/code-judiciaire/1967101052-code-judiciaire-premiere-partie.md"
+        body = (
+            "## Art. 32quater/1\n\nInvented.\n\n"
+            "## Art. 32quater/2\n\nInvented.\n\n"
+            "## Art. 32quater/3\n\nInvented.\n\n"
+            "## Art. 42\n\nInvented.\n\n"
+            "## Art. 42_REGION_WALLONNE\n\nInvented."
+        )
+        parsed = parse_lawcodex_file(path, fixture("1967101052", "1967-10-10", "fr", body), synthetic=True)
+        self.assertEqual([x.article for x in parsed.records], ["42"])
+        self.assertEqual(parsed.unsupported_labels, 4)
+        self.assertEqual(parsed.duplicate_labels, 0)
 
     def test_wrong_language_wrong_numac_wrong_eli_and_duplicate_metadata_refused(self) -> None:
         path, numac, sign, lang, label, _ = FILES[0]
