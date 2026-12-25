@@ -35,6 +35,7 @@ from application.litigation.statutory_occurrence import (
 )
 from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_legal_catalog_discovery import catalog_mentions, explicit_numac_suffix
+from apps.api.dossier_legal_coverage import CoverageReason, coverage_mentions
 from domains.disputes.statute_parser import StatuteCitation
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
@@ -49,6 +50,21 @@ class DiscoveryAnchor(DraftArticleAnchor):
 
 class DiscoveryLocation(DiscoveryAnchor):
     language: Literal["fr", "nl"]
+
+
+class CoverageAnchor(DraftArticleAnchor):
+    """A bounded display token, not a resolved article identifier.
+
+    This separate one-way schema is needed for malformed Unicode tokens. A
+    caller cannot make it a lookup: the exact signed span must be rederived
+    and only the server-generated query may reach the catalog.
+    """
+    article: str = Field(pattern=r"^[\p{L}\p{N}][\p{L}\p{N}.:/-]{0,95}$")
+
+
+class CoverageLocation(CoverageAnchor):
+    # A bare 'art.' is mixed-language notation. Do not invent its language.
+    language: Literal["fr", "nl"] | None
 
 
 
@@ -114,8 +130,9 @@ _OLD_NL = re.compile(
 # where the remainder of the citation looks like a supported article. Keep
 # this guard in discovery only; do not reinterpret or change engine findings.
 _FOREIGN_QUALIFIER = re.compile(
-    r"^[ \t\u00a0]*(?:[,\[(][ \t\u00a0]*)?"
-    r"(?:(?:de(?:[ \t]+la)?|du|des|van(?:[ \t]+het)?|of)[ \t\u00a0]+)?"
+    r"^[ \t\u00a0\u202f\u2009]*(?:[,/\[(–—−\-][ \t\u00a0\u202f\u2009]*)?"
+    r"(?:(?:de(?:[ \t\u00a0\u202f\u2009]+la)?|du|des|van(?:[ \t\u00a0\u202f\u2009]+het)?|of)"
+    r"[ \t\u00a0\u202f\u2009]+)?"
     r"(?:fran[çc]ais(?:e)?|france|luxembourgeois(?:e)?|luxembourg|"
     r"n[ée]erlandais(?:e)?|pays[- ]bas|nederland(?:s(?:e)?)?|"
     r"frankrijk|frans(?:e)?|luxemburg(?:s(?:e)?)?|"
@@ -130,7 +147,8 @@ _FOREIGN_QUALIFIER = re.compile(
     re.IGNORECASE,
 )
 _EXPLICIT_NON_BELGIAN_NAME = re.compile(
-    r"^[ \t\u00a0]+(?:de|du|des|van)[ \t\u00a0]+(?:la[ \t]+|het[ \t]+)?"
+    r"^[ \t\u00a0\u202f\u2009]+(?:de|du|des|van)[ \t\u00a0\u202f\u2009]+"
+    r"(?:la[ \t\u00a0\u202f\u2009]+|het[ \t\u00a0\u202f\u2009]+)?"
     r"(?!(?:Belgique|Belgi[ëe]|Belgium)\b)[A-ZÀ-ÖØ-Þ][A-Za-zÀ-öø-ÿ-]+",
 )
 
@@ -144,8 +162,14 @@ def _foreign_qualified(text: str, end: int) -> bool:
 
 @dataclass(frozen=True)
 class _Location:
-    anchor: DiscoveryLocation
+    anchor: DiscoveryLocation | CoverageLocation
     query: DiscoveryQuery | CatalogQuery | None
+    coverage_reason: CoverageReason | None = None
+
+    def unexamined_view(self) -> dict[str, Any]:
+        if self.coverage_reason is None or self.query is not None:
+            raise ValueError("only an unresolved coverage location may be unexamined")
+        return {**self.anchor.model_dump(), "status": "NOT_EXAMINED", "reason": self.coverage_reason}
 
 
 def _requested_date(text: str, end: int) -> str | None:
@@ -160,6 +184,15 @@ def _requested_date(text: str, end: int) -> str | None:
         except ValueError:
             return None
     return requested
+
+
+def _explicit_numac(text: str, end: int) -> tuple[str | None, int, bool]:
+    # Narrow spaces are normal Word typography. The existing strict selector
+    # parser still decides syntax; this length-preserving projection ensures
+    # that an adjacent NUMAC marker cannot be silently ignored.
+    tail = text[end:end + 100].replace("\u202f", "\u00a0").replace("\u2009", "\u00a0")
+    numac, offset, valid = explicit_numac_suffix(tail, 0)
+    return numac, end + offset, valid
 
 
 def _key(anchor: DraftArticleAnchor) -> tuple[str, int, int, str]:
@@ -216,7 +249,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
             query: DiscoveryQuery | CatalogQuery | None
             try:
                 if catalog:
-                    numac, expanded_end, valid = explicit_numac_suffix(text, end)
+                    numac, expanded_end, valid = _explicit_numac(text, end)
                     foreign = _foreign_qualified(text, end) or _foreign_qualified(text, expanded_end)
                     end = expanded_end
                     citation = hit.citation
@@ -262,7 +295,7 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                     article=old_hit["article"].lower(), language=lang)
                 end = old_hit.end()
                 if catalog:
-                    numac, expanded_end, valid = explicit_numac_suffix(text, end)
+                    numac, expanded_end, valid = _explicit_numac(text, end)
                     foreign = _foreign_qualified(text, end) or _foreign_qualified(text, expanded_end)
                     anchor = anchor.model_copy(update={"end": expanded_end})
                     query = (CatalogQuery(language=lang, article=anchor.article, act="belgium:old-code-civil",
@@ -291,7 +324,12 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                 if any(k[2] > mention.end for k in overlapping):
                     continue
                 identical = [result[k].query for k in overlapping if k[2] == mention.end]
+                _, further_end, valid = _explicit_numac(text, mention.end)
                 replacement = mention.query
+                if (not valid or further_end != mention.end or _foreign_qualified(text, mention.end)):
+                    # The exact expanded generic selector was not parsed.
+                    # Never use the shorter identity instead.
+                    replacement = None
                 if identical and all(q == replacement for q in identical):
                     continue
                 # A generic exact form may supersede an unsupported canonical
@@ -307,7 +345,77 @@ def _locations(report: dict[str, Any], original: bytes, *, catalog: bool = False
                     partial = True
                     break
                 result[_key(anchor)] = _Location(anchor, replacement)
+
+            # Coverage-only fallback uses the same authorized extracted text,
+            # current region/row bounds and exact span validation. It cannot
+            # create a query, bypass an existing legal result, or duplicate a
+            # document-owned citation. A recognised single-article prefix of
+            # an explicit range must not appear as a candidate for the range.
+            for mention in coverage_mentions(text):
+                partial |= mention.truncated
+                if (mention.cue_start in starts.get(part, ())
+                        or (part, mention.cue_start) in bound_starts):
+                    continue
+                start = mention.start
+                all_overlaps = [k for k in result if k[0] == part
+                                and k[1] < mention.end and start < k[2]]
+                if start < mention.cue_start and any(k[2] <= mention.cue_start for k in all_overlaps):
+                    # A code-shaped suffix belonging to a preceding citation
+                    # is not the owner of the next citation. Keep the second
+                    # exact occurrence visible without stealing the first.
+                    start = mention.cue_start
+                overlapping = [k for k in result if k[0] == part
+                               and k[1] < mention.end and start < k[2]]
+                same_cue = bool(overlapping) and all(
+                    k[1] == mention.cue_start and k[2] <= mention.end and result[k].coverage_reason is None
+                    for k in overlapping)
+                safe_range = (mention.reason == "range_unresolved" and same_cue
+                              and all(not _foreign_qualified(text, k[2]) and _explicit_numac(text, k[2])[2]
+                                      for k in overlapping))
+                conflicting_reversed_owner = (start < mention.cue_start and same_cue
+                                               and any(isinstance(result[k].query, CatalogQuery)
+                                                       for k in overlapping))
+                replaces_prefix = safe_range or conflicting_reversed_owner
+                if overlapping and not replaces_prefix:
+                    continue
+                try:
+                    coverage_anchor = CoverageLocation(region=part, start=start, end=mention.end,
+                                                       article=mention.article, language=mention.language)
+                except ValueError:
+                    partial = True  # Never manufacture a token or truncate an invalid locator.
+                    continue
+                if replaces_prefix:
+                    for k in overlapping:
+                        del result[k]
+                if len(result) >= MAX_ROWS:
+                    partial = True
+                    break
+                result[_key(coverage_anchor)] = _Location(coverage_anchor, None, mention.reason)
+                partial = True
     return list(result.values()), partial
+
+
+def _catalog_lookup(location: _Location, index: CatalogIndex) -> tuple[dict[str, Any], tuple[CatalogDocument, ...]]:
+    """One read-only projection used by the signed POST and offline replay.
+
+    Coverage-only spans have no query and cannot reach the catalog at all.
+    Their status means no source lookup was attempted, not 'article absent'.
+    """
+    if location.coverage_reason is not None:
+        if location.query is not None:
+            raise ValueError("an unresolved coverage location cannot carry a query")
+        return {
+            "status": "NOT_EXAMINED", "reason": location.coverage_reason, "candidates": (),
+            "article": location.anchor.article, "edition": "NOT_ESTABLISHED", "verified": False,
+        }, ()
+    normalized: str | None
+    try:
+        normalized = normalize_article_identifier(location.anchor.article)
+    except ValueError:
+        normalized = None
+    result = (index.resolve(location.query) if isinstance(location.query, CatalogQuery)
+              else CatalogResult("NOT_FOUND", "unsupported_act", article=normalized))
+    return asdict(result), result.candidates
 
 
 def bind_legal_discovery(
@@ -365,17 +473,23 @@ def bind_legal_discovery(
         locations, partial = _locations(report, original, catalog=catalog_enabled)
         scope(store, bearer, case_id, brief_id, snapshot_hash)
         protect(response)
-        return {
+        payload = {
             **metadata(case_id, brief_id, snapshot_hash), "available": True,
-            "locations": [location.anchor.model_dump() for location in locations],
+            "locations": [location.anchor.model_dump() for location in locations if location.coverage_reason is None],
             "partial": partial,
         }
+        if catalog_enabled:
+            payload["unexamined_locations"] = [location.unexamined_view() for location in locations
+                                               if location.coverage_reason is not None]
+        return payload
 
     @router.post(path)
     def lookup(
-        case_id: str, brief_id: str, snapshot_hash: str, anchor: DiscoveryAnchor,
+        case_id: str, brief_id: str, snapshot_hash: str, anchor: DiscoveryAnchor | CoverageAnchor,
         response: Response, authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        if not catalog_enabled and not isinstance(anchor, DiscoveryAnchor):
+            raise HTTPException(422, "invalid discovery anchor")
         store, bearer = active(authorization)
         report = scope(store, bearer, case_id, brief_id, snapshot_hash)
         original = read_draft(store, bearer, case_id, brief_id, report)
@@ -390,17 +504,10 @@ def bind_legal_discovery(
         payload: dict[str, Any]
         if catalog_enabled:
             assert catalog_index is not None and may_display_catalog is not None
-            normalized: str | None
-            try:
-                normalized = normalize_article_identifier(anchor.article)
-            except ValueError:
-                normalized = None
-            catalog_result = (catalog_index.resolve(location.query) if isinstance(location.query, CatalogQuery)
-                              else CatalogResult("NOT_FOUND", "unsupported_act", article=normalized))
+            payload, candidates = _catalog_lookup(location, catalog_index)
             scope(store, bearer, case_id, brief_id, snapshot_hash)
-            if any(may_display_catalog(record) is not True for record in catalog_result.candidates):
+            if any(may_display_catalog(record) is not True for record in candidates):
                 raise AccessRejected(AccessFailure.PERMISSION_DENIED)
-            payload = asdict(catalog_result)
         else:
             assert index is not None and may_display is not None
             result = (index.resolve(location.query) if isinstance(location.query, DiscoveryQuery)

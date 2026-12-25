@@ -6,6 +6,7 @@ import {
   type DiscoveryCapability,
   type DiscoveryResult,
   type DiscoveryScope,
+  type UnexaminedDiscoveryReason,
   parseDiscoveryCapability,
   parseDiscoveryResult,
 } from './legalDiscoveryContract';
@@ -92,9 +93,43 @@ export function LegalDiscoveryPanel({
       </Notice>
     );
   if (capability?.path !== path) return null;
-  const { locations, partial, schema } = capability;
+  const { locations, unexaminedLocations, partial, schema } = capability;
   const location = locations[selected];
-  if (!location && !partial) return null;
+  const unexamined = unexaminedLocations ?? [];
+  const coverageUnknown =
+    schema === 'caseproof-legal-discovery-v2' &&
+    unexaminedLocations === undefined;
+  if (!location && !partial && unexamined.length === 0 && !coverageUnknown)
+    return null;
+
+  function unexaminedReasonLabel(reason: UnexaminedDiscoveryReason): string {
+    switch (reason) {
+      case 'unsupported_citation_format':
+        return msg(
+          'Format de citation non pris en charge.',
+          'Citatievorm niet ondersteund.',
+          'Citation format not supported.',
+        );
+      case 'unrecognized_act_alias':
+        return msg(
+          'Dénomination du texte non reconnue.',
+          'Benaming van de wetgeving niet herkend.',
+          'Act name not recognized.',
+        );
+      case 'identity_unbound':
+        return msg(
+          'Identité du texte ou langue non déterminée.',
+          'Identiteit of taal van de wetgeving niet bepaald.',
+          'Act identity or language not determined.',
+        );
+      case 'range_unresolved':
+        return msg(
+          'Plage d’articles non résolue.',
+          'Artikelbereik niet opgelost.',
+          'Article range not resolved.',
+        );
+    }
+  }
 
   async function lookup() {
     if (!location || current.current) return;
@@ -154,6 +189,55 @@ export function LegalDiscoveryPanel({
             'Limited lookup: some passages were not examined.',
           )}
         </Notice>
+      )}
+      {coverageUnknown && (
+        <Notice>
+          {msg(
+            'Le serveur n’a pas fourni les références non examinées. Leur nombre n’est pas établi.',
+            'De server heeft geen niet-onderzochte verwijzingen verstrekt. Het aantal is niet vastgesteld.',
+            'The server did not provide unexamined references. Their count is not established.',
+          )}
+        </Notice>
+      )}
+      {unexamined.length > 0 && (
+        <details
+          className="legal-secondary-disclosure"
+          open={unexamined.length <= 5}
+        >
+          <summary>
+            {msg(
+              'Références juridiques non examinées',
+              'Niet-onderzochte juridische verwijzingen',
+              'Unexamined legal references',
+            )}{' '}
+            ({unexamined.length})
+          </summary>
+          <p>
+            {msg(
+              'Aucune recherche de source ni vérification effectuée pour ces références. Précisez-les dans le projet de conclusions.',
+              'Voor deze verwijzingen is geen bron gezocht of gecontroleerd. Verduidelijk ze in het ontwerp van conclusies.',
+              'No source lookup or verification was performed for these references. Clarify them in the draft.',
+            )}
+          </p>
+          <ul>
+            {unexamined.map((loc) => (
+              <li key={JSON.stringify([loc.region, loc.start, loc.end])}>
+                <strong>
+                  {msg('Non examinée', 'Niet onderzocht', 'Not examined')}
+                </strong>{' '}
+                · Art. {loc.article} (
+                {loc.language?.toUpperCase() ??
+                  msg(
+                    'langue non déterminée',
+                    'taal niet bepaald',
+                    'unknown language',
+                  )}
+                ) · {loc.region} [{loc.start}, {loc.end}) ·{' '}
+                {unexaminedReasonLabel(loc.reason)}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {location && (
         <>
@@ -345,6 +429,16 @@ export function LegalDiscoveryPanel({
             'Dubbelzinnige bron: meerdere teksten kunnen overeenkomen. Vermeld het NUMAC-nummer of de exacte titel in het ontwerp; geen geverifieerd resultaat.',
             'Ambiguous source: several acts may match. Specify the NUMAC or exact title in the draft; no verified result.',
           )}
+        </Notice>
+      )}
+      {result?.status === 'NOT_EXAMINED' && (
+        <Notice>
+          {msg(
+            'Référence non examinée. Aucune recherche de source ni vérification effectuée.',
+            'Verwijzing niet onderzocht. Geen bron gezocht of gecontroleerd.',
+            'Reference not examined. No source lookup or verification was performed.',
+          )}{' '}
+          {unexaminedReasonLabel(result.reason)}
         </Notice>
       )}
       {result?.status === 'NOT_FOUND' && (

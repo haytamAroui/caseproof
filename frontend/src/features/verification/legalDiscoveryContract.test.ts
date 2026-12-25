@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type DiscoveryLocation,
+  type UnexaminedDiscoveryLocation,
   parseDiscoveryCapability,
   parseDiscoveryResult,
 } from './legalDiscoveryContract';
@@ -286,5 +287,152 @@ describe('broad catalog metadata is independently schema-bound', () => {
       status: 'NOT_FOUND',
       reason: 'identity_conflict',
     });
+  });
+});
+
+describe('coverage-only legal mentions cannot become source candidates', () => {
+  const schema = 'caseproof-legal-discovery-v2' as const;
+  const mention: UnexaminedDiscoveryLocation = {
+    region: 'word/document.xml',
+    start: 80,
+    end: 100,
+    article: '1:2',
+    language: null,
+    status: 'NOT_EXAMINED',
+    reason: 'identity_unbound',
+  };
+  const capability = {
+    ...envelope,
+    schema,
+    available: true,
+    locations: [location],
+    unexamined_locations: [mention],
+    partial: false,
+  };
+  it('keeps actionable and unexamined anchors separate even without scan omissions', () => {
+    expect(parseDiscoveryCapability(capability, scope)).toEqual({
+      schema,
+      locations: [location],
+      unexaminedLocations: [mention],
+      partial: false,
+    });
+    expect(
+      parseDiscoveryCapability({ ...capability, locations: [] }, scope),
+    ).toMatchObject({ locations: [], unexaminedLocations: [mention] });
+  });
+  it('distinguishes an omitted legacy list from an explicit empty one', () => {
+    expect(
+      parseDiscoveryCapability(
+        { ...capability, unexamined_locations: undefined },
+        scope,
+      ),
+    ).not.toHaveProperty('unexaminedLocations');
+    expect(
+      parseDiscoveryCapability(
+        { ...capability, unexamined_locations: [] },
+        scope,
+      ),
+    ).toHaveProperty('unexaminedLocations', []);
+  });
+  it('discloses a bounded malformed Unicode token without granting lookup', () => {
+    const unicodeMention = { ...mention, article: '8.5É' };
+    expect(
+      parseDiscoveryCapability(
+        { ...capability, unexamined_locations: [unicodeMention] },
+        scope,
+      ),
+    ).toMatchObject({ unexaminedLocations: [unicodeMention] });
+    expect(
+      parseDiscoveryCapability(
+        {
+          ...capability,
+          locations: [{ ...location, article: '8.5É' }],
+          unexamined_locations: [],
+        },
+        scope,
+      ),
+    ).toBeNull();
+  });
+  it.each([
+    { ...mention, reason: 'article_not_indexed' },
+    { ...mention, status: 'CANDIDATE' },
+    { ...mention, language: 'en' },
+    { ...mention, end: 79 },
+    { ...mention, article: 'private raw citation text' },
+    { ...mention, start: 5, end: 27 },
+  ])('refuses unsafe or duplicate unexamined anchors (%j)', (altered) => {
+    expect(
+      parseDiscoveryCapability(
+        { ...capability, unexamined_locations: [altered] },
+        scope,
+      ),
+    ).toBeNull();
+  });
+  it('refuses v1 additions, nonarrays and a combined inventory above the cap', () => {
+    expect(
+      parseDiscoveryCapability(
+        { ...capability, schema: envelope.schema },
+        scope,
+      ),
+    ).toBeNull();
+    expect(
+      parseDiscoveryCapability(
+        { ...capability, unexamined_locations: null },
+        scope,
+      ),
+    ).toBeNull();
+    expect(
+      parseDiscoveryCapability(
+        {
+          ...capability,
+          unexamined_locations: Array.from({ length: 200 }, (_, i) => ({
+            ...mention,
+            start: 1000 + i,
+            end: 1001 + i,
+          })),
+        },
+        scope,
+      ),
+    ).toBeNull();
+  });
+  const unexaminedResult = {
+    ...result,
+    schema,
+    anchor: {
+      region: mention.region,
+      start: mention.start,
+      end: mention.end,
+      article: mention.article,
+    },
+    language: null,
+    article: mention.article,
+    status: 'NOT_EXAMINED',
+    reason: mention.reason,
+    candidates: [],
+  };
+  it('parses a direct coverage-only response with no authority or candidate', () => {
+    expect(
+      parseDiscoveryResult(unexaminedResult, scope, mention, schema),
+    ).toEqual({ status: 'NOT_EXAMINED', reason: 'identity_unbound' });
+  });
+  it.each([
+    { snapshot_hash: 'old' },
+    { verified: true },
+    { edition: '2026-01-01' },
+    { requested_date: '2026-01-01' },
+    { language: 'fr' },
+    { reason: 'range_unresolved' },
+    { candidates: [candidate] },
+    { status: 'NOT_FOUND', reason: 'article_not_indexed' },
+    { status: 'CANDIDATE', reason: null, candidates: [candidate] },
+  ])('refuses a changed reason, scope or authority upgrade (%j)', (altered) => {
+    expect(() =>
+      parseDiscoveryResult(
+        { ...unexaminedResult, ...altered },
+        scope,
+        mention,
+        schema,
+      ),
+    ).toThrow();
   });
 });

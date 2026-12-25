@@ -43,9 +43,25 @@ const reasons = [
   'document_not_indexed',
 ] as const;
 export type DiscoveryReason = (typeof reasons)[number];
+const unexaminedReasons = [
+  'unsupported_citation_format',
+  'unrecognized_act_alias',
+  'identity_unbound',
+  'range_unresolved',
+] as const;
+export type UnexaminedDiscoveryReason = (typeof unexaminedReasons)[number];
+export type UnexaminedDiscoveryLocation = Omit<
+  DiscoveryLocation,
+  'language'
+> & {
+  language: DiscoveryLocation['language'] | null;
+  status: 'NOT_EXAMINED';
+  reason: UnexaminedDiscoveryReason;
+};
 export type DiscoveryResult =
   | { status: 'CANDIDATE'; candidate: Candidate; requestedDate: string | null }
-  | { status: 'AMBIGUOUS' | 'NOT_FOUND'; reason: DiscoveryReason };
+  | { status: 'AMBIGUOUS' | 'NOT_FOUND'; reason: DiscoveryReason }
+  | { status: 'NOT_EXAMINED'; reason: UnexaminedDiscoveryReason };
 
 const obj = (x: unknown): Record<string, unknown> | null =>
   x !== null && typeof x === 'object' && !Array.isArray(x)
@@ -68,8 +84,15 @@ function matches(x: Record<string, unknown>, scope: DiscoveryScope): boolean {
 export type DiscoveryCapability = {
   schema: DiscoverySchema;
   locations: DiscoveryLocation[];
+  // Absent on older deployments. Absence does not establish zero
+  // unexamined occurrences.
+  unexaminedLocations?: UnexaminedDiscoveryLocation[];
   partial: boolean;
 };
+
+function validUnexaminedReason(x: unknown): x is UnexaminedDiscoveryReason {
+  return unexaminedReasons.includes(x as UnexaminedDiscoveryReason);
+}
 
 export function parseDiscoveryCapability(
   value: unknown,
@@ -83,7 +106,11 @@ export function parseDiscoveryCapability(
     x.available !== true ||
     typeof x.partial !== 'boolean' ||
     !Array.isArray(x.locations) ||
-    x.locations.length > 200
+    x.locations.length > 200 ||
+    (x.unexamined_locations !== undefined &&
+      (x.schema !== catalogSchema ||
+        !Array.isArray(x.unexamined_locations) ||
+        x.locations.length + x.unexamined_locations.length > 200))
   )
     return null;
   const locations: DiscoveryLocation[] = [];
@@ -120,13 +147,56 @@ export function parseDiscoveryCapability(
       language: a.language,
     });
   }
+  if (Array.isArray(x.unexamined_locations)) {
+    const unexaminedLocations: UnexaminedDiscoveryLocation[] = [];
+    for (const raw of x.unexamined_locations) {
+      const a = obj(raw);
+      if (
+        !a ||
+        typeof a.region !== 'string' ||
+        !a.region ||
+        a.region.length > 512 ||
+        typeof a.start !== 'number' ||
+        typeof a.end !== 'number' ||
+        !Number.isInteger(a.start) ||
+        !Number.isInteger(a.end) ||
+        a.start < 0 ||
+        a.end <= a.start ||
+        a.end > 300000 ||
+        typeof a.article !== 'string' ||
+        !/^[\p{L}\p{N}][\p{L}\p{N}.:/-]{0,95}$/u.test(a.article) ||
+        (a.language !== 'fr' && a.language !== 'nl' && a.language !== null) ||
+        a.status !== 'NOT_EXAMINED' ||
+        !validUnexaminedReason(a.reason)
+      )
+        return null;
+      const key = JSON.stringify([a.region, a.start, a.end]);
+      if (keys.has(key)) return null;
+      keys.add(key);
+      unexaminedLocations.push({
+        region: a.region,
+        start: a.start,
+        end: a.end,
+        article: a.article,
+        language: a.language,
+        status: a.status,
+        reason: a.reason,
+      });
+    }
+    return {
+      schema: x.schema,
+      locations,
+      unexaminedLocations,
+      partial: x.partial,
+    };
+  }
   return { schema: x.schema, locations, partial: x.partial };
 }
 
 export function parseDiscoveryResult(
   value: unknown,
   scope: DiscoveryScope,
-  location: DiscoveryLocation,
+  location: DiscoveryLocation | UnexaminedDiscoveryLocation,
   schema: DiscoverySchema = pilotSchema,
 ): DiscoveryResult {
   const x = obj(value);
@@ -148,6 +218,22 @@ export function parseDiscoveryResult(
   ) {
     throw Error('discovery scope');
   }
+
+  if (x.status === 'NOT_EXAMINED') {
+    if (
+      schema !== catalogSchema ||
+      x.candidates.length !== 0 ||
+      x.requested_date !== null ||
+      (x.article !== null && x.article !== location.article) ||
+      !validUnexaminedReason(x.reason) ||
+      ('status' in location && x.reason !== location.reason)
+    )
+      throw Error('discovery unexamined');
+    return { status: 'NOT_EXAMINED', reason: x.reason };
+  }
+  // A coverage-only anchor never becomes a source candidate or a lookup
+  // result, even if a response unexpectedly includes one.
+  if ('status' in location) throw Error('discovery coverage-only anchor');
 
   if (x.status === 'AMBIGUOUS' || x.status === 'NOT_FOUND') {
     if (

@@ -206,3 +206,234 @@ for (const language of ['fr', 'nl'] as const) {
     });
   }
 }
+
+const coverageCopy = {
+  fr: {
+    heading: 'Sources possibles, non vérifiées',
+    unexamined: 'Références juridiques non examinées',
+    noLanguage: 'langue non déterminée',
+    format: 'Format de citation non pris en charge.',
+    alias: 'Dénomination du texte non reconnue.',
+    identity: 'Identité du texte ou langue non déterminée.',
+    range: 'Plage d’articles non résolue.',
+    lookup: 'Rechercher la source',
+    candidate: 'Source possible · non vérifiée',
+    official: 'Ouvrir la source officielle',
+  },
+  nl: {
+    heading: 'Mogelijke bronnen, niet geverifieerd',
+    unexamined: 'Niet-onderzochte juridische verwijzingen',
+    noLanguage: 'taal niet bepaald',
+    format: 'Citatievorm niet ondersteund.',
+    alias: 'Benaming van de wetgeving niet herkend.',
+    identity: 'Identiteit of taal van de wetgeving niet bepaald.',
+    range: 'Artikelbereik niet opgelost.',
+    lookup: 'Bron zoeken',
+    candidate: 'Mogelijke bron · niet geverifieerd',
+    official: 'Officiële bron openen',
+  },
+  en: {
+    heading: 'Possible sources, not verified',
+    unexamined: 'Unexamined legal references',
+    noLanguage: 'unknown language',
+    format: 'Citation format not supported.',
+    alias: 'Act name not recognized.',
+    identity: 'Act identity or language not determined.',
+    range: 'Article range not resolved.',
+    lookup: 'Locate source',
+    candidate: 'Possible source · not verified',
+    official: 'Open official source',
+  },
+};
+
+for (const locale of ['fr', 'nl', 'en'] as const) {
+  for (const mixed of [false, true]) {
+    test(`${locale}: unexamined occurrences remain visible and cannot be looked up (mixed=${mixed})`, async ({
+      page,
+    }) => {
+      const copy = coverageCopy[locale];
+      const language = locale === 'nl' ? 'nl' : 'fr';
+      const modern = {
+        region: 'word/document.xml',
+        start: 5,
+        end: 27,
+        article: '8.5',
+        language,
+      };
+      const unexamined = [
+        {
+          ...modern,
+          start: 80,
+          end: 91,
+          article: '4',
+          language: null,
+          status: 'NOT_EXAMINED',
+          reason: 'identity_unbound',
+        },
+        {
+          ...modern,
+          start: 100,
+          end: 120,
+          article: '4bis',
+          status: 'NOT_EXAMINED',
+          reason: 'unrecognized_act_alias',
+        },
+        {
+          ...modern,
+          start: 130,
+          end: 150,
+          article: '4/1',
+          status: 'NOT_EXAMINED',
+          reason: 'unsupported_citation_format',
+        },
+        {
+          ...modern,
+          start: 160,
+          end: 180,
+          article: '4-6',
+          status: 'NOT_EXAMINED',
+          reason: 'range_unresolved',
+        },
+      ];
+      const report = {
+        schema: 'caseproof-dossier-v1',
+        ...scope,
+        coverage: {},
+        findings: [],
+        legal_check: {
+          status: 'not_configured',
+          corpus_pack_sha256: null,
+          omitted_rows: 0,
+          scanned_regions: [],
+          skipped_regions: [],
+          claim_support: 'not_assessed',
+          rows: [],
+        },
+      };
+      let lookups = 0;
+      let forbiddenWrites = 0;
+      await page.addInitScript(() => {
+        window.caseproofSession = { getBearer: async () => 'synthetic-only' };
+      });
+      await page.route('**/v2/**', async (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith('/dossier')) return route.fulfill({ json: report });
+        if (path.endsWith('/reviews') && route.request().method() === 'GET')
+          return route.fulfill({
+            json: {
+              schema: 'caseproof-review-ledger-v1',
+              ...scope,
+              decisions: [],
+            },
+          });
+        if (path.endsWith('/legal-discovery')) {
+          const base = { schema: 'caseproof-legal-discovery-v2', ...scope };
+          if (route.request().method() === 'GET')
+            return route.fulfill({
+              json: {
+                ...base,
+                available: true,
+                locations: mixed ? [modern] : [],
+                unexamined_locations: unexamined,
+                partial: false,
+              },
+            });
+          lookups++;
+          expect(mixed).toBe(true);
+          const anchor = route.request().postDataJSON();
+          expect(anchor).toEqual({
+            region: modern.region,
+            start: modern.start,
+            end: modern.end,
+            article: modern.article,
+          });
+          return route.fulfill({
+            json: {
+              ...base,
+              anchor,
+              article: modern.article,
+              language,
+              requested_date: null,
+              edition: 'NOT_ESTABLISHED',
+              verified: false,
+              status: 'CANDIDATE',
+              reason: null,
+              candidates: [
+                {
+                  source: 'LawCodex/be',
+                  commit: pin,
+                  blob_sha256: 'b'.repeat(64),
+                  language,
+                  numac: '2019A12168',
+                  eli: `https://www.ejustice.just.fgov.be/eli/${language === 'fr' ? 'loi' : 'wet'}/2019/04/13/2019A12168/justel`,
+                  snapshot_date: '2026-10-15',
+                  last_amended: null,
+                  title:
+                    language === 'fr'
+                      ? 'Code civil, Livre 8'
+                      : 'Burgerlijk Wetboek, Boek 8',
+                  document_type: 'law',
+                  jurisdiction: 'be',
+                  region: null,
+                  signature_date: '2019-04-13',
+                  published_date: '2019-05-14',
+                  mirror_status: 'in_force',
+                },
+              ],
+            },
+          });
+        }
+        if (route.request().method() !== 'GET') forbiddenWrites++;
+        return route.fulfill({ status: 404, json: {} });
+      });
+      await page.goto(
+        `/workspace/matters/${matter}/briefs/${brief}?snapshot=${snapshot}&lang=${locale}&view=legal`,
+      );
+      const capability = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/legal-discovery') &&
+          response.request().method() === 'GET',
+      );
+      await page.getByRole('button', { name: 'Connect session' }).click();
+      await capability;
+      const panel = page.getByRole('region', { name: copy.heading });
+      await expect(
+        panel.getByText(`${copy.unexamined} (4)`, { exact: true }),
+      ).toBeVisible();
+      for (const label of [
+        copy.noLanguage,
+        copy.format,
+        copy.alias,
+        copy.identity,
+        copy.range,
+      ]) {
+        await expect(panel.getByText(label, { exact: false })).toBeVisible();
+      }
+      const button = panel.getByRole('button', { name: copy.lookup });
+      const selector = panel.getByRole('combobox');
+      expect(lookups).toBe(0);
+      if (mixed) {
+        await expect(selector.getByRole('option')).toHaveCount(1);
+        await expect(button).toBeVisible();
+        await button.focus();
+        await button.press('Enter');
+        await expect(
+          panel.getByText(copy.candidate, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          panel.getByRole('link', { name: copy.official }),
+        ).toBeVisible();
+        await expect(
+          panel.getByText(`${copy.unexamined} (4)`, { exact: true }),
+        ).toBeVisible();
+        expect(lookups).toBe(1);
+      } else {
+        await expect(button).toHaveCount(0);
+        await expect(selector).toHaveCount(0);
+        await expect(panel.getByRole('link')).toHaveCount(0);
+        expect(lookups).toBe(0);
+      }
+      expect(forbiddenWrites).toBe(0);
+    });
+  }
+}
