@@ -8,11 +8,24 @@ export type DiscoveryScope = {
   briefId: string;
   snapshot: string;
 };
+const regions = [
+  'flandre',
+  'wallonie',
+  'bruxelles',
+  'communaute-francaise',
+  'communaute-germanophone',
+] as const;
+type DiscoveryRegion = (typeof regions)[number];
 type Candidate = {
   source: string;
   commit: string;
   numac: string;
-  eli: string;
+  eli: string | null;
+  title?: string;
+  documentType?: string;
+  region?: DiscoveryRegion | null;
+  signatureDate?: string;
+  publishedDate?: string | null;
   snapshot_date: string;
   last_amended: string | null;
 };
@@ -24,6 +37,10 @@ const reasons = [
   'article_not_indexed',
   'language_not_indexed',
   'index_unavailable',
+  'missing_identity',
+  'unsupported_jurisdiction',
+  'identity_conflict',
+  'document_not_indexed',
 ] as const;
 export type DiscoveryReason = (typeof reasons)[number];
 export type DiscoveryResult =
@@ -36,15 +53,20 @@ const obj = (x: unknown): Record<string, unknown> | null =>
     : null;
 const date = (x: unknown): x is string =>
   typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+const pilotSchema = 'caseproof-legal-discovery-v1';
+const catalogSchema = 'caseproof-legal-discovery-v2';
+type DiscoverySchema = typeof pilotSchema | typeof catalogSchema;
+
 function matches(x: Record<string, unknown>, scope: DiscoveryScope): boolean {
   return (
-    x.schema === 'caseproof-legal-discovery-v1' &&
+    (x.schema === pilotSchema || x.schema === catalogSchema) &&
     x.case_id === scope.caseId &&
     x.brief_id === scope.briefId &&
     x.snapshot_hash === scope.snapshot
   );
 }
 export type DiscoveryCapability = {
+  schema: DiscoverySchema;
   locations: DiscoveryLocation[];
   partial: boolean;
 };
@@ -57,6 +79,7 @@ export function parseDiscoveryCapability(
   if (
     !x ||
     !matches(x, scope) ||
+    (x.schema !== pilotSchema && x.schema !== catalogSchema) ||
     x.available !== true ||
     typeof x.partial !== 'boolean' ||
     !Array.isArray(x.locations) ||
@@ -80,7 +103,9 @@ export function parseDiscoveryCapability(
       a.end <= a.start ||
       a.end > 300000 ||
       typeof a.article !== 'string' ||
-      !/^[0-9IVX][0-9IVX./a-z]{0,63}$/.test(a.article) ||
+      !(x.schema === catalogSchema
+        ? /^(?:unique|[0-9A-Z][0-9A-Za-z.:/-]{0,95})$/.test(a.article)
+        : /^[0-9IVX][0-9IVX./a-z]{0,63}$/.test(a.article)) ||
       (a.language !== 'fr' && a.language !== 'nl')
     )
       return null;
@@ -95,13 +120,14 @@ export function parseDiscoveryCapability(
       language: a.language,
     });
   }
-  return { locations, partial: x.partial };
+  return { schema: x.schema, locations, partial: x.partial };
 }
 
 export function parseDiscoveryResult(
   value: unknown,
   scope: DiscoveryScope,
   location: DiscoveryLocation,
+  schema: DiscoverySchema = pilotSchema,
 ): DiscoveryResult {
   const x = obj(value);
   const a = obj(x?.anchor);
@@ -109,6 +135,7 @@ export function parseDiscoveryResult(
     !x ||
     !a ||
     !matches(x, scope) ||
+    x.schema !== schema ||
     x.verified !== false ||
     x.edition !== 'NOT_ESTABLISHED' ||
     a.region !== location.region ||
@@ -123,6 +150,12 @@ export function parseDiscoveryResult(
   }
 
   if (x.status === 'AMBIGUOUS' || x.status === 'NOT_FOUND') {
+    if (
+      schema === catalogSchema &&
+      x.article !== null &&
+      x.article !== location.article
+    )
+      throw Error('catalog abstention anchor');
     if (
       x.candidates.length !== 0 ||
       !reasons.includes(x.reason as DiscoveryReason)
@@ -150,36 +183,95 @@ export function parseDiscoveryResult(
     typeof c.blob_sha256 !== 'string' ||
     c.blob_sha256.length !== 64 ||
     !/^[0-9a-f]{64}$/.test(c.blob_sha256) ||
-    c.article !== location.article ||
     c.language !== location.language ||
     typeof c.numac !== 'string' ||
     c.numac.length !== 10 ||
     !/^[0-9]{4}[0-9A-Z][0-9]{5}$/.test(c.numac) ||
-    typeof c.eli !== 'string' ||
     c.snapshot_date !== '2026-10-15' ||
-    !(
-      (c.act === 'belgium:code-civil' &&
-        ((c.subdivision === 'book-5' && location.article.startsWith('5.')) ||
-          (c.subdivision === 'book-8' && location.article.startsWith('8.')))) ||
-      (c.act === 'belgium:old-code-civil' && c.subdivision === null) ||
-      (c.act === 'belgium:code-judiciaire' &&
-        typeof c.subdivision === 'string' &&
-        /^part-[1-8]$/.test(c.subdivision))
-    ) ||
     (c.last_amended !== null && !date(c.last_amended))
   ) {
     throw Error('discovery candidate');
   }
-  // Accept only an exact language/NUMAC-bound official ELI link. Never pass a
-  // mirror-provided arbitrary URI or credentials into the browser.
-  const link = new RegExp(
-    '^https://(?:www\\.)?ejustice\\.just\\.fgov\\.be/eli/' +
-      (location.language === 'fr' ? 'loi' : 'wet') +
-      '/[0-9]{4}/[0-9]{2}/[0-9]{2}/' +
-      c.numac +
-      '/justel$',
-  );
-  if (c.eli.trim() !== c.eli || !link.test(c.eli)) throw Error('discovery ELI');
+
+  let detail: Pick<
+    Candidate,
+    'title' | 'documentType' | 'region' | 'signatureDate' | 'publishedDate'
+  > = {};
+  if (schema === pilotSchema) {
+    if (
+      c.article !== location.article ||
+      typeof c.eli !== 'string' ||
+      !(
+        (c.act === 'belgium:code-civil' &&
+          ((c.subdivision === 'book-5' && location.article.startsWith('5.')) ||
+            (c.subdivision === 'book-8' &&
+              location.article.startsWith('8.')))) ||
+        (c.act === 'belgium:old-code-civil' && c.subdivision === null) ||
+        (c.act === 'belgium:code-judiciaire' &&
+          typeof c.subdivision === 'string' &&
+          /^part-[1-8]$/.test(c.subdivision))
+      )
+    )
+      throw Error('pilot discovery scope');
+  } else {
+    if (
+      x.article !== location.article ||
+      typeof c.title !== 'string' ||
+      c.title.length < 1 ||
+      c.title.length > 4096 ||
+      Array.from(c.title).some((char) => {
+        const point = char.codePointAt(0) ?? 0;
+        return point < 32 || point === 127;
+      }) ||
+      typeof c.document_type !== 'string' ||
+      !/^[a-z][a-z0-9:-]{0,95}$/.test(c.document_type) ||
+      typeof c.jurisdiction !== 'string' ||
+      !/^be(?:-[a-z0-9]{1,16})*$/.test(c.jurisdiction) ||
+      (c.region !== null &&
+        (typeof c.region !== 'string' ||
+          !regions.includes(c.region as DiscoveryRegion))) ||
+      c.mirror_status !== 'in_force' ||
+      !date(c.signature_date) ||
+      (c.published_date !== null && !date(c.published_date)) ||
+      (c.eli !== null && typeof c.eli !== 'string')
+    )
+      throw Error('catalog discovery scope');
+    detail = {
+      title: c.title,
+      documentType: c.document_type,
+      region: c.region as DiscoveryRegion | null,
+      signatureDate: c.signature_date,
+      publishedDate: c.published_date,
+    };
+  }
+
+  // Accept only an exact language/NUMAC-bound official ELI link. A missing
+  // link remains null in the broad catalog. Never invent a publisher URL.
+  let eli: string | null = null;
+  if (typeof c.eli === 'string') {
+    const link = new RegExp(
+      '^https://(?:www\\.)?ejustice\\.just\\.fgov\\.be/eli/' +
+        '([a-z][a-z0-9_-]{0,63})/[0-9]{4}/[0-9]{2}/[0-9]{2}/' +
+        c.numac +
+        '/justel$',
+    );
+    const parts = link.exec(c.eli);
+    const kind = parts?.[1];
+    const opposite =
+      location.language === 'fr'
+        ? ['wet', 'besluit', 'decreet', 'ordonnantie', 'grondwet', 'akkoord']
+        : ['loi', 'arrete', 'decret', 'ordonnance', 'constitution', 'accord'];
+    if (
+      c.eli.trim() !== c.eli ||
+      !kind ||
+      opposite.includes(kind) ||
+      (schema === pilotSchema &&
+        kind !== (location.language === 'fr' ? 'loi' : 'wet'))
+    ) {
+      throw Error('discovery ELI');
+    }
+    eli = c.eli;
+  }
   return {
     status: 'CANDIDATE',
     requestedDate: x.requested_date,
@@ -187,9 +279,10 @@ export function parseDiscoveryResult(
       source: c.source,
       commit: c.commit,
       numac: c.numac,
-      eli: c.eli,
+      eli,
       snapshot_date: c.snapshot_date,
       last_amended: c.last_amended,
+      ...detail,
     },
   };
 }
