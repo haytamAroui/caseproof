@@ -1,0 +1,455 @@
+{
+  "manifest_sha256": "22a93e7946bf7628b42cb9d85496c8716d132292ffedb0ed247c2c1ac52f1d63",
+  "cases": [
+    {
+      "id": "A-fr-L06",
+      "numac": "2017A10461",
+      "language": "fr",
+      "article": "VI.2-2",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2017/04/28/2017A10461/justel",
+      "act": "belgium:code-bien-etre-travail",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-fr-L07",
+      "numac": "1808121050",
+      "language": "fr",
+      "article": "434",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/10/1808121050/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-3",
+      "query_part": null
+    },
+    {
+      "id": "A-fr-L13",
+      "numac": "1994021048",
+      "language": "fr",
+      "article": "98",
+      "eli": "https://www.ejustice.just.fgov.be/eli/constitution/1994/02/17/1994021048/justel",
+      "act": "belgium:constitution",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-fr-L18",
+      "numac": "2017A10461",
+      "language": "fr",
+      "article": "VI.2-4",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2017/04/28/2017A10461/justel",
+      "act": "belgium:code-bien-etre-travail",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-fr-L23",
+      "numac": "1984900065",
+      "language": "fr",
+      "article": "19",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1984/06/28/1984900065/justel",
+      "act": "belgium:code-nationalite",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L01",
+      "numac": "1994021048",
+      "language": "nl",
+      "article": "36",
+      "eli": "https://www.ejustice.just.fgov.be/eli/grondwet/1994/02/17/1994021048/justel",
+      "act": "belgium:constitution",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L02",
+      "numac": "1804032150",
+      "language": "nl",
+      "article": "497/5",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+      "act": "belgium:old-code-civil",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L04",
+      "numac": "1984900065",
+      "language": "nl",
+      "article": "8",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1984/06/28/1984900065/justel",
+      "act": "belgium:code-nationalite",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L05",
+      "numac": "2026A05775",
+      "language": "nl",
+      "article": "7.3.45",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2026/07/22/2026A05775/justel",
+      "act": "belgium:code-civil",
+      "document_part": "book-7",
+      "query_part": "book-7"
+    },
+    {
+      "id": "A-nl-L06",
+      "numac": "2024A02052",
+      "language": "nl",
+      "article": "190",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2024/02/29/2024A02052/justel",
+      "act": "belgium:code-penal-2024",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L09",
+      "numac": "2010A09589",
+      "language": "nl",
+      "article": "44",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2010/06/06/2010A09589/justel",
+      "act": "belgium:code-penal-social",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L11",
+      "numac": "2004009511",
+      "language": "nl",
+      "article": "32",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2004/07/16/2004009511/justel",
+      "act": "belgium:code-international-prive",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L12",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "317",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L18",
+      "numac": "2024A02052",
+      "language": "nl",
+      "article": "397",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2024/02/29/2024A02052/justel",
+      "act": "belgium:code-penal-2024",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L21",
+      "numac": "2010A09589",
+      "language": "nl",
+      "article": "131",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2010/06/06/2010A09589/justel",
+      "act": "belgium:code-penal-social",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L22",
+      "numac": "1994021048",
+      "language": "nl",
+      "article": "50",
+      "eli": "https://www.ejustice.just.fgov.be/eli/grondwet/1994/02/17/1994021048/justel",
+      "act": "belgium:constitution",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "A-nl-L24",
+      "numac": "1808111901",
+      "language": "nl",
+      "article": "182bis",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/11/19/1808111901/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-1",
+      "query_part": null
+    },
+    {
+      "id": "H-fr-01-1",
+      "numac": "2004009511",
+      "language": "fr",
+      "article": "41",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2004/07/16/2004009511/justel",
+      "act": "belgium:code-international-prive",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-01-2",
+      "numac": "2004009511",
+      "language": "fr",
+      "article": "41",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2004/07/16/2004009511/justel",
+      "act": "belgium:code-international-prive",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-01-3",
+      "numac": "2004009511",
+      "language": "fr",
+      "article": "41",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2004/07/16/2004009511/justel",
+      "act": "belgium:code-international-prive",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-01-4",
+      "numac": "2004009511",
+      "language": "fr",
+      "article": "41",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2004/07/16/2004009511/justel",
+      "act": "belgium:code-international-prive",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-03-1",
+      "numac": "1804032155",
+      "language": "fr",
+      "article": "2247",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032155/justel",
+      "act": "belgium:old-code-civil",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-03-2",
+      "numac": "1804032155",
+      "language": "fr",
+      "article": "2247",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032155/justel",
+      "act": "belgium:old-code-civil",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-03-3",
+      "numac": "1804032155",
+      "language": "fr",
+      "article": "2247",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032155/justel",
+      "act": "belgium:old-code-civil",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-03-4",
+      "numac": "1804032155",
+      "language": "fr",
+      "article": "2247",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032155/justel",
+      "act": "belgium:old-code-civil",
+      "document_part": null,
+      "query_part": null
+    },
+    {
+      "id": "H-fr-04-1",
+      "numac": "1808120950",
+      "language": "fr",
+      "article": "356",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-fr-04-2",
+      "numac": "1808120950",
+      "language": "fr",
+      "article": "356",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-fr-04-3",
+      "numac": "1808120950",
+      "language": "fr",
+      "article": "356",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-fr-04-4",
+      "numac": "1808120950",
+      "language": "fr",
+      "article": "356",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-01-1",
+      "numac": "1808121450",
+      "language": "nl",
+      "article": "545",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/14/1808121450/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-titles-5-6",
+      "query_part": "book-2-titles-5-6"
+    },
+    {
+      "id": "H-nl-01-2",
+      "numac": "1808121450",
+      "language": "nl",
+      "article": "545",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/14/1808121450/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-titles-5-6",
+      "query_part": "book-2-titles-5-6"
+    },
+    {
+      "id": "H-nl-01-3",
+      "numac": "1808121450",
+      "language": "nl",
+      "article": "545",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/14/1808121450/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-titles-5-6",
+      "query_part": "book-2-titles-5-6"
+    },
+    {
+      "id": "H-nl-01-4",
+      "numac": "1808121450",
+      "language": "nl",
+      "article": "545",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/14/1808121450/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-titles-5-6",
+      "query_part": "book-2-titles-5-6"
+    },
+    {
+      "id": "H-nl-02-1",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "275",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-02-2",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "275",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-02-3",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "275",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-02-4",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "275",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-03-1",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "313",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-03-2",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "313",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-03-3",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "313",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-03-4",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "313",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-04-1",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "353",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-04-2",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "353",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-04-3",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "353",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    },
+    {
+      "id": "H-nl-04-4",
+      "numac": "1808120950",
+      "language": "nl",
+      "article": "353",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1808/12/09/1808120950/justel",
+      "act": "belgium:code-instruction-criminelle",
+      "document_part": "book-2-title-2",
+      "query_part": "book-2-title-2"
+    }
+  ]
+}

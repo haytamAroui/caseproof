@@ -48,6 +48,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   hosted-mcp:
     runs-on: ubuntu-latest
@@ -58,6 +62,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: '3.11'
       - name: MCP stateless OAuth HTTP and negative security acceptance
         run: uv run --locked pytest -q tests/test_hosted_mcp_app.py tests/test_hosted_mcp_release_gate.py tests/test_hosted_mcp_oauth_boundary.py tests/test_supabase_oauth_mcp_verifier.py tests/test_mcp_canonical_dossier.py tests/test_mcp_http_parity.py
@@ -95,6 +101,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: '3.11'
       - name: Install isolated PostgreSQL and OCR clients
         run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-nld tesseract-ocr-fra fonts-dejavu-core

@@ -1,0 +1,4 @@
+
+{ "head": { "link": [], "vars": ["work", "expression", "celex", "language"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "work": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/30f1faf6-4a23-489d-98dd-03f0d89d3990" }	, "expression": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/30f1faf6-4a23-489d-98dd-03f0d89d3990.0024" }	, "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02012R1215-20150226" }	, "language": { "type": "uri", "value": "http://publications.europa.eu/resource/authority/language/NLD" }} ] } }

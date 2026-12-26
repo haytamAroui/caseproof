@@ -5,6 +5,7 @@ from pathlib import Path
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.data_rights_signed import SignedRightsPolicyReader
 from apps.api.eu_reviewed_composition import from_environ as reviewed_eu_library
+from apps.api.legal_discovery_research_config import legal_discovery_research_ports
 from apps.api.litigation_development_app import create_litigation_development_app
 from apps.api.signed_live_composition import legal_corpus_provider, signed_dev_app_ports
 from apps.api.signed_supabase_originals import SignedOriginalsStorage
@@ -47,5 +48,6 @@ app = create_litigation_development_app(
     receipt_hmac_secret=os.environ.get("CASEPROOF_RECEIPT_HMAC_SECRET"),
     previous_receipt_hmac_secrets=_previous_hmac_secrets,
     ocr=LocalPDFOCR() if os.environ.get("CASEPROOF_PHASE3_LIVE") == "YES" else None,
+    **legal_discovery_research_ports(os.environ),
     **_signed,
 )

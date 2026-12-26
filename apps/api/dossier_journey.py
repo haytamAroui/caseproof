@@ -52,6 +52,10 @@ from application.litigation.exhibit_claim_review import run_exhibit_claim_decisi
 from application.litigation.exhibit_milestone_gap import compare_exhibit_milestone
 from application.litigation.exhibit_reconciliation import build_exhibit_reconciliation
 from application.litigation.legal_claim_selection import LegalClaimSelection, select_next_claim
+from application.litigation.legal_discovery import DiscoveryIndex, DiscoveryRecord
+from application.litigation.legal_discovery_catalog import CatalogDocument, CatalogIndex
+from application.litigation.legal_discovery_history import HistoricalResearchPort, HistoryDisplayPolicy
+from application.litigation.legal_discovery_locators import LocatorDisplayPolicy, ResearchLocatorIndex
 from application.litigation.legal_model_pipeline import EVIDENCE_POLICY_VERSION, run_legal_review
 from application.litigation.legal_model_review import prepare_legal_review_input
 from application.litigation.legal_references import LegalCorpusConfig
@@ -2096,7 +2100,25 @@ def create_dossier_router(
     *,
     model_advisor: DossierModelAdvisor | None = None,
     luna_multipass_advisor: LunaMultipassAdvisor | None = None,
+    legal_discovery_index: DiscoveryIndex | None = None,
+    legal_discovery_may_display: Callable[[DiscoveryRecord], bool] | None = None,
+    legal_discovery_catalog: CatalogIndex | None = None,
+    legal_discovery_catalog_may_display: Callable[[CatalogDocument], bool] | None = None,
+    legal_discovery_history: HistoricalResearchPort | None = None,
+    legal_discovery_history_may_display: HistoryDisplayPolicy | None = None,
+    legal_discovery_locators: ResearchLocatorIndex | None = None,
+    legal_discovery_locator_may_display: LocatorDisplayPolicy | None = None,
 ) -> APIRouter:
+    if (legal_discovery_history is None) != (legal_discovery_history_may_display is None) or (
+        legal_discovery_history is not None
+        and (legal_discovery_catalog is None or legal_discovery_catalog_may_display is None)
+    ):
+        raise ValueError("Historical discovery requires a catalog and both display policies")
+    if (legal_discovery_locators is None) != (legal_discovery_locator_may_display is None) or (
+        legal_discovery_locators is not None
+        and (legal_discovery_catalog is None or legal_discovery_catalog_may_display is None)
+    ):
+        raise ValueError("Research locators require a catalog and both display policies")
     router = APIRouter()
     base = "/v2/matters/{case_id}/briefs/{brief_id}/dossier"
 
@@ -2136,6 +2158,17 @@ def create_dossier_router(
         if gate is not None:
             gate.require_bundle(bearer=bearer, case_id=case_id, sources=drafts, action=Action.PROCESS)
         return raw
+
+    if ((legal_discovery_index is not None and legal_discovery_may_display is not None)
+            or (legal_discovery_catalog is not None and legal_discovery_catalog_may_display is not None)):
+        from apps.api.dossier_legal_discovery import bind_legal_discovery
+
+        bind_legal_discovery(
+            router, base, active, frozen_draft_bytes, legal_discovery_index, legal_discovery_may_display,
+            catalog_index=legal_discovery_catalog, may_display_catalog=legal_discovery_catalog_may_display,
+            history=legal_discovery_history, may_display_history=legal_discovery_history_may_display,
+            research_locators=legal_discovery_locators, may_display_locator=legal_discovery_locator_may_display,
+        )
 
     if model_advisor is not None:
         advisor = model_advisor

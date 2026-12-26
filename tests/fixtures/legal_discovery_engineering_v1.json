@@ -1,0 +1,1616 @@
+{
+  "schema": "caseproof-discovery-engineering-benchmark-v1",
+  "origin": "development_synthetic",
+  "notes": "Synthetic metadata and fixed expected labels. No legal texts, no repository snapshots, no legal advice or lawyer review. Known registry identifiers are used only as engineering fixtures; old-code IDs are fabricated.",
+  "snapshot_records": [
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+      "act": "belgium:code-civil",
+      "subdivision": "book-5",
+      "article": "5.69",
+      "language": "fr",
+      "numac": "2022A32058",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": "2025-01-01"
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+      "act": "belgium:code-civil",
+      "subdivision": "book-5",
+      "article": "5.73",
+      "language": "fr",
+      "numac": "2022A32058",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": "2025-01-01"
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+      "act": "belgium:code-civil",
+      "subdivision": "book-5",
+      "article": "5.83",
+      "language": "fr",
+      "numac": "2022A32058",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": "2025-01-01"
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.4",
+      "language": "fr",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.5",
+      "language": "fr",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.8",
+      "language": "fr",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.10",
+      "language": "fr",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "b47bf0452ff80d2dc454b74a80c7304643c9af310df76c53745996c65dce943f",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-1",
+      "article": "17",
+      "language": "fr",
+      "numac": "1967101052",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101052/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "f0fd7ec77326afb0a54ce3c63a7dbfe6fc2734c2c9bfec47a80ef33338cbb804",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-4",
+      "article": "747",
+      "language": "fr",
+      "numac": "1967101055",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "f0fd7ec77326afb0a54ce3c63a7dbfe6fc2734c2c9bfec47a80ef33338cbb804",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-4",
+      "article": "870",
+      "language": "fr",
+      "numac": "1967101055",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "f0fd7ec77326afb0a54ce3c63a7dbfe6fc2734c2c9bfec47a80ef33338cbb804",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-4",
+      "article": "877",
+      "language": "fr",
+      "numac": "1967101055",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "8af8379fb04d252e46ddf3e23188af7729472e9c47ec51cf7f57d0f041f5ab16",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1134",
+      "language": "fr",
+      "numac": "1804032150",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "8af8379fb04d252e46ddf3e23188af7729472e9c47ec51cf7f57d0f041f5ab16",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1382",
+      "language": "fr",
+      "numac": "1804032150",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "8af8379fb04d252e46ddf3e23188af7729472e9c47ec51cf7f57d0f041f5ab16",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1234",
+      "language": "fr",
+      "numac": "1804032150",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "1924327c54964bcf6f60027b13834c9dd7ff09d964e7bf27b8f826e7a4a16ceb",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1234",
+      "language": "fr",
+      "numac": "1804032151",
+      "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032151/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+      "act": "belgium:code-civil",
+      "subdivision": "book-5",
+      "article": "5.69",
+      "language": "nl",
+      "numac": "2022A32058",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": "2025-01-01"
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+      "act": "belgium:code-civil",
+      "subdivision": "book-5",
+      "article": "5.73",
+      "language": "nl",
+      "numac": "2022A32058",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": "2025-01-01"
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+      "act": "belgium:code-civil",
+      "subdivision": "book-5",
+      "article": "5.83",
+      "language": "nl",
+      "numac": "2022A32058",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": "2025-01-01"
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.4",
+      "language": "nl",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.5",
+      "language": "nl",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.8",
+      "language": "nl",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+      "act": "belgium:code-civil",
+      "subdivision": "book-8",
+      "article": "8.11",
+      "language": "nl",
+      "numac": "2019A12168",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "717b2c2b158a6d04657897d0e5f5746a315c9dd7f84d307a982275646fd54fe0",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-1",
+      "article": "17",
+      "language": "nl",
+      "numac": "1967101052",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101052/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "cf35785712612fc12b60e03cec24c7191d24261f9837bdfe3e62ecd19086d548",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-4",
+      "article": "747",
+      "language": "nl",
+      "numac": "1967101055",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "cf35785712612fc12b60e03cec24c7191d24261f9837bdfe3e62ecd19086d548",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-4",
+      "article": "870",
+      "language": "nl",
+      "numac": "1967101055",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "cf35785712612fc12b60e03cec24c7191d24261f9837bdfe3e62ecd19086d548",
+      "act": "belgium:code-judiciaire",
+      "subdivision": "part-4",
+      "article": "877",
+      "language": "nl",
+      "numac": "1967101055",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "7f5bfe6a9b0e4b6a1c7fdd140a26d03a507cd13bc977f838623e72d9ae6405bd",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1134",
+      "language": "nl",
+      "numac": "1804032150",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "7f5bfe6a9b0e4b6a1c7fdd140a26d03a507cd13bc977f838623e72d9ae6405bd",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1382",
+      "language": "nl",
+      "numac": "1804032150",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "7f5bfe6a9b0e4b6a1c7fdd140a26d03a507cd13bc977f838623e72d9ae6405bd",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1234",
+      "language": "nl",
+      "numac": "1804032150",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    },
+    {
+      "source": "synthetic:test",
+      "commit": "0000000000000000000000000000000000000000",
+      "blob_sha256": "720b682817989446ee74af7666e2391c216df5399857050f7d1014795fd1c7da",
+      "act": "belgium:old-code-civil",
+      "subdivision": null,
+      "article": "1234",
+      "language": "nl",
+      "numac": "1804032151",
+      "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032151/justel",
+      "snapshot_date": "2026-01-01",
+      "last_amended": null
+    }
+  ],
+  "cases": [
+    {
+      "id": "D01-fr",
+      "category": "contract",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D01-nl",
+      "category": "contract",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D02-fr",
+      "category": "date_before_consolidation",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "fr",
+        "requested_date": "2020-12-01"
+      }
+    },
+    {
+      "id": "D02-nl",
+      "category": "date_before_consolidation",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "nl",
+        "requested_date": "2020-12-01"
+      }
+    },
+    {
+      "id": "D03-fr",
+      "category": "future_date",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.73",
+        "language": "fr",
+        "requested_date": "2027-01-01"
+      }
+    },
+    {
+      "id": "D03-nl",
+      "category": "future_date",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.73",
+        "language": "nl",
+        "requested_date": "2027-01-01"
+      }
+    },
+    {
+      "id": "D04-fr",
+      "category": "nonperformance",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.83",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D04-nl",
+      "category": "nonperformance",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.83",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D05-fr",
+      "category": "burden_of_proof",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.4",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D05-nl",
+      "category": "burden_of_proof",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.4",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D06-fr",
+      "category": "standard_of_proof",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.5",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D06-nl",
+      "category": "standard_of_proof",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.5",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D07-fr",
+      "category": "procedure_part_1",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-1",
+        "article": "17",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D07-nl",
+      "category": "procedure_part_1",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-1",
+        "article": "17",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D08-fr",
+      "category": "procedure_part_4",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "870",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D08-nl",
+      "category": "procedure_part_4",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "870",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D09-fr",
+      "category": "dated_procedure",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "877",
+        "language": "fr",
+        "requested_date": "1970-03-01"
+      }
+    },
+    {
+      "id": "D09-nl",
+      "category": "dated_procedure",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "877",
+        "language": "nl",
+        "requested_date": "1970-03-01"
+      }
+    },
+    {
+      "id": "D10-fr",
+      "category": "judicial_unspecified_part",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "article": "747",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D10-nl",
+      "category": "judicial_unspecified_part",
+      "query": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "article": "747",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D11-fr",
+      "category": "modern_unspecified_book",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": null,
+        "article": "8.8",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D11-nl",
+      "category": "modern_unspecified_book",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": null,
+        "article": "8.8",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D12-fr",
+      "category": "old_code",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1134",
+        "language": "fr",
+        "requested_date": "2010-05-01"
+      }
+    },
+    {
+      "id": "D12-nl",
+      "category": "old_code",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1134",
+        "language": "nl",
+        "requested_date": "2010-05-01"
+      }
+    },
+    {
+      "id": "D13-fr",
+      "category": "old_code_date_unknown",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D13-nl",
+      "category": "old_code_date_unknown",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D14-fr",
+      "category": "old_code_date_after_snapshot",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "fr",
+        "requested_date": "2027-01-01"
+      }
+    },
+    {
+      "id": "D14-nl",
+      "category": "old_code_date_after_snapshot",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "nl",
+        "requested_date": "2027-01-01"
+      }
+    },
+    {
+      "id": "D15-fr",
+      "category": "old_vs_new_ambiguous",
+      "query": {
+        "act": "belgium:civil-code-unspecified",
+        "subdivision": null,
+        "article": "8.4",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D15-nl",
+      "category": "old_vs_new_ambiguous",
+      "query": {
+        "act": "belgium:civil-code-unspecified",
+        "subdivision": null,
+        "article": "8.4",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D16-fr",
+      "category": "unknown_article",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.999",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D16-nl",
+      "category": "unknown_article",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.999",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D17-fr",
+      "category": "incorrect_book",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "5.69",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D17-nl",
+      "category": "incorrect_book",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "5.69",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D18-fr",
+      "category": "unsupported_book",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-9",
+        "article": "5.69",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D18-nl",
+      "category": "unsupported_book",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-9",
+        "article": "5.69",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D19-fr",
+      "category": "employment_not_in_scope",
+      "query": {
+        "act": "belgium:employment-contracts",
+        "subdivision": null,
+        "article": "37",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D19-nl",
+      "category": "employment_not_in_scope",
+      "query": {
+        "act": "belgium:employment-contracts",
+        "subdivision": null,
+        "article": "37",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D20-fr",
+      "category": "eu_not_in_scope",
+      "query": {
+        "act": "eu:celex",
+        "subdivision": null,
+        "article": "5",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D20-nl",
+      "category": "eu_not_in_scope",
+      "query": {
+        "act": "eu:celex",
+        "subdivision": null,
+        "article": "5",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D21-fr",
+      "category": "regional_not_in_scope",
+      "query": {
+        "act": "belgium:flemish-administration",
+        "subdivision": null,
+        "article": "1.2",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D21-nl",
+      "category": "regional_not_in_scope",
+      "query": {
+        "act": "belgium:flemish-administration",
+        "subdivision": null,
+        "article": "1.2",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D22-fr",
+      "category": "judgment_not_in_scope",
+      "query": {
+        "act": "belgium:judgment",
+        "subdivision": null,
+        "article": "1",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D22-nl",
+      "category": "judgment_not_in_scope",
+      "query": {
+        "act": "belgium:judgment",
+        "subdivision": null,
+        "article": "1",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D23-fr",
+      "category": "private_contract_not_a_statute",
+      "query": {
+        "act": "private:contract",
+        "subdivision": null,
+        "article": "8.4",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D23-nl",
+      "category": "private_contract_not_a_statute",
+      "query": {
+        "act": "private:contract",
+        "subdivision": null,
+        "article": "8.4",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D24-fr",
+      "category": "language_missing",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.11",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D24-nl",
+      "category": "language_missing",
+      "query": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.10",
+        "language": "nl",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D25-fr",
+      "category": "two_possible_identities",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1234",
+        "language": "fr",
+        "requested_date": null
+      }
+    },
+    {
+      "id": "D25-nl",
+      "category": "two_possible_identities",
+      "query": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1234",
+        "language": "nl",
+        "requested_date": null
+      }
+    }
+  ],
+  "labels": [
+    {
+      "id": "D01-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "fr",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D01-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "nl",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D02-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "fr",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D02-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.69",
+        "language": "nl",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D03-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.73",
+        "language": "fr",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D03-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.73",
+        "language": "nl",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D04-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.83",
+        "language": "fr",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "0b712fe2d368e6dfdfa36bf03f1986e0e9cf8c5b25cbe7b942c0d10da72c1820",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D04-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "article": "5.83",
+        "language": "nl",
+        "numac": "2022A32058",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2022/04/28/2022A32058/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "eb76dc250c6b5522f941123d1e0609ee5e37ef81b19b0b83d13a58564ac0b8ff",
+        "snapshot_date": "2026-01-01",
+        "last_amended": "2025-01-01"
+      }
+    },
+    {
+      "id": "D05-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.4",
+        "language": "fr",
+        "numac": "2019A12168",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D05-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.4",
+        "language": "nl",
+        "numac": "2019A12168",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D06-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.5",
+        "language": "fr",
+        "numac": "2019A12168",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D06-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.5",
+        "language": "nl",
+        "numac": "2019A12168",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D07-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-1",
+        "article": "17",
+        "language": "fr",
+        "numac": "1967101052",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101052/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "b47bf0452ff80d2dc454b74a80c7304643c9af310df76c53745996c65dce943f",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D07-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-1",
+        "article": "17",
+        "language": "nl",
+        "numac": "1967101052",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101052/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "717b2c2b158a6d04657897d0e5f5746a315c9dd7f84d307a982275646fd54fe0",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D08-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "870",
+        "language": "fr",
+        "numac": "1967101055",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "f0fd7ec77326afb0a54ce3c63a7dbfe6fc2734c2c9bfec47a80ef33338cbb804",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D08-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "870",
+        "language": "nl",
+        "numac": "1967101055",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "cf35785712612fc12b60e03cec24c7191d24261f9837bdfe3e62ecd19086d548",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D09-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "877",
+        "language": "fr",
+        "numac": "1967101055",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "f0fd7ec77326afb0a54ce3c63a7dbfe6fc2734c2c9bfec47a80ef33338cbb804",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D09-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "877",
+        "language": "nl",
+        "numac": "1967101055",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "cf35785712612fc12b60e03cec24c7191d24261f9837bdfe3e62ecd19086d548",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D10-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "747",
+        "language": "fr",
+        "numac": "1967101055",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1967/10/10/1967101055/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "f0fd7ec77326afb0a54ce3c63a7dbfe6fc2734c2c9bfec47a80ef33338cbb804",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D10-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-judiciaire",
+        "subdivision": "part-4",
+        "article": "747",
+        "language": "nl",
+        "numac": "1967101055",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1967/10/10/1967101055/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "cf35785712612fc12b60e03cec24c7191d24261f9837bdfe3e62ecd19086d548",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D11-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.8",
+        "language": "fr",
+        "numac": "2019A12168",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/2019/04/13/2019A12168/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "ec748afc36b7daf8e298702d9c4699709f857e3f1a1664cc8b771e495fbad103",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D11-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "article": "8.8",
+        "language": "nl",
+        "numac": "2019A12168",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/2019/04/13/2019A12168/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "11df7aca457d974a6e355903af5aab5ba60923e98f84329e27b667e8a4ef3ced",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D12-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1134",
+        "language": "fr",
+        "numac": "1804032150",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "8af8379fb04d252e46ddf3e23188af7729472e9c47ec51cf7f57d0f041f5ab16",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D12-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1134",
+        "language": "nl",
+        "numac": "1804032150",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "7f5bfe6a9b0e4b6a1c7fdd140a26d03a507cd13bc977f838623e72d9ae6405bd",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D13-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "fr",
+        "numac": "1804032150",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "8af8379fb04d252e46ddf3e23188af7729472e9c47ec51cf7f57d0f041f5ab16",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D13-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "nl",
+        "numac": "1804032150",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "7f5bfe6a9b0e4b6a1c7fdd140a26d03a507cd13bc977f838623e72d9ae6405bd",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D14-fr",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "fr",
+        "numac": "1804032150",
+        "eli": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "8af8379fb04d252e46ddf3e23188af7729472e9c47ec51cf7f57d0f041f5ab16",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D14-nl",
+      "status": "CANDIDATE",
+      "reason": null,
+      "edition": "NOT_ESTABLISHED",
+      "identity": {
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "article": "1382",
+        "language": "nl",
+        "numac": "1804032150",
+        "eli": "https://www.ejustice.just.fgov.be/eli/wet/1804/03/21/1804032150/justel",
+        "source": "synthetic:test",
+        "commit": "0000000000000000000000000000000000000000",
+        "blob_sha256": "7f5bfe6a9b0e4b6a1c7fdd140a26d03a507cd13bc977f838623e72d9ae6405bd",
+        "snapshot_date": "2026-01-01",
+        "last_amended": null
+      }
+    },
+    {
+      "id": "D15-fr",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D15-nl",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D16-fr",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D16-nl",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D17-fr",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D17-nl",
+      "status": "NOT_FOUND",
+      "reason": "article_not_indexed",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D18-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_subdivision",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D18-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_subdivision",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D19-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D19-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D20-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D20-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D21-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D21-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D22-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D22-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D23-fr",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D23-nl",
+      "status": "NOT_FOUND",
+      "reason": "unsupported_act",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D24-fr",
+      "status": "NOT_FOUND",
+      "reason": "language_not_indexed",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D24-nl",
+      "status": "NOT_FOUND",
+      "reason": "language_not_indexed",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D25-fr",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_identity",
+      "edition": "NOT_ESTABLISHED"
+    },
+    {
+      "id": "D25-nl",
+      "status": "AMBIGUOUS",
+      "reason": "ambiguous_identity",
+      "edition": "NOT_ESTABLISHED"
+    }
+  ],
+  "practitioner_signoff_verified": false
+}

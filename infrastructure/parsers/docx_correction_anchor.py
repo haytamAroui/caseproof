@@ -10,6 +10,7 @@ from zipfile import ZipFile
 from defusedxml import ElementTree as SafeXML  # type: ignore[import-untyped]
 
 from infrastructure.parsers.docx_edit_targets import editable_indices, select_editable_paragraph
+from infrastructure.parsers.docx_region_inventory import INLINE_WORD_CHARS, WORD_NS
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
 _NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -65,13 +66,30 @@ def correction_anchor(original: bytes, finding: dict[str, Any]) -> int:
             if getattr(ancestor, 'namespaceURI', None) == _NS and getattr(ancestor, 'localName', None) == 'p':
                 raise ValueError('nested paragraph unsupported')
             ancestor = ancestor.parentNode
-        value = ''.join(
-            child.data
-            for text in paragraph.getElementsByTagNameNS(_NS, 't')
-            for child in text.childNodes if child.nodeType == child.TEXT_NODE
-        )
-        if not value:
+        # Mirror extraction for offsets only. Validate target runs independently below.
+        if any(
+            br.getAttributeNS(_NS, 'type') not in {'', 'textWrapping'}
+            for br in paragraph.getElementsByTagNameNS(_NS, 'br')
+        ):
             continue
+        fragments: list[str] = []
+        pending = [paragraph]
+        while pending:
+            node = pending.pop()
+            tag = WORD_NS + node.localName if node.namespaceURI == _NS else ''
+            if tag in {WORD_NS + 'pPr', WORD_NS + 'rPr'}:
+                continue
+            if tag in INLINE_WORD_CHARS:
+                fragments.append(INLINE_WORD_CHARS[tag])
+            elif tag == WORD_NS + 't':
+                fragments.append(''.join(
+                    child.data for child in node.childNodes if child.nodeType == child.TEXT_NODE
+                ))
+            else:
+                pending.extend(reversed(elements(node)))
+        if not fragments:
+            continue
+        value = ''.join(fragments)
         if pieces:
             cursor += 1
         pieces.append(value)

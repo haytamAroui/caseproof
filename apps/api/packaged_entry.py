@@ -14,6 +14,7 @@ from fastapi import FastAPI
 
 from apps.api.data_rights_enforcement import SignedRightsGate
 from apps.api.data_rights_signed import SignedRightsPolicyReader
+from apps.api.legal_discovery_research_config import legal_discovery_research_ports
 from apps.api.litigation_development_app import create_litigation_development_app
 from apps.api.log_redaction import install_log_redaction
 from apps.api.signed_live_brief_composer import ComposedSignedBriefPublisher
@@ -196,6 +197,7 @@ def create_packaged_app(environ: Mapping[str, str] | None = None) -> FastAPI:
         proxy_shared_secret=proxy_shared_secret,
         previous_proxy_shared_secrets=previous_proxy_secrets,
         expose_dev_surfaces=False,
+        **legal_discovery_research_ports(env),
         **ai_ports,
     )
 

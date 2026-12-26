@@ -3,6 +3,10 @@ on:
   pull_request:
   push:
     branches: [main, feat/m1-live-multisource-acceptance]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   architecture:
     runs-on: ubuntu-latest
@@ -10,6 +14,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: '3.11'
       - name: Verify architecture boundaries
         run: uv run --locked python scripts/check_architecture.py
@@ -77,6 +83,8 @@ jobs:
         run: uv run --locked python -m scripts.demo_litigation_evidence_library
       - uses: actions/setup-node@v7.1.0
         with:
+          cache: npm
+          cache-dependency-path: apps/word_addin/package-lock.json
           node-version: '24'
       - name: Install Word client dependencies
         run: npm ci --prefix apps/word_addin --ignore-scripts
@@ -129,6 +137,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: '3.11'
       - name: Install PostgreSQL test client
         run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client

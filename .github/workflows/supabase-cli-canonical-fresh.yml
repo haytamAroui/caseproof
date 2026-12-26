@@ -1,9 +1,18 @@
 name: Supabase CLI source-preserving fresh-profile acceptance
 on:
   pull_request:
+    paths-ignore:
+      - 'docs/**/*.md'
+      - 'README.md'
+      - 'frontend/src/**'
+      - 'frontend/tests/**'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   isolated-fresh-profile:
     runs-on: ubuntu-latest
@@ -17,6 +26,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: "3.11"
       - uses: supabase/setup-cli@v1
         with:

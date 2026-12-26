@@ -1,0 +1,32 @@
+{
+  "services": {
+    "api": {
+      "environment": {
+        "CASEPROOF_LEGAL_DISCOVERY_CATALOG_PATH": "/run/caseproof-research/catalog.sqlite",
+        "CASEPROOF_LEGAL_DISCOVERY_CATALOG_SHA256": "${CASEPROOF_LEGAL_DISCOVERY_CATALOG_SHA256:?set the independently reviewed catalog digest}",
+        "CASEPROOF_LEGAL_DISCOVERY_DISPLAY_POLICY_PATH": "/run/caseproof-research-policy/catalog-display.json",
+        "CASEPROOF_LEGAL_DISCOVERY_DISPLAY_POLICY_SHA256": "${CASEPROOF_LEGAL_DISCOVERY_DISPLAY_POLICY_SHA256:?set the catalog policy digest}",
+        "CASEPROOF_LEGAL_DISCOVERY_RESEARCH_LOCATORS_PATH": "/run/caseproof-research/locators.json",
+        "CASEPROOF_LEGAL_DISCOVERY_RESEARCH_LOCATORS_SHA256": "${CASEPROOF_LEGAL_DISCOVERY_RESEARCH_LOCATORS_SHA256:?set the independently reviewed locator digest}",
+        "CASEPROOF_LEGAL_DISCOVERY_LOCATOR_POLICY_PATH": "/run/caseproof-research-policy/locator-display.json",
+        "CASEPROOF_LEGAL_DISCOVERY_LOCATOR_POLICY_SHA256": "${CASEPROOF_LEGAL_DISCOVERY_LOCATOR_POLICY_SHA256:?set the independent link display policy digest}"
+      },
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "${CASEPROOF_RESEARCH_ARTIFACTS_DIR:?set the dedicated operator-controlled metadata directory}",
+          "target": "/run/caseproof-research",
+          "read_only": true,
+          "bind": {"create_host_path": false}
+        },
+        {
+          "type": "bind",
+          "source": "${CASEPROOF_RESEARCH_POLICIES_DIR:?set the independent operator-controlled policy directory}",
+          "target": "/run/caseproof-research-policy",
+          "read_only": true,
+          "bind": {"create_host_path": false}
+        }
+      ]
+    }
+  }
+}

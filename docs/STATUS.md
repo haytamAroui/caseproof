@@ -1098,3 +1098,11 @@ links are not new-head acceptance.
 ### P1 parser acceptance in progress — 4 November 2026
 
 Draft PR [#187](https://github.com/haytamAroui/caseproof/pull/187) extends synthetic XML and hostile-archive acceptance. See [P1 parser acceptance](p1/PARSER_ACCEPTANCE_2026-11-04.md) for scope, initial CI evidence and open security and capacity gates. Final-head CI and independent review remain required.
+
+## 26 December 2026 — Legal discovery consolidation candidate
+
+The 14 staging tips form one stack through `3934f9b6` (75 commits ahead of `bf9029fc`). The French dated-title route test now checks the exact bounded variants introduced in stage 12. New signed-route controls cover a unique match, competing titles, another language and another signature date. Discovery remains non-verifying.
+
+Local targeted checks on retrieved sources passed (437 discovery tests plus 781 subtests, 13 CI contract/security tests, 33 PR workflows linted). These are not full cloud CI or live evidence. Cloud acceptance pending. On the prior main push, 19 workflows failed before runner assignment. GitHub annotated run 51702049063 with a payment/spending-limit error. No billing change was made.
+
+PR jobs cancel superseded runs per workflow and PR. Non-PR events use independent run IDs. Optional workflows ignore documentation-only edits and selected backend checks ignore frontend-only paths. Kernel architecture and PostgreSQL checks remain unfiltered, as does P6. Existing targeted allowlists remain unchanged. Dependency caches use uv.lock or the appropriate npm lockfile. No virtual environment, dossier, credentials, test result or database is explicitly cached. Review branch rules before adding a path-filtered workflow as a required check.

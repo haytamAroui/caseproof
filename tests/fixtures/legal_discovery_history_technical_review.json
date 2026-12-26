@@ -1,0 +1,254 @@
+[
+  {
+    "catalog_blob_oid": "c0874109ee54730813b5d58fa2ee18eeecefb8aa",
+    "catalog_blob_sha256": "299ea4f016344a42ed6212fe1bfc31d3aa65b24acb2fbbd358efc3dbfd9472f3",
+    "catalog_path": "fr/codes/code-de-droit-international-prive/2004009511-loi-portant-le-code-de-droit-international-prive.md",
+    "identity": {
+      "act": "belgium:code-international-prive",
+      "article": "41",
+      "language": "fr",
+      "numac": "2004009511",
+      "subdivision": null
+    },
+    "latest_event_commit": "3ebfed46c2b345cb506c0c1948ad0991bf088f60",
+    "lexifina_act": "code-droit-international-prive",
+    "lexifina_article": "art-041",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/eli/loi/2004/07/16/2004009511/justel",
+    "native_final_blob_oid": "64e0ec4a6bc33854d9aa097df54d1cb2add49b8c",
+    "native_final_blob_path": "code/droit-international-prive/art-041.md",
+    "native_final_blob_sha256": "2295957f2447d7f62fc1ab6bdfbdecd227a09fb63d48cf3428c1606cd20a9105",
+    "rule": "direct_matching_eli",
+    "same_amendment_reference": "2007-05-09/44",
+    "same_printed_amendment_date": "01-07-2007",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "4db941ad88312279732eb335ff19fe43545f9cb33c1cf65666d12274e6a3bf43",
+      "d8c53205c0eed764a95464faff2375d4e65f5b027249d46629a4dd6572e95cad"
+    ]
+  },
+  {
+    "catalog_blob_oid": "8ca51ed4ee1e3172e0caa07e37dfedb648ff1c13",
+    "catalog_blob_sha256": "34dd43a05700947bf753a4054263eab93b582b45a730d16d5e172c91ca8a589a",
+    "catalog_path": "fr/codes/code-de-la-nationalite-belge/1984900065-code-de-la-nationalite-belge.md",
+    "identity": {
+      "act": "belgium:code-nationalite",
+      "article": "5",
+      "language": "fr",
+      "numac": "1984900065",
+      "subdivision": null
+    },
+    "latest_event_commit": "7101d3cc59b9b9e0ebb346ef16cf7f7bb2be929a",
+    "lexifina_act": "code-nationalite",
+    "lexifina_article": "art-005",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/eli/loi/1984/06/28/1984900065/justel",
+    "native_final_blob_oid": "1f1b2d5cb17c937ca2fb91e50bf3c4f9efd0aaf5",
+    "native_final_blob_path": "code/nationalite/art-005.md",
+    "native_final_blob_sha256": "6a12a3c1a9c9cf341bd7c487d66ace5858e35bfc8221cee83df93534ddb9a308",
+    "rule": "direct_matching_eli",
+    "same_amendment_reference": "2023-09-13/08",
+    "same_printed_amendment_date": "01-01-2024",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "0b03366a809efd0e52ae23fb39789a2f6df98c5957b843ec8e228355545fa6db",
+      "15c4a9614d53f2c00e3191ccf05cc49b6694cb7d74afc0d39bdecb473a1bf980",
+      "15eb715702da105c5ea4d82d5714c1e7c77956eb7e528ef7eab7768cbb0526cd",
+      "57b0334a37ce8f2a28a642e28a03c50f167c0a17ac3ddb7b1f21f2502c7ff312",
+      "71fe46361f91bef0ce1ec74c6d23fb51bccccd8a7aff1521fa28cb1a271f571c",
+      "a20de71c0d5850689a402c440c504f2fb848f5ec9b7eb7c3c061975cb0921383",
+      "f5875cc6092891bc2e13ca102cc586d45e661104f14185bc5c19a4e829f7738e",
+      "fa86c44ab9773c4a84b6bb34ea5a9208dca142b8eb0d75662ceb54e89ce40089"
+    ]
+  },
+  {
+    "catalog_blob_oid": "b41bebeaae25f8ac2c28abd3fd7f0c1a857ef568",
+    "catalog_blob_sha256": "76c0d45f4918cd1268da082b95c67a49fbace517ad347eb177d559f31597c7e5",
+    "catalog_path": "fr/codes/code-civil/1804032155-ancien-code-civil-livre-iii-manieres-dont-on-acquiert-la-propriete-titre-xiv-a.md",
+    "identity": {
+      "act": "belgium:old-code-civil",
+      "article": "2247",
+      "language": "fr",
+      "numac": "1804032155",
+      "subdivision": null
+    },
+    "latest_event_commit": "c6d4dfb4694f13cb9e787eed361cfb0560c45e3f",
+    "lexifina_act": "ancien-code-civil",
+    "lexifina_article": "art-2247",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/eli/loi/1804/03/21/1804032150/justel",
+    "native_final_blob_oid": "a913b33fcae942afde092e76c9c89f8691bee9cb",
+    "native_final_blob_path": "code/ancien-civil/art-2000-2499/art-2247.md",
+    "native_final_blob_sha256": "ec7b2595b96d0372ae59e67444b9ce410a324b5d2d25664ad9585219564caf77",
+    "rule": "unique_catalog_article_in_split_old_civil_code_family",
+    "same_amendment_reference": "2012-07-16/04",
+    "same_printed_amendment_date": "13-08-2012",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "4025955db5ea55e88dbd74e4339f159819213f2bebdf767c2c90b5a8c73f41e8",
+      "5a09f244952ddcec763c6d97745cb8a49ae694206fd284a95fdf196b0d71bac8",
+      "883797590957f4bb29b67bfce8d0cf08d55dcd37f977c17fec81d1089392a146"
+    ]
+  },
+  {
+    "catalog_blob_oid": "e0f97a18f1eb7f721b7666e65b4c0e2c23356753",
+    "catalog_blob_sha256": "bcccebc9fe2a0d9c4b40a04e2574eaf42c21bf11288dbd143b5b2314bece009e",
+    "catalog_path": "fr/codes/code-d-instruction-criminelle/1808120950-code-d-instruction-criminelle-livre-ii-titre-ii-art-217-a-406-pour-des-raisons.md",
+    "identity": {
+      "act": "belgium:code-instruction-criminelle",
+      "article": "356",
+      "language": "fr",
+      "numac": "1808120950",
+      "subdivision": "book-2-title-2"
+    },
+    "latest_event_commit": "44290b1bbb6bc9dfd19a8ce98db6734e916479ca",
+    "lexifina_act": "code-instruction-criminelle-livre-2-titre-2",
+    "lexifina_article": "art-356",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+    "native_final_blob_oid": "eb90036fff277d092b5fe98659a946947fe716fa",
+    "native_final_blob_path": "code/instruction-criminelle/livre-2-titre-2/art-356.md",
+    "native_final_blob_sha256": "5605c627dc2c1dafea1c2c70d46985e4c39ee300cc4606f83ce62e85ed62006a",
+    "rule": "direct_matching_eli",
+    "same_amendment_reference": "2016-02-05/11",
+    "same_printed_amendment_date": "01-03-2016",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "048f3926a2a1d78599a284d2b4d600f2e036160f5c991cd916df68a7e0e01d64"
+    ]
+  },
+  {
+    "catalog_blob_oid": "1032025c7ea8aaa13da0d15b5041da828508bdac",
+    "catalog_blob_sha256": "78a672711864739b0c8a8a3d14c4040ef075146e256ef141d4b2f0b8dd684a00",
+    "catalog_path": "nl/wetboeken/wetboek-van-strafvordering/1808121450-wetboek-van-strafvordering-boek-ii-titels-v-en-vi-art-525-tot-en-met-588.md",
+    "corresponding_fr_eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/14/1808121450/justel",
+    "fr_reproduce_line_sha256": "daa210cee468c69629497e53f5ec00c8f1cf11fc937a86091fac105c6d2e02b5",
+    "fr_sha256": "d91d3e837be801ec61e0efe27831afa6cce9afa3aa1ee349cc4e46ddc960bc3a",
+    "identity": {
+      "act": "belgium:code-instruction-criminelle",
+      "article": "545",
+      "language": "nl",
+      "numac": "1808121450",
+      "subdivision": "book-2-titles-5-6"
+    },
+    "latest_event_commit": "c89410eab2b0c0f0d11e8e5d25fa245570e3579a",
+    "lexifina_act": "wetboek-van-strafvordering-boek-2-titels-5-6",
+    "lexifina_article": "art-545",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?language=nl&lg_txt=n&cn_search=1808121430",
+    "native_final_blob_oid": "51c09f87633ae8e56ff23760ad434884fff47fbe",
+    "native_final_blob_path": "wetboek/strafvordering/boek-2-titels-5-6/art-545.md",
+    "native_final_blob_sha256": "4d64d04484357037e4e1c6cba31d2eb397d1deef5ec6ba92c4748ac3212b3df0",
+    "native_legacy_cn": "1808121430",
+    "nl_reproduce_line_sha256": "a04d2d062ea43ff7771e71adcb98e8076104ee41b245c748567fc33c2f78642d",
+    "rule": "bilingual_partition_crosswalk_no_language_substitution",
+    "same_amendment_reference": "2016-02-05/11",
+    "same_printed_amendment_date": "29-02-2016",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "24d6983fdd56a11ac7e426d7eae4ec6411e3679b9a7f101e0ba0cee1c3f28fc0",
+      "32fdd8f11db19778657aa0c180cef4d7e90b8180e5ed37f7fde1847575e31844",
+      "3bd7bb00c6e1ab7fa3ee78f8fe688ed00ad988b8894cf3b4d38cd9bab5ab20b6",
+      "484e3f67cd2dfb8e0cf076b1f3475e6dc4dbd4bd6e1b3ed8bfd1803697fc5359",
+      "6772d1291e18d8e92f42b2d2e4ec841a0f6260ee97ed41f956cfb0257d31a4c2",
+      "6859d306761e8294d12a2c745536342f680a219f99eb565eb48cdae7fe495dd1",
+      "7326c4b669bd143daa7b081a802cd721c374bce54fd59bb5e81deb5e47e1190f",
+      "cae09e504d27db48ba8c4f45ba45eb0993245aef10bf79caa28fc5a846f781e3",
+      "f8009653ac9e1168d34a77ed170cf9eeb9eec52c2e8be95330c29fe4da1243d1"
+    ]
+  },
+  {
+    "catalog_blob_oid": "76e946441dc0d266961a2a7a63c74be2104b256f",
+    "catalog_blob_sha256": "37911c41c9ee6a84d3684b95ff1c8a973989e046c2f016c3ea7062c4183eb2ad",
+    "catalog_path": "nl/wetboeken/wetboek-van-strafvordering/1808120950-wetboek-van-strafvordering-boek-ii-titel-ii-art-217-tot-en-met-406-om.md",
+    "corresponding_fr_eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+    "fr_reproduce_line_sha256": "fea64381f62daffc3e878043daa0b2db4d7278ceb2145bf04b97e9c1e19ae193",
+    "fr_sha256": "bcccebc9fe2a0d9c4b40a04e2574eaf42c21bf11288dbd143b5b2314bece009e",
+    "identity": {
+      "act": "belgium:code-instruction-criminelle",
+      "article": "275",
+      "language": "nl",
+      "numac": "1808120950",
+      "subdivision": "book-2-title-2"
+    },
+    "latest_event_commit": "61c4301a7b412a756281c8d08490da5e8672f36a",
+    "lexifina_act": "wetboek-van-strafvordering-boek-2-titel-2",
+    "lexifina_article": "art-275",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?language=nl&lg_txt=n&cn_search=1808120930",
+    "native_final_blob_oid": "9f3849a0895398bff2d51336e39fae308171afb1",
+    "native_final_blob_path": "wetboek/strafvordering/boek-2-titel-2/art-275.md",
+    "native_final_blob_sha256": "01fe3629c8b87b87acbe7ec618dd1bbab017fc484e47c14d447a62ac0ae46860",
+    "native_legacy_cn": "1808120930",
+    "nl_reproduce_line_sha256": "aae8edc32346ce56f347955af02fdf315e6ddf30f5ef8819b51b353e6b405eb1",
+    "rule": "bilingual_partition_crosswalk_no_language_substitution",
+    "same_amendment_reference": "2016-10-28/07",
+    "same_printed_amendment_date": "01-06-2017",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "059412bcf0e091b4a75d6b1ea82835368d67f5075eb6e47db2657cdcc2d78fb7",
+      "815f87a46665c8069ed53aeffd66f84a1467b895fcfc81baf5b192d9c0ef57f8",
+      "e6bb8a131d642e6b0aad80280d4fba6e79bb6be74014ae852e873e3995a9bcd7",
+      "ec5dc7d105b905f81c84cfdeb420cae40313e96375629bcdb6e9968783f78594",
+      "f854175bf62baccc72a19525be74f0a76a9a0403261a22c7dfc72b9ca7f96d82"
+    ]
+  },
+  {
+    "catalog_blob_oid": "76e946441dc0d266961a2a7a63c74be2104b256f",
+    "catalog_blob_sha256": "37911c41c9ee6a84d3684b95ff1c8a973989e046c2f016c3ea7062c4183eb2ad",
+    "catalog_path": "nl/wetboeken/wetboek-van-strafvordering/1808120950-wetboek-van-strafvordering-boek-ii-titel-ii-art-217-tot-en-met-406-om.md",
+    "corresponding_fr_eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+    "fr_reproduce_line_sha256": "fea64381f62daffc3e878043daa0b2db4d7278ceb2145bf04b97e9c1e19ae193",
+    "fr_sha256": "bcccebc9fe2a0d9c4b40a04e2574eaf42c21bf11288dbd143b5b2314bece009e",
+    "identity": {
+      "act": "belgium:code-instruction-criminelle",
+      "article": "313",
+      "language": "nl",
+      "numac": "1808120950",
+      "subdivision": "book-2-title-2"
+    },
+    "latest_event_commit": "c8e062e881314dbd2af4e59bccf8595d8d16466a",
+    "lexifina_act": "wetboek-van-strafvordering-boek-2-titel-2",
+    "lexifina_article": "art-313",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?language=nl&lg_txt=n&cn_search=1808120930",
+    "native_final_blob_oid": "1c2b70074c28e43b9e118dfb5aad2d36c468a18c",
+    "native_final_blob_path": "wetboek/strafvordering/boek-2-titel-2/art-313.md",
+    "native_final_blob_sha256": "4d87ed5d5ddd13ab6c0681e157c1770c9f4296e4ec79290eec7c5cd7b026154b",
+    "native_legacy_cn": "1808120930",
+    "nl_reproduce_line_sha256": "aae8edc32346ce56f347955af02fdf315e6ddf30f5ef8819b51b353e6b405eb1",
+    "rule": "bilingual_partition_crosswalk_no_language_substitution",
+    "same_amendment_reference": "2019-05-05/10",
+    "same_printed_amendment_date": "03-06-2019",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "fa1f21ba1567e5053013c465d1bf0caf7b1d49f28a48b66e18864d87d030f324"
+    ]
+  },
+  {
+    "catalog_blob_oid": "76e946441dc0d266961a2a7a63c74be2104b256f",
+    "catalog_blob_sha256": "37911c41c9ee6a84d3684b95ff1c8a973989e046c2f016c3ea7062c4183eb2ad",
+    "catalog_path": "nl/wetboeken/wetboek-van-strafvordering/1808120950-wetboek-van-strafvordering-boek-ii-titel-ii-art-217-tot-en-met-406-om.md",
+    "corresponding_fr_eli": "https://www.ejustice.just.fgov.be/eli/loi/1808/12/09/1808120950/justel",
+    "fr_reproduce_line_sha256": "fea64381f62daffc3e878043daa0b2db4d7278ceb2145bf04b97e9c1e19ae193",
+    "fr_sha256": "bcccebc9fe2a0d9c4b40a04e2574eaf42c21bf11288dbd143b5b2314bece009e",
+    "identity": {
+      "act": "belgium:code-instruction-criminelle",
+      "article": "353",
+      "language": "nl",
+      "numac": "1808120950",
+      "subdivision": "book-2-title-2"
+    },
+    "latest_event_commit": "61c4301a7b412a756281c8d08490da5e8672f36a",
+    "lexifina_act": "wetboek-van-strafvordering-boek-2-titel-2",
+    "lexifina_article": "art-353",
+    "lexifina_reported_url": "https://www.ejustice.just.fgov.be/cgi_loi/article.pl?language=nl&lg_txt=n&cn_search=1808120930",
+    "native_final_blob_oid": "cb6e404d7ecd0b026efa8a6fa86de8445283ef27",
+    "native_final_blob_path": "wetboek/strafvordering/boek-2-titel-2/art-353.md",
+    "native_final_blob_sha256": "fdf4407461259fa759c1251ae950e176e79a9f53d939b8835e00efe998441e39",
+    "native_legacy_cn": "1808120930",
+    "nl_reproduce_line_sha256": "aae8edc32346ce56f347955af02fdf315e6ddf30f5ef8819b51b353e6b405eb1",
+    "rule": "bilingual_partition_crosswalk_no_language_substitution",
+    "same_amendment_reference": "2016-10-28/07",
+    "same_printed_amendment_date": "01-06-2017",
+    "scope": "synthetic technical identity comparison only; not a legal review or permission",
+    "source_line_witnesses": [
+      "1b9159eb5d6767928882b8ca1c2bf2543816ae3d28913be5652c59f406d0fedd",
+      "dddaff65085810497efc31eeb3a1fe35991ab5e813f22a8220b6c3c0b79f5922",
+      "ec7323454fad94506b667d5114585a62163a9c4b6327b2674d17c965c5bdf4ac"
+    ]
+  }
+]

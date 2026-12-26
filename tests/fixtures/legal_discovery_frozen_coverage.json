@@ -1,0 +1,2436 @@
+{
+  "manifest_sha256": "22a93e7946bf7628b42cb9d85496c8716d132292ffedb0ed247c2c1ac52f1d63",
+  "baseline_code_commit": "9a009ed1aa16f5dd007bd01d02359ce141bcc350",
+  "cases": [
+    {
+      "id": "A-fr-L01",
+      "text": "art. 848 C. jud.",
+      "citation": "art. 848 C. jud.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "848",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 16,
+        "article": "848",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "848",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L02",
+      "text": "article 357 de l'ancien Code civil",
+      "citation": "article 357 de l'ancien Code civil",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "357",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 34,
+        "article": "357",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "357",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L03",
+      "text": "article 5:156 CSA",
+      "citation": "article 5:156 CSA",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "5:156",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 17,
+        "article": "5:156",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5:156",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-societes-associations",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L04",
+      "text": "art. 2249 de l'ancien Code civil",
+      "citation": "art. 2249 de l'ancien Code civil",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "2249",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 32,
+        "article": "2249",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "2249",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L05",
+      "text": "art. 821 C. jud.",
+      "citation": "art. 821 C. jud.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "821",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 16,
+        "article": "821",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "821",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L06",
+      "text": "art. VI.2-2 Code du bien-être au travail",
+      "citation": "art. VI.2-2 Code du bien-être au travail",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "VI.2-2",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-fr-L07",
+      "text": "art. 434 C. instr. crim.",
+      "citation": "art. 434 C. instr. crim.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "434",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-fr-L08",
+      "text": "art. 636 Code pénal 2024",
+      "citation": "art. 636 Code pénal 2024",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "636",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 24,
+        "article": "636",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "636",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-penal-2024",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L09",
+      "text": "article 132 du Code pénal social",
+      "citation": "article 132 du Code pénal social",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "132",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 32,
+        "article": "132",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "132",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-penal-social",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L10",
+      "text": "art. 24 Code de droit international privé",
+      "citation": "art. 24 Code de droit international privé",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "24",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 41,
+        "article": "24",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "24",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-international-prive",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L11",
+      "text": "art. 1 Code de la nationalité belge",
+      "citation": "art. 1 Code de la nationalité belge",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 35,
+        "article": "1",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "1",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-nationalite",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L12",
+      "text": "art. 5.46 C. civ.",
+      "citation": "art. 5.46 C. civ.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "5.46",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 17,
+        "article": "5.46",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5.46",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L13",
+      "text": "article 98 Const.",
+      "citation": "article 98 Const.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "98",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-fr-L14",
+      "text": "art. VII.60 Code de droit économique",
+      "citation": "art. VII.60 Code de droit économique",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "VII.60",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 36,
+        "article": "VII.60",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "VII.60",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-economique",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L15",
+      "text": "art. 7:131 Code des sociétés et des associations",
+      "citation": "art. 7:131 Code des sociétés et des associations",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "7:131",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 48,
+        "article": "7:131",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "7:131",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-societes-associations",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L16",
+      "text": "article 391 de l'ancien Code civil",
+      "citation": "article 391 de l'ancien Code civil",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "391",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 34,
+        "article": "391",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "391",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L17",
+      "text": "article 1050 du Code judiciaire",
+      "citation": "article 1050 du Code judiciaire",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1050",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 31,
+        "article": "1050",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "1050",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L18",
+      "text": "art. VI.2-4 Code du bien-être au travail",
+      "citation": "art. VI.2-4 Code du bien-être au travail",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "VI.2-4",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-fr-L19",
+      "text": "art. 5ter Code d'instruction criminelle",
+      "citation": "art. 5ter Code d'instruction criminelle",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "5ter",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 39,
+        "article": "5ter",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5ter",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-instruction-criminelle",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L20",
+      "text": "article 38 du Code pénal 2024",
+      "citation": "article 38 du Code pénal 2024",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "38",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 29,
+        "article": "38",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "38",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-penal-2024",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L21",
+      "text": "article 184/1/3 du Code pénal social",
+      "citation": "article 184/1/3 du Code pénal social",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "184/1/3",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 36,
+        "article": "184/1/3",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "184/1/3",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-penal-social",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L22",
+      "text": "article 100 du Code de droit international privé",
+      "citation": "article 100 du Code de droit international privé",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "100",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 48,
+        "article": "100",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "100",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-international-prive",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L23",
+      "text": "art. 19 CNB",
+      "citation": "art. 19 CNB",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "19",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-fr-L24",
+      "text": "art. 8.26 Code civil",
+      "citation": "art. 8.26 Code civil",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "8.26",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 20,
+        "article": "8.26",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "8.26",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-civil",
+        "subdivision": "book-8",
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L25",
+      "text": "article 188 de la loi du 27 octobre 2006",
+      "citation": "article 188 de la loi du 27 octobre 2006",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "188",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 40,
+        "article": "188",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "188",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2006-10-27",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L26",
+      "text": "article 3 de l'arrêté royal du 19 novembre 1986",
+      "citation": "article 3 de l'arrêté royal du 19 novembre 1986",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "3",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 47,
+        "article": "3",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "3",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "royal-decree",
+        "signature_date": "1986-11-19",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L27",
+      "text": "article 278 de l'ordonnance bruxelloise du 30 novembre 2017",
+      "citation": "article 278 de l'ordonnance bruxelloise du 30 novembre 2017",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "278",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 59,
+        "article": "278",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "278",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "ordinance",
+        "signature_date": "2017-11-30",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "bruxelles"
+      }
+    },
+    {
+      "id": "A-fr-L28",
+      "text": "article 34 du décret flamand du 8 janvier 2021",
+      "citation": "article 34 du décret flamand du 8 janvier 2021",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "34",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 46,
+        "article": "34",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "34",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2021-01-08",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "flandre"
+      }
+    },
+    {
+      "id": "A-fr-L29",
+      "text": "article 11 de la loi du 28 février 2007",
+      "citation": "article 11 de la loi du 28 février 2007",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "11",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 39,
+        "article": "11",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "11",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2007-02-28",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L30",
+      "text": "article 51quinquies du décret wallon du 12 avril 2001",
+      "citation": "article 51quinquies du décret wallon du 12 avril 2001",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "51quinquies",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 53,
+        "article": "51quinquies",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "51quinquies",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2001-04-12",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "wallonie"
+      }
+    },
+    {
+      "id": "A-fr-L31",
+      "text": "article 142 de la loi du 28 février 2007",
+      "citation": "article 142 de la loi du 28 février 2007",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "142",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 40,
+        "article": "142",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "142",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2007-02-28",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-fr-L32",
+      "text": "article 7 de l'ordonnance bruxelloise du 10 février 2000",
+      "citation": "article 7 de l'ordonnance bruxelloise du 10 février 2000",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "7",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 56,
+        "article": "7",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "7",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "ordinance",
+        "signature_date": "2000-02-10",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "bruxelles"
+      }
+    },
+    {
+      "id": "A-fr-L33",
+      "text": "article 46 du décret de la Communauté française du 29 novembre 1993",
+      "citation": "article 46 du décret de la Communauté française du 29 novembre 1993",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "46",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 67,
+        "article": "46",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "46",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "1993-11-29",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "communaute-francaise"
+      }
+    },
+    {
+      "id": "A-fr-L34",
+      "text": "article 13 de la loi du 15 juin 2022",
+      "citation": "article 13 de la loi du 15 juin 2022",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "13",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 36,
+        "article": "13",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "13",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2022-06-15",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-fr-01",
+      "text": "art. 999999 C. jud.",
+      "citation": "art. 999999 C. jud.",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "B-fr-02",
+      "text": "art. 999999 Constitution",
+      "citation": "art. 999999 Constitution",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 24,
+        "article": "999999",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "999999",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:constitution",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-fr-03",
+      "text": "article 999999 du Code de droit international privé",
+      "citation": "article 999999 du Code de droit international privé",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 51,
+        "article": "999999",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "999999",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-international-prive",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-fr-04",
+      "text": "article 12 de la loi du 15 février 2099",
+      "citation": "article 12 de la loi du 15 février 2099",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 39,
+        "article": "12",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "12",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2099-02-15",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-fr-05",
+      "text": "art. 3 du décret wallon du 30 mars 2098",
+      "citation": "art. 3 du décret wallon du 30 mars 2098",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 39,
+        "article": "3",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "3",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2098-03-30",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "wallonie"
+      }
+    },
+    {
+      "id": "B-fr-06",
+      "text": "art. 2 de la loi sur la monnaie martienne",
+      "citation": "art. 2 de la loi sur la monnaie martienne",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "B-fr-07",
+      "text": "art. 10 Code civil",
+      "citation": "art. 10 Code civil",
+      "expected_status": "AMBIGUOUS",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 18,
+        "article": "10",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "10",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:civil-code-unspecified",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-fr-08",
+      "text": "art. 37 Code pénal",
+      "citation": "art. 37 Code pénal",
+      "expected_status": "AMBIGUOUS",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 18,
+        "article": "37",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "37",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-penal-unspecified",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-fr-09",
+      "text": "art. 848 Code judiciaire français",
+      "citation": "art. 848 Code judiciaire français",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 24,
+        "article": "848",
+        "language": "fr"
+      },
+      "query": null
+    },
+    {
+      "id": "B-fr-10",
+      "text": "article 36 Constitution luxembourgeoise",
+      "citation": "article 36 Constitution luxembourgeoise",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 23,
+        "article": "36",
+        "language": "fr"
+      },
+      "query": null
+    },
+    {
+      "id": "A-nl-L01",
+      "text": "art. 36 Gw.",
+      "citation": "art. 36 Gw.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "36",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L02",
+      "text": "art. 497/5 van het oude Burgerlijk Wetboek",
+      "citation": "art. 497/5 van het oude Burgerlijk Wetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "497/5",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L03",
+      "text": "artikel XI.240 van het Wetboek van economisch recht",
+      "citation": "artikel XI.240 van het Wetboek van economisch recht",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "XI.240",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 51,
+        "article": "XI.240",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "XI.240",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-economique",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L04",
+      "text": "artikel 8 WBN",
+      "citation": "artikel 8 WBN",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "8",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L05",
+      "text": "artikel 7.3.45 van het Burgerlijk Wetboek",
+      "citation": "artikel 7.3.45 van het Burgerlijk Wetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "7.3.45",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L06",
+      "text": "artikel 190 nieuw Strafwetboek",
+      "citation": "artikel 190 nieuw Strafwetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "190",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L07",
+      "text": "art. 5:27 WVV",
+      "citation": "art. 5:27 WVV",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "5:27",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 13,
+        "article": "5:27",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "5:27",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-societes-associations",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L08",
+      "text": "art. 1369octies Ger.W.",
+      "citation": "art. 1369octies Ger.W.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1369octies",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 22,
+        "article": "1369octies",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "1369octies",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L09",
+      "text": "artikel 44 Soc.Sw.",
+      "citation": "artikel 44 Soc.Sw.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "44",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L10",
+      "text": "artikel 29 Grondwet",
+      "citation": "artikel 29 Grondwet",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "29",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 19,
+        "article": "29",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "29",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:constitution",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L11",
+      "text": "artikel 32 WIPR",
+      "citation": "artikel 32 WIPR",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "32",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L12",
+      "text": "art. 317 Sv.",
+      "citation": "art. 317 Sv.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "317",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L13",
+      "text": "artikel VII.1-48 van het Codex over het welzijn op het werk 2017",
+      "citation": "artikel VII.1-48 van het Codex over het welzijn op het werk 2017",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "VII.1-48",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 64,
+        "article": "VII.1-48",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "VII.1-48",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-bien-etre-travail",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L14",
+      "text": "art. 1752 oud Burgerlijk Wetboek",
+      "citation": "art. 1752 oud Burgerlijk Wetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1752",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 32,
+        "article": "1752",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "1752",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:old-code-civil",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L15",
+      "text": "art. VII.216/67 WER",
+      "citation": "art. VII.216/67 WER",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "VII.216/67",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 19,
+        "article": "VII.216/67",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "VII.216/67",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-economique",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L16",
+      "text": "art. 1 Wetboek van de Belgische nationaliteit",
+      "citation": "art. 1 Wetboek van de Belgische nationaliteit",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 45,
+        "article": "1",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "1",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-nationalite",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L17",
+      "text": "art. 5.261 Burgerlijk Wetboek",
+      "citation": "art. 5.261 Burgerlijk Wetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "5.261",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 29,
+        "article": "5.261",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "5.261",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-civil",
+        "subdivision": "book-5",
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L18",
+      "text": "art. 397 nieuw Strafwetboek",
+      "citation": "art. 397 nieuw Strafwetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "397",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L19",
+      "text": "artikel 14:4 WVV",
+      "citation": "artikel 14:4 WVV",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "14:4",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 16,
+        "article": "14:4",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "14:4",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-societes-associations",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L20",
+      "text": "artikel 398 van het Gerechtelijk Wetboek",
+      "citation": "artikel 398 van het Gerechtelijk Wetboek",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "398",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 40,
+        "article": "398",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "398",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-judiciaire",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L21",
+      "text": "art. 131 Soc.Sw.",
+      "citation": "art. 131 Soc.Sw.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "131",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L22",
+      "text": "artikel 50 Gw.",
+      "citation": "artikel 50 Gw.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "50",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L23",
+      "text": "artikel 11 van het Wetboek van internationaal privaatrecht",
+      "citation": "artikel 11 van het Wetboek van internationaal privaatrecht",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "11",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 58,
+        "article": "11",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "11",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-international-prive",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L24",
+      "text": "art. 182bis Sv.",
+      "citation": "art. 182bis Sv.",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "182bis",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "A-nl-L25",
+      "text": "artikel 13 van de wet van 3 december 1997",
+      "citation": "artikel 13 van de wet van 3 december 1997",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "13",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 41,
+        "article": "13",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "13",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "1997-12-03",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L26",
+      "text": "artikel 7 van het koninklijk besluit van 13 mei 2020",
+      "citation": "artikel 7 van het koninklijk besluit van 13 mei 2020",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "7",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 52,
+        "article": "7",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "7",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "royal-decree",
+        "signature_date": "2020-05-13",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L27",
+      "text": "artikel 5 van de Brusselse ordonnantie van 10 december 2018",
+      "citation": "artikel 5 van de Brusselse ordonnantie van 10 december 2018",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "5",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 59,
+        "article": "5",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "5",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "ordinance",
+        "signature_date": "2018-12-10",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "bruxelles"
+      }
+    },
+    {
+      "id": "A-nl-L28",
+      "text": "artikel 11 van het decreet van de Duitstalige Gemeenschap van 25 januari 2021",
+      "citation": "artikel 11 van het decreet van de Duitstalige Gemeenschap van 25 januari 2021",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "11",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 77,
+        "article": "11",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "11",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2021-01-25",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "communaute-germanophone"
+      }
+    },
+    {
+      "id": "A-nl-L29",
+      "text": "artikel 1 van de wet van 18 maart 2014",
+      "citation": "artikel 1 van de wet van 18 maart 2014",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 38,
+        "article": "1",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "1",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2014-03-18",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L30",
+      "text": "artikel 103 van het Waals decreet van 8 februari 2018",
+      "citation": "artikel 103 van het Waals decreet van 8 februari 2018",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "103",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 53,
+        "article": "103",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "103",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2018-02-08",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "wallonie"
+      }
+    },
+    {
+      "id": "A-nl-L31",
+      "text": "artikel 64 van de wet van 6 december 2004",
+      "citation": "artikel 64 van de wet van 6 december 2004",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "64",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 41,
+        "article": "64",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "64",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2004-12-06",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "A-nl-L32",
+      "text": "artikel 1 van de Brusselse ordonnantie van 26 oktober 2006",
+      "citation": "artikel 1 van de Brusselse ordonnantie van 26 oktober 2006",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "1",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 58,
+        "article": "1",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "1",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "ordinance",
+        "signature_date": "2006-10-26",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "bruxelles"
+      }
+    },
+    {
+      "id": "A-nl-L33",
+      "text": "artikel 6 van het Vlaams decreet van 8 mei 2015",
+      "citation": "artikel 6 van het Vlaams decreet van 8 mei 2015",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "6",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 47,
+        "article": "6",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "6",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2015-05-08",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "flandre"
+      }
+    },
+    {
+      "id": "A-nl-L34",
+      "text": "artikel 25 van de wet van 15 juni 1935",
+      "citation": "artikel 25 van de wet van 15 juni 1935",
+      "expected_status": "CANDIDATE",
+      "requested_date": null,
+      "article": "25",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 38,
+        "article": "25",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "25",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "1935-06-15",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-nl-01",
+      "text": "art. 999999 Ger.W.",
+      "citation": "art. 999999 Ger.W.",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "B-nl-02",
+      "text": "artikel 999999 Grondwet",
+      "citation": "artikel 999999 Grondwet",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 23,
+        "article": "999999",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "999999",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:constitution",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-nl-03",
+      "text": "artikel 999999 Wetboek van internationaal privaatrecht",
+      "citation": "artikel 999999 Wetboek van internationaal privaatrecht",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 54,
+        "article": "999999",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "999999",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-international-prive",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-nl-04",
+      "text": "artikel 12 van de wet van 15 februari 2099",
+      "citation": "artikel 12 van de wet van 15 februari 2099",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 42,
+        "article": "12",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "12",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "act",
+        "signature_date": "2099-02-15",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-nl-05",
+      "text": "artikel 3 van het Waals decreet van 30 maart 2098",
+      "citation": "artikel 3 van het Waals decreet van 30 maart 2098",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 49,
+        "article": "3",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "3",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": "decree",
+        "signature_date": "2098-03-30",
+        "requested_date": null,
+        "act": null,
+        "subdivision": null,
+        "region": "wallonie"
+      }
+    },
+    {
+      "id": "B-nl-06",
+      "text": "art. 2 van de wet over Marsmunten",
+      "citation": "art. 2 van de wet over Marsmunten",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "B-nl-07",
+      "text": "art. 10 Burgerlijk Wetboek",
+      "citation": "art. 10 Burgerlijk Wetboek",
+      "expected_status": "AMBIGUOUS",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 26,
+        "article": "10",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "10",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:civil-code-unspecified",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-nl-08",
+      "text": "art. 37 Strafwetboek",
+      "citation": "art. 37 Strafwetboek",
+      "expected_status": "AMBIGUOUS",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 20,
+        "article": "37",
+        "language": "nl"
+      },
+      "query": {
+        "language": "nl",
+        "article": "37",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-penal-unspecified",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "B-nl-09",
+      "text": "art. 848 Gerechtelijk Wetboek Frans",
+      "citation": "art. 848 Gerechtelijk Wetboek Frans",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 29,
+        "article": "848",
+        "language": "nl"
+      },
+      "query": null
+    },
+    {
+      "id": "B-nl-10",
+      "text": "artikel 36 Grondwet Luxemburg",
+      "citation": "artikel 36 Grondwet Luxemburg",
+      "expected_status": "NOT_FOUND",
+      "requested_date": null,
+      "article": null,
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 0,
+        "end": 19,
+        "article": "36",
+        "language": "nl"
+      },
+      "query": null
+    },
+    {
+      "id": "H-fr-01-1",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 14 février 2006 (art. 41 C. DIP).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 14 février 2006 (art. 41 C. DIP).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2006-02-14",
+      "article": "41",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-01-2",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 30 juin 2007 (art. 41 C. DIP).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 30 juin 2007 (art. 41 C. DIP).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2007-06-30",
+      "article": "41",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-01-3",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 2 juillet 2007 (art. 41 C. DIP).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 2 juillet 2007 (art. 41 C. DIP).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2007-07-02",
+      "article": "41",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-01-4",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 30 septembre 2004 (art. 41 C. DIP).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 30 septembre 2004 (art. 41 C. DIP).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2004-09-30",
+      "article": "41",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-02-1",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 6 avril 2021 (art. 5 du Code de la nationalité belge).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 6 avril 2021 (art. 5 du Code de la nationalité belge).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2021-04-06",
+      "article": "5",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 79,
+        "end": 117,
+        "article": "5",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-nationalite",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "H-fr-02-2",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 31 décembre 2023 (art. 5 du Code de la nationalité belge).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 31 décembre 2023 (art. 5 du Code de la nationalité belge).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2023-12-31",
+      "article": "5",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 83,
+        "end": 121,
+        "article": "5",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-nationalite",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "H-fr-02-3",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 2 janvier 2024 (art. 5 du Code de la nationalité belge).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 2 janvier 2024 (art. 5 du Code de la nationalité belge).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2024-01-02",
+      "article": "5",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 81,
+        "end": 119,
+        "article": "5",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-nationalite",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "H-fr-02-4",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 5 juillet 1991 (art. 5 du Code de la nationalité belge).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 5 juillet 1991 (art. 5 du Code de la nationalité belge).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "1991-07-05",
+      "article": "5",
+      "anchor": {
+        "region": "word/document.xml",
+        "start": 81,
+        "end": 119,
+        "article": "5",
+        "language": "fr"
+      },
+      "query": {
+        "language": "fr",
+        "article": "5",
+        "numac": null,
+        "title": null,
+        "jurisdiction": null,
+        "document_type": null,
+        "signature_date": null,
+        "requested_date": null,
+        "act": "belgium:code-nationalite",
+        "subdivision": null,
+        "region": null
+      }
+    },
+    {
+      "id": "H-fr-03-1",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 15 avril 2011 (art. 2247 de l’ancien C. civ.).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 15 avril 2011 (art. 2247 de l’ancien C. civ.).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2011-04-15",
+      "article": "2247",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-03-2",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 12 août 2012 (art. 2247 de l’ancien C. civ.).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 12 août 2012 (art. 2247 de l’ancien C. civ.).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2012-08-12",
+      "article": "2247",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-03-3",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 14 août 2012 (art. 2247 de l’ancien C. civ.).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 14 août 2012 (art. 2247 de l’ancien C. civ.).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2012-08-14",
+      "article": "2247",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-03-4",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 15 décembre 2009 (art. 2247 de l’ancien C. civ.).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 15 décembre 2009 (art. 2247 de l’ancien C. civ.).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2009-12-15",
+      "article": "2247",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-04-1",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 9 février 2013 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 9 février 2013 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2013-02-09",
+      "article": "356",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-04-2",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 29 février 2016 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 29 février 2016 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2016-02-29",
+      "article": "356",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-04-3",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 2 mars 2016 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 2 mars 2016 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2016-03-02",
+      "article": "356",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-fr-04-4",
+      "text": "Il convient d’identifier la rédaction de l’article applicable au 15 décembre 2009 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "citation": "Il convient d’identifier la rédaction de l’article applicable au 15 décembre 2009 (art. 356 C. instr. crim. (livre II, titre II)).",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2009-12-15",
+      "article": "356",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-01-1",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 12 oktober 2015, moet worden vastgesteld.",
+      "citation": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 12 oktober 2015, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2015-10-12",
+      "article": "545",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-01-2",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 28 februari 2016, moet worden vastgesteld.",
+      "citation": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 28 februari 2016, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2016-02-28",
+      "article": "545",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-01-3",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 1 maart 2016, moet worden vastgesteld.",
+      "citation": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 1 maart 2016, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2016-03-01",
+      "article": "545",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-01-4",
+      "text": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 24 mei 2015, moet worden vastgesteld.",
+      "citation": "De tekst van art. 545 Sv. (boek II, titels V en VI) zoals die gold op 24 mei 2015, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2015-05-24",
+      "article": "545",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-02-1",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 9 oktober 2015, moet worden vastgesteld.",
+      "citation": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 9 oktober 2015, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2015-10-09",
+      "article": "275",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-02-2",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 31 mei 2017, moet worden vastgesteld.",
+      "citation": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 31 mei 2017, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2017-05-31",
+      "article": "275",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-02-3",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 2 juni 2017, moet worden vastgesteld.",
+      "citation": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 2 juni 2017, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2017-06-02",
+      "article": "275",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-02-4",
+      "text": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "citation": "De tekst van art. 275 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2014-02-14",
+      "article": "275",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-03-1",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 9 oktober 2016, moet worden vastgesteld.",
+      "citation": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 9 oktober 2016, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2016-10-09",
+      "article": "313",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-03-2",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 2 juni 2019, moet worden vastgesteld.",
+      "citation": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 2 juni 2019, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2019-06-02",
+      "article": "313",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-03-3",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 4 juni 2019, moet worden vastgesteld.",
+      "citation": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 4 juni 2019, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2019-06-04",
+      "article": "313",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-03-4",
+      "text": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "citation": "De tekst van art. 313 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2014-02-14",
+      "article": "313",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-04-1",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 9 oktober 2015, moet worden vastgesteld.",
+      "citation": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 9 oktober 2015, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2015-10-09",
+      "article": "353",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-04-2",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 31 mei 2017, moet worden vastgesteld.",
+      "citation": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 31 mei 2017, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2017-05-31",
+      "article": "353",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-04-3",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 2 juni 2017, moet worden vastgesteld.",
+      "citation": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 2 juni 2017, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2017-06-02",
+      "article": "353",
+      "anchor": null,
+      "query": null
+    },
+    {
+      "id": "H-nl-04-4",
+      "text": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "citation": "De tekst van art. 353 Sv. (boek II, titel II) zoals die gold op 14 februari 2014, moet worden vastgesteld.",
+      "expected_status": "CANDIDATE",
+      "requested_date": "2014-02-14",
+      "article": "353",
+      "anchor": null,
+      "query": null
+    }
+  ]
+}

@@ -491,6 +491,29 @@ describe('native Word binary upload security and signed session boundary', () =>
     },
   );
 
+  it.each([
+    ['legal-discovery', 'GET', 404, true],
+    ['legal-discovery', 'GET', 401, false],
+    ['legal-discovery', 'GET', 403, false],
+    ['legal-discovery', 'POST', 404, false],
+    ['legal-discovery/other', 'GET', 404, false],
+  ] as const)(
+    'only masks default discovery capability 404 (%s, %s, %i)',
+    async (suffix, method, status, connected) => {
+      const current = session();
+      const path = `/v2/matters/case/briefs/brief/dossier/snapshots/${snapshot}/${suffix}`;
+      const send = vi.fn<typeof fetch>(
+        async () => new Response(null, { status }),
+      );
+      const api = new ApiClient(current, send);
+      await expect(
+        method === 'GET' ? api.get(path) : api.post(path, {}),
+      ).rejects.toThrow();
+      expect(current.getSnapshot().connected).toBe(connected);
+      expect(send).toHaveBeenCalledOnce();
+    },
+  );
+
   it('isolates missing optional case-law and regional reads without forgiving other operations', async () => {
     const prefix =
       '/v2/matters/case/briefs/brief/dossier/snapshots/' + snapshot + '/';
