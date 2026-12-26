@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   docx-writer:
     runs-on: ubuntu-latest
@@ -18,6 +22,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: "3.11"
       - name: Install an actual LibreOffice Writer host
         run: sudo apt-get update -qq && sudo apt-get install -y libreoffice-writer
@@ -54,6 +60,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: "3.11"
       - name: Install actual PostgreSQL dump/restore client
         run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
@@ -95,6 +103,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: "3.11"
       - name: Validate author-labelled synthetic corpus, not real practitioner labels
         run: uv run --locked python -m scripts.validate_litigation_corpus

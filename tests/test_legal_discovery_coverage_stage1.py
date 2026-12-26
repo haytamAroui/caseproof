@@ -40,7 +40,6 @@ from apps.api.access_control import AccessFailure, AccessRejected
 from apps.api.dossier_legal_discovery import _locations, bind_legal_discovery
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
-
 _BASE = Path(__file__).parent
 _FROZEN = json.loads((_BASE / "fixtures/legal_discovery_frozen_coverage.json").read_bytes())
 _CASE = "test-case"

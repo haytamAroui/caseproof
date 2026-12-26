@@ -16,6 +16,10 @@ on:
       - feat/p1-controlled-reviewer-benchmark
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   benchmark:
     name: Blinded NL FR allocation and source-version falsification
@@ -27,6 +31,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: '3.11'
       - name: Source-byte and blinded-allocation adversarial tests
         run: |

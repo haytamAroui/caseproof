@@ -2,10 +2,17 @@ name: Complete dossier disposable and adversarial acceptance
 on:
   workflow_dispatch:
   pull_request:
+    paths-ignore:
+      - 'docs/**/*.md'
+      - 'README.md'
   push:
     branches: [main, feat/complete-dossier-journey, feat/live-page-worker-and-hosted-mcp]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   retention:
     runs-on: ubuntu-latest
@@ -32,6 +39,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: "3.11"
       - run: sudo apt-get update -qq && sudo apt-get install -y postgresql-client
       - run: uv run --locked python -m scripts.verify_dossier_disposable

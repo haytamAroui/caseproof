@@ -30,7 +30,6 @@ from apps.api.dossier_legal_catalog_discovery import catalog_mentions
 from apps.api.dossier_legal_discovery import _catalog_lookup, _foreign_qualified, _locations, _requested_date
 from infrastructure.parsers.docx_text_regions import extract_docx_text_regions
 
-
 # Explicit independent table of the reviewed aliases, not derived from the
 # implementation dictionary. Case-folded and typography variants are tested
 # separately; no inference from shared initials or neighboring documents.

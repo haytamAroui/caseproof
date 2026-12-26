@@ -17,6 +17,7 @@ from application.litigation.legal_discovery_catalog import (
     CatalogIndex,
     CatalogQuery,
     CatalogResult,
+    DatedTitleQuery,
     build_catalog,
 )
 from apps.api.access_control import AccessRejected
@@ -55,8 +56,15 @@ def find(cli, path):
     ("Artikel 1 van het decreet van 3 mei 1972",
      CatalogQuery(language="nl", article="1", document_type="decree", signature_date="1972-05-03")),
     ("Article 9 de la loi du 15 décembre 1980 sur l'accès au territoire, le séjour, l'établissement et l'éloignement des étrangers.",
-     CatalogQuery(language="fr", article="9", document_type="act", signature_date="1980-12-15",
-                  title="loi du 15 décembre 1980 sur l'accès au territoire, le séjour, l'établissement et l'éloignement des étrangers.")),
+     DatedTitleQuery(
+         language="fr", article="9", document_type="act", signature_date="1980-12-15",
+         title="loi du 15 décembre 1980 sur l'accès au territoire, le séjour, l'établissement et l'éloignement des étrangers.",
+         dated_title_variants=(
+             "loi sur l'accès au territoire, le séjour, l'établissement et l'éloignement des étrangers.",
+             "loi sur l'accès au territoire, le séjour, l'établissement et l'éloignement des étrangers",
+             "loi du 15 décembre 1980 sur l'accès au territoire, le séjour, l'établissement et l'éloignement des étrangers",
+         ),
+     )),
     ("Article 1 du décret flamand du 3 mai 1972",
      CatalogQuery(language="fr", article="1", document_type="decree", signature_date="1972-05-03", region="flandre")),
     ("Article 2 de la loi «Loi du 25 ventôse an XI contenant organisation du notariat.» NUMAC:1803031601",
@@ -116,6 +124,32 @@ def _index(tmp_path, entries):
     path = tmp_path / "catalog.sqlite"
     build_catalog(path, entries, synthetic=True)
     return CatalogIndex(path, expected_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), allow_synthetic=True)
+
+
+@pytest.mark.parametrize(("language", "signature", "competing", "expected"), [
+    ("fr", "1994-02-17", False, "CANDIDATE"),
+    ("fr", "1994-02-17", True, "AMBIGUOUS"),
+    ("nl", "1994-02-17", False, "NOT_FOUND"),
+    ("fr", "1994-02-18", False, "NOT_FOUND"),
+])
+def test_signed_dated_title_variants_resolve_identity_before_article(
+    tmp_path, language, signature, competing, expected,
+):
+    entries = [CatalogEntry(
+        _doc("1994021048", "loi sur les archives", language=language, signature=signature), ("9",),
+    )]
+    if competing:
+        # Only the short title contains article 9. That cannot break an identity tie.
+        entries.append(CatalogEntry(_doc("1994021049", "loi du 17 février 1994 sur les archives"), ("2",)))
+    store, _, cli, path = rig("Article 9 de la loi du 17 février 1994 sur les archives.", index=_index(tmp_path, entries))
+    original = store.serialized
+    response = cli.post(path, headers=HEADER, json=find(cli, path))
+    assert response.status_code == 200
+    view = response.json()
+    assert view["status"] == expected
+    assert view["verified"] is False
+    assert [row["numac"] for row in view["candidates"]] == (["1994021048"] if expected == "CANDIDATE" else [])
+    assert store.serialized == original
 
 
 def test_two_dated_documents_ambiguous_even_if_only_one_article_present(tmp_path):

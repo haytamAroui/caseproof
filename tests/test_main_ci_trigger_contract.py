@@ -65,3 +65,45 @@ def test_heavy_gates_keep_pr_and_main_paths_identical(workflow: str) -> None:
     assert "uv.lock" in main_paths
     assert "pyproject.toml" in main_paths
     assert f".github/workflows/{workflow}" in main_paths
+
+
+def test_required_checks_do_not_use_path_filters() -> None:
+    workflow = "kernel-boundary.yml"
+    for event in ("pull_request", "push"):
+        assert "paths" not in _event_section(workflow, event)
+    source = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    assert "  architecture:" in source
+    assert "Disposable PostgreSQL concurrency and audit regression" in source
+
+
+def test_smart_ci_ignores_only_reviewed_low_impact_paths() -> None:
+    # Existing positive allowlists have their own contracts. Keep broad gates
+    # conservative for dependencies, SQL, shared Python, CI and unclassified paths.
+    docs = {"docs/**/*.md", "README.md"}
+    reviewed = docs | {"frontend/src/**", "frontend/tests/**", "frontend/src/**/*.css"}
+    optional = set()
+    for path in WORKFLOWS.glob("*.yml"):
+        text = path.read_text(encoding="utf-8")
+        if "  pull_request:\n" not in text:
+            continue
+        for event in ("pull_request", "push"):
+            if f"  {event}:\n" not in text:
+                continue
+            section = _event_section(path.name, event)
+            if "paths-ignore:" not in section:
+                continue
+            ignored = set(re.findall(r"(?m)^      - '([^']+)'$", section))
+            assert docs <= ignored <= reviewed, path.name
+            assert len(ignored) == section.count("      - "), path.name
+            if event == "pull_request":
+                optional.add(path.name)
+    assert {"frontend-foundation.yml", "representation-fidelity.yml", "dossier-ci.yml"} <= optional
+    assert "frontend/src/" not in _event_section("frontend-foundation.yml", "pull_request")
+
+
+def test_pr_cancellation_keeps_non_pr_runs_independent() -> None:
+    for name in ("kernel-boundary.yml", "frontend-foundation.yml", "dossier-ci.yml"):
+        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        assert "github.event.pull_request.number || github.run_id" in text
+        assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in text
+        assert "cache-dependency-glob: uv.lock" in text

@@ -1,10 +1,20 @@
 name: Frontend foundation
 on:
   pull_request:
+    paths-ignore:
+      - 'docs/**/*.md'
+      - 'README.md'
   push:
+    paths-ignore:
+      - 'docs/**/*.md'
+      - 'README.md'
     branches: [main, feat/frontend-foundation, feat/m3-rules]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
@@ -20,6 +30,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: astral-sh/setup-uv@v10.3.2
         with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
           python-version: '3.11'
       - run: uv run --locked python -m scripts.generate_frontend_contract --check
       - name: Check generated Python JSON Schema artifacts are committed
