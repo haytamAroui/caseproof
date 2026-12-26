@@ -67,6 +67,11 @@ def correction_anchor(original: bytes, finding: dict[str, Any]) -> int:
                 raise ValueError('nested paragraph unsupported')
             ancestor = ancestor.parentNode
         # Mirror extraction for offsets only. Validate target runs independently below.
+        if any(
+            br.getAttributeNS(_NS, 'type') not in {'', 'textWrapping'}
+            for br in paragraph.getElementsByTagNameNS(_NS, 'br')
+        ):
+            continue
         fragments: list[str] = []
         pending = [paragraph]
         while pending:
