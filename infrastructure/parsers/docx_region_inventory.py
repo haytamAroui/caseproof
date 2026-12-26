@@ -97,8 +97,10 @@ _ALTERNATE = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Alter
 # Only controls with a deterministic textual representation. Page/column
 # breaks and display-dependent glyphs are not plain text.
 INLINE_WORD_CHARS = {WORD_NS + "tab": "\t", WORD_NS + "br": "\n", WORD_NS + "cr": "\n"}
-_BLOCK_STORY = {WORD_NS + key for key in ("txbxContent", "drawing", "pict", "object", "altChunk", "fldSimple",
-                                          "instrText", "sdt", "subDoc", "contentPart", "ruby")}
+SEPARABLE_BLOCK_STORY = {WORD_NS + key for key in ("txbxContent", "drawing", "pict", "object", "altChunk")}
+_BLOCK_STORY = SEPARABLE_BLOCK_STORY | {
+    WORD_NS + key for key in ("fldSimple", "instrText", "sdt", "subDoc", "contentPart", "ruby")
+}
 _RUN_LITERAL = {WORD_NS + "t", WORD_NS + "rPr", *INLINE_WORD_CHARS}
 
 
@@ -114,7 +116,7 @@ def _foreign_subtree_has_content(node: Element) -> bool:
                or (n.text or "").strip() or (n.tail or "").strip() for n in node.iter())
 
 
-def has_unreadable_story_content(root: Element) -> bool:
+def has_unreadable_story_content(root: Element, *, include_block_stories: bool = True) -> bool:
     # Outermost foreign subtrees are examined once, not once per ancestor.
     # An empty non-Word formatting extension has no textual contribution.
     # The branch Word would render in AlternateContent must never be guessed.
@@ -124,6 +126,8 @@ def has_unreadable_story_content(root: Element) -> bool:
         if not node.tag.startswith(WORD_NS):
             if _foreign_subtree_has_content(node):
                 return True
+            continue
+        if not include_block_stories and node.tag in SEPARABLE_BLOCK_STORY:
             continue
         if node.tag in _BLOCK_STORY or (node.tag == WORD_NS + "r" and _uncertain_run(node)):
             return True

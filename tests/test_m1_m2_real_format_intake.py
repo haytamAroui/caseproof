@@ -39,11 +39,11 @@ def test_actual_docx_references_are_scanned_but_recall_is_unproven(
     assert raw[:2] == b"PK"
     found = discover_docx_references(raw)
     assert any(ref.label.casefold() == expected_label for ref in found.references)
-    # Real python-docx files include Word settings/style story parts that the
-    # conservative inventory does NOT silently count as scanned text.
+    # Verified python-docx default template metadata parts are excluded from
+    # unscanned_parts and recorded separately; full reference recall stays unproven.
     assert found.region_manifest["regions_scanned"] >= 1
-    assert not found.text_coverage_complete
-    assert found.unscanned_parts
+    assert found.text_coverage_complete
+    assert "word/styles.xml" in found.region_manifest["non_story_metadata_parts"]
     assert not found.coverage_complete  # DOCX parsing != full reference recall
     text, manifest = parse_verified_original(
         document_id="synthetic-docx-" + case_id,

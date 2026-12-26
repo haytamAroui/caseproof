@@ -16,6 +16,7 @@ from infrastructure.parsers.docx_region_inventory import (
     MAX_PART_BYTES,
     MAX_PARTS,
     MAX_TOTAL_UNCOMPRESSED,
+    SEPARABLE_BLOCK_STORY,
     WORD_NS,
     has_unreadable_story_content,
     inventory_docx_regions,
@@ -135,10 +136,19 @@ def extract_docx_text_regions(
                     fragments: list[str] = []
                     # Never stitch the text on two sides of an unrendered
                     # glyph/conditional branch into a different legal citation.
-                    opaque = has_unreadable_story_content(node)
+                    # Separable block stories (e.g. anchored textboxes/drawings)
+                    # are skipped with a newline boundary instead of wiping
+                    # sibling paragraph runs.
+                    opaque = has_unreadable_story_content(node, include_block_stories=False)
                     children = [] if opaque else [node]
+                    skipped_block_paragraphs = 0
                     while children:
                         child = children.pop()
+                        if child.tag in SEPARABLE_BLOCK_STORY:
+                            skipped_block_paragraphs += sum(1 for _ in child.iter(_P))
+                            if fragments and not fragments[-1].endswith("\n"):
+                                fragments.append("\n")
+                            continue
                         if _exclude_node(child, coverage.metadata):
                             continue
                         if child.tag in {WORD_NS + "rPr", WORD_NS + "pPr"}:
@@ -149,6 +159,8 @@ def extract_docx_text_regions(
                             fragments.append(child.text or "")
                         else:
                             children.extend(reversed(list(child)))
+                    while fragments and fragments[-1] == "\n":
+                        fragments.pop()
                     paragraph = "".join(fragments)
                     ordinal += 1
                     if fragments:
@@ -168,6 +180,10 @@ def extract_docx_text_regions(
                         ordinal += nested
                         if include_paragraphs or count_paragraphs:
                             paragraphs_encountered += nested
+                    elif skipped_block_paragraphs:
+                        ordinal += skipped_block_paragraphs
+                        if include_paragraphs or count_paragraphs:
+                            paragraphs_encountered += skipped_block_paragraphs
                 else:
                     pending.extend(reversed(list(node)))
             extracted.append(TextRegion(region.part, "\n".join(paragraphs), tuple(retained_spans)))

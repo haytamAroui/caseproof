@@ -327,11 +327,11 @@ def _pre_date(
         return spans, issue
     result: list[DateSpan] = []
     for pattern in (_PRE_PATTERNS[language], *_PRE_FRAMES[language]):
-        match = pattern.search(text, lo, anchor.start)
-        if not match or match.end() != anchor.start or _inside_quote(match.start(), match.end(), quotes):
+        pre_match = pattern.search(text, lo, anchor.start)
+        if not pre_match or pre_match.end() != anchor.start or _inside_quote(pre_match.start(), pre_match.end(), quotes):
             continue
-        value = _span(text, *match.span("day"), language)
-        if _OPEN_INTERVAL[language].search(match["cue"]):
+        value = _span(text, *pre_match.span("day"), language)
+        if _OPEN_INTERVAL[language].search(pre_match["cue"]):
             return (value,), "date_role_unclear"
         result.append(value)
     if result:
@@ -517,8 +517,8 @@ def capture_requested_dates(text: str, anchors: Sequence[CitationSpan]) -> tuple
                 or any(results[i].state == "ATTACHED" for i in group)
                 or _PLURAL_POST.match(text[anchors[group[-1]].end:anchors[group[-1]].end + _MAX_CONTEXT])):
             for i in group:
-                previous = results[i]
-                if previous.reason == "conflicting_dates":
+                prior_capture = results[i]
+                if prior_capture.reason == "conflicting_dates":
                     continue
-                results[i] = _unresolved("ambiguous_date_association", previous.rule, previous.spans)
+                results[i] = _unresolved("ambiguous_date_association", prior_capture.rule, prior_capture.spans)
     return tuple(results)

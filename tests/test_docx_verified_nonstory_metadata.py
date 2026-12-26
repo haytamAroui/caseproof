@@ -423,3 +423,25 @@ def test_conflicting_package_path_aliases_do_not_select_a_source(template):
     r = extract_docx_text_regions(package({**template, "word/StyLes.xml": b"<alternate/>"}))
     assert not r.regions and not r.coverage_complete
     assert r.manifest["reason"] == "AMBIGUOUS_PACKAGE_PATH"
+
+
+def test_separable_block_story_does_not_stitch_siblings_or_drop_paragraph(template):
+    root = parse_docx_xml(template["word/document.xml"])
+    body = root.find(W + "body")
+    p = ET.SubElement(body, W + "p")
+    ET.SubElement(ET.SubElement(p, W + "r"), W + "t").text = "art. 8"
+    box = ET.SubElement(p, W + "txbxContent")
+    bp = ET.SubElement(box, W + "p")
+    ET.SubElement(ET.SubElement(bp, W + "r"), W + "t").text = "boxed 99"
+    ET.SubElement(ET.SubElement(p, W + "r"), W + "t").text = "5 C. civ."
+    p_after = ET.SubElement(body, W + "p")
+    ET.SubElement(ET.SubElement(p_after, W + "r"), W + "t").text = "after"
+    r = extract_docx_text_regions(package({**template, "word/document.xml": ET.tostring(root)}),
+                                  include_paragraphs=True)
+    assert not r.coverage_complete
+    assert "word/document.xml#structured" in r.unscanned_parts
+    text = r.regions[0].text
+    assert "art. 85" not in text
+    assert "boxed 99" not in text
+    assert "art. 8\n5 C. civ." in text
+    assert [s[0] for s in r.regions[0].paragraph_spans] == [1, 2, 4]
